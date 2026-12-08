@@ -13,10 +13,12 @@ android {
 
     defaultConfig {
         applicationId = "com.biasnil.audioforge"
-        // Android 12+. The only native code is LiteRT (genre detection), whose
+        // Android 10+ (this fork lowered it from 31). Android 12+ only features
+        // (Material You colours, tinted widgets) fall back on older versions.
+        // The only native code is LiteRT (genre detection), whose
         // .so files are 16 KB aligned, so the app runs on both 4 KB and 16 KB
         // memory page size devices (check: zipalign -c -P 16 -v 4 on the APK).
-        minSdk = 31
+        minSdk = 29
         targetSdk = 36
         versionCode = 10
         // Each Android release is tagged "Androidv<versionName>" on GitHub, which
@@ -38,7 +40,8 @@ android {
     productFlavors {
         create("github") {
             dimension = "store"
-            buildConfigField("boolean", "UPDATE_CHECK_ENABLED", "true")
+            // Off in this fork: the upstream releases it would offer need Android 12+.
+            buildConfigField("boolean", "UPDATE_CHECK_ENABLED", "false")
         }
         create("play") {
             dimension = "store"

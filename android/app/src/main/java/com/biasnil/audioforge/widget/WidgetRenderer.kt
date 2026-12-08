@@ -14,6 +14,7 @@ import android.graphics.Shader
 import android.os.SystemClock
 import android.text.format.DateUtils
 import android.view.View
+import android.os.Build
 import android.widget.RemoteViews
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.createBitmap
@@ -103,10 +104,16 @@ class WidgetRenderer(private val context: Context) {
         val views = RemoteViews(context.packageName, style.layout)
         val accent = accentArgb(background, art.accentArgb)
 
-        views.setColorStateList(
-            android.R.id.background, "setBackgroundTintList",
-            ColorStateList.valueOf(backgroundArgb(background, art.coverArgb)),
-        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            views.setColorStateList(
+                android.R.id.background, "setBackgroundTintList",
+                ColorStateList.valueOf(backgroundArgb(background, art.coverArgb)),
+            )
+        } else {
+            // Android 10/11 can't tint a RemoteViews background: a flat colour
+            // (square corners) is the closest thing.
+            views.setInt(android.R.id.background, "setBackgroundColor", backgroundArgb(background, art.coverArgb))
+        }
         if (style.has(WidgetPart.BlurredCover)) {
             val blurred = art.blurred.takeIf { background == WidgetBackground.CoverColours }
             if (blurred != null) views.setImageViewBitmap(R.id.widget_backdrop, blurred)
@@ -165,7 +172,10 @@ class WidgetRenderer(private val context: Context) {
 
         if (style.has(WidgetPart.Progress)) {
             views.setProgressBar(R.id.widget_progress, PROGRESS_MAX, progressOf(positionMs, snapshot.durationMs), false)
-            views.setColorStateList(R.id.widget_progress, "setProgressTintList", ColorStateList.valueOf(accent))
+            // Progress bar tint is Android 12+; older versions keep the default colour.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                views.setColorStateList(R.id.widget_progress, "setProgressTintList", ColorStateList.valueOf(accent))
+            }
             views.setChronometer(
                 R.id.widget_elapsed,
                 chronometerBase(SystemClock.elapsedRealtime(), positionMs),

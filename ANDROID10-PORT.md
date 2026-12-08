@@ -1,0 +1,11 @@
+# Android 10 port (minSdk 29)
+
+Changes from upstream (minSdk 31):
+
+- `build.gradle.kts`: `minSdk = 29`; in-app update check turned off (upstream APKs need Android 12+).
+- `MediaStoreSource.kt`: GENRE / BITRATE MediaStore columns only exist on Android 11+; skipped on Android 10.
+- `Theme.kt`, `ThemeSettings.kt`: Material You colours only on Android 12+ (option hidden below that).
+- `WidgetRenderer.kt`: `RemoteViews.setColorStateList` is Android 12+; older versions get a flat widget background and the default progress colour.
+
+UNTESTED: not compiled or run. Build, run Lint (Build > Analyze > Inspect Code) and test on an Android 10 device or emulator.
+Licensed GPL-3.0 like upstream: keep the LICENSE, and share source if you distribute the APK.

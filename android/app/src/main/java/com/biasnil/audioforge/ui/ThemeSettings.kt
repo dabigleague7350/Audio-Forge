@@ -1,5 +1,6 @@
 package com.biasnil.audioforge.ui
 
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -66,6 +67,7 @@ fun ThemeSettings() {
 
     SectionHeader(stringResource(R.string.theme_colours))
     ColourStyle.entries.forEach { style ->
+        if (style == ColourStyle.MaterialYou && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return@forEach
         Row(
             modifier = Modifier
                 .fillMaxWidth()

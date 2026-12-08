@@ -102,7 +102,7 @@ Each page is a tab index or `nowplaying`.
 
 ## Building the Android app
 
-Android 12 or newer (minSdk 31), targeting API 36. Open the `android/` folder in Android Studio, let Gradle sync, and run the `app` configuration.
+Android 10 or newer (minSdk 29 in this fork; upstream is 31), targeting API 36. Open the `android/` folder in Android Studio, let Gradle sync, and run the `app` configuration.
 
 There are two build flavors. `github` has the update check in Settings > About, and `play` leaves it out because Google Play doesn't allow pointing users at updates from elsewhere. Pick one under Build > Select Build Variant.
 

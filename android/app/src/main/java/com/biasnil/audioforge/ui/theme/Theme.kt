@@ -1,5 +1,6 @@
 package com.biasnil.audioforge.ui.theme
 
+import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -102,9 +103,12 @@ fun AudioForgeTheme(
 private fun colorScheme(dark: Boolean, style: ThemeStyle): ColorScheme {
     val base = when (style.colours) {
         ColourStyle.AudioForge -> if (dark) DarkColors else LightColors
-        ColourStyle.MaterialYou -> {
+        // Dynamic colour needs Android 12+; older versions use the app's own colours.
+        ColourStyle.MaterialYou -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val context = LocalContext.current
             if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        } else {
+            if (dark) DarkColors else LightColors
         }
         ColourStyle.Custom -> {
             val tones = accentTones(style.accent, dark)
