@@ -36,6 +36,7 @@ class MainActivity : ComponentActivity() {
         // pad content away from the status/navigation bars.
         enableEdgeToEdge(statusBarStyle = barStyle(darkTheme = true), navigationBarStyle = barStyle(darkTheme = true))
         super.onCreate(savedInstanceState)
+        CrashLog.showPending(this)
 
         setContent {
             val settings by container.store.settings.collectAsStateWithLifecycle()
