@@ -127,38 +127,26 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
         ) {
-            if (videoUri != null && !videoFailed) {
-                VideoWallpaper(
-                    videoUri = videoUri,
-                    opacity = settings.videoWallpaperOpacityPercent / 100f,
-                    onFailed = { videoFailed = true },
-                    modifier = Modifier.fillMaxSize(),
+            // Background: the blurred cover tinted with its colour. The song's video now
+            // plays inside the cover-art area instead (like Spotify's Canvas).
+            cover?.let { bitmap ->
+                val image = remember(bitmap) { bitmap.asImageBitmap() }
+                Image(
+                    bitmap = image,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .blur(48.dp)
+                        .alpha(0.35f),
                 )
+            }
+            if (themeColor != null) {
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.background.copy(alpha = 0.35f))
+                        .background(Brush.verticalGradient(listOf(themeColor.copy(alpha = 0.35f), Color.Transparent)))
                 )
-            } else {
-                cover?.let { bitmap ->
-                    val image = remember(bitmap) { bitmap.asImageBitmap() }
-                    Image(
-                        bitmap = image,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .blur(48.dp)
-                            .alpha(0.35f),
-                    )
-                }
-                if (themeColor != null) {
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .background(Brush.verticalGradient(listOf(themeColor.copy(alpha = 0.35f), Color.Transparent)))
-                    )
-                }
             }
 
             Column(
@@ -207,15 +195,30 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                         if (showVisualizer) {
                             NowPlayingVisualizer(track, themeColor ?: MaterialTheme.colorScheme.primary, cover, Modifier.size(side))
                         } else {
-                            CoverImage(
-                                track = track,
-                                decodeSize = 300.dp,
-                                cornerRadius = 10.dp,
+                            Box(
                                 modifier = Modifier
                                     .size(side)
                                     .shadow(24.dp, RoundedCornerShape(10.dp), spotColor = themeColor ?: Color.Black)
+                                    .clip(RoundedCornerShape(10.dp))
                                     .combinedClickable(onClick = {}, onLongClick = { if (!track.isRadio) trackActions.showMenu(track) }),
-                            )
+                            ) {
+                                // The cover stays underneath: it shows while the video loads,
+                                // and on its own if the video can't play.
+                                CoverImage(
+                                    track = track,
+                                    decodeSize = 300.dp,
+                                    cornerRadius = 10.dp,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                                if (videoUri != null && !videoFailed) {
+                                    VideoWallpaper(
+                                        videoUri = videoUri,
+                                        opacity = 1f,
+                                        onFailed = { videoFailed = true },
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                }
+                            }
                         }
                     }
                     val (title, subtitle) = nowPlayingText(track, state.liveTitle)

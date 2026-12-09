@@ -9,3 +9,7 @@ Changes from upstream (minSdk 31):
 
 UNTESTED: not compiled or run. Build, run Lint (Build > Analyze > Inspect Code) and test on an Android 10 device or emulator.
 Licensed GPL-3.0 like upstream: keep the LICENSE, and share source if you distribute the APK.
+
+## Extras
+- Page transitions: slide + fade when opening/closing pages (`AudioForgeApp.kt`).
+- Now Playing: the video wallpaper plays inside the cover-art square (like Spotify Canvas); the background is the blurred cover. The cover shows while the video loads or if it fails (`NowPlayingScreen.kt`).
