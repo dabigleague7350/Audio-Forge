@@ -371,6 +371,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 // wallpaper (or the cover, or the visualizer), edge to edge. Everything else
                 // lives in the lower half.
                 val stageHeight = maxHeight * 0.5f
+                val roomWidth = maxWidth
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
@@ -383,7 +384,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 ) {
                     if (showVisualizer) {
                         Box(Modifier.fillMaxSize().systemBarsPadding().padding(24.dp), contentAlignment = Alignment.Center) {
-                            NowPlayingVisualizer(track, themeColor ?: MaterialTheme.colorScheme.primary, cover, Modifier.size(min(maxWidth - 48.dp, stageHeight - 80.dp)))
+                            NowPlayingVisualizer(track, themeColor ?: MaterialTheme.colorScheme.primary, cover, Modifier.size(min(roomWidth - 48.dp, stageHeight - 80.dp)))
                         }
                     } else {
                         // The cover is always underneath: it shows while a video loads, when a
