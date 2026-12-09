@@ -146,8 +146,11 @@
 
     <!-- Settings: wallpaper -->
     <string name="settings_wallpaper">Kertas dinding video</string>
+    <string name="settings_waveform_seekbar">Bar carian bentuk gelombang</string>
+    <string name="settings_waveform_seekbar_info">Paparkan bentuk gelombang lagu pada Sedang Dimainkan; ia terisi semasa lagu dimainkan. Ketik atau seret untuk mencari. Hanya lagu tempatan kurang 10 minit; yang lain kekal dengan peluncur biasa.</string>
     <string name="settings_wallpaper_enabled">Tunjukkan kertas dinding video</string>
     <string name="settings_wallpaper_opacity">Kelegapan kertas dinding: %1$d%%</string>
+    <string name="settings_wallpaper_size">Saiz video: %1$d%%</string>
     <!-- Hiding phone-library folders -->
     <string name="folders_phone_folders">Folder dalam pustaka telefon</string>
     <string name="folders_phone_folders_explanation">Matikan folder untuk menyembunyikan lagunya, termasuk subfoldernya. Berguna untuk nota suara WhatsApp, rakaman atau nada dering yang dikira sebagai muzik oleh Android.</string>
@@ -770,6 +773,7 @@
     <string name="settings_search_clear">Kosongkan carian</string>
     <string name="settings_search_none">Tiada tetapan sepadan dengan “%1$s”. Cuba perkataan yang lebih mudah.</string>
     <string name="settings_wallpaper_opacity_title">Kelegapan kertas dinding</string>
+    <string name="settings_wallpaper_size_title">Saiz video</string>
     <string name="downloads_smart_titles">Pengesanan tajuk pintar</string>
     <string name="downloads_smart_titles_summary">Membersihkan nama lagu daripada pautan</string>
     <string name="downloads_smart_titles_example">Contoh: “Ed Sheeran - Perfect (Official Music Video)” disimpan sebagai Perfect, oleh Ed Sheeran. Anda boleh menyemak dan menukar setiap lagu sebelum ia dimuat turun.</string>

@@ -71,6 +71,7 @@ private val SETTINGS_CATALOG: List<SettingEntry> = listOf(
     SettingEntry("appearance.mode", SettingsSection.Appearance, R.string.settings_dark_theme, R.string.settings_appearance_summary, listOf("dark mode", "light mode", "night", "theme")),
     SettingEntry("appearance.pure_black", SettingsSection.Appearance, R.string.theme_pure_black, aliases = listOf("oled", "amoled", "black", "dark")),
     SettingEntry("appearance.colours", SettingsSection.Appearance, R.string.theme_colours, aliases = listOf("color", "colour", "accent", "material you", "wallpaper colours")),
+    SettingEntry("appearance.waveform", SettingsSection.Appearance, R.string.settings_waveform_seekbar, aliases = listOf("seek bar", "seekbar", "progress", "slider", "poweramp")),
     SettingEntry("appearance.widgets", SettingsSection.Appearance, R.string.widgets_settings_row, aliases = listOf("widget", "home screen")),
     // Playback
     SettingEntry("playback.replaygain", SettingsSection.Playback, R.string.settings_replaygain, R.string.settings_replaygain_explanation, listOf("volume", "loudness", "normalize", "level")),
@@ -89,6 +90,7 @@ private val SETTINGS_CATALOG: List<SettingEntry> = listOf(
     // Wallpaper
     SettingEntry("wallpaper.enabled", SettingsSection.Wallpaper, R.string.settings_wallpaper_enabled, R.string.settings_wallpaper_summary, listOf("background", "video")),
     SettingEntry("wallpaper.opacity", SettingsSection.Wallpaper, R.string.settings_wallpaper_opacity_title, aliases = listOf("dim", "transparency", "brightness")),
+    SettingEntry("wallpaper.size", SettingsSection.Wallpaper, R.string.settings_wallpaper_size_title, aliases = listOf("bigger", "larger", "size", "canvas", "cover", "video size")),
     // Lyrics
     SettingEntry("lyrics.lock_screen", SettingsSection.Lyrics, R.string.settings_lyrics_lock_screen, aliases = listOf("lyrics", "android auto", "car", "notification")),
     SettingEntry("lyrics.musixmatch", SettingsSection.Lyrics, R.string.settings_musixmatch_key_hint, aliases = listOf("lyrics", "api key", "musixmatch")),

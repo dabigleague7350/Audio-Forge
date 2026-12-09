@@ -6,7 +6,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ExitTransition
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
@@ -77,6 +80,9 @@ import com.biasnil.audioforge.data.tracksInGenre
 import com.biasnil.audioforge.playback.PlaybackError
 import kotlinx.coroutines.launch
 
+/** Quick to start moving, very gentle to stop: the "smooth" feel of the page and player transitions. */
+internal val SOFT_LANDING = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+
 @Composable
 fun AudioForgeApp(container: AppContainer) {
     CompositionLocalProvider(LocalAppContainer provides container) {
@@ -128,15 +134,18 @@ fun AudioForgeApp(container: AppContainer) {
                 // has to close first. A page's own handlers come later still.
                 BackHandler(enabled = stack.isNotEmpty(), onBack = closePage)
 
-                // A soft dim over the library while a page is open (fades with it).
-                val dim by animateFloatAsState(
+                // A soft dim over the library while a page is open. Its value is only read
+                // while drawing, so the animation never recomposes the library underneath.
+                val dim = animateFloatAsState(
                     targetValue = if (stack.isNotEmpty()) 0.28f else 0f,
-                    animationSpec = tween(durationMillis = 300),
+                    animationSpec = tween(durationMillis = 400, easing = SOFT_LANDING),
                     label = "pagesDim",
                 )
-                if (dim > 0f) {
-                    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = dim)))
-                }
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .drawBehind { drawRect(androidx.compose.ui.graphics.Color.Black.copy(alpha = dim.value)) }
+                )
 
                 // Now Playing grows out of the mini player (and shrinks back into it); other pages slide in a
                 // short way from the right with a fade and a slight zoom, and mirror that
@@ -148,33 +157,32 @@ fun AudioForgeApp(container: AppContainer) {
                         val closing = targetState.size < initialState.size
                         val sheet = (opening && targetState.lastOrNull() == Page.NowPlaying) ||
                             (closing && initialState.lastOrNull() == Page.NowPlaying)
-                        val ease = FastOutSlowInEasing
                         // Roughly where the mini player's cover sits (bottom left).
                         val miniPlayerOrigin = TransformOrigin(0.12f, 0.95f)
                         when {
                             sheet && opening ->
-                                (scaleIn(tween<Float>(440, easing = ease), initialScale = 0.12f, transformOrigin = miniPlayerOrigin) +
-                                    fadeIn(tween<Float>(240, easing = ease))) togetherWith ExitTransition.None
+                                (scaleIn(tween<Float>(520, easing = SOFT_LANDING), initialScale = 0.12f, transformOrigin = miniPlayerOrigin) +
+                                    fadeIn(tween<Float>(300, easing = LinearOutSlowInEasing))) togetherWith ExitTransition.None
                             sheet ->
-                                (fadeIn(tween<Float>(160)) togetherWith
-                                    (scaleOut(tween<Float>(400, easing = ease), targetScale = 0.12f, transformOrigin = miniPlayerOrigin) +
-                                        fadeOut(tween<Float>(300, delayMillis = 60, easing = ease))))
+                                (fadeIn(tween<Float>(200)) togetherWith
+                                    (scaleOut(tween<Float>(460, easing = SOFT_LANDING), targetScale = 0.12f, transformOrigin = miniPlayerOrigin) +
+                                        fadeOut(tween<Float>(320, delayMillis = 80, easing = LinearOutSlowInEasing))))
                                     .apply { targetContentZIndex = -1f }
                             opening ->
-                                (slideInHorizontally(tween<IntOffset>(340, easing = ease)) { it / 4 } +
-                                    fadeIn(tween<Float>(280, easing = ease)) +
-                                    scaleIn(tween<Float>(340, easing = ease), initialScale = 0.96f)) togetherWith
-                                    (slideOutHorizontally(tween<IntOffset>(340, easing = ease)) { -it / 8 } +
-                                        fadeOut(tween<Float>(220, easing = ease)))
+                                (slideInHorizontally(tween<IntOffset>(460, easing = SOFT_LANDING)) { it / 4 } +
+                                    fadeIn(tween<Float>(320, easing = LinearOutSlowInEasing)) +
+                                    scaleIn(tween<Float>(460, easing = SOFT_LANDING), initialScale = 0.96f)) togetherWith
+                                    (slideOutHorizontally(tween<IntOffset>(460, easing = SOFT_LANDING)) { -it / 8 } +
+                                        fadeOut(tween<Float>(240, easing = LinearOutSlowInEasing)))
                             closing ->
-                                ((slideInHorizontally(tween<IntOffset>(340, easing = ease)) { -it / 8 } +
-                                    fadeIn(tween<Float>(280, easing = ease))) togetherWith
-                                    (slideOutHorizontally(tween<IntOffset>(320, easing = ease)) { it / 4 } +
-                                        fadeOut(tween<Float>(240, easing = ease)) +
-                                        scaleOut(tween<Float>(320, easing = ease), targetScale = 0.96f)))
+                                ((slideInHorizontally(tween<IntOffset>(460, easing = SOFT_LANDING)) { -it / 8 } +
+                                    fadeIn(tween<Float>(320, easing = LinearOutSlowInEasing))) togetherWith
+                                    (slideOutHorizontally(tween<IntOffset>(420, easing = SOFT_LANDING)) { it / 4 } +
+                                        fadeOut(tween<Float>(260, easing = LinearOutSlowInEasing)) +
+                                        scaleOut(tween<Float>(420, easing = SOFT_LANDING), targetScale = 0.96f)))
                                     .apply { targetContentZIndex = -1f }
                             else -> // one page replaced by another: fade through
-                                fadeIn(tween<Float>(220, delayMillis = 90)) togetherWith fadeOut(tween<Float>(90))
+                                fadeIn(tween<Float>(260, delayMillis = 100)) togetherWith fadeOut(tween<Float>(100))
                         }
                     },
                     modifier = Modifier.fillMaxSize(),

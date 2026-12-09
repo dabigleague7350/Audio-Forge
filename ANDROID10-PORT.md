@@ -14,3 +14,6 @@ Licensed GPL-3.0 like upstream: keep the LICENSE, and share source if you distri
 - Page transitions (`AudioForgeApp.kt`): Now Playing rises from the bottom like a sheet; other pages slide in a short way with fade + slight zoom (mirrored on close); the library dims behind open pages; page-to-page swaps fade through.
 - Now Playing: the video wallpaper plays inside the cover-art square (like Spotify Canvas); the background is the blurred cover. The cover shows while the video loads or if it fails (`NowPlayingScreen.kt`).
 - Song change: the cover and title slide sideways (old one out, new one in; direction follows next/previous) instead of snapping (`NowPlayingScreen.kt`).
+- Smoother transitions: the dim behind pages is drawn instead of recomposed every frame (it was re-running the library UI on each animation frame), longer and gentler easing, and the covers next to the playing song are loaded ahead so a skip slides in a finished cover.
+- Waveform seek bar (`Waveform.kt`, Settings > Appearance): the song's loudness as thin bars that fill as it plays; tap or drag to seek. Local songs under 10 minutes; others keep the slider.
+- Video size (Settings > Video wallpaper): how big the song's video plays on Now Playing, from the cover's square (0) to filling the room (100). Default 60.

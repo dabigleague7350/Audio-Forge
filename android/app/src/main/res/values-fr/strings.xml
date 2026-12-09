@@ -148,8 +148,11 @@
 
     <!-- Settings: wallpaper -->
     <string name="settings_wallpaper">Fond d\'écran vidéo</string>
+    <string name="settings_waveform_seekbar">Barre de lecture en forme d\'onde</string>
+    <string name="settings_waveform_seekbar_info">Affiche la forme d\'onde du morceau dans Lecture en cours ; elle se remplit pendant la lecture. Touchez ou faites glisser pour naviguer. Uniquement pour les morceaux locaux de moins de 10 minutes ; les autres gardent le curseur habituel.</string>
     <string name="settings_wallpaper_enabled">Afficher les fonds d\'écran vidéo</string>
     <string name="settings_wallpaper_opacity">Opacité du fond d\'écran : %1$d %%</string>
+    <string name="settings_wallpaper_size">Taille de la vidéo : %1$d %%</string>
     <!-- Hiding phone-library folders -->
     <string name="folders_phone_folders">Dossiers de la bibliothèque du téléphone</string>
     <string name="folders_phone_folders_explanation">Désactivez un dossier pour masquer ses titres, sous-dossiers compris. Pratique pour les messages vocaux WhatsApp, les enregistrements ou les sonneries qu\'Android compte comme de la musique.</string>
@@ -796,6 +799,7 @@
     <string name="settings_search_clear">Effacer la recherche</string>
     <string name="settings_search_none">Aucun réglage ne correspond à « %1$s ». Essayez un mot plus simple.</string>
     <string name="settings_wallpaper_opacity_title">Opacité du fond d\'écran</string>
+    <string name="settings_wallpaper_size_title">Taille de la vidéo</string>
     <string name="downloads_smart_titles">Détection intelligente des titres</string>
     <string name="downloads_smart_titles_summary">Nettoie les noms des titres venant de liens</string>
     <string name="downloads_smart_titles_example">Exemple : « Ed Sheeran - Perfect (Official Music Video) » est enregistré comme Perfect, de Ed Sheeran. Vous pouvez vérifier et modifier chaque titre avant le téléchargement.</string>

@@ -147,8 +147,11 @@
 
     <!-- Settings: wallpaper -->
     <string name="settings_wallpaper">Video wallpaper</string>
+    <string name="settings_waveform_seekbar">Waveform seek bar</string>
+    <string name="settings_waveform_seekbar_info">Show the song\'s waveform on Now Playing; it fills as the song plays. Tap or drag it to seek. Local songs under 10 minutes only; others keep the normal slider.</string>
     <string name="settings_wallpaper_enabled">Show video wallpapers</string>
     <string name="settings_wallpaper_opacity">Wallpaper opacity: %1$d%%</string>
+    <string name="settings_wallpaper_size">Video size: %1$d%%</string>
     <!-- Hiding phone-library folders -->
     <string name="folders_phone_folders">Folders in the phone library</string>
     <string name="folders_phone_folders_explanation">Switch a folder off to hide its songs, including its subfolders. Useful for WhatsApp voice notes, recordings or ringtones that Android counts as music.</string>
@@ -784,6 +787,7 @@
     <string name="settings_search_clear">Clear search</string>
     <string name="settings_search_none">No settings match “%1$s”. Try a simpler word.</string>
     <string name="settings_wallpaper_opacity_title">Wallpaper opacity</string>
+    <string name="settings_wallpaper_size_title">Video size</string>
     <string name="downloads_smart_titles">Smart title detection</string>
     <string name="downloads_smart_titles_summary">Cleans up song names from links</string>
     <string name="downloads_smart_titles_example">Example: “Ed Sheeran - Perfect (Official Music Video)” is saved as Perfect, by Ed Sheeran. You can check and change every song before it downloads.</string>

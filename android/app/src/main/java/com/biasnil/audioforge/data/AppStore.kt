@@ -110,8 +110,12 @@ data class AppSettings(
     /** Encrypted with a key in the Android Keystore -- see SecretBox. */
     val musixmatchKeyEncrypted: String = "",
     val videoWallpaperEnabled: Boolean = true,
+    /** Now Playing: a waveform that fills as the song plays instead of the plain slider (local songs under 10 minutes). */
+    val waveformSeekBar: Boolean = true,
     /** 0-100; 100 = fully visible. */
     val videoWallpaperOpacityPercent: Int = 100,
+    /** Now Playing: how big the song's video plays in the cover area. 0 = the cover's size, 100 = as big as the room allows. */
+    val videoWallpaperSizePercent: Int = 60,
     /** Used when the playing song has no wallpaper of its own; "" = none. */
     val globalWallpaperUri: String = "",
     val wallpapers: List<WallpaperEntry> = emptyList(),
@@ -309,7 +313,9 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 androidSpatialAudio = root.optBoolean("androidSpatialAudio", true),
                 musixmatchKeyEncrypted = root.optString("musixmatchKeyEncrypted", ""),
                 videoWallpaperEnabled = root.optBoolean("videoWallpaperEnabled", true),
+                waveformSeekBar = root.optBoolean("waveformSeekBar", true),
                 videoWallpaperOpacityPercent = root.optInt("videoWallpaperOpacityPercent", 100).coerceIn(0, 100),
+                videoWallpaperSizePercent = root.optInt("videoWallpaperSizePercent", 60).coerceIn(0, 100),
                 globalWallpaperUri = root.optString("globalWallpaperUri", ""),
                 hiddenFolders = root.optJSONArray("hiddenFolders").toStringList().toSet(),
                 wallpapers = root.optJSONArray("wallpapers").toObjects().map { obj ->
@@ -404,7 +410,9 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
             .put("androidSpatialAudio", settings.androidSpatialAudio)
             .put("musixmatchKeyEncrypted", settings.musixmatchKeyEncrypted)
             .put("videoWallpaperEnabled", settings.videoWallpaperEnabled)
+            .put("waveformSeekBar", settings.waveformSeekBar)
             .put("videoWallpaperOpacityPercent", settings.videoWallpaperOpacityPercent)
+            .put("videoWallpaperSizePercent", settings.videoWallpaperSizePercent)
             .put("globalWallpaperUri", settings.globalWallpaperUri)
             .put("hiddenFolders", JSONArray(settings.hiddenFolders.toList()))
             .put("wallpapers", JSONArray(settings.wallpapers.map { entry ->

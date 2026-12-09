@@ -14,7 +14,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.AnimatedContentTransitionScope
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -53,6 +53,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -64,6 +65,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -88,6 +91,7 @@ import com.biasnil.audioforge.playback.SleepTimer
 import com.biasnil.audioforge.ui.theme.AudioForgeTheme
 import com.biasnil.audioforge.ui.theme.isDark
 import com.biasnil.audioforge.ui.theme.themeStyle
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -144,12 +148,47 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
         }
         val songChange: AnimatedContentTransitionScope<Track>.() -> ContentTransform = {
             val dir = slideDir
-            val ease = FastOutSlowInEasing
-            (slideInHorizontally(tween<IntOffset>(340, easing = ease)) { it * dir } +
-                fadeIn(tween<Float>(260, easing = ease))) togetherWith
-                (slideOutHorizontally(tween<IntOffset>(340, easing = ease)) { -it * dir } +
-                    fadeOut(tween<Float>(200, easing = ease)))
+            // Slides about two thirds of the width, with a long soft landing; the old
+            // one fades out quickly so the two never look doubled up.
+            (slideInHorizontally(tween<IntOffset>(520, easing = SOFT_LANDING)) { (it * 0.7f * dir).toInt() } +
+                fadeIn(tween<Float>(360, delayMillis = 40, easing = LinearOutSlowInEasing))) togetherWith
+                (slideOutHorizontally(tween<IntOffset>(520, easing = SOFT_LANDING)) { (-it * 0.7f * dir).toInt() } +
+                    fadeOut(tween<Float>(240, easing = LinearOutSlowInEasing)))
         }
+
+        // Warm the covers of the songs on either side of this one, once its slide has
+        // finished, so the next skip slides in a finished cover instead of a placeholder.
+        val coverLoader = container.coverArt
+        val coverPx = with(LocalDensity.current) { 300.dp.roundToPx() }
+        LaunchedEffect(track.uri) {
+            delay(900)
+            val queue = playback.queueState.value
+            val neighbours = queue.upcoming.take(2).map { it.item } + queue.played.takeLast(1).map { it.item }
+            for (other in neighbours) {
+                try {
+                    coverLoader.load(other, coverPx)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // a cover that won't load just stays a placeholder
+                }
+            }
+        }
+
+        // Waveform seek bar: worked out once per local song, in the background.
+        val context = LocalContext.current
+        val wantWaveform = settings.waveformSeekBar && !track.isRadio && !state.isLongTrack
+        val waveformResult by produceState(WaveformResult(null, false), track.uri, wantWaveform) {
+            if (!wantWaveform) {
+                value = WaveformResult(null, true)
+                return@produceState
+            }
+            val cached = Waveforms.cached(track.uri)
+            value = WaveformResult(cached, cached != null)
+            if (cached == null) value = WaveformResult(Waveforms.load(context, track.uri), true)
+        }
+        // Until it has loaded the bar shows low placeholder bars; if it can't be made, the slider stays.
+        val showWaveform = wantWaveform && (waveformResult.data != null || !waveformResult.finished)
 
         Box(
             Modifier
@@ -221,6 +260,8 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                         contentAlignment = Alignment.Center,
                     ) {
                         val side: Dp = min(min(maxWidth, maxHeight), 340.dp)
+                        val roomWidth = maxWidth
+                        val roomHeight = maxHeight
                         if (showVisualizer) {
                             NowPlayingVisualizer(track, themeColor ?: MaterialTheme.colorScheme.primary, cover, Modifier.size(side))
                         } else {
@@ -230,9 +271,16 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                                 transitionSpec = songChange,
                                 label = "cover",
                             ) { shown ->
+                                // A song with a video gets a bigger card: the "Video size" setting runs
+                                // from the cover's square (0) to filling the room the layout has (100).
+                                val shownVideo = if (settings.videoWallpaperEnabled) container.wallpapers.resolveVideoFor(shown.uri, settings) else null
+                                val hasVideo = shownVideo != null && !(shown.uri == track.uri && videoFailed)
+                                val grow = if (hasVideo) settings.videoWallpaperSizePercent / 100f else 0f
+                                val cardWidth = side + (roomWidth - side) * grow
+                                val cardHeight = side + (roomHeight - side) * grow
                                 Box(
                                     modifier = Modifier
-                                        .size(side)
+                                        .size(cardWidth, cardHeight)
                                         .shadow(24.dp, RoundedCornerShape(10.dp), spotColor = themeColor ?: Color.Black)
                                         .clip(RoundedCornerShape(10.dp))
                                         .combinedClickable(onClick = {}, onLongClick = { if (!shown.isRadio) trackActions.showMenu(shown) }),
@@ -247,9 +295,9 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                                     )
                                     // Only the song that is actually playing gets the video, so two
                                     // never decode at once while one slides out.
-                                    if (videoUri != null && !videoFailed && shown.uri == track.uri) {
+                                    if (shownVideo != null && !videoFailed && shown.uri == track.uri) {
                                         VideoWallpaper(
-                                            videoUri = videoUri,
+                                            videoUri = shownVideo,
                                             opacity = 1f,
                                             onFailed = { videoFailed = true },
                                             modifier = Modifier.fillMaxSize(),
@@ -271,7 +319,18 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                     }
                 }
 
-                if (track.isRadio) LiveBadge() else ProgressBar(state, position, onSeek = playback::seekTo)
+                if (track.isRadio) {
+                    LiveBadge()
+                } else {
+                    ProgressBar(
+                        state = state,
+                        position = position,
+                        onSeek = playback::seekTo,
+                        useWaveform = showWaveform,
+                        waveform = waveformResult.data,
+                        positionNow = playback::positionMs,
+                    )
+                }
                 if (state.isLongTrack && !track.isRadio) SkipButtons(onSkip = playback::skipBy)
                 if (container.library.isAudiobook(track.uri)) BookBar(track, position, onOpenPage)
                 Controls(state, playback::cycleShuffleMode, { slideDir = -1; playback.previous() }, playback::togglePlayPause, { slideDir = 1; playback.next() }, playback::cycleRepeatMode)
@@ -364,28 +423,54 @@ private fun LiveBadge() {
     }
 }
 
-/** Seek bar with elapsed and "-remaining" times; it seeks once, when you let go. */
+/**
+ * Seek bar with elapsed and "-remaining" times; it seeks once, when you let go.
+ * Either the plain slider or (setting on, local songs under 10 minutes) the
+ * Poweramp-style waveform that fills as the song plays.
+ */
 @Composable
-private fun ProgressBar(state: PlaybackState, position: Long, onSeek: (Long) -> Unit) {
+private fun ProgressBar(
+    state: PlaybackState,
+    position: Long,
+    onSeek: (Long) -> Unit,
+    useWaveform: Boolean,
+    waveform: FloatArray?,
+    positionNow: () -> Long,
+) {
     var dragPositionMs by remember { mutableStateOf<Float?>(null) }
     val shown = dragPositionMs?.toLong() ?: position
     val duration = state.durationMs.toFloat().coerceAtLeast(1f)
     Column {
-        Slider(
-            value = shown.toFloat().coerceIn(0f, duration),
-            onValueChange = { dragPositionMs = it },
-            onValueChangeFinished = {
-                dragPositionMs?.let { onSeek(it.toLong()) }
-                dragPositionMs = null
-            },
-            valueRange = 0f..duration,
-            colors = SliderDefaults.colors(
-                thumbColor = Color.White,
-                activeTrackColor = MaterialTheme.colorScheme.primary,
-                inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f),
-            ),
-            modifier = Modifier.height(28.dp),
-        )
+        if (useWaveform) {
+            WaveformSeekBar(
+                waveform = waveform,
+                durationMs = state.durationMs,
+                isPlaying = state.isPlaying,
+                positionMs = position,
+                positionNow = positionNow,
+                dragMs = dragPositionMs,
+                onDrag = { dragPositionMs = it },
+                onSeek = onSeek,
+                activeColor = MaterialTheme.colorScheme.primary,
+                inactiveColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f),
+            )
+        } else {
+            Slider(
+                value = shown.toFloat().coerceIn(0f, duration),
+                onValueChange = { dragPositionMs = it },
+                onValueChangeFinished = {
+                    dragPositionMs?.let { onSeek(it.toLong()) }
+                    dragPositionMs = null
+                },
+                valueRange = 0f..duration,
+                colors = SliderDefaults.colors(
+                    thumbColor = Color.White,
+                    activeTrackColor = MaterialTheme.colorScheme.primary,
+                    inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f),
+                ),
+                modifier = Modifier.height(28.dp),
+            )
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(formatTime(shown), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
@@ -396,6 +481,9 @@ private fun ProgressBar(state: PlaybackState, position: Long, onSeek: (Long) -> 
         }
     }
 }
+
+/** What the waveform loader found for the playing song: [finished] = it stopped trying, [data] null = no waveform. */
+private class WaveformResult(val data: FloatArray?, val finished: Boolean)
 
 /** ±15 s for long tracks (audiobooks, mixes). */
 @Composable

@@ -146,8 +146,11 @@
 
     <!-- Settings: wallpaper -->
     <string name="settings_wallpaper">视频壁纸</string>
+    <string name="settings_waveform_seekbar">波形进度条</string>
+    <string name="settings_waveform_seekbar_info">在正在播放页面显示歌曲的波形,随播放逐步填满。点按或拖动即可跳转。仅限 10 分钟以内的本地歌曲,其他歌曲仍使用普通滑块。</string>
     <string name="settings_wallpaper_enabled">显示视频壁纸</string>
     <string name="settings_wallpaper_opacity">壁纸不透明度：%1$d%%</string>
+    <string name="settings_wallpaper_size">视频大小：%1$d%%</string>
     <!-- Hiding phone-library folders -->
     <string name="folders_phone_folders">手机音乐库中的文件夹</string>
     <string name="folders_phone_folders_explanation">关闭某个文件夹即可隐藏其中的歌曲（包括子文件夹）。适用于被 Android 当作音乐的 WhatsApp 语音消息、录音或铃声。</string>
@@ -770,6 +773,7 @@
     <string name="settings_search_clear">清除搜索</string>
     <string name="settings_search_none">没有与“%1$s”匹配的设置。试试更简单的词。</string>
     <string name="settings_wallpaper_opacity_title">壁纸不透明度</string>
+    <string name="settings_wallpaper_size_title">视频大小</string>
     <string name="downloads_smart_titles">智能标题识别</string>
     <string name="downloads_smart_titles_summary">整理来自链接的歌曲名称</string>
     <string name="downloads_smart_titles_example">例如：“Ed Sheeran - Perfect (Official Music Video)”会保存为 Ed Sheeran 的 Perfect。下载前可以检查和修改每首歌。</string>

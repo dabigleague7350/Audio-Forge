@@ -350,6 +350,14 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
         }
     }
     ThemeSettings()
+    SettingAnchor("appearance.waveform") {
+        SettingsSwitchRow(
+            label = stringResource(R.string.settings_waveform_seekbar),
+            checked = settings.waveformSeekBar,
+            info = stringResource(R.string.settings_waveform_seekbar_info),
+            onCheckedChange = { on -> store.update { it.copy(waveformSeekBar = on) } },
+        )
+    }
     SettingAnchor("appearance.widgets") {
         SettingsLinkRow(stringResource(R.string.widgets_settings_row)) { onOpenPage(Page.Widgets) }
     }
@@ -600,7 +608,7 @@ private fun GenreDetectionRow() {
     }
 }
 
-/** The desktop's Video Wallpaper settings: on/off and opacity. Videos are chosen in the Wallpapers tab. */
+/** The desktop's Video Wallpaper settings: on/off, opacity and (Android) how big the video plays on Now Playing. Videos are chosen in the Wallpapers tab. */
 @Composable
 private fun WallpaperSettings() {
     val store = LocalAppContainer.current.store
@@ -623,6 +631,19 @@ private fun WallpaperSettings() {
             onValueChange = { value -> store.update { it.copy(videoWallpaperOpacityPercent = value.roundToInt().coerceIn(0, 100)) } },
             valueRange = 0f..100f,
             enabled = settings.videoWallpaperEnabled, // dimming a wallpaper that's off is meaningless
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+    }
+    SettingAnchor("wallpaper.size") {
+        Text(
+            text = stringResource(R.string.settings_wallpaper_size, settings.videoWallpaperSizePercent),
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+        Slider(
+            value = settings.videoWallpaperSizePercent.toFloat(),
+            onValueChange = { value -> store.update { it.copy(videoWallpaperSizePercent = value.roundToInt().coerceIn(0, 100)) } },
+            valueRange = 0f..100f,
+            enabled = settings.videoWallpaperEnabled,
             modifier = Modifier.padding(horizontal = 16.dp),
         )
     }
