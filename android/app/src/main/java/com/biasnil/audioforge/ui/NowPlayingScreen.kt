@@ -239,6 +239,19 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                         .background(Brush.verticalGradient(listOf(themeColor.copy(alpha = 0.35f), Color.Transparent)))
                 )
             }
+            // Frosted-glass veil: clear at the top, getting milkier and darker toward the
+            // controls, so the wallpaper reads as a window and the buttons stay readable.
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0f to Color.Transparent,
+                            0.45f to Color.Transparent,
+                            1f to Color.Black.copy(alpha = 0.38f),
+                        )
+                    )
+            )
 
             Column(
                 modifier = Modifier
@@ -325,6 +338,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                                             onFailed = { videoFailed = true },
                                             modifier = Modifier.fillMaxSize(),
                                             frames = backdropFrames,
+                                            playing = state.isPlaying,
                                         )
                                     }
                                 }
@@ -386,25 +400,28 @@ private fun TopBar(
     onUpNext: () -> Unit,
     onFullLyrics: (() -> Unit)?,
 ) {
+    val glass = Modifier.clip(CircleShape).background(Color.Black.copy(alpha = 0.22f))
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onBack) {
-            Icon(AppIcons.Back, contentDescription = stringResource(R.string.back))
-        }
-        IconButton(onClick = onToggleLove) {
-            Icon(
-                imageVector = if (loved) AppIcons.Heart else AppIcons.HeartOutline,
-                contentDescription = stringResource(if (loved) R.string.unlove else R.string.love),
-                tint = if (loved) Color(0xFFFF2D55) else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        IconButton(onClick = onBack, modifier = glass.size(40.dp)) {
+            Icon(AppIcons.Back, contentDescription = stringResource(R.string.back), tint = Color.White)
         }
         Spacer(Modifier.weight(1f))
         if (onFullLyrics != null) {
-            IconButton(onClick = onFullLyrics) {
-                Icon(AppIcons.Fullscreen, contentDescription = stringResource(R.string.lyrics_full_screen))
+            IconButton(onClick = onFullLyrics, modifier = glass.size(40.dp)) {
+                Icon(AppIcons.Fullscreen, contentDescription = stringResource(R.string.lyrics_full_screen), tint = Color.White)
             }
+            Spacer(Modifier.width(8.dp))
         }
-        IconButton(onClick = onUpNext) {
-            Icon(AppIcons.ListBullet, contentDescription = stringResource(R.string.up_next))
+        IconButton(onClick = onToggleLove, modifier = glass.size(40.dp)) {
+            Icon(
+                imageVector = if (loved) AppIcons.Heart else AppIcons.HeartOutline,
+                contentDescription = stringResource(if (loved) R.string.unlove else R.string.love),
+                tint = if (loved) Color(0xFFFF2D55) else Color.White,
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        IconButton(onClick = onUpNext, modifier = glass.size(40.dp)) {
+            Icon(AppIcons.ListBullet, contentDescription = stringResource(R.string.up_next), tint = Color.White)
         }
     }
 }

@@ -54,6 +54,7 @@ fun VideoWallpaper(
     onFailed: () -> Unit,
     modifier: Modifier = Modifier,
     frames: BackdropFrames? = null,
+    playing: Boolean = true,
 ) {
     val context = LocalContext.current
     val player = remember {
@@ -66,6 +67,7 @@ fun VideoWallpaper(
         }
     }
     val currentOnFailed by rememberUpdatedState(onFailed)
+    val wantPlaying by rememberUpdatedState(playing)
     var firstFrameShown by remember(videoUri) { mutableStateOf(false) }
     var playerView by remember { mutableStateOf<PlayerView?>(null) }
     DisposableEffect(player) {
@@ -85,7 +87,12 @@ fun VideoWallpaper(
     LaunchedEffect(videoUri) {
         player.setMediaItem(MediaItem.fromUri(videoUri))
         player.prepare()
-        player.play()
+        if (wantPlaying) player.play()
+    }
+
+    // The wallpaper freezes when the song is paused and moves again when it resumes.
+    LaunchedEffect(playing) {
+        if (playing) player.play() else player.pause()
     }
 
     // Pause in the background, resume when the app comes back.
@@ -93,7 +100,7 @@ fun VideoWallpaper(
     DisposableEffect(lifecycleOwner, player) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_START -> player.play()
+                Lifecycle.Event.ON_START -> if (wantPlaying) player.play()
                 Lifecycle.Event.ON_STOP -> player.pause()
                 else -> Unit
             }
@@ -113,7 +120,7 @@ fun VideoWallpaper(
             frames.owner = token
             try {
                 while (true) {
-                    delay(80)
+                    delay(110)
                     val texture = view.videoSurfaceView as? TextureView ?: continue
                     val size = player.videoSize
                     if (!texture.isAvailable || !player.isPlaying || size.width <= 0 || size.height <= 0) continue
@@ -184,7 +191,7 @@ fun VideoBackdrop(frames: BackdropFrames, modifier: Modifier = Modifier) {
             image = picture,
             dstOffset = IntOffset(((size.width - drawWidth) / 2f).toInt(), ((size.height - drawHeight) / 2f).toInt()),
             dstSize = IntSize(drawWidth, drawHeight),
-            filterQuality = FilterQuality.Low,
+            filterQuality = FilterQuality.Medium,
         )
     }
 }
