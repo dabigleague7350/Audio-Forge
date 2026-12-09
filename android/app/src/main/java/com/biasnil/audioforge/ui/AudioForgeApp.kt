@@ -4,6 +4,12 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -121,21 +127,51 @@ fun AudioForgeApp(container: AppContainer) {
                 // has to close first. A page's own handlers come later still.
                 BackHandler(enabled = stack.isNotEmpty(), onBack = closePage)
 
-                // Pages slide in from the right (the one underneath drifts left and
-                // fades), and slide back out on the way back, over the library.
+                // A soft dim over the library while a page is open (fades with it).
+                val dim by animateFloatAsState(
+                    targetValue = if (stack.isNotEmpty()) 0.28f else 0f,
+                    animationSpec = tween(durationMillis = 300),
+                    label = "pagesDim",
+                )
+                if (dim > 0f) {
+                    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = dim)))
+                }
+
+                // Now Playing rises from the bottom like a sheet; other pages slide in a
+                // short way from the right with a fade and a slight zoom, and mirror that
+                // on the way back (the closing page stays on top while it leaves).
                 AnimatedContent(
                     targetState = stack,
                     transitionSpec = {
                         val opening = targetState.size > initialState.size
-                        val slide = tween<IntOffset>(durationMillis = 320, easing = FastOutSlowInEasing)
-                        val fade = tween<Float>(durationMillis = 260, easing = FastOutSlowInEasing)
-                        if (opening) {
-                            (slideInHorizontally(slide) { it / 3 } + fadeIn(fade)) togetherWith
-                                (slideOutHorizontally(slide) { -it / 6 } + fadeOut(fade))
-                        } else {
-                            ((slideInHorizontally(slide) { -it / 6 } + fadeIn(fade)) togetherWith
-                                (slideOutHorizontally(slide) { it / 3 } + fadeOut(fade)))
-                                .apply { targetContentZIndex = -1f } // the closing page stays on top
+                        val closing = targetState.size < initialState.size
+                        val sheet = (opening && targetState.lastOrNull() == Page.NowPlaying) ||
+                            (closing && initialState.lastOrNull() == Page.NowPlaying)
+                        val ease = FastOutSlowInEasing
+                        when {
+                            sheet && opening ->
+                                (slideInVertically(tween<IntOffset>(420, easing = ease)) { it } +
+                                    fadeIn(tween<Float>(260, easing = ease))) togetherWith ExitTransition.None
+                            sheet ->
+                                (fadeIn(tween<Float>(200)) togetherWith
+                                    (slideOutVertically(tween<IntOffset>(360, easing = ease)) { it } +
+                                        fadeOut(tween<Float>(300, delayMillis = 60, easing = ease))))
+                                    .apply { targetContentZIndex = -1f }
+                            opening ->
+                                (slideInHorizontally(tween<IntOffset>(340, easing = ease)) { it / 4 } +
+                                    fadeIn(tween<Float>(280, easing = ease)) +
+                                    scaleIn(tween<Float>(340, easing = ease), initialScale = 0.96f)) togetherWith
+                                    (slideOutHorizontally(tween<IntOffset>(340, easing = ease)) { -it / 8 } +
+                                        fadeOut(tween<Float>(220, easing = ease)))
+                            closing ->
+                                ((slideInHorizontally(tween<IntOffset>(340, easing = ease)) { -it / 8 } +
+                                    fadeIn(tween<Float>(280, easing = ease))) togetherWith
+                                    (slideOutHorizontally(tween<IntOffset>(320, easing = ease)) { it / 4 } +
+                                        fadeOut(tween<Float>(240, easing = ease)) +
+                                        scaleOut(tween<Float>(320, easing = ease), targetScale = 0.96f)))
+                                    .apply { targetContentZIndex = -1f }
+                            else -> // one page replaced by another: fade through
+                                fadeIn(tween<Float>(220, delayMillis = 90)) togetherWith fadeOut(tween<Float>(90))
                         }
                     },
                     modifier = Modifier.fillMaxSize(),

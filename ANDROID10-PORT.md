@@ -11,5 +11,5 @@ UNTESTED: not compiled or run. Build, run Lint (Build > Analyze > Inspect Code) 
 Licensed GPL-3.0 like upstream: keep the LICENSE, and share source if you distribute the APK.
 
 ## Extras
-- Page transitions: slide + fade when opening/closing pages (`AudioForgeApp.kt`).
+- Page transitions (`AudioForgeApp.kt`): Now Playing rises from the bottom like a sheet; other pages slide in a short way with fade + slight zoom (mirrored on close); the library dims behind open pages; page-to-page swaps fade through.
 - Now Playing: the video wallpaper plays inside the cover-art square (like Spotify Canvas); the background is the blurred cover. The cover shows while the video loads or if it fails (`NowPlayingScreen.kt`).
