@@ -4,15 +4,19 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Bundle
 import androidx.annotation.OptIn
 import androidx.annotation.StringRes
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.CommandButton
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionResult
 import com.biasnil.audioforge.AppContainer
 import com.biasnil.audioforge.AppLanguage
 import com.biasnil.audioforge.AudioForgeApplication
@@ -77,8 +81,16 @@ class PlaybackService : MediaLibraryService() {
             Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
+        // An X in the notification: pauses and removes it, so a song that is playing can be
+        // closed without opening the app (the notification can't be swiped away while playing).
+        val closeButton = CommandButton.Builder(CommandButton.ICON_UNDEFINED)
+            .setCustomIconResId(R.drawable.ic_notification_close)
+            .setDisplayName(text(R.string.close))
+            .setSessionCommand(CLOSE_COMMAND)
+            .build()
         val librarySession = MediaLibrarySession.Builder(this, playback.sessionPlayer.value, LibraryCallback())
             .setSessionActivity(openApp) // tapping the notification opens the app
+            .setCustomLayout(ImmutableList.of(closeButton))
             .build()
         session = librarySession
 
@@ -120,6 +132,32 @@ class PlaybackService : MediaLibraryService() {
     // --- Browse tree ---------------------------------------------------------------
 
     private inner class LibraryCallback : MediaLibrarySession.Callback {
+
+        override fun onConnect(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+        ): MediaSession.ConnectionResult {
+            val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS
+                .buildUpon()
+                .add(CLOSE_COMMAND)
+                .build()
+            return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                .setAvailableSessionCommands(commands)
+                .build()
+        }
+
+        override fun onCustomCommand(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            customCommand: SessionCommand,
+            args: Bundle,
+        ): ListenableFuture<SessionResult> {
+            if (customCommand.customAction == CLOSE_ACTION) {
+                pauseAllPlayersAndStopSelf()
+                return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+            }
+            return super.onCustomCommand(session, controller, customCommand, args)
+        }
 
         override fun onGetLibraryRoot(
             session: MediaLibrarySession,
@@ -365,6 +403,8 @@ class PlaybackService : MediaLibraryService() {
             .build()
 
     private companion object {
+        const val CLOSE_ACTION = "com.biasnil.audioforge.CLOSE_PLAYER"
+        val CLOSE_COMMAND = SessionCommand(CLOSE_ACTION, Bundle.EMPTY)
         const val ROOT_ID = "root"
         const val SONGS_ID = "songs"
         const val ALBUMS_ID = "albums"

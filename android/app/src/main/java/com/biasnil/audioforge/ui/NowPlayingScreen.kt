@@ -15,6 +15,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -65,6 +66,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.asImageBitmap
@@ -136,6 +138,8 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
         // Live video wallpaper: the song's own video, else the global one (see WallpaperRepository).
         val videoUri = if (settings.videoWallpaperEnabled) container.wallpapers.resolveVideoFor(track.uri, settings) else null
         var videoFailed by remember(videoUri) { mutableStateOf(false) }
+        // Tiny copy of the playing video's frames, for the blurred backdrop.
+        val backdropFrames = remember { BackdropFrames() }
 
         // Which way the last song change went (+1 next / auto-advance, -1 previous), so
         // the cover and title slide the right way. It resets itself a moment later.
@@ -185,7 +189,11 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
             }
             val cached = Waveforms.cached(track.uri)
             value = WaveformResult(cached, cached != null)
-            if (cached == null) value = WaveformResult(Waveforms.load(context, track.uri), true)
+            if (cached == null) {
+                // The first seconds show up almost at once; the whole song replaces them.
+                val whole = Waveforms.load(context, track.uri) { firstPart -> value = WaveformResult(firstPart, false) }
+                value = WaveformResult(whole, true)
+            }
         }
         // Until it has loaded the bar shows low placeholder bars; if it can't be made, the slider stays.
         val showWaveform = wantWaveform && (waveformResult.data != null || !waveformResult.finished)
@@ -195,19 +203,34 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
         ) {
-            // Background: the blurred cover tinted with its colour. The song's video now
-            // plays inside the cover-art area instead (like Spotify's Canvas).
+            // Background: a soft, blurred copy of the cover tinted with its colour. The cover is
+            // shrunk to a few pixels and scaled back up, which blurs it on every Android version
+            // (Compose's blur() does nothing before Android 12). While the song's video plays,
+            // a blurred copy of the video fades in over it, like a mirror of the wallpaper.
             cover?.let { bitmap ->
-                val image = remember(bitmap) { bitmap.asImageBitmap() }
+                val soft = remember(bitmap) {
+                    val w = 24
+                    val h = (24f * bitmap.height / bitmap.width).toInt().coerceAtLeast(1)
+                    Bitmap.createScaledBitmap(bitmap, w, h, true).asImageBitmap()
+                }
                 Image(
-                    bitmap = image,
+                    bitmap = soft,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
+                    filterQuality = FilterQuality.Low,
                     modifier = Modifier
                         .fillMaxSize()
-                        .blur(48.dp)
-                        .alpha(0.35f),
+                        .alpha(0.45f),
                 )
+            }
+            val mirrorAlpha by animateFloatAsState(
+                targetValue = if (backdropFrames.live && !lyricsMode && !showVisualizer) 0.7f else 0f,
+                animationSpec = tween(600),
+                label = "mirror",
+            )
+            if (mirrorAlpha > 0.01f) {
+                VideoBackdrop(backdropFrames, Modifier.fillMaxSize().alpha(mirrorAlpha))
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.18f * mirrorAlpha / 0.7f)))
             }
             if (themeColor != null) {
                 Box(
@@ -301,6 +324,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                                             opacity = 1f,
                                             onFailed = { videoFailed = true },
                                             modifier = Modifier.fillMaxSize(),
+                                            frames = backdropFrames,
                                         )
                                     }
                                 }

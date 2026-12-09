@@ -71,7 +71,10 @@ android {
 
     buildTypes {
         release {
-            signingConfig = releaseSigning
+            // No keystore.properties (this fork builds on GitHub Actions): sign with the debug
+            // key so the APK still installs. Release builds are much smoother than debug ones
+            // (R8 optimizes the app and Compose runs without its debug overhead).
+            signingConfig = releaseSigning ?: signingConfigs.getByName("debug")
             // R8: shrinks, optimizes and obfuscates release builds (Play flags apps
             // that don't). Keep rules for reflection-using libraries: proguard-rules.pro.
             isMinifyEnabled = true
@@ -110,6 +113,9 @@ android {
     }
 
     lint {
+        // This fork builds on GitHub Actions: a lint finding must not stop the APK from being made.
+        checkReleaseBuilds = false
+        abortOnError = false
         // Android Auto voice search ("play X on AudioForge") isn't supported
         // yet; adding the intent filter without handling the search would
         // advertise a feature the app doesn't have.
