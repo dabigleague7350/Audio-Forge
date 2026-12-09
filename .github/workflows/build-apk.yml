@@ -2,6 +2,14 @@ name: Build APK
 
 on:
   workflow_dispatch:
+    inputs:
+      variant:
+        description: "release = smooth and fast (default), debug = fallback if release fails"
+        type: choice
+        options:
+          - release
+          - debug
+        default: release
 
 permissions:
   contents: write
@@ -37,13 +45,17 @@ jobs:
           SDKM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -1)
           yes | "$SDKM" --licenses > /dev/null || true
 
-      - name: Build debug APK
+      - name: Build APK
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleGithubDebug --no-daemon
+          if [ "${{ inputs.variant }}" = "debug" ]; then
+            ./gradlew assembleGithubDebug --no-daemon
+          else
+            ./gradlew assembleGithubRelease --no-daemon
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
-          name: AudioForge-android10-debug
-          path: android/app/build/outputs/apk/github/debug/*.apk
+          name: AudioForge-android10-${{ inputs.variant || 'release' }}
+          path: android/app/build/outputs/apk/github/${{ inputs.variant || 'release' }}/*.apk
