@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ExitTransition
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
@@ -137,7 +138,7 @@ fun AudioForgeApp(container: AppContainer) {
                     Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = dim)))
                 }
 
-                // Now Playing rises from the bottom like a sheet; other pages slide in a
+                // Now Playing grows out of the mini player (and shrinks back into it); other pages slide in a
                 // short way from the right with a fade and a slight zoom, and mirror that
                 // on the way back (the closing page stays on top while it leaves).
                 AnimatedContent(
@@ -148,13 +149,15 @@ fun AudioForgeApp(container: AppContainer) {
                         val sheet = (opening && targetState.lastOrNull() == Page.NowPlaying) ||
                             (closing && initialState.lastOrNull() == Page.NowPlaying)
                         val ease = FastOutSlowInEasing
+                        // Roughly where the mini player's cover sits (bottom left).
+                        val miniPlayerOrigin = TransformOrigin(0.12f, 0.95f)
                         when {
                             sheet && opening ->
-                                (slideInVertically(tween<IntOffset>(420, easing = ease)) { it } +
-                                    fadeIn(tween<Float>(260, easing = ease))) togetherWith ExitTransition.None
+                                (scaleIn(tween<Float>(440, easing = ease), initialScale = 0.12f, transformOrigin = miniPlayerOrigin) +
+                                    fadeIn(tween<Float>(240, easing = ease))) togetherWith ExitTransition.None
                             sheet ->
-                                (fadeIn(tween<Float>(200)) togetherWith
-                                    (slideOutVertically(tween<IntOffset>(360, easing = ease)) { it } +
+                                (fadeIn(tween<Float>(160)) togetherWith
+                                    (scaleOut(tween<Float>(400, easing = ease), targetScale = 0.12f, transformOrigin = miniPlayerOrigin) +
                                         fadeOut(tween<Float>(300, delayMillis = 60, easing = ease))))
                                     .apply { targetContentZIndex = -1f }
                             opening ->

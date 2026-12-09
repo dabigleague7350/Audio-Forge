@@ -11,6 +11,17 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -122,6 +133,24 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
         val videoUri = if (settings.videoWallpaperEnabled) container.wallpapers.resolveVideoFor(track.uri, settings) else null
         var videoFailed by remember(videoUri) { mutableStateOf(false) }
 
+        // Which way the last song change went (+1 next / auto-advance, -1 previous), so
+        // the cover and title slide the right way. It resets itself a moment later.
+        var slideDir by remember { mutableStateOf(1) }
+        LaunchedEffect(slideDir) {
+            if (slideDir != 1) {
+                delay(900)
+                slideDir = 1
+            }
+        }
+        val songChange: AnimatedContentTransitionScope<Track>.() -> ContentTransform = {
+            val dir = slideDir
+            val ease = FastOutSlowInEasing
+            (slideInHorizontally(tween<IntOffset>(340, easing = ease)) { it * dir } +
+                fadeIn(tween<Float>(260, easing = ease))) togetherWith
+                (slideOutHorizontally(tween<IntOffset>(340, easing = ease)) { -it * dir } +
+                    fadeOut(tween<Float>(200, easing = ease)))
+        }
+
         Box(
             Modifier
                 .fillMaxSize()
@@ -195,40 +224,57 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                         if (showVisualizer) {
                             NowPlayingVisualizer(track, themeColor ?: MaterialTheme.colorScheme.primary, cover, Modifier.size(side))
                         } else {
-                            Box(
-                                modifier = Modifier
-                                    .size(side)
-                                    .shadow(24.dp, RoundedCornerShape(10.dp), spotColor = themeColor ?: Color.Black)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .combinedClickable(onClick = {}, onLongClick = { if (!track.isRadio) trackActions.showMenu(track) }),
-                            ) {
-                                // The cover stays underneath: it shows while the video loads,
-                                // and on its own if the video can't play.
-                                CoverImage(
-                                    track = track,
-                                    decodeSize = 300.dp,
-                                    cornerRadius = 10.dp,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
-                                if (videoUri != null && !videoFailed) {
-                                    VideoWallpaper(
-                                        videoUri = videoUri,
-                                        opacity = 1f,
-                                        onFailed = { videoFailed = true },
+                            AnimatedContent(
+                                targetState = track,
+                                contentKey = { it.uri },
+                                transitionSpec = songChange,
+                                label = "cover",
+                            ) { shown ->
+                                Box(
+                                    modifier = Modifier
+                                        .size(side)
+                                        .shadow(24.dp, RoundedCornerShape(10.dp), spotColor = themeColor ?: Color.Black)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .combinedClickable(onClick = {}, onLongClick = { if (!shown.isRadio) trackActions.showMenu(shown) }),
+                                ) {
+                                    // The cover stays underneath: it shows while the video loads,
+                                    // and on its own if the video can't play.
+                                    CoverImage(
+                                        track = shown,
+                                        decodeSize = 300.dp,
+                                        cornerRadius = 10.dp,
                                         modifier = Modifier.fillMaxSize(),
                                     )
+                                    // Only the song that is actually playing gets the video, so two
+                                    // never decode at once while one slides out.
+                                    if (videoUri != null && !videoFailed && shown.uri == track.uri) {
+                                        VideoWallpaper(
+                                            videoUri = videoUri,
+                                            opacity = 1f,
+                                            onFailed = { videoFailed = true },
+                                            modifier = Modifier.fillMaxSize(),
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
-                    val (title, subtitle) = nowPlayingText(track, state.liveTitle)
-                    TitleBlock(title, subtitle, large = true, modifier = Modifier.fillMaxWidth())
+                    AnimatedContent(
+                        targetState = track,
+                        contentKey = { it.uri },
+                        transitionSpec = songChange,
+                        modifier = Modifier.fillMaxWidth(),
+                        label = "title",
+                    ) { shown ->
+                        val (title, subtitle) = nowPlayingText(shown, state.liveTitle)
+                        TitleBlock(title, subtitle, large = true, modifier = Modifier.fillMaxWidth())
+                    }
                 }
 
                 if (track.isRadio) LiveBadge() else ProgressBar(state, position, onSeek = playback::seekTo)
                 if (state.isLongTrack && !track.isRadio) SkipButtons(onSkip = playback::skipBy)
                 if (container.library.isAudiobook(track.uri)) BookBar(track, position, onOpenPage)
-                Controls(state, playback::cycleShuffleMode, playback::previous, playback::togglePlayPause, playback::next, playback::cycleRepeatMode)
+                Controls(state, playback::cycleShuffleMode, { slideDir = -1; playback.previous() }, playback::togglePlayPause, { slideDir = 1; playback.next() }, playback::cycleRepeatMode)
                 VolumeRow(state.volumePercent, playback::setVolume, playback::saveVolume)
                 Extras(
                     state = state,
