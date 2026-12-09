@@ -116,6 +116,8 @@ data class AppSettings(
     val videoWallpaperOpacityPercent: Int = 100,
     /** Now Playing: how big the song's video plays in the cover area. 0 = the cover's size, 100 = as big as the room allows. */
     val videoWallpaperSizePercent: Int = 60,
+    /** Now Playing: the buttons of the row under the controls, in order (see NowPlayingExtras); null = the default set. */
+    val nowPlayingExtras: List<String>? = null,
     /** Used when the playing song has no wallpaper of its own; "" = none. */
     val globalWallpaperUri: String = "",
     val wallpapers: List<WallpaperEntry> = emptyList(),
@@ -316,6 +318,7 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 waveformSeekBar = root.optBoolean("waveformSeekBar", true),
                 videoWallpaperOpacityPercent = root.optInt("videoWallpaperOpacityPercent", 100).coerceIn(0, 100),
                 videoWallpaperSizePercent = root.optInt("videoWallpaperSizePercent", 60).coerceIn(0, 100),
+                nowPlayingExtras = root.optJSONArray("nowPlayingExtras")?.toStringList(),
                 globalWallpaperUri = root.optString("globalWallpaperUri", ""),
                 hiddenFolders = root.optJSONArray("hiddenFolders").toStringList().toSet(),
                 wallpapers = root.optJSONArray("wallpapers").toObjects().map { obj ->
@@ -413,6 +416,7 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
             .put("waveformSeekBar", settings.waveformSeekBar)
             .put("videoWallpaperOpacityPercent", settings.videoWallpaperOpacityPercent)
             .put("videoWallpaperSizePercent", settings.videoWallpaperSizePercent)
+            .apply { settings.nowPlayingExtras?.let { put("nowPlayingExtras", JSONArray(it)) } }
             .put("globalWallpaperUri", settings.globalWallpaperUri)
             .put("hiddenFolders", JSONArray(settings.hiddenFolders.toList()))
             .put("wallpapers", JSONArray(settings.wallpapers.map { entry ->

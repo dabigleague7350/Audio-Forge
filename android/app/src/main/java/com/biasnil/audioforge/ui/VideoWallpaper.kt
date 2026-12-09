@@ -6,6 +6,13 @@ import android.view.TextureView
 import androidx.annotation.OptIn
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,15 +44,119 @@ import com.biasnil.audioforge.R
 import kotlinx.coroutines.delay
 import kotlin.math.max
 
+
+private class WallpaperLayerEntry(val id: Int, val uri: String)
+
 /**
- * A muted, looping video filling the space behind Now Playing (the
- * desktop's live wallpaper). Its own small player -- separate from the
- * music, never takes audio focus, doesn't even decode the video's sound --
- * and it pauses while the app is in the background, like the desktop
- * pausing on minimize. [onFailed] is called if the video can't play
- * (deleted, unsupported), so the screen can fall back to its cover-tinted
- * background.
+ * The wallpaper stage: plays [videoUri] and, when the song changes to a *different* video,
+ * hands over cleanly. The new video is loaded and decoded invisibly on top of the old one,
+ * and only once its first frame is really on screen does it fade in (with a tiny settle from
+ * a slightly larger size) while the old one keeps playing underneath; then the old player
+ * is released. Nothing ever goes black or blank in between. The same video again (the
+ * global wallpaper across songs) is left alone and keeps playing without a restart.
+ * When the new song has no video, the playing one fades out into whatever is behind the
+ * stage (the cover). [onFailed] gets the uri that couldn't play.
  */
+@Composable
+fun WallpaperStage(
+    videoUri: String?,
+    playing: Boolean,
+    frames: BackdropFrames,
+    onFailed: (String) -> Unit,
+    onShowing: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var nextId by remember { mutableIntStateOf(0) }
+    val layers = remember { mutableStateListOf<WallpaperLayerEntry>() }
+    // Layer ids whose first frame has been drawn.
+    val ready = remember { mutableStateListOf<Int>() }
+    val currentOnShowing by rememberUpdatedState(onShowing)
+
+    val fadingOut = remember { booleanArrayOf(false) }
+    LaunchedEffect(videoUri) {
+        val top = layers.lastOrNull()
+        if (videoUri == null) {
+            // Fade everything out; the layers are dropped once they are invisible.
+            fadingOut[0] = true
+            layers.toList().forEach { ready.remove(it.id) }
+            return@LaunchedEffect
+        }
+        if (top == null || top.uri != videoUri || fadingOut[0]) {
+            // A wallpaper still loading that nobody saw is dropped (quick skipping through songs).
+            if (!fadingOut[0]) layers.removeAll { it.id !in ready }
+            fadingOut[0] = false
+            layers.add(WallpaperLayerEntry(nextId++, videoUri))
+        }
+    }
+
+    // The newest layer that is ready is the front; everything below it can go once it's opaque.
+    val frontReady = layers.lastOrNull { it.id in ready }
+    val anythingShowing = frontReady != null && videoUri != null
+    LaunchedEffect(anythingShowing) { currentOnShowing(anythingShowing) }
+    // No wallpaper at all any more: the backdrop stops mirroring.
+    LaunchedEffect(videoUri) {
+        if (videoUri == null) {
+            delay(700)
+            if (fadingOut[0]) layers.clear()
+            ready.clear()
+            frames.live = false
+        }
+    }
+
+    Box(modifier) {
+        for (layer in layers.toList()) {
+            key(layer.id) {
+                val isFront = layer === layers.lastOrNull() && videoUri != null
+                val isReady = layer.id in ready
+                val above = layers.indexOf(layer) < layers.size - 1
+                // Fading in: 0 -> 1 once ready. Fading out (no wallpaper): back to 0.
+                val fade by animateFloatAsState(
+                    targetValue = if (isReady && videoUri != null) 1f else 0f,
+                    animationSpec = tween(durationMillis = 650, easing = SOFT_LANDING),
+                    label = "wallpaperFade",
+                )
+                val settle by animateFloatAsState(
+                    targetValue = if (isReady) 1f else 0f,
+                    animationSpec = tween(durationMillis = 900, easing = SOFT_LANDING),
+                    label = "wallpaperSettle",
+                )
+                // Once a newer layer has fully faded in, this one has done its job.
+                val covered = above && layers.any { it.id > layer.id && it.id in ready }
+                LaunchedEffect(covered) {
+                    if (covered) {
+                        delay(750)
+                        layers.removeAll { it.id == layer.id }
+                        ready.remove(layer.id)
+                    }
+                }
+                // Which layer feeds the blurred mirror: the front one once it is ready, else
+                // the one still showing underneath it.
+                val feeds = if (frontReady != null) layer.id == frontReady.id else isFront
+                WallpaperLayer(
+                    videoUri = layer.uri,
+                    playing = playing,
+                    frames = if (feeds) frames else null,
+                    onFailed = {
+                        layers.removeAll { it.id == layer.id }
+                        ready.remove(layer.id)
+                        onFailed(layer.uri)
+                    },
+                    onFirstFrame = { if (layer.id !in ready) ready.add(layer.id) },
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            this.alpha = if (above && covered) 1f else fade
+                            val scale = 1.05f - 0.05f * settle
+                            scaleX = scale
+                            scaleY = scale
+                        },
+                )
+            }
+        }
+    }
+}
+
+/** A plain muted, looping video (the visualizer's custom media uses it). */
 @OptIn(UnstableApi::class)
 @Composable
 fun VideoWallpaper(
@@ -53,10 +164,29 @@ fun VideoWallpaper(
     opacity: Float,
     onFailed: () -> Unit,
     modifier: Modifier = Modifier,
-    frames: BackdropFrames? = null,
-    /** False = paused: the video stops on its current frame until the song plays again. */
-    playing: Boolean = true,
-    onFirstFrame: () -> Unit = {},
+) {
+    Box(modifier.alpha(opacity)) {
+        WallpaperLayer(
+            videoUri = videoUri,
+            playing = true,
+            frames = null,
+            onFailed = onFailed,
+            onFirstFrame = {},
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
+}
+
+/** One wallpaper player: muted, looping, never takes audio focus. Pauses with the music. */
+@OptIn(UnstableApi::class)
+@Composable
+private fun WallpaperLayer(
+    videoUri: String,
+    playing: Boolean,
+    frames: BackdropFrames?,
+    onFailed: () -> Unit,
+    onFirstFrame: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val player = remember {
@@ -71,7 +201,7 @@ fun VideoWallpaper(
     val currentOnFailed by rememberUpdatedState(onFailed)
     val currentOnFirstFrame by rememberUpdatedState(onFirstFrame)
     val shouldPlay by rememberUpdatedState(playing)
-    var firstFrameShown by remember(videoUri) { mutableStateOf(false) }
+    var firstFrameShown by remember { mutableStateOf(false) }
     var playerView by remember { mutableStateOf<PlayerView?>(null) }
     DisposableEffect(player) {
         val listener = object : Player.Listener {
@@ -93,8 +223,6 @@ fun VideoWallpaper(
         player.prepare()
         player.playWhenReady = shouldPlay
     }
-
-    // Paused song = paused wallpaper (it still shows its current frame, and costs nothing).
     LaunchedEffect(playing) {
         if (playing) player.play() else player.pause()
     }
@@ -113,32 +241,27 @@ fun VideoWallpaper(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // Feeds the soft "mirror" backdrop: a tiny copy of the current frame, about 12 times a
-    // second. Copying a few thousand pixels is cheap; blurring the whole screen is not,
-    // and Compose's blur only exists on Android 12+ anyway.
+    // Feeds the soft "mirror" backdrop: a tiny copy of the current frame, about 12 times a second.
     if (frames != null) {
         LaunchedEffect(frames, playerView, firstFrameShown) {
             val view = playerView ?: return@LaunchedEffect
             if (!firstFrameShown) return@LaunchedEffect
-            val token = Any()
-            frames.owner = token
-            try {
-                while (true) {
-                    delay(80)
-                    val texture = view.videoSurfaceView as? TextureView ?: continue
-                    val size = player.videoSize
-                    // While paused, one copy is enough: the picture isn't changing.
-                    if (!texture.isAvailable || size.width <= 0 || size.height <= 0) continue
-                    if (!player.isPlaying && frames.live) continue
-                    frames.ensureSize(size.width, size.height)
-                    frames.capture(texture)
-                    frames.live = true
-                    frames.tick++
-                }
-            } finally {
-                if (frames.owner === token) frames.live = false
+            while (true) {
+                delay(80)
+                val texture = view.videoSurfaceView as? TextureView ?: continue
+                val size = player.videoSize
+                if (!texture.isAvailable || size.width <= 0 || size.height <= 0) continue
+                // While paused, one copy is enough: the picture isn't changing. (The first
+                // copies after a hand-over still run, so the backdrop can blend across.)
+                if (!player.isPlaying && frames.live && frames.settled >= SETTLE_FRAMES) continue
+                frames.ensureSize(size.width, size.height)
+                frames.capture(texture)
+                frames.live = true
+                frames.tick++
+                frames.settled++
             }
         }
+        LaunchedEffect(frames, videoUri) { frames.settled = 0 }
     }
 
     AndroidView(
@@ -148,9 +271,11 @@ fun VideoWallpaper(
                 playerView = it
             }
         },
-        modifier = modifier.alpha(opacity),
+        modifier = modifier,
     )
 }
+
+private const val SETTLE_FRAMES = 12
 
 /**
  * A small, blurred, constantly refreshed copy of the playing video (see
@@ -163,6 +288,8 @@ class BackdropFrames {
     private var scratch = IntArray(54 * 96)
 
     private var shown: Bitmap = Bitmap.createBitmap(54, 96, Bitmap.Config.ARGB_8888)
+    private var shownPixels = IntArray(54 * 96)
+    private var hasShown = false
 
     /** The blurred picture that gets drawn. */
     var image: ImageBitmap = shown.asImageBitmap()
@@ -174,8 +301,8 @@ class BackdropFrames {
     /** True while real video frames are coming in. */
     var live by mutableStateOf(false)
 
-    /** Which video player is feeding this right now. */
-    var owner: Any? = null
+    /** Frames copied since the current wallpaper took over; while it's low, a paused video still feeds the blend. */
+    var settled by mutableIntStateOf(0)
 
     /** Same shape as the video, so nothing is squashed. */
     fun ensureSize(videoWidth: Int, videoHeight: Int) {
@@ -186,6 +313,8 @@ class BackdropFrames {
         image = shown.asImageBitmap()
         pixels = IntArray(w * h)
         scratch = IntArray(w * h)
+        shownPixels = IntArray(w * h)
+        hasShown = false
     }
 
     /** Copies the video's current frame, small, then blurs it. */
@@ -195,7 +324,28 @@ class BackdropFrames {
         val h = raw.height
         raw.getPixels(pixels, 0, w, 0, 0, w, h)
         SoftBlur.blur(pixels, scratch, w, h)
-        shown.setPixels(pixels, 0, w, 0, 0, w, h)
+        // Each new frame is mixed into the one on screen instead of replacing it. Within a
+        // video that just smooths the flicker; when one wallpaper hands over to another, the
+        // backdrop melts from the old colours to the new ones in about half a second.
+        if (!hasShown) {
+            System.arraycopy(pixels, 0, shownPixels, 0, pixels.size)
+            hasShown = true
+        } else {
+            for (i in pixels.indices) {
+                val a = shownPixels[i]
+                val b = pixels[i]
+                val r = ((a shr 16) and 255) + ((((b shr 16) and 255) - ((a shr 16) and 255)) * MIX shr 8)
+                val g = ((a shr 8) and 255) + ((((b shr 8) and 255) - ((a shr 8) and 255)) * MIX shr 8)
+                val bl = (a and 255) + (((b and 255) - (a and 255)) * MIX shr 8)
+                shownPixels[i] = (0xFF shl 24) or (r.coerceIn(0, 255) shl 16) or (g.coerceIn(0, 255) shl 8) or bl.coerceIn(0, 255)
+            }
+        }
+        shown.setPixels(shownPixels, 0, w, 0, 0, w, h)
+    }
+
+    private companion object {
+        /** How much of each new frame is mixed in, out of 256. */
+        const val MIX = 80
     }
 }
 

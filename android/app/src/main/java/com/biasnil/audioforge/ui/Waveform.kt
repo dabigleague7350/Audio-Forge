@@ -4,7 +4,18 @@ import android.content.Context
 import android.net.Uri
 import android.util.LruCache
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -140,27 +151,50 @@ object Waveforms {
     }
 }
 
-/** How much of the song the zoomed waveform shows at once. */
-private const val VISIBLE_MS = 18_000f
+/** Time covered by one bar. Two loudness values (of [Waveforms.PER_SECOND] a second) make a bar. */
+private const val MS_PER_BAR = 250f
+private const val VALUES_PER_BAR = 2
+private const val PLACEHOLDER = 0.12f
+
+/** One height per bar (the louder of its values); null = nothing loaded yet. */
+private fun barHeights(waveform: FloatArray?): FloatArray? {
+    if (waveform == null) return null
+    val count = (waveform.size + VALUES_PER_BAR - 1) / VALUES_PER_BAR
+    return FloatArray(count) { n ->
+        var peak = 0f
+        val from = n * VALUES_PER_BAR
+        for (k in from until minOf(from + VALUES_PER_BAR, waveform.size)) if (waveform[k] > peak) peak = waveform[k]
+        peak
+    }
+}
+
+private fun heightAt(bars: FloatArray?, n: Int): Float =
+    if (bars != null && n >= 0 && n < bars.size) bars[n] else PLACEHOLDER
 
 /**
- * Poweramp-style seek bar, zoomed in: the song's loudness as thin bars that
- * scroll past a fixed playhead in the middle, so it moves with the music
- * (about [VISIBLE_MS] of the song is on screen). Bars before the playhead are
- * filled with colour. Tap to jump (relative to the playhead), drag to scrub.
- * While [waveform] is still loading (null) low placeholder bars are shown,
- * and they grow into the real shape when it arrives; a partly loaded
- * waveform shows placeholders for the part that isn't ready yet.
+ * Poweramp-style seek bar, zoomed in: the song's loudness as bars that scroll past a fixed
+ * playhead in the middle. Bars before the playhead are filled with colour. Tap to jump
+ * (relative to the playhead), drag to scrub.
  *
- * [positionNow] is read about 25 times a second, so it scrolls smoothly
- * instead of stepping with the 4-per-second position updates.
+ * Built to stay light and never jump:
+ *  - the scrolling runs on its own smooth clock that follows the player gently, instead of
+ *    stepping with the player's coarse position updates;
+ *  - after a seek it holds on the place you chose until the player has really arrived there
+ *    (so it can't snap back to the old spot for a moment);
+ *  - all bars are drawn as one shape per colour with a soft fade at both edges, not one
+ *    shape per bar, and nothing but the drawing is redone every frame;
+ *  - when the waveform changes (the rest of the song arrives, or the next song starts) the
+ *    bars morph into their new heights instead of being replaced at once.
+ *
+ * [trackKey] identifies the song, so the bar knows a different song started.
  */
 @Composable
 fun WaveformSeekBar(
     waveform: FloatArray?,
+    trackKey: String,
     durationMs: Long,
     isPlaying: Boolean,
-    positionMs: Long,
+    rate: Float,
     positionNow: () -> Long,
     dragMs: Float?,
     onDrag: (Float?) -> Unit,
@@ -170,43 +204,84 @@ fun WaveformSeekBar(
     modifier: Modifier = Modifier,
     barAreaHeight: Dp = 44.dp,
 ) {
-    val currentMs = remember { mutableStateOf(positionNow().toFloat()) }
     val latestPositionNow by rememberUpdatedState(positionNow)
-    LaunchedEffect(isPlaying, positionMs) {
-        currentMs.value = latestPositionNow().toFloat()
-        if (isPlaying) {
-            while (true) {
-                delay(40)
-                currentMs.value = latestPositionNow().toFloat()
-            }
-        }
-    }
-
-    // Placeholder -> real heights, whenever new data arrives.
-    val appear = remember { Animatable(0f) }
-    LaunchedEffect(waveform == null) {
-        if (waveform == null) {
-            appear.snapTo(0f)
-        } else {
-            appear.animateTo(1f, tween(durationMillis = 480))
-        }
-    }
-
+    val latestRate by rememberUpdatedState(rate)
     val latestDrag by rememberUpdatedState(dragMs)
     val latestOnDrag by rememberUpdatedState(onDrag)
     val latestOnSeek by rememberUpdatedState(onSeek)
     val latestDuration by rememberUpdatedState(durationMs)
-    val latestWaveform by rememberUpdatedState(waveform)
+
+    // The bar's own clock (ms). Only the drawing reads it.
+    val display = remember { mutableFloatStateOf(positionNow().toFloat()) }
+    // After a seek: keep the clock on the chosen place until this time (frame nanos, 0 = no hold).
+    val holdUntil = remember { longArrayOf(0L) }
+    val lastTrack = remember { arrayOf(trackKey) }
+    LaunchedEffect(isPlaying) {
+        var last = withFrameNanos { it }
+        while (true) {
+            if (isPlaying) {
+                val now = withFrameNanos { it }
+                val dt = (now - last) / 1_000_000f
+                last = now
+                var next = display.floatValue + dt * latestRate
+                if (now > holdUntil[0]) {
+                    val target = latestPositionNow().toFloat()
+                    val error = target - next
+                    // Far off (a seek from elsewhere, a new song): jump. Otherwise ease in.
+                    next = if (abs(error) > 400f) target else next + error * 0.08f
+                }
+                display.floatValue = next.coerceAtLeast(0f)
+            } else {
+                last = System.nanoTime()
+                if (last > holdUntil[0]) display.floatValue = latestPositionNow().toFloat()
+                delay(100)
+            }
+        }
+    }
+    LaunchedEffect(trackKey) {
+        if (lastTrack[0] != trackKey) {
+            lastTrack[0] = trackKey
+            holdUntil[0] = 0L
+            display.floatValue = latestPositionNow().toFloat()
+        }
+    }
+
+    // Bar heights morph from the old set to the new one whenever the waveform changes.
+    val target = remember(waveform) { barHeights(waveform) }
+    val morph = remember { Animatable(1f) }
+    val fromBars = remember { arrayOfNulls<FloatArray>(1) }
+    val toBars = remember { arrayOfNulls<FloatArray>(1) }
+    var morphRevision by remember { mutableStateOf(0) }
+    LaunchedEffect(target) {
+        fromBars[0] = toBars[0]
+        toBars[0] = target
+        morphRevision++
+        morph.snapTo(0f)
+        morph.animateTo(1f, tween(durationMillis = 520, easing = FastOutSlowInEasing))
+    }
+    // A new song also dips the brightness a little and brings it back.
+    val songFade = remember { Animatable(1f) }
+    LaunchedEffect(trackKey) {
+        songFade.snapTo(0.35f)
+        songFade.animateTo(1f, tween(durationMillis = 600, easing = FastOutSlowInEasing))
+    }
+
+    val path = remember { Path() }
 
     Canvas(
         modifier = modifier
             .fillMaxWidth()
             .height(barAreaHeight)
+            // Needed so the edge fade below can erase just the bars.
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
             .pointerInput(Unit) {
                 detectTapGestures { offset ->
-                    val msPerPx = VISIBLE_MS / size.width
-                    val target = currentMs.value + (offset.x - size.width / 2f) * msPerPx
-                    latestOnSeek(target.coerceIn(0f, latestDuration.toFloat()).toLong())
+                    val msPerPx = MS_PER_BAR / PITCH_DP.dp.toPx()
+                    val goal = (display.floatValue + (offset.x - size.width / 2f) * msPerPx)
+                        .coerceIn(0f, latestDuration.toFloat())
+                    display.floatValue = goal
+                    holdUntil[0] = System.nanoTime() + HOLD_NANOS
+                    latestOnSeek(goal.toLong())
                 }
             }
             .pointerInput(Unit) {
@@ -214,73 +289,82 @@ fun WaveformSeekBar(
                 var moved = 0f
                 detectHorizontalDragGestures(
                     onDragStart = {
-                        base = currentMs.value
+                        base = display.floatValue
                         moved = 0f
                     },
                     onHorizontalDrag = { change, amount ->
                         change.consume()
                         moved += amount
                         // Dragging the bars to the right goes back in the song.
-                        val msPerPx = VISIBLE_MS / size.width
+                        val msPerPx = MS_PER_BAR / PITCH_DP.dp.toPx()
                         latestOnDrag((base - moved * msPerPx).coerceIn(0f, latestDuration.toFloat()))
                     },
                     onDragEnd = {
-                        latestDrag?.let { latestOnSeek(it.toLong()) }
+                        latestDrag?.let {
+                            // Stay where you let go until the player has arrived there.
+                            display.floatValue = it
+                            holdUntil[0] = System.nanoTime() + HOLD_NANOS
+                            latestOnSeek(it.toLong())
+                        }
                         latestOnDrag(null)
                     },
                     onDragCancel = { latestOnDrag(null) },
                 )
             },
     ) {
+        @Suppress("UNUSED_VARIABLE")
+        val redrawOnNewBars = morphRevision
         val width = size.width
         val height = size.height
-        val pitch = 4.dp.toPx()
-        val barWidth = 2.5.dp.toPx()
-        val minBar = 3.dp.toPx()
-        val msPerBar = VISIBLE_MS * pitch / width
-        val shownMs = dragMs ?: currentMs.value
+        val pitch = PITCH_DP.dp.toPx()
+        val barWidth = BAR_DP.dp.toPx()
+        val minBar = 4.dp.toPx()
         val centre = width / 2f
-        val grown = appear.value
-        val data = latestWaveform
-        val perBar = Waveforms.PER_SECOND * msPerBar / 1000f // values per bar
+        val shownMs = latestDrag ?: display.floatValue
+        val blend = morph.value
+        val from = fromBars[0]
+        val to = toBars[0]
+        val dim = songFade.value
 
-        // The bar at the playhead is the one whose time span holds shownMs.
-        val currentBar = floor(shownMs / msPerBar).toInt()
+        path.rewind()
+        val currentBar = floor(shownMs / MS_PER_BAR).toInt()
         val halfBars = (centre / pitch).toInt() + 2
         for (n in (currentBar - halfBars)..(currentBar + halfBars)) {
-            val startMs = n * msPerBar
-            if (n < 0 || (durationMs > 0 && startMs > durationMs)) continue
-            // x of this bar's left edge: it slides by the part of a bar already played.
-            val x = centre + (startMs - shownMs) / msPerBar * pitch
+            val startMs = n * MS_PER_BAR
+            if (n < 0 || (latestDuration > 0 && startMs > latestDuration)) continue
+            // x of this bar's left edge; it slides smoothly with the clock.
+            val x = centre + (startMs - shownMs) / MS_PER_BAR * pitch
             if (x < -pitch || x > width) continue
-
-            val real = if (data != null) {
-                val from = (n * perBar).toInt()
-                val to = max(from + 1, ((n + 1) * perBar).toInt())
-                if (from < data.size) {
-                    var peak = 0f
-                    for (k in from until minOf(to, data.size)) if (data[k] > peak) peak = data[k]
-                    peak
-                } else PLACEHOLDER // not loaded yet
-            } else PLACEHOLDER
-            val amplitude = PLACEHOLDER + (real - PLACEHOLDER) * grown
+            val a = heightAt(from, n)
+            val b = heightAt(to, n)
+            val amplitude = a + (b - a) * blend
             val barHeight = max(minBar, amplitude * height)
-            val fill = when {
-                startMs + msPerBar <= shownMs -> 1f
-                startMs >= shownMs -> 0f
-                else -> (shownMs - startMs) / msPerBar
-            }
-            // The bars fade out towards both edges, so the bar sits softly in the screen.
-            val away = abs(x + pitch / 2f - centre) / centre
-            val edgeFade = (1f - away * away * 0.7f).coerceIn(0.15f, 1f)
-            val tint = lerp(inactiveColor, activeColor, fill)
-            drawRoundRect(
-                color = tint.copy(alpha = tint.alpha * edgeFade),
-                topLeft = Offset(x + (pitch - barWidth) / 2f, (height - barHeight) / 2f),
-                size = Size(barWidth, barHeight),
-                cornerRadius = CornerRadius(barWidth / 2f),
+            path.addRoundRect(
+                RoundRect(
+                    left = x + (pitch - barWidth) / 2f,
+                    top = (height - barHeight) / 2f,
+                    right = x + (pitch + barWidth) / 2f,
+                    bottom = (height + barHeight) / 2f,
+                    cornerRadius = CornerRadius(barWidth / 2f),
+                )
             )
         }
+        // All the bars once in the "not played yet" colour, then the same shape again
+        // in the "played" colour, but only left of the playhead.
+        drawPath(path, color = inactiveColor.copy(alpha = inactiveColor.alpha * dim))
+        clipRect(left = 0f, top = 0f, right = centre, bottom = height) {
+            drawPath(path, color = activeColor.copy(alpha = activeColor.alpha * dim))
+        }
+        // Soft fade at both edges.
+        drawRect(
+            brush = Brush.horizontalGradient(
+                0f to Color.Transparent,
+                0.16f to Color.Black,
+                0.84f to Color.Black,
+                1f to Color.Transparent,
+            ),
+            blendMode = BlendMode.DstIn,
+        )
         // The playhead.
         drawRoundRect(
             color = activeColor,
@@ -291,4 +375,7 @@ fun WaveformSeekBar(
     }
 }
 
-private const val PLACEHOLDER = 0.12f
+/** Distance between bars and the bar's own width: thicker than before. */
+private const val PITCH_DP = 6f
+private const val BAR_DP = 4f
+private const val HOLD_NANOS = 450_000_000L
