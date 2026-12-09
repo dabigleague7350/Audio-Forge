@@ -23,6 +23,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.biasnil.audioforge.audio.AudioDecoder
 import kotlinx.coroutines.CancellationException
@@ -167,6 +168,7 @@ fun WaveformSeekBar(
     activeColor: Color,
     inactiveColor: Color,
     modifier: Modifier = Modifier,
+    barAreaHeight: Dp = 44.dp,
 ) {
     val currentMs = remember { mutableStateOf(positionNow().toFloat()) }
     val latestPositionNow by rememberUpdatedState(positionNow)
@@ -199,7 +201,7 @@ fun WaveformSeekBar(
     Canvas(
         modifier = modifier
             .fillMaxWidth()
-            .height(44.dp)
+            .height(barAreaHeight)
             .pointerInput(Unit) {
                 detectTapGestures { offset ->
                     val msPerPx = VISIBLE_MS / size.width
@@ -268,8 +270,12 @@ fun WaveformSeekBar(
                 startMs >= shownMs -> 0f
                 else -> (shownMs - startMs) / msPerBar
             }
+            // The bars fade out towards both edges, so the bar sits softly in the screen.
+            val away = abs(x + pitch / 2f - centre) / centre
+            val edgeFade = (1f - away * away * 0.7f).coerceIn(0.15f, 1f)
+            val tint = lerp(inactiveColor, activeColor, fill)
             drawRoundRect(
-                color = lerp(inactiveColor, activeColor, fill),
+                color = tint.copy(alpha = tint.alpha * edgeFade),
                 topLeft = Offset(x + (pitch - barWidth) / 2f, (height - barHeight) / 2f),
                 size = Size(barWidth, barHeight),
                 cornerRadius = CornerRadius(barWidth / 2f),

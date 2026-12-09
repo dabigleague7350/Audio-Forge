@@ -54,7 +54,9 @@ fun VideoWallpaper(
     onFailed: () -> Unit,
     modifier: Modifier = Modifier,
     frames: BackdropFrames? = null,
+    /** False = paused: the video stops on its current frame until the song plays again. */
     playing: Boolean = true,
+    onFirstFrame: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val player = remember {
@@ -67,7 +69,8 @@ fun VideoWallpaper(
         }
     }
     val currentOnFailed by rememberUpdatedState(onFailed)
-    val wantPlaying by rememberUpdatedState(playing)
+    val currentOnFirstFrame by rememberUpdatedState(onFirstFrame)
+    val shouldPlay by rememberUpdatedState(playing)
     var firstFrameShown by remember(videoUri) { mutableStateOf(false) }
     var playerView by remember { mutableStateOf<PlayerView?>(null) }
     DisposableEffect(player) {
@@ -75,6 +78,7 @@ fun VideoWallpaper(
             override fun onPlayerError(error: PlaybackException) = currentOnFailed()
             override fun onRenderedFirstFrame() {
                 firstFrameShown = true
+                currentOnFirstFrame()
             }
         }
         player.addListener(listener)
@@ -87,10 +91,10 @@ fun VideoWallpaper(
     LaunchedEffect(videoUri) {
         player.setMediaItem(MediaItem.fromUri(videoUri))
         player.prepare()
-        if (wantPlaying) player.play()
+        player.playWhenReady = shouldPlay
     }
 
-    // The wallpaper freezes when the song is paused and moves again when it resumes.
+    // Paused song = paused wallpaper (it still shows its current frame, and costs nothing).
     LaunchedEffect(playing) {
         if (playing) player.play() else player.pause()
     }
@@ -100,7 +104,7 @@ fun VideoWallpaper(
     DisposableEffect(lifecycleOwner, player) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_START -> if (wantPlaying) player.play()
+                Lifecycle.Event.ON_START -> if (shouldPlay) player.play()
                 Lifecycle.Event.ON_STOP -> player.pause()
                 else -> Unit
             }
@@ -120,12 +124,14 @@ fun VideoWallpaper(
             frames.owner = token
             try {
                 while (true) {
-                    delay(110)
+                    delay(80)
                     val texture = view.videoSurfaceView as? TextureView ?: continue
                     val size = player.videoSize
-                    if (!texture.isAvailable || !player.isPlaying || size.width <= 0 || size.height <= 0) continue
+                    // While paused, one copy is enough: the picture isn't changing.
+                    if (!texture.isAvailable || size.width <= 0 || size.height <= 0) continue
+                    if (!player.isPlaying && frames.live) continue
                     frames.ensureSize(size.width, size.height)
-                    texture.getBitmap(frames.bitmap)
+                    frames.capture(texture)
                     frames.live = true
                     frames.tick++
                 }
@@ -147,14 +153,19 @@ fun VideoWallpaper(
 }
 
 /**
- * A tiny, constantly refreshed copy of the playing video (see [VideoWallpaper]'s
- * `frames`). [VideoBackdrop] draws it blown up behind Now Playing, which looks like
- * a blurred copy of the wallpaper.
+ * A small, blurred, constantly refreshed copy of the playing video (see
+ * [VideoWallpaper]'s `frames`). [VideoBackdrop] draws it scaled up behind Now
+ * Playing, which looks like a clean frosted-glass copy of the wallpaper.
  */
 class BackdropFrames {
-    var bitmap: Bitmap = Bitmap.createBitmap(32, 56, Bitmap.Config.ARGB_8888)
-        private set
-    var image: ImageBitmap = bitmap.asImageBitmap()
+    private var raw: Bitmap = Bitmap.createBitmap(54, 96, Bitmap.Config.ARGB_8888)
+    private var pixels = IntArray(54 * 96)
+    private var scratch = IntArray(54 * 96)
+
+    private var shown: Bitmap = Bitmap.createBitmap(54, 96, Bitmap.Config.ARGB_8888)
+
+    /** The blurred picture that gets drawn. */
+    var image: ImageBitmap = shown.asImageBitmap()
         private set
 
     /** Changes with every new frame, so the backdrop redraws. */
@@ -166,14 +177,25 @@ class BackdropFrames {
     /** Which video player is feeding this right now. */
     var owner: Any? = null
 
-    /** Same shape as the video (longest side 56 px) so nothing is squashed. */
+    /** Same shape as the video, so nothing is squashed. */
     fun ensureSize(videoWidth: Int, videoHeight: Int) {
-        val longest = 56
-        val w = if (videoWidth >= videoHeight) longest else max(1, longest * videoWidth / videoHeight)
-        val h = if (videoHeight >= videoWidth) longest else max(1, longest * videoHeight / videoWidth)
-        if (bitmap.width == w && bitmap.height == h) return
-        bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        image = bitmap.asImageBitmap()
+        val (w, h) = SoftBlur.smallSize(videoWidth, videoHeight)
+        if (raw.width == w && raw.height == h) return
+        raw = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        shown = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        image = shown.asImageBitmap()
+        pixels = IntArray(w * h)
+        scratch = IntArray(w * h)
+    }
+
+    /** Copies the video's current frame, small, then blurs it. */
+    fun capture(texture: TextureView) {
+        texture.getBitmap(raw)
+        val w = raw.width
+        val h = raw.height
+        raw.getPixels(pixels, 0, w, 0, 0, w, h)
+        SoftBlur.blur(pixels, scratch, w, h)
+        shown.setPixels(pixels, 0, w, 0, 0, w, h)
     }
 }
 
@@ -191,7 +213,7 @@ fun VideoBackdrop(frames: BackdropFrames, modifier: Modifier = Modifier) {
             image = picture,
             dstOffset = IntOffset(((size.width - drawWidth) / 2f).toInt(), ((size.height - drawHeight) / 2f).toInt()),
             dstSize = IntSize(drawWidth, drawHeight),
-            filterQuality = FilterQuality.Medium,
+            filterQuality = FilterQuality.Low,
         )
     }
 }

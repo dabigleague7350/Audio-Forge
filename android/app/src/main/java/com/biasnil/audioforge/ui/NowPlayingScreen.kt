@@ -12,9 +12,13 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -64,6 +68,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
@@ -138,8 +143,13 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
         // Live video wallpaper: the song's own video, else the global one (see WallpaperRepository).
         val videoUri = if (settings.videoWallpaperEnabled) container.wallpapers.resolveVideoFor(track.uri, settings) else null
         var videoFailed by remember(videoUri) { mutableStateOf(false) }
-        // Tiny copy of the playing video's frames, for the blurred backdrop.
+        // Small blurred copy of the playing video's frames, for the backdrop.
         val backdropFrames = remember { BackdropFrames() }
+        // The video lives in one place above the sliding covers, so a song change doesn't restart it
+        // (the same wallpaper keeps playing). It only nudges sideways, in the direction of the change.
+        var videoReady by remember(videoUri) { mutableStateOf(false) }
+        val lastVideo = remember { arrayOfNulls<String>(1) }
+        if (videoUri != null) lastVideo[0] = videoUri
 
         // Which way the last song change went (+1 next / auto-advance, -1 previous), so
         // the cover and title slide the right way. It resets itself a moment later.
@@ -158,6 +168,19 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 fadeIn(tween<Float>(360, delayMillis = 40, easing = LinearOutSlowInEasing))) togetherWith
                 (slideOutHorizontally(tween<IntOffset>(520, easing = SOFT_LANDING)) { (-it * 0.7f * dir).toInt() } +
                     fadeOut(tween<Float>(240, easing = LinearOutSlowInEasing)))
+        }
+
+        val nudge = remember { Animatable(1f) }
+        var nudgeDir by remember { mutableStateOf(1) }
+        var firstSong by remember { mutableStateOf(true) }
+        LaunchedEffect(track.uri) {
+            if (firstSong) {
+                firstSong = false
+                return@LaunchedEffect
+            }
+            nudgeDir = slideDir
+            nudge.snapTo(0f)
+            nudge.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessLow))
         }
 
         // Warm the covers of the songs on either side of this one, once its slide has
@@ -208,11 +231,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
             // (Compose's blur() does nothing before Android 12). While the song's video plays,
             // a blurred copy of the video fades in over it, like a mirror of the wallpaper.
             cover?.let { bitmap ->
-                val soft = remember(bitmap) {
-                    val w = 24
-                    val h = (24f * bitmap.height / bitmap.width).toInt().coerceAtLeast(1)
-                    Bitmap.createScaledBitmap(bitmap, w, h, true).asImageBitmap()
-                }
+                val soft = remember(bitmap) { SoftBlur.fromCover(bitmap) }
                 Image(
                     bitmap = soft,
                     contentDescription = null,
@@ -220,7 +239,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                     filterQuality = FilterQuality.Low,
                     modifier = Modifier
                         .fillMaxSize()
-                        .alpha(0.45f),
+                        .alpha(0.55f),
                 )
             }
             val mirrorAlpha by animateFloatAsState(
@@ -239,19 +258,6 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                         .background(Brush.verticalGradient(listOf(themeColor.copy(alpha = 0.35f), Color.Transparent)))
                 )
             }
-            // Frosted-glass veil: clear at the top, getting milkier and darker toward the
-            // controls, so the wallpaper reads as a window and the buttons stay readable.
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            0f to Color.Transparent,
-                            0.45f to Color.Transparent,
-                            1f to Color.Black.copy(alpha = 0.38f),
-                        )
-                    )
-            )
 
             Column(
                 modifier = Modifier
@@ -317,28 +323,63 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                                 Box(
                                     modifier = Modifier
                                         .size(cardWidth, cardHeight)
-                                        .shadow(24.dp, RoundedCornerShape(10.dp), spotColor = themeColor ?: Color.Black)
+                                        .then(
+                                            if (hasVideo && videoReady) Modifier
+                                            else Modifier.shadow(24.dp, RoundedCornerShape(10.dp), spotColor = themeColor ?: Color.Black)
+                                        )
                                         .clip(RoundedCornerShape(10.dp))
                                         .combinedClickable(onClick = {}, onLongClick = { if (!shown.isRadio) trackActions.showMenu(shown) }),
                                 ) {
                                     // The cover stays underneath: it shows while the video loads,
-                                    // and on its own if the video can't play.
+                                    // and on its own if the video can't play. Once the video is up it
+                                    // is hidden, so a song change doesn't show covers sliding behind it.
                                     CoverImage(
                                         track = shown,
                                         decodeSize = 300.dp,
                                         cornerRadius = 10.dp,
-                                        modifier = Modifier.fillMaxSize(),
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .alpha(if (hasVideo && videoReady) 0f else 1f),
                                     )
-                                    // Only the song that is actually playing gets the video, so two
-                                    // never decode at once while one slides out.
-                                    if (shownVideo != null && !videoFailed && shown.uri == track.uri) {
+                                }
+                            }
+                            // The video: one player for the song that is playing, not recreated on song
+                            // changes. It pauses with the music.
+                            AnimatedVisibility(
+                                visible = videoUri != null && !videoFailed,
+                                enter = fadeIn(tween(350)),
+                                exit = fadeOut(tween(350)),
+                            ) {
+                                val grow = settings.videoWallpaperSizePercent / 100f
+                                val videoAlpha by animateFloatAsState(
+                                    targetValue = if (videoReady) 1f else 0f,
+                                    animationSpec = tween(300),
+                                    label = "videoAlpha",
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(side + (roomWidth - side) * grow, side + (roomHeight - side) * grow)
+                                        .graphicsLayer {
+                                            val p = nudge.value
+                                            val scale = 0.94f + 0.06f * p
+                                            scaleX = scale
+                                            scaleY = scale
+                                            translationX = (1f - p) * 36.dp.toPx() * nudgeDir
+                                            alpha = videoAlpha
+                                        }
+                                        .shadow(24.dp, RoundedCornerShape(10.dp), spotColor = themeColor ?: Color.Black)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .combinedClickable(onClick = {}, onLongClick = { if (!track.isRadio) trackActions.showMenu(track) }),
+                                ) {
+                                    lastVideo[0]?.let { videoToPlay ->
                                         VideoWallpaper(
-                                            videoUri = shownVideo,
+                                            videoUri = videoToPlay,
                                             opacity = 1f,
                                             onFailed = { videoFailed = true },
                                             modifier = Modifier.fillMaxSize(),
                                             frames = backdropFrames,
                                             playing = state.isPlaying,
+                                            onFirstFrame = { videoReady = true },
                                         )
                                     }
                                 }
@@ -357,6 +398,12 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                     }
                 }
 
+                // With the waveform on, the transport buttons sit on top of it (the playhead is
+                // behind the play button); otherwise they go below the slider as before.
+                val controls: @Composable () -> Unit = {
+                    Controls(state, playback::cycleShuffleMode, { slideDir = -1; playback.previous() }, playback::togglePlayPause, { slideDir = 1; playback.next() }, playback::cycleRepeatMode)
+                }
+                val controlsOnWaveform = showWaveform && !track.isRadio
                 if (track.isRadio) {
                     LiveBadge()
                 } else {
@@ -367,11 +414,12 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                         useWaveform = showWaveform,
                         waveform = waveformResult.data,
                         positionNow = playback::positionMs,
+                        overlay = if (controlsOnWaveform) controls else null,
                     )
                 }
                 if (state.isLongTrack && !track.isRadio) SkipButtons(onSkip = playback::skipBy)
                 if (container.library.isAudiobook(track.uri)) BookBar(track, position, onOpenPage)
-                Controls(state, playback::cycleShuffleMode, { slideDir = -1; playback.previous() }, playback::togglePlayPause, { slideDir = 1; playback.next() }, playback::cycleRepeatMode)
+                if (!controlsOnWaveform) controls()
                 VolumeRow(state.volumePercent, playback::setVolume, playback::saveVolume)
                 Extras(
                     state = state,
@@ -400,28 +448,25 @@ private fun TopBar(
     onUpNext: () -> Unit,
     onFullLyrics: (() -> Unit)?,
 ) {
-    val glass = Modifier.clip(CircleShape).background(Color.Black.copy(alpha = 0.22f))
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onBack, modifier = glass.size(40.dp)) {
-            Icon(AppIcons.Back, contentDescription = stringResource(R.string.back), tint = Color.White)
+        IconButton(onClick = onBack) {
+            Icon(AppIcons.Back, contentDescription = stringResource(R.string.back))
         }
-        Spacer(Modifier.weight(1f))
-        if (onFullLyrics != null) {
-            IconButton(onClick = onFullLyrics, modifier = glass.size(40.dp)) {
-                Icon(AppIcons.Fullscreen, contentDescription = stringResource(R.string.lyrics_full_screen), tint = Color.White)
-            }
-            Spacer(Modifier.width(8.dp))
-        }
-        IconButton(onClick = onToggleLove, modifier = glass.size(40.dp)) {
+        IconButton(onClick = onToggleLove) {
             Icon(
                 imageVector = if (loved) AppIcons.Heart else AppIcons.HeartOutline,
                 contentDescription = stringResource(if (loved) R.string.unlove else R.string.love),
-                tint = if (loved) Color(0xFFFF2D55) else Color.White,
+                tint = if (loved) Color(0xFFFF2D55) else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Spacer(Modifier.width(8.dp))
-        IconButton(onClick = onUpNext, modifier = glass.size(40.dp)) {
-            Icon(AppIcons.ListBullet, contentDescription = stringResource(R.string.up_next), tint = Color.White)
+        Spacer(Modifier.weight(1f))
+        if (onFullLyrics != null) {
+            IconButton(onClick = onFullLyrics) {
+                Icon(AppIcons.Fullscreen, contentDescription = stringResource(R.string.lyrics_full_screen))
+            }
+        }
+        IconButton(onClick = onUpNext) {
+            Icon(AppIcons.ListBullet, contentDescription = stringResource(R.string.up_next))
         }
     }
 }
@@ -477,24 +522,29 @@ private fun ProgressBar(
     useWaveform: Boolean,
     waveform: FloatArray?,
     positionNow: () -> Long,
+    overlay: (@Composable () -> Unit)? = null,
 ) {
     var dragPositionMs by remember { mutableStateOf<Float?>(null) }
     val shown = dragPositionMs?.toLong() ?: position
     val duration = state.durationMs.toFloat().coerceAtLeast(1f)
     Column {
         if (useWaveform) {
-            WaveformSeekBar(
-                waveform = waveform,
-                durationMs = state.durationMs,
-                isPlaying = state.isPlaying,
-                positionMs = position,
-                positionNow = positionNow,
-                dragMs = dragPositionMs,
-                onDrag = { dragPositionMs = it },
-                onSeek = onSeek,
-                activeColor = MaterialTheme.colorScheme.primary,
-                inactiveColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f),
-            )
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                WaveformSeekBar(
+                    waveform = waveform,
+                    durationMs = state.durationMs,
+                    isPlaying = state.isPlaying,
+                    positionMs = position,
+                    positionNow = positionNow,
+                    dragMs = dragPositionMs,
+                    onDrag = { dragPositionMs = it },
+                    onSeek = onSeek,
+                    activeColor = MaterialTheme.colorScheme.primary,
+                    inactiveColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f),
+                    barAreaHeight = if (overlay != null) 104.dp else 44.dp,
+                )
+                overlay?.invoke()
+            }
         } else {
             Slider(
                 value = shown.toFloat().coerceIn(0f, duration),
