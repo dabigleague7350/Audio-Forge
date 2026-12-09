@@ -12,7 +12,6 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.Animatable
@@ -345,11 +344,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             }
                             // The video: one player for the song that is playing, not recreated on song
                             // changes. It pauses with the music.
-                            AnimatedVisibility(
-                                visible = videoUri != null && !videoFailed,
-                                enter = fadeIn(tween(350)),
-                                exit = fadeOut(tween(350)),
-                            ) {
+                            if (videoUri != null && !videoFailed) {
                                 val grow = settings.videoWallpaperSizePercent / 100f
                                 val videoAlpha by animateFloatAsState(
                                     targetValue = if (videoReady) 1f else 0f,
