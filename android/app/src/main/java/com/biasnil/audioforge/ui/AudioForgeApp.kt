@@ -3,6 +3,15 @@ package com.biasnil.audioforge.ui
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -112,9 +121,33 @@ fun AudioForgeApp(container: AppContainer) {
                 // has to close first. A page's own handlers come later still.
                 BackHandler(enabled = stack.isNotEmpty(), onBack = closePage)
 
-                stack.lastOrNull()?.let { page ->
-                    Surface(Modifier.fillMaxSize()) {
-                        PageContent(page, onOpenPage = openPage, onBack = closePage)
+                // Pages slide in from the right (the one underneath drifts left and
+                // fades), and slide back out on the way back, over the library.
+                AnimatedContent(
+                    targetState = stack,
+                    transitionSpec = {
+                        val opening = targetState.size > initialState.size
+                        val slide = tween<IntOffset>(durationMillis = 320, easing = FastOutSlowInEasing)
+                        val fade = tween<Float>(durationMillis = 260, easing = FastOutSlowInEasing)
+                        if (opening) {
+                            (slideInHorizontally(slide) { it / 3 } + fadeIn(fade)) togetherWith
+                                (slideOutHorizontally(slide) { -it / 6 } + fadeOut(fade))
+                        } else {
+                            ((slideInHorizontally(slide) { -it / 6 } + fadeIn(fade)) togetherWith
+                                (slideOutHorizontally(slide) { it / 3 } + fadeOut(fade)))
+                                .apply { targetContentZIndex = -1f } // the closing page stays on top
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                    label = "pages",
+                ) { pages ->
+                    val page = pages.lastOrNull()
+                    if (page != null) {
+                        Surface(Modifier.fillMaxSize()) {
+                            PageContent(page, onOpenPage = openPage, onBack = closePage)
+                        }
+                    } else {
+                        Box(Modifier.fillMaxSize()) // nothing open: the library shows through
                     }
                 }
 
