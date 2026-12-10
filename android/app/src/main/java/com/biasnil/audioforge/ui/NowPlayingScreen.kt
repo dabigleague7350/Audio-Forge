@@ -420,7 +420,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             .weight(1f),
                     )
                     modeStrip(false)
-                    transport(120.dp)
+                    transport(96.dp)
                     extrasRow()
                 }
             } else {
@@ -433,7 +433,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 val frameShape = RoundedCornerShape(22.dp)
                 val navInset = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }
                 // The seek bar takes whatever the lower half has left over, within reason.
-                val waveHeight = (lowerHeight - navInset - 190.dp).coerceIn(110.dp, 200.dp)
+                val waveHeight = ((lowerHeight - navInset - 190.dp) * 0.8f).coerceIn(90.dp, 160.dp)
                 // A black fade over the lower half (the page colour in a light theme), so the
                 // controls always sit on a calm, dark ground whatever the picture is.
                 val fade = if (isDark(settings.appearance)) Color.Black else MaterialTheme.colorScheme.background

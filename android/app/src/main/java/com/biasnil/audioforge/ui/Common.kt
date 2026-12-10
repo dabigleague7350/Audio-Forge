@@ -151,7 +151,7 @@ fun TrackRow(
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
         Row(
-            modifier = Modifier.padding(start = 16.dp, end = 12.dp, top = if (large) 14.dp else 8.dp, bottom = if (large) 14.dp else 8.dp),
+            modifier = Modifier.padding(start = 16.dp, end = 12.dp, top = if (large) 9.dp else 8.dp, bottom = if (large) 9.dp else 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (selected != null) {
@@ -568,26 +568,39 @@ fun InfoButton(text: String, title: String? = null, modifier: Modifier = Modifie
     }
 }
 
-/** Spotify-style Play / Shuffle under a cover: a round shuffle button and one big round Play button. */
+/**
+ * Spotify-style Play / Shuffle under a cover: a round shuffle button and one big round Play button.
+ * The colours are set here instead of coming from the tonal-button defaults, which kept the
+ * default blue family and did not match the cover's colour (a dull, wrong-coloured shuffle icon).
+ */
 @Composable
 fun PlayShuffleButtons(onPlay: () -> Unit, onShuffle: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
-        androidx.compose.material3.FilledTonalIconButton(
+        androidx.compose.material3.FilledIconButton(
             onClick = onShuffle,
-            modifier = Modifier.size(64.dp),
+            modifier = Modifier.size(52.dp),
+            colors = androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(
+                containerColor = colors.onSurface.copy(alpha = 0.14f),
+                contentColor = colors.onSurface,
+            ),
         ) {
-            Icon(AppIcons.Shuffle, contentDescription = stringResource(R.string.shuffle), modifier = Modifier.size(30.dp))
+            Icon(AppIcons.Shuffle, contentDescription = stringResource(R.string.shuffle), modifier = Modifier.size(26.dp))
         }
-        Spacer(Modifier.width(32.dp))
+        Spacer(Modifier.width(28.dp))
         androidx.compose.material3.FilledIconButton(
             onClick = onPlay,
-            modifier = Modifier.size(88.dp),
+            modifier = Modifier.size(68.dp),
+            colors = androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(
+                containerColor = colors.primary,
+                contentColor = colors.onPrimary,
+            ),
         ) {
-            Icon(AppIcons.Play, contentDescription = stringResource(R.string.play), modifier = Modifier.size(46.dp))
+            Icon(AppIcons.Play, contentDescription = stringResource(R.string.play), modifier = Modifier.size(36.dp))
         }
     }
 }

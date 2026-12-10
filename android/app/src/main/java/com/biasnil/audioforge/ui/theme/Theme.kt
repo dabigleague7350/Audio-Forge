@@ -16,6 +16,7 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import com.biasnil.audioforge.data.AppSettings
 import com.biasnil.audioforge.data.Appearance
@@ -103,9 +104,43 @@ fun AudioForgeTheme(
     val papyrus = UiPrefs.usePapyrus
     val typography = remember(context, papyrus) { if (papyrus) appTypography(context) else Typography() }
     MaterialTheme(
-        colorScheme = if (accent != null) scheme.copy(primary = accent, secondary = accent) else scheme,
+        colorScheme = if (accent != null) scheme.withAccent(accent, darkTheme) else scheme,
         typography = typography,
         content = content,
+    )
+}
+
+/**
+ * Puts [accent] (for example the playing cover's colour) on every accent role, not only
+ * `primary`: the icon circles, tonal buttons and selected chips use the *container* roles,
+ * which used to keep the default blue and clashed with the cover's colour.
+ */
+private fun ColorScheme.withAccent(accent: Color, dark: Boolean): ColorScheme {
+    val argb = accent.toArgb()
+    val tones = accentTones(argb, dark)
+    val onAccent = if (contrastRatio(argb, 0xFFFFFFFF.toInt()) >= contrastRatio(argb, 0xFF000000.toInt())) Color.White else Color.Black
+    return copy(
+        primary = accent,
+        onPrimary = onAccent,
+        secondary = accent,
+        onSecondary = onAccent,
+        primaryContainer = Color(tones.container),
+        onPrimaryContainer = Color(tones.onContainer),
+        secondaryContainer = Color(tones.container),
+        onSecondaryContainer = Color(tones.onContainer),
+    )
+}
+
+/**
+ * Text is always plain white on a dark theme and plain black on a light one (whatever the
+ * accent or Material You colours), with the secondary text a softer version of the same.
+ */
+private fun ColorScheme.withReadableText(dark: Boolean): ColorScheme {
+    val text = if (dark) Color.White else Color.Black
+    return copy(
+        onBackground = text,
+        onSurface = text,
+        onSurfaceVariant = text.copy(alpha = if (dark) 0.72f else 0.62f),
     )
 }
 
@@ -167,13 +202,14 @@ private fun colorScheme(dark: Boolean, style: ThemeStyle): ColorScheme {
             )
         }
     }
-    if (!dark) return base
+    if (!dark) return base.withReadableText(dark = false)
     // Dark: true black (OLED), or a soft grey with slightly lighter raised rows.
     val window = Color(darkBackground(style.pureBlack))
+    val readable = base.withReadableText(dark = true)
     return if (style.pureBlack) {
-        base.copy(background = window, surface = window, surfaceContainerLowest = window)
+        readable.copy(background = window, surface = window, surfaceContainerLowest = window)
     } else {
-        base.copy(
+        readable.copy(
             background = window,
             surface = window,
             surfaceContainerLowest = window,

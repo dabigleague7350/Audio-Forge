@@ -34,8 +34,22 @@ import com.biasnil.audioforge.R
 /** Top bar with a back arrow, shared by every detail page. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun DetailTopBar(title: String, onBack: () -> Unit, actions: @Composable () -> Unit = {}) {
+internal fun DetailTopBar(
+    title: String,
+    onBack: () -> Unit,
+    /** True over a cover backdrop (album pages): the bar lets the picture show through. */
+    transparent: Boolean = false,
+    actions: @Composable () -> Unit = {},
+) {
     TopAppBar(
+        colors = if (transparent) {
+            androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+                containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                scrolledContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+            )
+        } else {
+            androidx.compose.material3.TopAppBarDefaults.topAppBarColors()
+        },
         title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         navigationIcon = {
             IconButton(onClick = onBack) {

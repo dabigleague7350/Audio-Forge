@@ -317,22 +317,13 @@ private fun LibraryScreen(onOpenPage: (Page) -> Unit, onRequestAudioPermission: 
     val shownSongs = rememberShownSongs(songsState)
     BackHandler(enabled = songsState.selecting) { songsState.endSelecting() }
 
-    val glow = MaterialTheme.colorScheme.primary
-    val hasSong = playback.current != null && settings.colourfulBackground
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .then(
-                if (hasSong) Modifier.background(
-                    androidx.compose.ui.graphics.Brush.verticalGradient(
-                        0f to glow.copy(alpha = 0.50f),
-                        0.45f to glow.copy(alpha = 0.16f),
-                        1f to androidx.compose.ui.graphics.Color.Transparent,
-                    )
-                ) else Modifier
-            )
-    ) {
+    // The playing song's cover as a soft shader behind every tab (see CoverBackdrop).
+    Box(Modifier.fillMaxSize()) {
+    if (settings.colourfulBackground) {
+        CoverBackdrop(playback.current, Modifier.fillMaxSize())
+    } else {
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
+    }
     Scaffold(
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
         bottomBar = {
@@ -355,9 +346,8 @@ private fun LibraryScreen(onOpenPage: (Page) -> Unit, onRequestAudioPermission: 
                 .padding(innerPadding)
         ) {
             if (selectedKey == HOME_TAB_KEY) {
-                HomeMenu(
+                HomeScreen(
                     tabs = barTabs + moreTabs,
-                    songCount = tracks.size,
                     onOpen = { opened ->
                         if (opened in barTabs) {
                             selectedKey = opened.name
@@ -366,7 +356,9 @@ private fun LibraryScreen(onOpenPage: (Page) -> Unit, onRequestAudioPermission: 
                             selectedKey = MORE_KEY
                         }
                     },
+                    onOpenPage = onOpenPage,
                     onShuffleAll = { container.playback.playShuffled(tracks, from = null) },
+                    onRequestAudioPermission = onRequestAudioPermission,
                 )
                 return@Column
             }

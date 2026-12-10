@@ -86,14 +86,14 @@ fun AlbumsTab(onOpenAlbum: (String) -> Unit, onRequestAudioPermission: () -> Uni
                 val name = album.name.ifEmpty { unknownAlbum }
                 Column(Modifier.albumClicks(album, name)) {
                     Row(
-                        modifier = Modifier.padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+                        modifier = Modifier.padding(start = 16.dp, end = 12.dp, top = 5.dp, bottom = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         CoverImage(
                             track = artworkTrack(album.tracks),
-                            decodeSize = 56.dp,
+                            decodeSize = 48.dp,
                             cornerRadius = 6.dp,
-                            modifier = Modifier.size(56.dp),
+                            modifier = Modifier.size(48.dp),
                         )
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
@@ -110,7 +110,7 @@ fun AlbumsTab(onOpenAlbum: (String) -> Unit, onRequestAudioPermission: () -> Uni
                         Icon(AppIcons.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     HorizontalDivider(
-                        modifier = Modifier.padding(start = 84.dp),
+                        modifier = Modifier.padding(start = 76.dp),
                         thickness = 0.5.dp,
                         color = MaterialTheme.colorScheme.outlineVariant,
                     )
@@ -124,7 +124,7 @@ fun AlbumsTab(onOpenAlbum: (String) -> Unit, onRequestAudioPermission: () -> Uni
                 columns = if (small) GridCells.Adaptive(104.dp) else GridCells.Fixed(2),
                 contentPadding = PaddingValues(if (small) 12.dp else 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(if (small) 10.dp else 16.dp),
-                verticalArrangement = Arrangement.spacedBy(if (small) 14.dp else 20.dp),
+                verticalArrangement = Arrangement.spacedBy(if (small) 10.dp else 14.dp),
             ) {
                 items(albums, key = { it.name }) { album ->
                     val name = album.name.ifEmpty { unknownAlbum }

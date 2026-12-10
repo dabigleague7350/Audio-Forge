@@ -92,63 +92,71 @@ fun GroupPage(title: String, tracks: List<Track>, onBack: () -> Unit, onOpenPage
     val trackActions = LocalTrackActions.current
     val state by playback.state.collectAsStateWithLifecycle()
 
-    Scaffold(
-        topBar = {
-            DetailTopBar(title, onBack) {
-                OverflowMenu { close -> QueueMenuItems(tracks, close) }
+    // The album's own cover, softly blurred, fills the page behind everything (CoverBackdrop).
+    Box(Modifier.fillMaxSize()) {
+        CoverBackdrop(
+            track = tracks.firstOrNull { it.folderCoverUri != null } ?: tracks.firstOrNull(),
+            modifier = Modifier.fillMaxSize(),
+        )
+        Scaffold(
+            containerColor = androidx.compose.ui.graphics.Color.Transparent,
+            topBar = {
+                DetailTopBar(title, onBack, transparent = true) {
+                    OverflowMenu { close -> QueueMenuItems(tracks, close) }
+                }
+            },
+            bottomBar = {
+                MiniPlayerBar(
+                    state = state,
+                    onOpenNowPlaying = { onOpenPage(Page.NowPlaying) },
+                    modifier = Modifier.navigationBarsPadding(),
+                )
+            },
+        ) { innerPadding ->
+            if (tracks.isEmpty()) {
+                // e.g. the group's last track was retagged or its folder removed
+                LaunchedEffect(Unit) { onBack() }
+                return@Scaffold
             }
-        },
-        bottomBar = {
-            MiniPlayerBar(
-                state = state,
-                onOpenNowPlaying = { onOpenPage(Page.NowPlaying) },
-                modifier = Modifier.navigationBarsPadding(),
-            )
-        },
-    ) { innerPadding ->
-        if (tracks.isEmpty()) {
-            // e.g. the group's last track was retagged or its folder removed
-            LaunchedEffect(Unit) { onBack() }
-            return@Scaffold
-        }
-        LazyColumn(Modifier.padding(innerPadding)) {
-            item(key = "header") {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    CoverImage(
-                        track = tracks.firstOrNull { it.folderCoverUri != null } ?: tracks.first(),
-                        decodeSize = 220.dp,
-                        cornerRadius = 10.dp,
+            LazyColumn(Modifier.padding(innerPadding)) {
+                item(key = "header") {
+                    Column(
                         modifier = Modifier
-                            .size(220.dp)
-                            .shadow(12.dp, RoundedCornerShape(10.dp)),
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        text = pluralStringResource(R.plurals.song_count, tracks.size, tracks.size),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    PlayShuffleButtons(
-                        onPlay = { playback.playQueue(tracks, 0, from = title) },
-                        onShuffle = { playback.playShuffled(tracks, from = title) },
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        CoverImage(
+                            track = tracks.firstOrNull { it.folderCoverUri != null } ?: tracks.first(),
+                            decodeSize = 170.dp,
+                            cornerRadius = 10.dp,
+                            modifier = Modifier
+                                .size(170.dp)
+                                .shadow(12.dp, RoundedCornerShape(10.dp)),
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = pluralStringResource(R.plurals.song_count, tracks.size, tracks.size),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        PlayShuffleButtons(
+                            onPlay = { playback.playQueue(tracks, 0, from = title) },
+                            onShuffle = { playback.playShuffled(tracks, from = title) },
+                        )
+                    }
+                }
+                itemsIndexed(tracks, key = { _, track -> track.uri }) { index, track ->
+                    TrackRow(
+                        track = track,
+                        isCurrent = track.uri == state.current?.uri,
+                        onClick = { playback.playQueue(tracks, index, from = title) },
+                        onLongClick = { trackActions.showMenu(track) },
+                        large = true,
+                        number = if (UiPrefs.showTrackNumbers) ((track.trackNumber % 1000).takeIf { it > 0 } ?: (index + 1)) else null,
                     )
                 }
-            }
-            itemsIndexed(tracks, key = { _, track -> track.uri }) { index, track ->
-                TrackRow(
-                    track = track,
-                    isCurrent = track.uri == state.current?.uri,
-                    onClick = { playback.playQueue(tracks, index, from = title) },
-                    onLongClick = { trackActions.showMenu(track) },
-                    large = true,
-                    number = if (UiPrefs.showTrackNumbers) ((track.trackNumber % 1000).takeIf { it > 0 } ?: (index + 1)) else null,
-                )
             }
         }
     }
