@@ -114,6 +114,8 @@ data class AppSettings(
     val waveformSeekBar: Boolean = true,
     /** The app's colours follow the cover of the song that is playing. */
     val coverColours: Boolean = true,
+    /** Below 1x: tape-style slow-down (the pitch drops too) and a reverb that grows the slower it gets. */
+    val slowedReverb: Boolean = true,
     /** A cover-coloured glow behind the library screens. */
     val colourfulBackground: Boolean = true,
     /** Papyrus everywhere, if the font file was added (assets/fonts/papyrus.ttf). */
@@ -333,6 +335,7 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 videoWallpaperEnabled = root.optBoolean("videoWallpaperEnabled", true),
                 waveformSeekBar = root.optBoolean("waveformSeekBar", true),
                 coverColours = root.optBoolean("coverColours", true),
+                slowedReverb = root.optBoolean("slowedReverb", true),
                 colourfulBackground = root.optBoolean("colourfulBackground", true),
                 usePapyrus = root.optBoolean("usePapyrus", true),
                 rowSize = root.optInt("rowSize", 1).coerceIn(0, 2),
@@ -439,6 +442,7 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
             .put("videoWallpaperEnabled", settings.videoWallpaperEnabled)
             .put("waveformSeekBar", settings.waveformSeekBar)
             .put("coverColours", settings.coverColours)
+            .put("slowedReverb", settings.slowedReverb)
             .put("colourfulBackground", settings.colourfulBackground)
             .put("usePapyrus", settings.usePapyrus)
             .put("rowSize", settings.rowSize)

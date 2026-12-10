@@ -467,7 +467,7 @@ private fun MoreList(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit) {
                         .fillMaxWidth()
                         .clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
                         // Glass tiles: the cover's colours show through instead of flat dark grey boxes.
-                        .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.55f))
+                        .background(glassColor())
                         .clickable { onOpen(tab) }
                         .heightIn(min = 104.dp)
                         .padding(16.dp),

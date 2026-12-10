@@ -355,16 +355,6 @@ fun WaveformSeekBar(
         clipRect(left = 0f, top = 0f, right = centre, bottom = height) {
             drawPath(path, color = activeColor.copy(alpha = activeColor.alpha * dim))
         }
-        // Soft fade at both edges.
-        drawRect(
-            brush = Brush.horizontalGradient(
-                0f to Color.Transparent,
-                0.16f to Color.Black,
-                0.84f to Color.Black,
-                1f to Color.Transparent,
-            ),
-            blendMode = BlendMode.DstIn,
-        )
         // The playhead.
         drawRoundRect(
             color = activeColor,

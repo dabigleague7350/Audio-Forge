@@ -34,11 +34,11 @@ fun CoverThemed(content: @Composable () -> Unit) {
     val colour = remember { arrayOfNulls<Color>(1) }
     val found = remember(cover) { cover?.themeColor() }
     if (found != null) colour[0] = found
-    val animated by animateColorAsState(colour[0] ?: Color.Transparent, tween(700), label = "coverAccent")
+    // Not animated on purpose: fading the theme colour re-drew the whole app on every frame.
     AudioForgeTheme(
         darkTheme = isDark(settings.appearance),
         style = settings.themeStyle,
-        accent = animated.takeIf { colour[0] != null },
+        accent = colour[0],
         content = content,
     )
 }

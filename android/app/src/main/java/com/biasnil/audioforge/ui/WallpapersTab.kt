@@ -102,6 +102,7 @@ fun WallpapersTab(onOpenPage: (Page) -> Unit) {
         }
         settings.wallpapers.forEach { entry ->
             ListItem(
+                colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                 headlineContent = {
                     Text(wallpapers.displayName(entry.videoUri), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 },
@@ -227,6 +228,7 @@ fun SongChecklistPage(
                 items(shown, key = { it.uri }) { track ->
                     val checked = track.uri in selected
                     ListItem(
+                        colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                         leadingContent = { Checkbox(checked = checked, onCheckedChange = null) },
                         headlineContent = { Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         supportingContent = { Text(trackSubtitle(track), maxLines = 1, overflow = TextOverflow.Ellipsis) },

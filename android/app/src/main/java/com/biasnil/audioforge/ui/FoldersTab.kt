@@ -100,6 +100,7 @@ fun FoldersTab(onRequestAudioPermission: () -> Unit) {
         }
         settings.folders.forEach { folder ->
             ListItem(
+                colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                 headlineContent = {
                     Text(folderLabel(folder), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 },
@@ -172,6 +173,7 @@ private fun PhoneLibraryFolders() {
         val bookItself = folder.key in settings.audiobookFolders
         val bookByParent = !bookItself && settings.audiobookFolders.any { isInFolder(folder.key, it) }
         ListItem(
+            colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
             headlineContent = { Text(folder.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             supportingContent = {
                 Column {

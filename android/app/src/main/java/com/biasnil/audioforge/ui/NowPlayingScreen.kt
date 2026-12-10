@@ -8,6 +8,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -313,6 +314,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 onVolumeDone = playback::saveVolume,
                 onEdit = { editingExtras = true },
                 counter = counter,
+                slowedReverb = settings.slowedReverb,
             )
         }
 
@@ -721,14 +723,15 @@ private fun Controls(
     onBack5: () -> Unit,
     onForward5: () -> Unit,
 ) {
-    val ring = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)
+    val ring = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
     @Composable
     fun Round(size: Dp, icon: ImageVector, description: String, iconSize: Dp, onClick: () -> Unit) {
         Box(
             modifier = Modifier
                 .size(size)
                 .clip(CircleShape)
-                .background(ring)
+                .background(androidx.compose.ui.graphics.Color.Transparent)
+                .border(1.5.dp, ring, CircleShape)
                 .clickable(onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
@@ -740,8 +743,8 @@ private fun Controls(
         horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Round(46.dp, AppIcons.FastRewind, "-5 s", 26.dp, onBack5)
         Round(54.dp, AppIcons.SkipPrevious, stringResource(R.string.previous), 30.dp, onPrevious)
+        Round(46.dp, AppIcons.FastRewind, "-5 s", 26.dp, onBack5)
         // White circle with a dark symbol, like play.circle.fill.
         Box(
             modifier = Modifier
@@ -758,8 +761,8 @@ private fun Controls(
                 modifier = Modifier.size(40.dp),
             )
         }
-        Round(54.dp, AppIcons.SkipNext, stringResource(R.string.next), 30.dp, onNext)
         Round(46.dp, AppIcons.FastForward, "+5 s", 26.dp, onForward5)
+        Round(54.dp, AppIcons.SkipNext, stringResource(R.string.next), 30.dp, onNext)
     }
 }
 
@@ -947,6 +950,8 @@ private fun Extras(
     onEdit: () -> Unit,
     /** "3/25" next to the heart (null = hidden). */
     counter: String? = null,
+    /** "Slowed + reverb" is on (the speed label says so below 1x). */
+    slowedReverb: Boolean = false,
 ) {
     val accent = MaterialTheme.colorScheme.primary
     val normal = MaterialTheme.colorScheme.onSurface
@@ -975,7 +980,7 @@ private fun Extras(
                     // Any speed from 0.25× to 4×: a bar, not a list of fixed choices. Tap the number for 1×.
                     Column(Modifier.weight(2.6f), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            text = rateText(state.rate),
+                            text = rateText(state.rate) + if (slowedReverb && state.rate < 0.97f) " \u00B7 slowed + reverb" else "",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier

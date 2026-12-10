@@ -67,6 +67,8 @@ class SongsTabState {
     var sort by mutableStateOf(TrackSort.Title)
     /** Multi-select mode (Select Songs). */
     var selecting by mutableStateOf(false)
+    /** The search box is open (from the options menu). */
+    var searchOpen by mutableStateOf(false)
     var selection by mutableStateOf(emptySet<String>())
 
     fun endSelecting() {
@@ -152,20 +154,13 @@ fun TracksTab(state: SongsTabState, shownSongs: ShownSongs?, onRequestAudioPermi
 
     Column(Modifier.fillMaxSize()) {
         // A search icon; the box opens when it's tapped (and stays while there's text).
-        var searchOpen by rememberSaveable { mutableStateOf(false) }
-        if (searchOpen || state.query.isNotEmpty()) {
+        if (state.searchOpen || state.query.isNotEmpty()) {
             SongsSearchField(
                 state = state,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 4.dp),
             )
-        } else {
-            Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp), contentAlignment = Alignment.CenterEnd) {
-                IconButton(onClick = { searchOpen = true }) {
-                    Icon(AppIcons.Search, contentDescription = stringResource(R.string.search_hint))
-                }
-            }
         }
 
         if (tracks.isEmpty()) {
@@ -257,8 +252,8 @@ fun SearchField(query: String, onQueryChange: (String) -> Unit, modifier: Modifi
         trailingIcon = clearButton,
         shape = RoundedCornerShape(12.dp),
         colors = TextFieldDefaults.colors(
-            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+            focusedContainerColor = glassColor(0.10f),
+            unfocusedContainerColor = glassColor(0.10f),
             focusedIndicatorColor = Color.Transparent,
             unfocusedIndicatorColor = Color.Transparent,
         ),
@@ -320,10 +315,43 @@ fun RowScope.SongsHeaderActions(state: SongsTabState, shown: List<Track>, onOpen
     }
 
     if (!state.selecting) {
-        SortMenu(sort = state.sort, onSortChange = { state.sort = it }, onSelectSongs = { state.selecting = true })
-        LinkDownloadFeature.HeaderButton { onOpenPage(Page.LinkDownload(LinkTarget.Songs, null)) }
-        IconButton(onClick = { importFiles.launch(arrayOf("audio/*")) }) {
-            Icon(AppIcons.Add, contentDescription = stringResource(R.string.import_songs))
+        // One button for everything: search, add, download, sort and select.
+        OverflowMenu { close ->
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.search_hint)) },
+                leadingIcon = { Icon(AppIcons.Search, contentDescription = null) },
+                onClick = { close(); state.searchOpen = true },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.import_songs)) },
+                leadingIcon = { Icon(AppIcons.Add, contentDescription = null) },
+                onClick = { close(); importFiles.launch(arrayOf("audio/*")) },
+            )
+            if (LinkDownloadFeature.AVAILABLE) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.settings_downloads)) },
+                    leadingIcon = { Icon(AppIcons.Download, contentDescription = null) },
+                    onClick = { close(); onOpenPage(Page.LinkDownload(LinkTarget.Songs, null)) },
+                )
+            }
+            HorizontalDivider()
+            TrackSort.entries.forEach { option ->
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = stringResource(option.label()),
+                            color = if (option == state.sort) MaterialTheme.colorScheme.primary else Color.Unspecified,
+                        )
+                    },
+                    leadingIcon = if (option == state.sort) ({ Icon(AppIcons.Sort, contentDescription = null, tint = MaterialTheme.colorScheme.primary) }) else null,
+                    onClick = { close(); state.sort = option },
+                )
+            }
+            HorizontalDivider()
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.select_songs)) },
+                onClick = { close(); state.selecting = true },
+            )
         }
         return
     }
