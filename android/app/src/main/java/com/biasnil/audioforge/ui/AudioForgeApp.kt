@@ -326,6 +326,9 @@ private fun LibraryScreen(onOpenPage: (Page) -> Unit, onRequestAudioPermission: 
     }
     Scaffold(
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
+        // A transparent container has no matching "on" colour, so without this every Text
+        // that sets no colour of its own (page titles, card labels) fell back to black.
+        contentColor = MaterialTheme.colorScheme.onBackground,
         bottomBar = {
             Column {
                 MiniPlayerBar(state = playback, onOpenNowPlaying = { onOpenPage(Page.NowPlaying) })

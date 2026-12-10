@@ -13,11 +13,22 @@ data class HomeSections(
     val random: List<TrackGroup> = emptyList(),
     val mostPlayedAlbums: List<TrackGroup> = emptyList(),
     val mostPlayedSongs: List<Track> = emptyList(),
+    /** Songs you played most recently ("Play it again"). */
+    val recentSongs: List<Track> = emptyList(),
+    /** Your Loved songs, in a random order that stays put until you tap refresh. */
+    val lovedSongs: List<Track> = emptyList(),
+    /** Songs you own but never played (short ones only, so long mixes and books stay out). */
+    val neverPlayed: List<Track> = emptyList(),
+    /** Artists by how much you play them (or by size, before you have played anything). */
+    val topArtists: List<TrackGroup> = emptyList(),
+    /** The biggest genres, as quick chips. */
+    val topGenres: List<TrackGroup> = emptyList(),
 )
 
 private const val DAY_MS = 24L * 60 * 60 * 1000
 private const val STALE_AFTER_DAYS = 30L
 private const val CONTINUE_WITHIN_DAYS = 30L
+private const val NEVER_PLAYED_MAX_MS = 20L * 60 * 1000
 
 private class AlbumInfo(
     val group: TrackGroup,
@@ -39,6 +50,8 @@ fun homeSections(
     nowMs: Long,
     seed: Long,
     limit: Int = 16,
+    artists: List<TrackGroup> = emptyList(),
+    genres: List<TrackGroup> = emptyList(),
 ): HomeSections {
     val infos = albums.filter { it.name.isNotEmpty() && it.tracks.isNotEmpty() }.map { album ->
         var plays = 0
@@ -77,5 +90,29 @@ fun homeSections(
             .filter { !it.isRadio && (stats[it.uri]?.playCount ?: 0) > 0 }
             .sortedByDescending { stats[it.uri]?.playCount ?: 0 }
             .take(10),
+        recentSongs = tracks
+            .filter { !it.isRadio && (stats[it.uri]?.lastPlayedMs ?: 0L) > 0L }
+            .sortedByDescending { stats[it.uri]?.lastPlayedMs ?: 0L }
+            .take(limit),
+        lovedSongs = tracks
+            .filter { !it.isRadio && stats[it.uri]?.favorite == true }
+            .shuffled(Random(seed + 3))
+            .take(limit),
+        neverPlayed = tracks
+            .filter { !it.isRadio && (stats[it.uri]?.playCount ?: 0) == 0 && it.durationMs in 1..NEVER_PLAYED_MAX_MS }
+            .shuffled(Random(seed + 4))
+            .take(limit),
+        topArtists = topArtists(artists, stats, limit),
+        topGenres = genres.filter { it.name.isNotBlank() && it.tracks.isNotEmpty() }
+            .sortedByDescending { it.tracks.size }
+            .take(14),
     )
+}
+
+/** Artists ordered by their total play count; before any plays, the ones with the most songs. */
+private fun topArtists(artists: List<TrackGroup>, stats: Map<String, SongStats>, limit: Int): List<TrackGroup> {
+    val named = artists.filter { it.name.isNotBlank() && it.tracks.isNotEmpty() }
+    fun plays(g: TrackGroup) = g.tracks.sumOf { stats[it.uri]?.playCount ?: 0 }
+    val played = named.filter { plays(it) > 0 }.sortedByDescending { plays(it) }
+    return (if (played.size >= 4) played else named.sortedByDescending { it.tracks.size }).take(limit)
 }

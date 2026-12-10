@@ -29,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -37,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -71,8 +73,11 @@ fun HomeScreen(
     // Changes only when the shuffle button is tapped, so the random lists stay put while you scroll.
     var seed by rememberSaveable { mutableStateOf(System.nanoTime()) }
 
-    val sections = rememberInBackground(groups.albums, tracks, stats, seed, debounceMs = 400) {
-        homeSections(groups.albums, tracks, stats, System.currentTimeMillis(), seed)
+    val sections = rememberInBackground(groups.albums, groups.artists, groups.genres, tracks, stats, seed, debounceMs = 400) {
+        homeSections(
+            groups.albums, tracks, stats, System.currentTimeMillis(), seed,
+            artists = groups.artists, genres = groups.genres,
+        )
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -97,6 +102,7 @@ fun HomeScreen(
             contentPadding = PaddingValues(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
+            item(key = "greeting") { Greeting(songs = tracks.size, albums = groups.albums.size) }
             if (data.lastPlayed.isNotEmpty()) {
                 item(key = "lastPlayed") {
                     Column {
@@ -124,11 +130,51 @@ fun HomeScreen(
                     }
                 }
             }
+            if (data.recentSongs.isNotEmpty()) {
+                item(key = "recentSongs") {
+                    Column {
+                        SectionTitle("Play it again", big = false)
+                        SongCoverRow(data.recentSongs, from = "Play it again")
+                    }
+                }
+            }
+            if (data.lovedSongs.isNotEmpty()) {
+                item(key = "loved") {
+                    Column {
+                        SectionTitle("Loved songs", big = false)
+                        SongCoverRow(data.lovedSongs, from = "Loved songs")
+                    }
+                }
+            }
+            if (data.topArtists.isNotEmpty()) {
+                item(key = "artists") {
+                    Column {
+                        SectionTitle("Your top artists")
+                        ArtistRow(data.topArtists, onOpenPage)
+                    }
+                }
+            }
+            if (data.topGenres.isNotEmpty()) {
+                item(key = "genres") {
+                    Column {
+                        SectionTitle("Browse by genre", big = false)
+                        GenreChips(data.topGenres, onOpenPage)
+                    }
+                }
+            }
             if (data.rediscover.isNotEmpty()) {
                 item(key = "rediscover") {
                     Column {
                         SectionTitle("Rediscover albums")
                         AlbumRow(data.rediscover, onOpenPage, withText = false)
+                    }
+                }
+            }
+            if (data.neverPlayed.isNotEmpty()) {
+                item(key = "never") {
+                    Column {
+                        SectionTitle("Never played", big = false)
+                        SongCoverRow(data.neverPlayed, from = "Never played")
                     }
                 }
             }
@@ -154,6 +200,137 @@ fun HomeScreen(
                     MostPlayedSongRow(data.mostPlayedSongs, index)
                 }
             }
+        }
+    }
+}
+
+/** "Good evening" and a one-line count of the library. */
+@Composable
+private fun Greeting(songs: Int, albums: Int) {
+    val hour = remember { java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }
+    val hello = when (hour) {
+        in 5..11 -> "Good morning"
+        in 12..17 -> "Good afternoon"
+        in 18..22 -> "Good evening"
+        else -> "Still up?"
+    }
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) {
+        Text(
+            hello,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Text(
+            "$songs songs \u00B7 $albums albums",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** A row of song covers with the title and artist under each; tapping plays from that song. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun SongCoverRow(songs: List<Track>, from: String) {
+    val playback = LocalAppContainer.current.playback
+    val trackActions = LocalTrackActions.current
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        items(songs.size, key = { songs[it].uri }) { index ->
+            val track = songs[index]
+            Column(
+                Modifier
+                    .width(ROW_COVER_DP.dp)
+                    .combinedClickable(
+                        onClick = { playback.playQueue(songs, index, from = from) },
+                        onLongClick = { trackActions.showMenu(track) },
+                    ),
+            ) {
+                CoverImage(
+                    track = track,
+                    decodeSize = ROW_COVER_DP.dp,
+                    cornerRadius = 10.dp,
+                    modifier = Modifier.size(ROW_COVER_DP.dp),
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = track.title,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = track.artist,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+/** Round artist pictures (the artist's first cover), the name centred underneath. */
+@Composable
+private fun ArtistRow(artists: List<TrackGroup>, onOpenPage: (Page) -> Unit) {
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        items(artists, key = { it.name }) { artist ->
+            Column(
+                Modifier
+                    .width(ROW_COVER_DP.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable { onOpenPage(Page.ArtistDetail(artist.name)) },
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                CoverImage(
+                    track = coverTrackOf(artist),
+                    decodeSize = ROW_COVER_DP.dp,
+                    cornerRadius = (ROW_COVER_DP / 2).dp,
+                    modifier = Modifier.size(ROW_COVER_DP.dp),
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = artist.name,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+/** The biggest genres as rounded chips that open the genre page. */
+@Composable
+private fun GenreChips(genres: List<TrackGroup>, onOpenPage: (Page) -> Unit) {
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(genres, key = { it.name }) { genre ->
+            Text(
+                text = genre.name,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.85f))
+                    .clickable { onOpenPage(Page.GenreDetail(genre.name)) }
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+            )
         }
     }
 }
@@ -291,7 +468,7 @@ private fun ShortcutTile(icon: ImageVector, label: String, onClick: () -> Unit, 
         modifier = modifier
             .height(72.dp)
             .clip(RoundedCornerShape(18.dp))
-            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f))
+            .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.82f))
             .clickable(onClick = onClick)
             .padding(horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

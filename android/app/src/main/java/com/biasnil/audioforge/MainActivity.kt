@@ -10,10 +10,12 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import com.biasnil.audioforge.data.Track
 import com.biasnil.audioforge.linkdownload.LinkDownloadFeature
 import com.biasnil.audioforge.playback.PlaybackService
 import com.biasnil.audioforge.ui.AudioForgeApp
@@ -26,6 +28,9 @@ class MainActivity : ComponentActivity() {
 
     private val container by lazy { (application as AudioForgeApplication).container }
     private var controllerFuture: ListenableFuture<MediaController>? = null
+
+    /** A launcher shortcut that is waiting for the library to finish loading (see [runShortcut]). */
+    private val pendingShortcut = mutableStateOf<String?>(null)
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(AppLanguage.localized(newBase))
@@ -48,16 +53,48 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = barStyle(darkTheme), navigationBarStyle = barStyle(darkTheme))
             }
 
+            // Home-screen shortcuts (long-press the icon) play as soon as there are songs to play.
+            val libraryTracks by container.library.tracks.collectAsStateWithLifecycle()
+            val shortcut = pendingShortcut.value
+            LaunchedEffect(shortcut, libraryTracks) {
+                if (shortcut != null && libraryTracks.isNotEmpty()) {
+                    pendingShortcut.value = null
+                    runShortcut(shortcut, libraryTracks)
+                }
+            }
+
             AudioForgeTheme(darkTheme = darkTheme, style = settings.themeStyle) {
                 AudioForgeApp(container)
             }
         }
-        if (savedInstanceState == null) shareLink(intent)
+        if (savedInstanceState == null) {
+            shareLink(intent)
+            pendingShortcut.value = shortcutOf(intent)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         shareLink(intent)
+        shortcutOf(intent)?.let { pendingShortcut.value = it }
+    }
+
+    private fun shortcutOf(intent: Intent?): String? = intent?.action?.takeIf { it in SHORTCUT_ACTIONS }
+
+    private fun runShortcut(action: String, tracks: List<Track>) {
+        val playable = tracks.filter { !it.isRadio }
+        val stats = container.songData.stats.value
+        val playback = container.playback
+        when (action) {
+            ACTION_SHUFFLE_ALL -> if (playable.isNotEmpty()) playback.playShuffled(playable, from = "Shuffle all")
+            ACTION_SHUFFLE_LOVED -> playable.filter { stats[it.uri]?.favorite == true }
+                .takeIf { it.isNotEmpty() }?.let { playback.playShuffled(it, from = "Loved songs") }
+            ACTION_PLAY_NEWEST -> playable.sortedByDescending { it.dateAddedMs }.take(50)
+                .takeIf { it.isNotEmpty() }?.let { playback.playQueue(it, 0, from = "Recently added") }
+            ACTION_PLAY_MOST_PLAYED -> playable.filter { (stats[it.uri]?.playCount ?: 0) > 0 }
+                .sortedByDescending { stats[it.uri]?.playCount ?: 0 }.take(50)
+                .takeIf { it.isNotEmpty() }?.let { playback.playQueue(it, 0, from = "Most played songs") }
+        }
     }
 
     /** A link shared to the app ("Share" -> AudioForge, GitHub version only) goes to Download from link. */
@@ -101,6 +138,12 @@ class MainActivity : ComponentActivity() {
             SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
         }
 }
+
+private const val ACTION_SHUFFLE_ALL = "com.biasnil.audioforge.SHUFFLE_ALL"
+private const val ACTION_SHUFFLE_LOVED = "com.biasnil.audioforge.SHUFFLE_LOVED"
+private const val ACTION_PLAY_NEWEST = "com.biasnil.audioforge.PLAY_NEWEST"
+private const val ACTION_PLAY_MOST_PLAYED = "com.biasnil.audioforge.PLAY_MOST_PLAYED"
+private val SHORTCUT_ACTIONS = setOf(ACTION_SHUFFLE_ALL, ACTION_SHUFFLE_LOVED, ACTION_PLAY_NEWEST, ACTION_PLAY_MOST_PLAYED)
 
 /** The first web link in shared text (apps often share "Title https://..."). */
 private val LINK = Regex("https?://\\S+")
