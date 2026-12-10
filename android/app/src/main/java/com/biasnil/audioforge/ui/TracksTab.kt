@@ -151,12 +151,22 @@ fun TracksTab(state: SongsTabState, shownSongs: ShownSongs?, onRequestAudioPermi
     val scope = rememberCoroutineScope()
 
     Column(Modifier.fillMaxSize()) {
-        SongsSearchField(
-            state = state,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-        )
+        // A search icon; the box opens when it's tapped (and stays while there's text).
+        var searchOpen by rememberSaveable { mutableStateOf(false) }
+        if (searchOpen || state.query.isNotEmpty()) {
+            SongsSearchField(
+                state = state,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+        } else {
+            Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp), contentAlignment = Alignment.CenterEnd) {
+                IconButton(onClick = { searchOpen = true }) {
+                    Icon(AppIcons.Search, contentDescription = stringResource(R.string.search_hint))
+                }
+            }
+        }
 
         if (tracks.isEmpty()) {
             LibraryEmptyState(onRequestAudioPermission)

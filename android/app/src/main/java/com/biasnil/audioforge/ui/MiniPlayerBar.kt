@@ -50,7 +50,7 @@ fun MiniPlayerBar(state: PlaybackState, onOpenNowPlaying: () -> Unit, modifier: 
             .fillMaxWidth()
             .padding(horizontal = 10.dp, vertical = 4.dp),
     ) {
-        Box {
+        Box(Modifier.clip(RoundedCornerShape(16.dp))) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -63,7 +63,7 @@ fun MiniPlayerBar(state: PlaybackState, onOpenNowPlaying: () -> Unit, modifier: 
                             onVerticalDrag = { _, amount -> dragged += amount },
                         )
                     }
-                    .padding(start = 8.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                    .padding(start = 8.dp, end = 4.dp, top = 8.dp, bottom = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 CoverImage(track, decodeSize = 40.dp, modifier = Modifier.size(40.dp))
@@ -95,14 +95,16 @@ fun MiniPlayerBar(state: PlaybackState, onOpenNowPlaying: () -> Unit, modifier: 
                     Icon(AppIcons.FastForward, contentDescription = stringResource(R.string.next))
                 }
             }
-            // Thin progress line along the bottom edge.
+            // Thin progress line, inset from the rounded corners with round ends.
             val fraction = if (state.durationMs > 0) (position.toFloat() / state.durationMs).coerceIn(0f, 1f) else 0f
             Box(
                 Modifier
                     .align(Alignment.BottomStart)
-                    .padding(horizontal = 14.dp)
+                    .padding(start = 20.dp, end = 20.dp, bottom = 5.dp)
                     .fillMaxWidth()
-                    .height(2.dp),
+                    .height(3.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)),
             ) {
                 Box(
                     Modifier
@@ -115,4 +117,3 @@ fun MiniPlayerBar(state: PlaybackState, onOpenNowPlaying: () -> Unit, modifier: 
         }
     }
 }
-

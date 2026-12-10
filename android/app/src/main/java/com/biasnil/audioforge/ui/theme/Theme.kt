@@ -4,6 +4,11 @@ import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
+import androidx.compose.runtime.remember
+import androidx.compose.ui.text.font.FontFamily
+import android.content.Context
+import android.graphics.Typeface
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -93,9 +98,43 @@ fun AudioForgeTheme(
     content: @Composable () -> Unit,
 ) {
     val scheme = colorScheme(darkTheme, style)
+    val context = LocalContext.current
+    val typography = remember(context) { appTypography(context) }
     MaterialTheme(
         colorScheme = if (accent != null) scheme.copy(primary = accent, secondary = accent) else scheme,
+        typography = typography,
         content = content,
+    )
+}
+
+/**
+ * The app's text styles in Papyrus. Papyrus is a commercial font that can't be
+ * bundled here: put your own copy at app/src/main/assets/fonts/papyrus.ttf
+ * and it is used everywhere; without the file the normal font stays.
+ */
+private fun appTypography(context: Context): Typography {
+    val family = try {
+        FontFamily(Typeface.createFromAsset(context.assets, "fonts/papyrus.ttf"))
+    } catch (e: Exception) {
+        return Typography()
+    }
+    val t = Typography()
+    return t.copy(
+        displayLarge = t.displayLarge.copy(fontFamily = family),
+        displayMedium = t.displayMedium.copy(fontFamily = family),
+        displaySmall = t.displaySmall.copy(fontFamily = family),
+        headlineLarge = t.headlineLarge.copy(fontFamily = family),
+        headlineMedium = t.headlineMedium.copy(fontFamily = family),
+        headlineSmall = t.headlineSmall.copy(fontFamily = family),
+        titleLarge = t.titleLarge.copy(fontFamily = family),
+        titleMedium = t.titleMedium.copy(fontFamily = family),
+        titleSmall = t.titleSmall.copy(fontFamily = family),
+        bodyLarge = t.bodyLarge.copy(fontFamily = family),
+        bodyMedium = t.bodyMedium.copy(fontFamily = family),
+        bodySmall = t.bodySmall.copy(fontFamily = family),
+        labelLarge = t.labelLarge.copy(fontFamily = family),
+        labelMedium = t.labelMedium.copy(fontFamily = family),
+        labelSmall = t.labelSmall.copy(fontFamily = family),
     )
 }
 

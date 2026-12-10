@@ -134,26 +134,10 @@ fun GroupPage(title: String, tracks: List<Track>, onBack: () -> Unit, onOpenPage
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        FilledTonalButton(
-                            onClick = { playback.playQueue(tracks, 0, from = title) },
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Icon(AppIcons.Play, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(stringResource(R.string.play))
-                        }
-                        FilledTonalButton(
-                            onClick = { playback.playShuffled(tracks, from = title) },
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Icon(AppIcons.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(stringResource(R.string.shuffle))
-                        }
-                    }
+                    PlayShuffleButtons(
+                        onPlay = { playback.playQueue(tracks, 0, from = title) },
+                        onShuffle = { playback.playShuffled(tracks, from = title) },
+                    )
                 }
             }
             itemsIndexed(tracks, key = { _, track -> track.uri }) { index, track ->
@@ -162,6 +146,7 @@ fun GroupPage(title: String, tracks: List<Track>, onBack: () -> Unit, onOpenPage
                     isCurrent = track.uri == state.current?.uri,
                     onClick = { playback.playQueue(tracks, index, from = title) },
                     onLongClick = { trackActions.showMenu(track) },
+                    large = true,
                 )
             }
         }

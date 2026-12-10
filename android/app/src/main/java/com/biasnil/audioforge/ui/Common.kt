@@ -49,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
@@ -91,8 +92,21 @@ fun nowPlayingText(track: Track, liveTitle: String?): Pair<String, String> {
     return when {
         station != null && liveTitle != null -> liveTitle to station.name
         station != null -> station.name to stringResource(R.string.radio_live)
-        else -> track.title to track.artist.ifEmpty { stringResource(R.string.unknown_artist) }
+        else -> cleanTrackTitle(track.title) to track.artist.ifEmpty { stringResource(R.string.unknown_artist) }
     }
+}
+
+
+private val LEADING_TRACK_NUMBER = Regex("^\\s*(?:\\d{1,3}\\s*[-._):]+\\s*|0\\d\\s+)")
+
+/**
+ * A song's name without a track number in front ("01 - Intro", "02. Intro",
+ * "03 Intro" -> "Intro"). Plain names that start with a number ("7 Rings",
+ * "1999") are kept, and so is the whole name if nothing would be left.
+ */
+fun cleanTrackTitle(title: String): String {
+    val cleaned = title.replace(LEADING_TRACK_NUMBER, "").trim()
+    return if (cleaned.isEmpty()) title else cleaned
 }
 
 /** "Artist  •  Album", with the desktop's "Unknown Artist" fallback. */
@@ -124,6 +138,8 @@ fun TrackRow(
     selected: Boolean? = null,
     /** Shown under the artist (Duplicates: where the file is). */
     extraLine: String? = null,
+    /** Bigger cover and text (album pages). */
+    large: Boolean = false,
 ) {
     Column(
         modifier = modifier
@@ -132,7 +148,7 @@ fun TrackRow(
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
         Row(
-            modifier = Modifier.padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+            modifier = Modifier.padding(start = 16.dp, end = 12.dp, top = if (large) 12.dp else 8.dp, bottom = if (large) 12.dp else 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (selected != null) {
@@ -143,12 +159,13 @@ fun TrackRow(
                 )
                 Spacer(Modifier.width(12.dp))
             }
-            CoverImage(track, decodeSize = 44.dp, modifier = Modifier.size(44.dp))
+            val coverSize = if (large) 60.dp else 44.dp
+            CoverImage(track, decodeSize = coverSize, modifier = Modifier.size(coverSize))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    text = track.title,
-                    style = MaterialTheme.typography.bodyLarge,
+                    text = cleanTrackTitle(track.title),
+                    style = if (large) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
@@ -281,6 +298,9 @@ fun AlphabetIndex(letters: List<String>, onSelect: (String) -> Unit, modifier: M
     val rowPx = with(LocalDensity.current) { rowHeight.toPx() }
     val padPx = with(LocalDensity.current) { 4.dp.toPx() }
     var lastLetter by remember { mutableStateOf<String?>(null) }
+    // Invisible until it is held, then fades in; the strip stays touchable either way.
+    var held by remember { mutableStateOf(false) }
+    val shown by androidx.compose.animation.core.animateFloatAsState(if (held) 1f else 0f, label = "indexAlpha")
     fun pick(y: Float) {
         if (letters.isEmpty()) return
         val letter = letters[((y - padPx) / rowPx).toInt().coerceIn(0, letters.lastIndex)]
@@ -291,18 +311,20 @@ fun AlphabetIndex(letters: List<String>, onSelect: (String) -> Unit, modifier: M
     }
     Column(
         modifier = modifier
+            .graphicsLayer { alpha = shown }
             .clip(RoundedCornerShape(50))
             .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.8f))
             .padding(vertical = 4.dp)
             .pointerInput(letters) {
                 detectVerticalDragGestures(
-                    onDragStart = { pick(it.y) },
-                    onDragEnd = { lastLetter = null },
+                    onDragStart = { held = true; pick(it.y) },
+                    onDragEnd = { lastLetter = null; held = false },
+                    onDragCancel = { lastLetter = null; held = false },
                     onVerticalDrag = { change, _ -> pick(change.position.y) },
                 )
             }
             .pointerInput(letters) {
-                detectTapGestures { pick(it.y); lastLetter = null }
+                detectTapGestures(onPress = { held = true; tryAwaitRelease(); held = false }) { pick(it.y); lastLetter = null }
             },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -524,19 +546,26 @@ fun InfoButton(text: String, title: String? = null, modifier: Modifier = Modifie
     }
 }
 
-/** The iOS-style Play / Shuffle pair under a cover. */
+/** Spotify-style Play / Shuffle under a cover: a round shuffle button and one big round Play button. */
 @Composable
 fun PlayShuffleButtons(onPlay: () -> Unit, onShuffle: () -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        FilledTonalButton(onClick = onPlay, shape = RoundedCornerShape(10.dp), modifier = Modifier.weight(1f)) {
-            Icon(AppIcons.Play, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(stringResource(R.string.play))
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        androidx.compose.material3.FilledTonalIconButton(
+            onClick = onShuffle,
+            modifier = Modifier.size(52.dp),
+        ) {
+            Icon(AppIcons.Shuffle, contentDescription = stringResource(R.string.shuffle), modifier = Modifier.size(24.dp))
         }
-        FilledTonalButton(onClick = onShuffle, shape = RoundedCornerShape(10.dp), modifier = Modifier.weight(1f)) {
-            Icon(AppIcons.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(stringResource(R.string.shuffle))
+        Spacer(Modifier.width(24.dp))
+        androidx.compose.material3.FilledIconButton(
+            onClick = onPlay,
+            modifier = Modifier.size(68.dp),
+        ) {
+            Icon(AppIcons.Play, contentDescription = stringResource(R.string.play), modifier = Modifier.size(36.dp))
         }
     }
 }
