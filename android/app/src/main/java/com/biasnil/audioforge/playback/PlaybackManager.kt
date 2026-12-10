@@ -333,13 +333,11 @@ class PlaybackManager(
         advance(fromAutoAdvance = false)
     }
 
-    /** More than 3 s in: back to the start of this song (like iOS); otherwise the previous song. */
+    /** Always the previous song straight away (no "restart this one first"); the first song restarts. */
     fun previous() {
         abortHandOff()
         queue.cancelPendingNext()
-        if (active.track != null && active.player.currentPosition > active.beginMs + RESTART_THRESHOLD_MS) {
-            seekTo(active.beginMs)
-        } else if (queue.movePrevious()) {
+        if (queue.movePrevious()) {
             queue.currentItem?.let(::load)
         } else {
             seekTo(active.beginMs)
@@ -1250,7 +1248,6 @@ class PlaybackManager(
         /** How often the play in progress is saved (in case the app is killed). */
         private const val LISTEN_CHECKPOINT_MS = 10_000L
         private const val QUEUE_SAVE_DELAY_MS = 1_000L
-        private const val RESTART_THRESHOLD_MS = 3_000L
         /** How early the next song is queued for a gapless hand-off. */
         private const val GAPLESS_QUEUE_AHEAD_MS = 10_000f
         /** A beat-matched start is at least this far ahead, so the next song's player is ready. */

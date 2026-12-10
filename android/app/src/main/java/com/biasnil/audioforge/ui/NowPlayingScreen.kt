@@ -12,6 +12,14 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.key
@@ -120,7 +128,6 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private val RATES = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
-private val SLEEP_MINUTES = listOf(15, 30, 45, 60)
 
 /**
  * The full-screen player, laid out like the iOS app's: Love and Up next
@@ -239,12 +246,19 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
         // With the waveform on, the transport buttons sit on top of it (the playhead is
         // behind the play button); otherwise they go below the slider as before.
         val controls: @Composable () -> Unit = {
-            Controls(state, playback::cycleShuffleMode, { slideDir = -1; playback.previous() }, playback::togglePlayPause, { slideDir = 1; playback.next() }, playback::cycleRepeatMode)
+            Controls(
+                state,
+                { slideDir = -1; playback.previous() },
+                playback::togglePlayPause,
+                { slideDir = 1; playback.next() },
+                { playback.skipBy(-5_000) },
+                { playback.skipBy(5_000) },
+            )
         }
         val controlsOnWaveform = showWaveform && !track.isRadio
         // The seek bar and the transport buttons keep the same order in every language:
         // previous on the left, next on the right, time played on the left.
-        val transport: @Composable () -> Unit = {
+        val transport: @Composable (Dp) -> Unit = { waveHeight ->
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Column {
                     if (track.isRadio) {
@@ -258,6 +272,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             useWaveform = showWaveform,
                             waveform = waveformResult.data,
                             positionNow = playback::positionMs,
+                            waveHeight = waveHeight,
                             overlay = if (controlsOnWaveform) controls else null,
                         )
                     }
@@ -277,19 +292,33 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 lyricsMode = lyricsMode,
                 visualizerOn = showVisualizer,
                 loved = loved,
-                // In lyrics mode the top bar already has back, love and up next.
-                hideTopBarItems = lyricsMode,
-                onBack = onBack,
                 onToggleLove = toggleLove,
-                onUpNext = { onOpenPage(Page.UpNext) },
                 onToggleLyrics = { showLyrics = !showLyrics },
                 onToggleVisualizer = { showVisualizer = !showVisualizer },
                 onRate = playback::setRate,
-                onAbRepeat = playback::cycleAbRepeat,
-                onSleepTimer = playback::setSleepTimer,
                 onVolume = playback::setVolume,
                 onVolumeDone = playback::saveVolume,
                 onEdit = { editingExtras = true },
+            )
+        }
+
+        val modeStrip: @Composable (Boolean) -> Unit = { showNav ->
+            ModeStrip(
+                state = state,
+                showNav = showNav,
+                onShuffle = playback::cycleShuffleMode,
+                onRepeat = playback::cycleRepeatMode,
+                onUpNext = { onOpenPage(Page.UpNext) },
+                onBack = onBack,
+            )
+        }
+        val bottomNav: @Composable () -> Unit = {
+            BottomNav(
+                editEnabled = !track.isRadio,
+                albumEnabled = !track.isRadio,
+                onEqualizer = { onOpenPage(Page.Equalizer) },
+                onAlbum = { onOpenPage(Page.AlbumDetail(track.album)) },
+                onEdit = { onOpenPage(Page.SongEditor(track.uri)) },
             )
         }
 
@@ -363,28 +392,53 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             .fillMaxWidth()
                             .weight(1f),
                     )
-                    transport()
+                    modeStrip(false)
+                    transport(120.dp)
                     extrasRow()
                 }
             } else {
                 // The screen is cut in two. The upper half is only the picture: the live
                 // wallpaper (or the cover, or the visualizer), edge to edge. Everything else
                 // lives in the lower half.
-                val stageHeight = maxHeight * 0.5f
+                val stageHeight = maxHeight * 0.46f
+                val lowerHeight = maxHeight - stageHeight
                 val roomWidth = maxWidth
+                val frameShape = RoundedCornerShape(22.dp)
+                val navInset = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }
+                // The seek bar takes whatever the lower half has left over, within reason.
+                val waveHeight = (lowerHeight - navInset - 250.dp).coerceIn(110.dp, 190.dp)
+                // A black fade over the lower half (the page colour in a light theme), so the
+                // controls always sit on a calm, dark ground whatever the picture is.
+                val fade = if (isDark(settings.appearance)) Color.Black else MaterialTheme.colorScheme.background
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(lowerHeight)
+                        .background(
+                            Brush.verticalGradient(
+                                0f to Color.Transparent,
+                                0.45f to fade.copy(alpha = 0.42f),
+                                1f to fade.copy(alpha = 0.86f),
+                            )
+                        )
+                )
+                // The picture sits in a rounded frame with a shadow, under the status bar.
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .fillMaxWidth()
                         .height(stageHeight)
-                        .clipToBounds()
+                        .statusBarsPadding()
+                        .padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 14.dp)
+                        .shadow(22.dp, frameShape, clip = true, ambientColor = Color.Black, spotColor = Color.Black)
                         .pointerInput(track.uri) {
                             detectTapGestures(onLongPress = { if (!track.isRadio) trackActions.showMenu(track) })
                         },
                 ) {
                     if (showVisualizer) {
-                        Box(Modifier.fillMaxSize().systemBarsPadding().padding(24.dp), contentAlignment = Alignment.Center) {
-                            NowPlayingVisualizer(track, themeColor ?: MaterialTheme.colorScheme.primary, cover, Modifier.size(min(roomWidth - 48.dp, stageHeight - 80.dp)))
+                        Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+                            NowPlayingVisualizer(track, themeColor ?: MaterialTheme.colorScheme.primary, cover, Modifier.size(min(roomWidth - 60.dp, stageHeight - 110.dp)))
                         }
                     } else {
                         // The cover is always underneath: it shows while a video loads, when a
@@ -409,23 +463,17 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
-                    // A light shade at the very top keeps the status bar readable on any picture.
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(88.dp)
-                            .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.42f), Color.Transparent)))
-                    )
                 }
                 Column(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .height(maxHeight - stageHeight)
+                        .height(lowerHeight)
                         .navigationBarsPadding()
-                        .padding(horizontal = 20.dp, vertical = 8.dp),
+                        .padding(horizontal = 20.dp, vertical = 6.dp),
                     verticalArrangement = Arrangement.SpaceEvenly,
                 ) {
+                    modeStrip(true)
                     AnimatedContent(
                         targetState = track,
                         contentKey = { it.uri },
@@ -436,8 +484,9 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                         val (title, subtitle) = nowPlayingText(shown, state.liveTitle)
                         TitleBlock(title, subtitle, large = true, modifier = Modifier.fillMaxWidth())
                     }
-                    transport()
+                    transport(waveHeight)
                     extrasRow()
+                    bottomNav()
                 }
             }
         }
@@ -503,6 +552,9 @@ private fun TitleBlock(title: String, artist: String, large: Boolean, modifier: 
             text = artist.ifEmpty { stringResource(R.string.unknown_artist) },
             style = if (large) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontFamily = if (large) FontFamily.Serif else null,
+            fontStyle = if (large) FontStyle.Italic else null,
+            letterSpacing = if (large) 0.6.sp else TextUnit.Unspecified,
             maxLines = 1,
         )
     }
@@ -539,6 +591,7 @@ private fun ProgressBar(
     useWaveform: Boolean,
     waveform: FloatArray?,
     positionNow: () -> Long,
+    waveHeight: Dp,
     overlay: (@Composable () -> Unit)? = null,
 ) {
     var dragPositionMs by remember { mutableStateOf<Float?>(null) }
@@ -572,7 +625,7 @@ private fun ProgressBar(
                     onSeek = seek,
                     activeColor = MaterialTheme.colorScheme.primary,
                     inactiveColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f),
-                    barAreaHeight = if (overlay != null) 104.dp else 44.dp,
+                    barAreaHeight = if (overlay != null) waveHeight else 44.dp,
                 )
                 overlay?.invoke()
             }
@@ -626,43 +679,40 @@ private fun SkipButton(icon: ImageVector, description: String, onClick: () -> Un
     }
 }
 
+/**
+ * The transport row, three layers out from play: previous / next (a track), then the
+ * double triangles that jump 5 seconds. Each sits in a soft circle; they're packed close to play.
+ */
 @Composable
 private fun Controls(
     state: PlaybackState,
-    onShuffle: () -> Unit,
     onPrevious: () -> Unit,
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
-    onRepeat: () -> Unit,
+    onBack5: () -> Unit,
+    onForward5: () -> Unit,
 ) {
-    val accent = MaterialTheme.colorScheme.primary
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val ring = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)
+    @Composable
+    fun Round(size: Dp, icon: ImageVector, description: String, iconSize: Dp, onClick: () -> Unit) {
+        Box(
+            modifier = Modifier
+                .size(size)
+                .clip(CircleShape)
+                .background(ring)
+                .clickable(onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = description, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(iconSize))
+        }
+    }
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val shuffleLabel = stringResource(
-            when (state.shuffleMode) {
-                ShuffleMode.Off -> R.string.mode_off
-                ShuffleMode.Random -> R.string.shuffle_random
-                ShuffleMode.Smart -> R.string.shuffle_smart
-            }
-        )
-        Column(
-            modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
-                .clickable(onClick = onShuffle)
-                .padding(4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            val color = if (state.shuffleMode == ShuffleMode.Off) muted else accent
-            Icon(AppIcons.Shuffle, contentDescription = stringResource(R.string.shuffle) + ": " + shuffleLabel, tint = color)
-            Text(shuffleLabel, style = MaterialTheme.typography.labelSmall, color = color)
-        }
-        IconButton(onClick = onPrevious, modifier = Modifier.size(56.dp)) {
-            Icon(AppIcons.FastRewind, stringResource(R.string.previous), Modifier.size(40.dp))
-        }
+        Round(46.dp, AppIcons.FastRewind, "-5 s", 26.dp, onBack5)
+        Round(54.dp, AppIcons.SkipPrevious, stringResource(R.string.previous), 30.dp, onPrevious)
         // White circle with a dark symbol, like play.circle.fill.
         Box(
             modifier = Modifier
@@ -679,44 +729,147 @@ private fun Controls(
                 modifier = Modifier.size(40.dp),
             )
         }
-        IconButton(onClick = onNext, modifier = Modifier.size(56.dp)) {
-            Icon(AppIcons.FastForward, stringResource(R.string.next), Modifier.size(40.dp))
-        }
-        val repeatLabel = stringResource(
-            when (state.repeatMode) {
-                RepeatMode.Off -> R.string.mode_off
-                RepeatMode.All -> R.string.repeat_all
-                RepeatMode.One -> R.string.repeat_one
+        Round(54.dp, AppIcons.SkipNext, stringResource(R.string.next), 30.dp, onNext)
+        Round(46.dp, AppIcons.FastForward, "+5 s", 26.dp, onForward5)
+    }
+}
+
+/**
+ * The strip right under the picture: up next and shuffle on one side, repeat and
+ * "close the player" on the other. In lyrics mode the top bar already has up next and back.
+ */
+@Composable
+private fun ModeStrip(
+    state: PlaybackState,
+    showNav: Boolean,
+    onShuffle: () -> Unit,
+    onRepeat: () -> Unit,
+    onUpNext: () -> Unit,
+    onBack: () -> Unit,
+) {
+    val accent = MaterialTheme.colorScheme.primary
+    val muted = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (showNav) {
+                IconButton(onClick = onUpNext) {
+                    Icon(AppIcons.ListBullet, contentDescription = stringResource(R.string.up_next), tint = muted)
+                }
             }
-        )
-        IconButton(onClick = onRepeat) {
-            Icon(
-                imageVector = if (state.repeatMode == RepeatMode.One) AppIcons.RepeatOne else AppIcons.Repeat,
-                contentDescription = stringResource(R.string.repeat) + ": " + repeatLabel,
-                tint = if (state.repeatMode == RepeatMode.Off) muted else accent,
+            val shuffleLabel = stringResource(
+                when (state.shuffleMode) {
+                    ShuffleMode.Off -> R.string.mode_off
+                    ShuffleMode.Random -> R.string.shuffle_random
+                    ShuffleMode.Smart -> R.string.shuffle_smart
+                }
             )
+            val shuffleColor = if (state.shuffleMode == ShuffleMode.Off) muted else accent
+            Column(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(onClick = onShuffle)
+                    .padding(horizontal = 10.dp, vertical = 2.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Icon(AppIcons.Shuffle, contentDescription = stringResource(R.string.shuffle) + ": " + shuffleLabel, tint = shuffleColor, modifier = Modifier.size(22.dp))
+                Text(shuffleLabel, style = MaterialTheme.typography.labelSmall, color = shuffleColor)
+            }
+            Spacer(Modifier.weight(1f))
+            val repeatLabel = stringResource(
+                when (state.repeatMode) {
+                    RepeatMode.Off -> R.string.mode_off
+                    RepeatMode.All -> R.string.repeat_all
+                    RepeatMode.One -> R.string.repeat_one
+                }
+            )
+            val repeatColor = if (state.repeatMode == RepeatMode.Off) muted else accent
+            Column(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(onClick = onRepeat)
+                    .padding(horizontal = 10.dp, vertical = 2.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Icon(
+                    imageVector = if (state.repeatMode == RepeatMode.One) AppIcons.RepeatOne else AppIcons.Repeat,
+                    contentDescription = stringResource(R.string.repeat) + ": " + repeatLabel,
+                    tint = repeatColor,
+                    modifier = Modifier.size(22.dp),
+                )
+                Text(repeatLabel, style = MaterialTheme.typography.labelSmall, color = repeatColor)
+            }
+            if (showNav) {
+                IconButton(onClick = onBack) {
+                    // The collapse arrow: points down, like closing a sheet.
+                    Icon(AppIcons.ChevronRight, contentDescription = stringResource(R.string.back), tint = muted, modifier = Modifier.rotate(90f))
+                }
+            }
         }
+    }
+}
+
+/** Equalizer, the song's album, and the song editor, in a bar along the bottom. */
+@Composable
+private fun BottomNav(editEnabled: Boolean, albumEnabled: Boolean, onEqualizer: () -> Unit, onAlbum: () -> Unit, onEdit: () -> Unit) {
+    val content = MaterialTheme.colorScheme.onSurface
+    @Composable
+    fun Item(modifier: Modifier, icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
+        val tint = if (enabled) content else content.copy(alpha = 0.35f)
+        Column(
+            modifier = modifier
+                .clip(RoundedCornerShape(14.dp))
+                .clickable(enabled = enabled, onClick = onClick)
+                .padding(vertical = 5.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+            Text(label, style = MaterialTheme.typography.labelSmall, color = tint, maxLines = 1)
+        }
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(content.copy(alpha = 0.09f))
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+    ) {
+        Item(Modifier.weight(1f), AppIcons.Equalizer, stringResource(R.string.tab_equalizer), true, onEqualizer)
+        Item(Modifier.weight(1f), AppIcons.Album, stringResource(R.string.tab_albums), albumEnabled, onAlbum)
+        Item(Modifier.weight(1f), AppIcons.Cut, stringResource(R.string.editor_title), editEnabled, onEdit)
+    }
+}
+
+/** The equalizer on its own page, opened from the bottom bar of Now Playing. */
+@Composable
+fun EqualizerPage(onBack: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .systemBarsPadding(),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(AppIcons.Back, contentDescription = stringResource(R.string.back)) }
+            Text(stringResource(R.string.tab_equalizer), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        }
+        Box(Modifier.weight(1f)) { EqualizerTab() }
     }
 }
 
 /** The buttons that can sit in the row under the controls, and which ones do by default. */
 object NowPlayingExtras {
-    const val BACK = "back"
     const val LOVE = "love"
     const val SPEED = "speed"
     const val LYRICS = "lyrics"
     const val VISUALIZER = "visualizer"
-    const val AB = "ab"
-    const val SLEEP = "sleep"
-    const val QUEUE = "queue"
     const val VOLUME = "volume"
 
-    val all = listOf(BACK, LOVE, SPEED, LYRICS, VISUALIZER, AB, SLEEP, QUEUE, VOLUME)
-    val default = listOf(BACK, LOVE, SPEED, LYRICS, VISUALIZER, AB, SLEEP, QUEUE)
+    val all = listOf(LOVE, SPEED, LYRICS, VISUALIZER, VOLUME)
+    val default = listOf(LOVE, SPEED, LYRICS, VISUALIZER)
 
     /** The saved choice (unknown names dropped, no repeats), or the default set. */
     fun resolve(saved: List<String>?): List<String> =
-        saved?.filter { it in all }?.distinct() ?: default
+        saved?.filter { it in all }?.distinct()?.takeIf { it.isNotEmpty() } ?: default
 }
 
 /** One slot of the row: tap = the button, long-press = customize the row. */
@@ -754,28 +907,17 @@ private fun Extras(
     lyricsMode: Boolean,
     visualizerOn: Boolean,
     loved: Boolean,
-    hideTopBarItems: Boolean,
-    onBack: () -> Unit,
     onToggleLove: () -> Unit,
-    onUpNext: () -> Unit,
     onToggleLyrics: () -> Unit,
     onToggleVisualizer: () -> Unit,
     onRate: (Float) -> Unit,
-    onAbRepeat: () -> Unit,
-    onSleepTimer: (SleepTimer) -> Unit,
     onVolume: (Int) -> Unit,
     onVolumeDone: () -> Unit,
     onEdit: () -> Unit,
 ) {
     val accent = MaterialTheme.colorScheme.primary
     val normal = MaterialTheme.colorScheme.onSurface
-    val visible = keys.filter { key ->
-        when (key) {
-            NowPlayingExtras.SPEED, NowPlayingExtras.AB -> !live
-            NowPlayingExtras.BACK, NowPlayingExtras.LOVE, NowPlayingExtras.QUEUE -> !hideTopBarItems
-            else -> true
-        }
-    }
+    val visible = keys.filter { key -> key != NowPlayingExtras.SPEED || !live }
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -783,10 +925,6 @@ private fun Extras(
         for (item in visible) key(item) {
             val slot = Modifier.weight(1f)
             when (item) {
-                NowPlayingExtras.BACK -> ExtraSlot(slot, onClick = onBack, onLongClick = onEdit) {
-                    // The collapse arrow: points down, like closing a sheet.
-                    Icon(AppIcons.ChevronRight, contentDescription = stringResource(R.string.back), tint = normal, modifier = Modifier.rotate(90f))
-                }
                 NowPlayingExtras.LOVE -> ExtraSlot(slot, onClick = onToggleLove, onLongClick = onEdit) {
                     Icon(
                         imageVector = if (loved) AppIcons.Heart else AppIcons.HeartOutline,
@@ -841,68 +979,6 @@ private fun Extras(
                             else -> normal
                         },
                     )
-                }
-                NowPlayingExtras.AB -> {
-                    val ab = state.abRepeat
-                    ExtraSlot(slot, onClick = onAbRepeat, onLongClick = onEdit) {
-                        Text(
-                            text = if (ab is AbRepeat.ASet) "A–" else "A–B",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = when (ab) {
-                                AbRepeat.Off -> normal
-                                is AbRepeat.ASet -> accent
-                                is AbRepeat.Looping -> Color.White
-                            },
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .then(if (ab is AbRepeat.Looping) Modifier.background(accent) else Modifier)
-                                .padding(horizontal = 8.dp, vertical = 5.dp),
-                        )
-                    }
-                }
-                NowPlayingExtras.SLEEP -> {
-                    var menu by remember { mutableStateOf(false) }
-                    ExtraSlot(slot, onClick = { menu = true }, onLongClick = onEdit) {
-                        val on = state.sleepTimer != SleepTimer.Off
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(
-                                imageVector = AppIcons.Moon,
-                                contentDescription = stringResource(R.string.sleep_timer),
-                                tint = if (on) accent else normal,
-                            )
-                            state.sleepEndsAtMs?.let { end -> SleepCountdown(end) }
-                        }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            val pick: (SleepTimer) -> Unit = {
-                                menu = false
-                                onSleepTimer(it)
-                            }
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.mode_off), color = if (state.sleepTimer == SleepTimer.Off) accent else Color.Unspecified) },
-                                onClick = { pick(SleepTimer.Off) },
-                            )
-                            SLEEP_MINUTES.forEach { minutes ->
-                                val selected = state.sleepTimer == SleepTimer.Minutes(minutes)
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.sleep_minutes, minutes), color = if (selected) accent else Color.Unspecified) },
-                                    onClick = { pick(SleepTimer.Minutes(minutes)) },
-                                )
-                            }
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        stringResource(R.string.sleep_end_of_song),
-                                        color = if (state.sleepTimer == SleepTimer.EndOfTrack) accent else Color.Unspecified,
-                                    )
-                                },
-                                onClick = { pick(SleepTimer.EndOfTrack) },
-                            )
-                        }
-                    }
-                }
-                NowPlayingExtras.QUEUE -> ExtraSlot(slot, onClick = onUpNext, onLongClick = onEdit) {
-                    Icon(AppIcons.ListBullet, contentDescription = stringResource(R.string.up_next), tint = normal)
                 }
                 NowPlayingExtras.VOLUME -> {
                     var menu by remember { mutableStateOf(false) }
@@ -985,32 +1061,11 @@ private fun ExtrasEditor(current: List<String>, onDismiss: () -> Unit, onSave: (
 
 @Composable
 private fun extraLabel(key: String): String = when (key) {
-    NowPlayingExtras.BACK -> stringResource(R.string.back)
     NowPlayingExtras.LOVE -> stringResource(R.string.love)
     NowPlayingExtras.SPEED -> "Speed"
     NowPlayingExtras.LYRICS -> stringResource(R.string.show_lyrics)
     NowPlayingExtras.VISUALIZER -> stringResource(R.string.visualizer)
-    NowPlayingExtras.AB -> "A–B repeat"
-    NowPlayingExtras.SLEEP -> stringResource(R.string.sleep_timer)
-    NowPlayingExtras.QUEUE -> stringResource(R.string.up_next)
     else -> stringResource(R.string.volume)
-}
-
-/** "12:34" left on the sleep timer, ticking. */
-@Composable
-private fun SleepCountdown(endsAtMs: Long) {
-    var now by remember { mutableStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(endsAtMs) {
-        while (true) {
-            now = System.currentTimeMillis()
-            delay(1_000)
-        }
-    }
-    Text(
-        text = formatTime(endsAtMs - now),
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.primary,
-    )
 }
 
 private fun rateText(rate: Float): String =

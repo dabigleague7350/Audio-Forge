@@ -152,8 +152,8 @@ object Waveforms {
 }
 
 /** Time covered by one bar. Two loudness values (of [Waveforms.PER_SECOND] a second) make a bar. */
-private const val MS_PER_BAR = 250f
-private const val VALUES_PER_BAR = 2
+private const val MS_PER_BAR = 125f
+private const val VALUES_PER_BAR = 1
 private const val PLACEHOLDER = 0.12f
 
 /** One height per bar (the louder of its values); null = nothing loaded yet. */
@@ -376,6 +376,6 @@ fun WaveformSeekBar(
 }
 
 /** Distance between bars and the bar's own width: thicker than before. */
-private const val PITCH_DP = 6f
-private const val BAR_DP = 4f
+private const val PITCH_DP = 7.5f
+private const val BAR_DP = 5f
 private const val HOLD_NANOS = 450_000_000L

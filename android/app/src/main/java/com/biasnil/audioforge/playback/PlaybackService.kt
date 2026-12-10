@@ -12,6 +12,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.CommandButton
+import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
@@ -93,6 +94,11 @@ class PlaybackService : MediaLibraryService() {
             .setCustomLayout(ImmutableList.of(closeButton))
             .build()
         session = librarySession
+        // The notification: previous, play/pause, next and the X, with the three you use most
+        // in the compact view.
+        setMediaNotificationProvider(
+            AudioForgeNotificationProvider(this) { id -> text(id) }.also { it.setSmallIcon(R.drawable.widget_ic_music_note) }
+        )
 
         // A crossfade hands playback to the other player; point the session at it.
         serviceScope.launch {
@@ -420,5 +426,46 @@ class PlaybackService : MediaLibraryService() {
         const val SMART_PREFIX = "smart:"
         /** Cars show a limited number of rows. */
         const val MAX_LYRIC_ROWS = 30
+    }
+}
+
+/**
+ * The playback notification. Previous, play/pause and next are always all there (the plain X
+ * used to push "next" out), and the X closes the player; the compact view shows
+ * previous, play/pause and next.
+ */
+@OptIn(UnstableApi::class)
+private class AudioForgeNotificationProvider(
+    context: Context,
+    private val label: (Int) -> String,
+) : DefaultMediaNotificationProvider(context) {
+
+    override fun getMediaButtons(
+        session: MediaSession,
+        playerCommands: Player.Commands,
+        customLayout: ImmutableList<CommandButton>,
+        showPauseButton: Boolean,
+    ): ImmutableList<CommandButton> {
+        fun compact(index: Int) = Bundle().apply {
+            putInt(DefaultMediaNotificationProvider.COMMAND_KEY_COMPACT_VIEW_INDEX, index)
+        }
+        val previous = CommandButton.Builder(CommandButton.ICON_PREVIOUS)
+            .setPlayerCommand(Player.COMMAND_SEEK_TO_PREVIOUS)
+            .setDisplayName(label(R.string.previous))
+            .setExtras(compact(0))
+            .build()
+        val playPause = CommandButton.Builder(if (showPauseButton) CommandButton.ICON_PAUSE else CommandButton.ICON_PLAY)
+            .setPlayerCommand(Player.COMMAND_PLAY_PAUSE)
+            .setDisplayName(label(if (showPauseButton) R.string.pause else R.string.play))
+            .setExtras(compact(1))
+            .build()
+        val next = CommandButton.Builder(CommandButton.ICON_NEXT)
+            .setPlayerCommand(Player.COMMAND_SEEK_TO_NEXT)
+            .setDisplayName(label(R.string.next))
+            .setExtras(compact(2))
+            .build()
+        val buttons = ImmutableList.builder<CommandButton>().add(previous, playPause, next)
+        customLayout.firstOrNull()?.let { buttons.add(it) }
+        return buttons.build()
     }
 }

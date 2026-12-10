@@ -14,6 +14,8 @@ sealed interface Page {
     data object NowPlaying : Page
     data object UpNext : Page
     data object FullLyrics : Page
+    /** The equalizer, opened from Now Playing. */
+    data object Equalizer : Page
     data class AlbumDetail(val name: String) : Page
     data class ArtistDetail(val name: String) : Page
     data class GenreDetail(val name: String) : Page
@@ -66,6 +68,7 @@ sealed interface Page {
         NowPlaying -> "now"
         UpNext -> "upnext"
         FullLyrics -> "lyrics"
+        Equalizer -> "eq"
         is AlbumDetail -> "album:$name"
         is ArtistDetail -> "artist:$name"
         is GenreDetail -> "genre:$name"
@@ -102,6 +105,7 @@ sealed interface Page {
         fun decode(value: String): Page? = when {
             value == "now" -> NowPlaying
             value == "upnext" -> UpNext
+            value == "eq" -> Equalizer
             value == "lyrics" -> FullLyrics
             value.startsWith("album:") -> AlbumDetail(value.removePrefix("album:"))
             value.startsWith("artist:") -> ArtistDetail(value.removePrefix("artist:"))
