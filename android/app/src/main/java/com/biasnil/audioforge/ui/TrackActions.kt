@@ -4,7 +4,16 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -245,6 +254,10 @@ fun rememberTrackActions(
                                 addToQueue(listOf(track))
                             },
                         )
+                        RatingRow(
+                            initial = container.songData.statsFor(track.uri).rating,
+                            onRate = { container.songData.setRating(track.uri, it) },
+                        )
                         val loved = container.songData.isFavorite(track.uri)
                         TextButton(
                             onClick = {
@@ -324,6 +337,32 @@ fun rememberTrackActions(
             addToPlaylist = addToPlaylist,
             delete = delete,
         )
+    }
+}
+
+/** MediaMonkey-style stars: tap one to rate, tap the same one again to clear. */
+@Composable
+private fun RatingRow(initial: Int, onRate: (Int) -> Unit) {
+    var stars by remember { mutableStateOf(initial) }
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        for (n in 1..5) {
+            Text(
+                text = if (n <= stars) "\u2605" else "\u2606",
+                fontSize = 30.sp,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable {
+                        stars = if (stars == n) 0 else n
+                        onRate(stars)
+                    }
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+            )
+        }
     }
 }
 

@@ -27,6 +27,8 @@ data class SongStats(
     val lyricsOffsetMs: Long = 0,
     /** Podcast episodes: listened to the end (or marked as played). */
     val played: Boolean = false,
+    /** 0 = unrated, 1-5 stars (MediaMonkey style). */
+    val rating: Int = 0,
 )
 
 /**
@@ -66,6 +68,13 @@ class SongDataStore(context: Context, private val scope: CoroutineScope) {
 
     fun setLyricsOffset(uri: String, offsetMs: Long) = update(uri) { it.copy(lyricsOffsetMs = offsetMs) }
 
+    /** 0 clears the rating; anything else is kept between 1 and 5 stars. */
+    fun setRating(uri: String, stars: Int) {
+        val value = stars.coerceIn(0, 5)
+        if (statsFor(uri).rating == value) return
+        update(uri) { it.copy(rating = value) }
+    }
+
     /** Podcasts: marks an episode played or not; marking it played also forgets where it was left. */
     fun setPlayed(uri: String, played: Boolean) {
         val current = statsFor(uri)
@@ -102,6 +111,7 @@ class SongDataStore(context: Context, private val scope: CoroutineScope) {
                     resumePositionMs = if (obj.has("resumeMs")) obj.optLong("resumeMs") else null,
                     lyricsOffsetMs = obj.optLong("lyricsOffsetMs", 0),
                     played = obj.optBoolean("played", false),
+                    rating = obj.optInt("rating", 0).coerceIn(0, 5),
                 )
             }
             result
@@ -122,6 +132,7 @@ class SongDataStore(context: Context, private val scope: CoroutineScope) {
             value.resumePositionMs?.let { obj.put("resumeMs", it) }
             if (value.lyricsOffsetMs != 0L) obj.put("lyricsOffsetMs", value.lyricsOffsetMs)
             if (value.played) obj.put("played", true)
+            if (value.rating > 0) obj.put("rating", value.rating)
             root.put(uri, obj)
         }
         try {

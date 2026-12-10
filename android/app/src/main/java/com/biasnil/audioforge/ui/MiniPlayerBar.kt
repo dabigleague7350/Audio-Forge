@@ -43,9 +43,10 @@ fun MiniPlayerBar(state: PlaybackState, onOpenNowPlaying: () -> Unit, modifier: 
     val position by rememberPlaybackPositionMs()
 
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        // Frosted: the cover's colours behind the bar tint it instead of a flat grey slab.
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f),
         shape = RoundedCornerShape(50),
-        shadowElevation = 6.dp,
+        shadowElevation = 0.dp,
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 10.dp, vertical = 4.dp),

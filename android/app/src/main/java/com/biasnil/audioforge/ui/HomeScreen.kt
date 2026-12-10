@@ -27,6 +27,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -73,6 +74,12 @@ fun HomeScreen(
     // Changes only when the shuffle button is tapped, so the random lists stay put while you scroll.
     var seed by rememberSaveable { mutableStateOf(System.nanoTime()) }
 
+    // Opening Home picks fresh suggestions and quietly rescans the library for new files.
+    LaunchedEffect(Unit) {
+        seed = System.nanoTime()
+        container.library.refreshIfStale()
+    }
+
     val sections = rememberInBackground(groups.albums, groups.artists, groups.genres, tracks, stats, seed, debounceMs = 400) {
         homeSections(
             groups.albums, tracks, stats, System.currentTimeMillis(), seed,
@@ -82,11 +89,8 @@ fun HomeScreen(
 
     Column(Modifier.fillMaxSize()) {
         TabHeader("Home") {
-            IconButton(onClick = { seed = System.nanoTime() }) {
-                Icon(AppIcons.Refresh, contentDescription = "Refresh suggestions")
-            }
-            IconButton(onClick = { onOpen(LibraryTab.Songs) }) {
-                Icon(AppIcons.Search, contentDescription = stringResource(LibraryTab.Songs.title))
+            IconButton(onClick = { onOpenPage(Page.Search) }) {
+                Icon(AppIcons.Search, contentDescription = stringResource(R.string.search_hint))
             }
             IconButton(onClick = { onOpen(LibraryTab.Settings) }) {
                 Icon(AppIcons.Settings, contentDescription = stringResource(LibraryTab.Settings.title))

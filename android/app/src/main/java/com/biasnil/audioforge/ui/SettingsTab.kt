@@ -42,6 +42,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -100,6 +101,9 @@ fun SettingsTab(onOpenPage: (Page) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     /** A search result was Language: it's highlighted on this page. */
     var focusLanguage by remember { mutableStateOf(false) }
+
+    // Opening Settings rescans the library by itself (no Refresh button any more).
+    LaunchedEffect(Unit) { container.library.refreshIfStale() }
 
     Column(
         Modifier
@@ -284,19 +288,6 @@ private fun LibrarySettings(onOpenPage: (Page) -> Unit) {
         modifier = Modifier.padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SettingAnchor("library.refresh") {
-            OutlinedButton(
-                onClick = {
-                    // Files may have been changed elsewhere: covers are read again too.
-                    container.coverArt.clearAll()
-                    container.library.refresh()
-                },
-                enabled = !scanning,
-            ) {
-                Text(stringResource(R.string.refresh_library))
-            }
-        }
-        Spacer(Modifier.width(12.dp))
         SettingAnchor("library.duplicates") {
             OutlinedButton(onClick = { onOpenPage(Page.Duplicates) }) {
                 Text(stringResource(R.string.duplicates_find))

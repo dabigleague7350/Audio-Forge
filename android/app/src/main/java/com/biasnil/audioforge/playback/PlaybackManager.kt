@@ -370,7 +370,10 @@ class PlaybackManager(
 
     /** Playback speed; the pitch stays the same. */
     fun setRate(newRate: Float) {
-        rate = newRate.coerceIn(0.25f, 4f)
+        val clamped = newRate.coerceIn(0.25f, 4f)
+        // A little reverb wash while the speed moves, fading out after it settles.
+        if (clamped != rate) spatial.triggerSplash()
+        rate = clamped
         slots.forEach(::applyRate)
         updateBitPerfect()
         publish()

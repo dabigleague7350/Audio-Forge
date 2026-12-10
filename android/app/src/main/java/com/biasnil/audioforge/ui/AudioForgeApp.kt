@@ -155,7 +155,7 @@ private fun AudioForgeAppContent(container: AppContainer) {
                 // while drawing, so the animation never recomposes the library underneath.
                 val dim = animateFloatAsState(
                     targetValue = if (stack.isNotEmpty()) 0.28f else 0f,
-                    animationSpec = tween(durationMillis = 400, easing = SOFT_LANDING),
+                    animationSpec = tween(durationMillis = 280, easing = SOFT_LANDING),
                     label = "pagesDim",
                 )
                 Box(
@@ -185,21 +185,21 @@ private fun AudioForgeAppContent(container: AppContainer) {
                                     (scaleOut(tween<Float>(460, easing = SOFT_LANDING), targetScale = 0.12f, transformOrigin = miniPlayerOrigin) +
                                         fadeOut(tween<Float>(320, delayMillis = 80, easing = LinearOutSlowInEasing))))
                                     .apply { targetContentZIndex = -1f }
+                            // Lighter than before (no zoom, shorter): fewer pixels to move per frame,
+                            // so the slide keeps up on slower phones.
                             opening ->
-                                (slideInHorizontally(tween<IntOffset>(460, easing = SOFT_LANDING)) { it / 4 } +
-                                    fadeIn(tween<Float>(320, easing = LinearOutSlowInEasing)) +
-                                    scaleIn(tween<Float>(460, easing = SOFT_LANDING), initialScale = 0.96f)) togetherWith
-                                    (slideOutHorizontally(tween<IntOffset>(460, easing = SOFT_LANDING)) { -it / 8 } +
-                                        fadeOut(tween<Float>(240, easing = LinearOutSlowInEasing)))
+                                (slideInHorizontally(tween<IntOffset>(320, easing = SOFT_LANDING)) { it / 5 } +
+                                    fadeIn(tween<Float>(220, easing = LinearOutSlowInEasing))) togetherWith
+                                    (slideOutHorizontally(tween<IntOffset>(320, easing = SOFT_LANDING)) { -it / 10 } +
+                                        fadeOut(tween<Float>(180, easing = LinearOutSlowInEasing)))
                             closing ->
-                                ((slideInHorizontally(tween<IntOffset>(460, easing = SOFT_LANDING)) { -it / 8 } +
-                                    fadeIn(tween<Float>(320, easing = LinearOutSlowInEasing))) togetherWith
-                                    (slideOutHorizontally(tween<IntOffset>(420, easing = SOFT_LANDING)) { it / 4 } +
-                                        fadeOut(tween<Float>(260, easing = LinearOutSlowInEasing)) +
-                                        scaleOut(tween<Float>(420, easing = SOFT_LANDING), targetScale = 0.96f)))
+                                ((slideInHorizontally(tween<IntOffset>(320, easing = SOFT_LANDING)) { -it / 10 } +
+                                    fadeIn(tween<Float>(220, easing = LinearOutSlowInEasing))) togetherWith
+                                    (slideOutHorizontally(tween<IntOffset>(300, easing = SOFT_LANDING)) { it / 5 } +
+                                        fadeOut(tween<Float>(200, easing = LinearOutSlowInEasing))))
                                     .apply { targetContentZIndex = -1f }
                             else -> // one page replaced by another: fade through
-                                fadeIn(tween<Float>(260, delayMillis = 100)) togetherWith fadeOut(tween<Float>(100))
+                                fadeIn(tween<Float>(200, delayMillis = 60)) togetherWith fadeOut(tween<Float>(80))
                         }
                     },
                     modifier = Modifier.fillMaxSize(),
@@ -235,6 +235,7 @@ private fun PageContent(page: Page, onOpenPage: (Page) -> Unit, onBack: () -> Un
     when (page) {
         Page.NowPlaying -> NowPlayingScreen(onBack = onBack, onOpenPage = onOpenPage)
         Page.UpNext -> UpNextPage(onBack = onBack)
+        Page.Search -> SearchPage(onBack = onBack, onOpenPage = onOpenPage)
         Page.FullLyrics -> FullLyricsPage(onBack = onBack)
         Page.Equalizer -> EqualizerPage(onBack = onBack)
         is Page.SmartPlaylistDetail -> SmartPlaylistPage(page.id, onBack = onBack, onOpenPage = onOpenPage)
@@ -465,7 +466,8 @@ private fun MoreList(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainer)
+                        // Glass tiles: the cover's colours show through instead of flat dark grey boxes.
+                        .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.55f))
                         .clickable { onOpen(tab) }
                         .heightIn(min = 104.dp)
                         .padding(16.dp),

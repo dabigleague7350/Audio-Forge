@@ -88,9 +88,9 @@ fun AppTabBar(
     onSelect: (String) -> Unit,
 ) {
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f),
         shape = RoundedCornerShape(50),
-        shadowElevation = 6.dp,
+        shadowElevation = 0.dp,
         modifier = Modifier
             .navigationBarsPadding()
             .fillMaxWidth()

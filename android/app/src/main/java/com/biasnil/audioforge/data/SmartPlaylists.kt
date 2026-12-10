@@ -11,7 +11,7 @@ import kotlin.math.abs
 enum class SmartField(val kind: Kind) {
     Title(Kind.Text), Artist(Kind.Text), Album(Kind.Text), Genre(Kind.Text),
     Year(Kind.Number), PlayCount(Kind.Number), LastPlayedDays(Kind.Number), AddedDays(Kind.Number),
-    Loved(Kind.Bool), Bpm(Kind.Number), Key(Kind.Text), Minutes(Kind.Number);
+    Loved(Kind.Bool), Bpm(Kind.Number), Key(Kind.Text), Minutes(Kind.Number), Rating(Kind.Number);
 
     enum class Kind { Text, Number, Bool }
 
@@ -102,6 +102,7 @@ data class SmartPlaylist(
                 val number: Double = when (rule.field) {
                     SmartField.Year -> if (track.year > 0) track.year.toDouble() else return false
                     SmartField.PlayCount -> stats.playCount.toDouble()
+                    SmartField.Rating -> stats.rating.toDouble()
                     SmartField.LastPlayedDays ->
                         if (stats.lastPlayedMs > 0) (nowMs - stats.lastPlayedMs) / DAY_MS else return false
                     SmartField.AddedDays ->
@@ -128,6 +129,7 @@ data class SmartPlaylist(
         const val RECENTLY_PLAYED_ID = "builtin:recently-played"
         const val RECENTLY_ADDED_ID = "builtin:recently-added"
         const val NEVER_PLAYED_ID = "builtin:never-played"
+        const val TOP_RATED_ID = "builtin:top-rated"
 
         /** The built-in smart lists shown at the top of Playlists (names are shown translated, see the UI). */
         val BUILT_IN: List<SmartPlaylist> = listOf(
@@ -143,6 +145,11 @@ data class SmartPlaylist(
                 limit = 100, sort = SmartSort.RecentlyPlayed, builtIn = true,
             ),
             SmartPlaylist(RECENTLY_ADDED_ID, "Recently Added", emptyList(), limit = 100, sort = SmartSort.RecentlyAdded, builtIn = true),
+            SmartPlaylist(
+                TOP_RATED_ID, "Top Rated",
+                listOf(SmartRule(field = SmartField.Rating, op = SmartOperator.MoreThan, value = "3")),
+                sort = SmartSort.MostPlayed, builtIn = true,
+            ),
             SmartPlaylist(
                 NEVER_PLAYED_ID, "Never Played",
                 listOf(SmartRule(field = SmartField.PlayCount, op = SmartOperator.Is, value = "0")),

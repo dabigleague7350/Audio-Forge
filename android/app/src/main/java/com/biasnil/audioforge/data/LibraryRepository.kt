@@ -117,6 +117,7 @@ class LibraryRepository(
                 phoneTracks = phone
                 addedFolderTracks = folders
                 publish()
+                lastScanDoneMs = SystemClock.elapsedRealtime()
                 Log.i(TAG, "Library scan: ${phone.size} phone + ${folders.size} folder songs in ${SystemClock.elapsedRealtime() - started} ms")
             } catch (e: CancellationException) {
                 throw e // superseded by a newer refresh()
@@ -128,6 +129,18 @@ class LibraryRepository(
                 if (generation == scanGeneration) _scanning.value = false
             }
         }
+    }
+
+    private var lastScanDoneMs = 0L
+
+    /**
+     * Rescans unless one is running or finished less than [minIntervalMs] ago. Called when Home or
+     * Settings is opened, so new / removed files show up without any button.
+     */
+    fun refreshIfStale(minIntervalMs: Long = 20_000L) {
+        if (_scanning.value) return
+        if (lastScanDoneMs != 0L && SystemClock.elapsedRealtime() - lastScanDoneMs < minIntervalMs) return
+        refresh()
     }
 
     /** Re-checks the music permission (it can change in system settings while the app is in the background). */

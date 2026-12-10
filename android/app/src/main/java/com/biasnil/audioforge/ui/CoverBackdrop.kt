@@ -70,8 +70,8 @@ private fun CoverShader(track: Track, dark: Boolean, page: Color) {
                     Modifier.fillMaxSize().background(
                         Brush.verticalGradient(
                             0f to Color.Transparent,
-                            0.55f to page.copy(alpha = 0.30f),
-                            1f to page.copy(alpha = 0.92f),
+                            0.55f to page.copy(alpha = 0.18f),
+                            1f to page.copy(alpha = 0.62f),
                         )
                     )
                 )

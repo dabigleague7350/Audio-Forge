@@ -37,6 +37,28 @@ class SpatialSettings {
     fun update(params: SpatialParams) {
         this.params = params
     }
+
+    @Volatile
+    private var splashStartNanos = 0L
+
+    /** The playback speed just changed: a short wash of reverb that fades away ([splashLevel]). */
+    fun triggerSplash() {
+        splashStartNanos = System.nanoTime()
+    }
+
+    /** 1 right after [triggerSplash], easing to 0 over [SPLASH_MS]; read once per audio buffer. */
+    fun splashLevel(): Double {
+        val start = splashStartNanos
+        if (start == 0L) return 0.0
+        val elapsedMs = (System.nanoTime() - start) / 1_000_000.0
+        if (elapsedMs >= SPLASH_MS) return 0.0
+        val left = 1.0 - elapsedMs / SPLASH_MS
+        return left * left
+    }
+
+    private companion object {
+        const val SPLASH_MS = 1_800.0
+    }
 }
 
 /**
@@ -76,6 +98,8 @@ class SpatialDsp(private val settings: SpatialSettings) {
 
     private val reverb = Freeverb()
     private var reverbOn = false
+    /** The room currently loaded into [reverb] (Off = none). */
+    private var reverbShape: ReverbPreset = ReverbPreset.Off
 
     /** The last frame's output; read after [process]. */
     var outLeft = 0.0
@@ -95,6 +119,7 @@ class SpatialDsp(private val settings: SpatialSettings) {
         delayR = DelayLine(maxDelay)
         surroundTail.configure(sampleRate)
         reverb.configure(sampleRate)
+        reverbShape = ReverbPreset.Off
         crosstalkSamples = (CROSSTALK_DELAY_MS * sampleRate / 1000.0).roundToInt().coerceAtLeast(1)
         shadowCoefficient = exp(-2.0 * PI * HEAD_SHADOW_HZ / sampleRate)
         applied = null
@@ -114,36 +139,51 @@ class SpatialDsp(private val settings: SpatialSettings) {
 
     /** Picks up new settings; cheap when nothing changed. Call once per buffer. */
     fun refresh() {
+        if (sampleRate <= 0) return
         val params = settings.params
-        if (params == applied || sampleRate <= 0) return
-        val old = applied
-        applied = params
+        if (params != applied) {
+            val old = applied
+            applied = params
 
-        width = params.width.toDouble().coerceIn(0.0, 2.0)
-        surround = if (params.surroundAmount > 0f) params.surround else SurroundPreset.Off
-        surroundAmount = params.surroundAmount.toDouble().coerceIn(0.0, 1.0)
-        if (surround != SurroundPreset.Off) {
-            val room = SURROUND_ROOMS.getValue(surround)
-            reflections = room.reflections.map {
-                Reflection(
-                    delaySamples = (it.delayMs * sampleRate / 1000.0).roundToInt().coerceAtLeast(1),
-                    gain = it.gain,
-                    fromSameSide = it.fromSameSide,
-                    toLeft = it.toLeft,
-                )
-            }.toTypedArray()
-            surroundTail.set(room.tail)
-            surroundTailLevel = room.tailLevel
-            // Changing rooms with the old tail still ringing sounds like a glitch.
-            if (old?.surround != surround) surroundTail.clear()
+            width = params.width.toDouble().coerceIn(0.0, 2.0)
+            surround = if (params.surroundAmount > 0f) params.surround else SurroundPreset.Off
+            surroundAmount = params.surroundAmount.toDouble().coerceIn(0.0, 1.0)
+            if (surround != SurroundPreset.Off) {
+                val room = SURROUND_ROOMS.getValue(surround)
+                reflections = room.reflections.map {
+                    Reflection(
+                        delaySamples = (it.delayMs * sampleRate / 1000.0).roundToInt().coerceAtLeast(1),
+                        gain = it.gain,
+                        fromSameSide = it.fromSameSide,
+                        toLeft = it.toLeft,
+                    )
+                }.toTypedArray()
+                surroundTail.set(room.tail)
+                surroundTailLevel = room.tailLevel
+                // Changing rooms with the old tail still ringing sounds like a glitch.
+                if (old?.surround != surround) surroundTail.clear()
+            }
         }
-        reverbOn = params.reverb != ReverbPreset.Off && params.reverbMix > 0f
-        reverbMix = params.reverbMix.toDouble().coerceIn(0.0, 1.0)
-        if (reverbOn) {
-            reverb.set(REVERB_ROOMS.getValue(params.reverb))
-            if (old?.reverb != params.reverb) reverb.clear()
+        // The reverb is looked at every buffer: a speed change adds a short fading wash of it.
+        refreshReverb(params, settings.splashLevel())
+        isActive = channels >= 2 && (!params.isNeutral || reverbOn)
+    }
+
+    private fun refreshReverb(params: SpatialParams, splash: Double) {
+        val userOn = params.reverb != ReverbPreset.Off && params.reverbMix > 0f
+        val wanted = when {
+            params.reverb != ReverbPreset.Off -> params.reverb
+            splash > 0.0 -> ReverbPreset.Hall
+            else -> ReverbPreset.Off
         }
-        isActive = channels >= 2 && !params.isNeutral
+        if (wanted != reverbShape) {
+            if (wanted != ReverbPreset.Off) reverb.set(REVERB_ROOMS.getValue(wanted))
+            reverb.clear()
+            reverbShape = wanted
+        }
+        val base = if (userOn) params.reverbMix.toDouble().coerceIn(0.0, 1.0) else 0.0
+        reverbMix = (base + splash * SPLASH_WET * (1.0 - base)).coerceIn(0.0, 1.0)
+        reverbOn = wanted != ReverbPreset.Off && reverbMix > 0.0
     }
 
     /** One stereo frame through every active effect; the result is in [outLeft] / [outRight]. */
@@ -202,6 +242,8 @@ class SpatialDsp(private val settings: SpatialSettings) {
         private const val HEAD_SHADOW_HZ = 1_800.0
         private const val SURROUND_DRY_DUCK = 0.3
         private const val REVERB_DRY_DUCK = 0.5
+        /** How much wet reverb a speed change adds at its loudest. */
+        private const val SPLASH_WET = 0.5
     }
 }
 

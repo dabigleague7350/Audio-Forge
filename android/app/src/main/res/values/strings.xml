@@ -272,6 +272,9 @@
     <string name="smart_recently_played">Recently Played</string>
     <string name="smart_recently_added">Recently Added</string>
     <string name="smart_never_played">Never Played</string>
+    <string name="smart_top_rated">Top Rated</string>
+    <string name="smart_field_rating">Rating (stars)</string>
+    <string name="rating_title">Rating</string>
     <string name="smart_playlist">Smart Playlist</string>
     <string name="smart_new">New Smart Playlist</string>
     <string name="smart_edit_rules">Edit Rules</string>

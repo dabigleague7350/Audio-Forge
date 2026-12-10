@@ -13,6 +13,8 @@ import androidx.compose.runtime.saveable.listSaver
 sealed interface Page {
     data object NowPlaying : Page
     data object UpNext : Page
+    /** Home's search: songs, albums and artists in one list. */
+    data object Search : Page
     data object FullLyrics : Page
     /** The equalizer, opened from Now Playing. */
     data object Equalizer : Page
@@ -67,6 +69,7 @@ sealed interface Page {
     fun encode(): String = when (this) {
         NowPlaying -> "now"
         UpNext -> "upnext"
+        Search -> "search"
         FullLyrics -> "lyrics"
         Equalizer -> "eq"
         is AlbumDetail -> "album:$name"
@@ -105,6 +108,7 @@ sealed interface Page {
         fun decode(value: String): Page? = when {
             value == "now" -> NowPlaying
             value == "upnext" -> UpNext
+            value == "search" -> Search
             value == "eq" -> Equalizer
             value == "lyrics" -> FullLyrics
             value.startsWith("album:") -> AlbumDetail(value.removePrefix("album:"))
