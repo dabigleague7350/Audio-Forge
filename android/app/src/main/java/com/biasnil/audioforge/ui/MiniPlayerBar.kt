@@ -44,13 +44,13 @@ fun MiniPlayerBar(state: PlaybackState, onOpenNowPlaying: () -> Unit, modifier: 
 
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(50),
         shadowElevation = 6.dp,
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 10.dp, vertical = 4.dp),
     ) {
-        Box(Modifier.clip(RoundedCornerShape(16.dp))) {
+        Box(Modifier.clip(RoundedCornerShape(50))) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -63,7 +63,7 @@ fun MiniPlayerBar(state: PlaybackState, onOpenNowPlaying: () -> Unit, modifier: 
                             onVerticalDrag = { _, amount -> dragged += amount },
                         )
                     }
-                    .padding(start = 8.dp, end = 4.dp, top = 8.dp, bottom = 14.dp),
+                    .padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 CoverImage(track, decodeSize = 40.dp, modifier = Modifier.size(40.dp))
@@ -100,7 +100,7 @@ fun MiniPlayerBar(state: PlaybackState, onOpenNowPlaying: () -> Unit, modifier: 
             Box(
                 Modifier
                     .align(Alignment.BottomStart)
-                    .padding(start = 20.dp, end = 20.dp, bottom = 5.dp)
+                    .padding(start = 30.dp, end = 30.dp, bottom = 6.dp)
                     .fillMaxWidth()
                     .height(3.dp)
                     .clip(RoundedCornerShape(50))

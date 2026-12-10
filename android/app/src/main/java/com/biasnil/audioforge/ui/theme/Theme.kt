@@ -6,6 +6,7 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.remember
+import com.biasnil.audioforge.ui.UiPrefs
 import androidx.compose.ui.text.font.FontFamily
 import android.content.Context
 import android.graphics.Typeface
@@ -99,7 +100,8 @@ fun AudioForgeTheme(
 ) {
     val scheme = colorScheme(darkTheme, style)
     val context = LocalContext.current
-    val typography = remember(context) { appTypography(context) }
+    val papyrus = UiPrefs.usePapyrus
+    val typography = remember(context, papyrus) { if (papyrus) appTypography(context) else Typography() }
     MaterialTheme(
         colorScheme = if (accent != null) scheme.copy(primary = accent, secondary = accent) else scheme,
         typography = typography,

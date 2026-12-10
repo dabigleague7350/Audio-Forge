@@ -147,6 +147,7 @@ fun GroupPage(title: String, tracks: List<Track>, onBack: () -> Unit, onOpenPage
                     onClick = { playback.playQueue(tracks, index, from = title) },
                     onLongClick = { trackActions.showMenu(track) },
                     large = true,
+                    number = if (UiPrefs.showTrackNumbers) ((track.trackNumber % 1000).takeIf { it > 0 } ?: (index + 1)) else null,
                 )
             }
         }

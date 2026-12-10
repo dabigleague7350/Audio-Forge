@@ -361,6 +361,67 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
     SettingAnchor("appearance.widgets") {
         SettingsLinkRow(stringResource(R.string.widgets_settings_row)) { onOpenPage(Page.Widgets) }
     }
+
+    // Look and feel.
+    SettingsGroupLabel("Colours")
+    SettingsSwitchRow(
+        label = "Colours follow the cover",
+        checked = settings.coverColours,
+        info = "Buttons, highlights and tiles take the main colour of the cover of the song that is playing. Only with the app's own colours (not Material You or a custom accent).",
+        onCheckedChange = { on -> store.update { it.copy(coverColours = on) } },
+    )
+    SettingsSwitchRow(
+        label = "Colourful background",
+        checked = settings.colourfulBackground,
+        enabled = settings.coverColours,
+        info = "A glow in the cover's colour behind the library screens, so the background stands apart from the rows and bars.",
+        onCheckedChange = { on -> store.update { it.copy(colourfulBackground = on) } },
+    )
+    SettingsGroupLabel("Text")
+    SettingsSwitchRow(
+        label = "Papyrus font",
+        checked = settings.usePapyrus,
+        info = "Uses Papyrus everywhere. The font file is not included: put your own copy at app/src/main/assets/fonts/papyrus.ttf before building, otherwise the normal font stays.",
+        onCheckedChange = { on -> store.update { it.copy(usePapyrus = on) } },
+    )
+    SettingsSwitchRow(
+        label = "Hide numbers in song names",
+        checked = settings.stripTrackNumbers,
+        info = "\"01 - Intro\" and \"02. Intro\" are shown as \"Intro\". Names like \"7 Rings\" are kept.",
+        onCheckedChange = { on -> store.update { it.copy(stripTrackNumbers = on) } },
+    )
+    SettingsSwitchRow(
+        label = "Track numbers in albums",
+        checked = settings.showTrackNumbers,
+        info = "Album pages show each song's number in front (an equalizer icon for the song that is playing).",
+        onCheckedChange = { on -> store.update { it.copy(showTrackNumbers = on) } },
+    )
+    SettingsGroupLabel("Song rows")
+    SingleChoiceSegmentedButtonRow(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        val sizes = listOf("Compact", "Comfortable", "Large")
+        sizes.forEachIndexed { index, label ->
+            SegmentedButton(
+                selected = settings.rowSize == index,
+                onClick = { store.update { it.copy(rowSize = index) } },
+                shape = SegmentedButtonDefaults.itemShape(index, sizes.size),
+            ) { Text(label, maxLines = 1) }
+        }
+    }
+}
+
+/** A small heading that groups the settings under it. */
+@Composable
+private fun SettingsGroupLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 2.dp),
+    )
 }
 
 /**
@@ -470,6 +531,19 @@ private fun PlaybackSettings() {
             onCheckedChange = { on -> store.update { it.copy(rememberLongTrackPosition = on) } },
         )
     }
+    SettingsGroupLabel("Now Playing")
+    SettingsSwitchRow(
+        label = "Open the album when closing the player",
+        checked = settings.exitToAlbum,
+        info = "Closing Now Playing takes you to the album of the song that is playing.",
+        onCheckedChange = { on -> store.update { it.copy(exitToAlbum = on) } },
+    )
+    SettingsSwitchRow(
+        label = "Keep the screen on",
+        checked = settings.keepScreenOn,
+        info = "The screen does not turn off while Now Playing is open (lyrics, visualizer).",
+        onCheckedChange = { on -> store.update { it.copy(keepScreenOn = on) } },
+    )
 }
 
 /**
@@ -545,6 +619,14 @@ private fun SmartSettings() {
             checked = settings.beatMatchedCrossfade,
             enabled = !locked && settings.crossfadeEnabled,
             onCheckedChange = { on -> store.update { it.copy(beatMatchedCrossfade = on) } },
+        )
+    }
+    if (!locked && !settings.crossfadeEnabled) {
+        Text(
+            text = "Beat-matched crossfade needs Crossfade turned on (Settings > Playback).",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp),
         )
     }
     SettingAnchor("smart.harmonic") {

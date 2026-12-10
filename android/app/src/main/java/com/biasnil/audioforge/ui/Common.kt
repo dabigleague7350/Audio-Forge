@@ -105,6 +105,7 @@ private val LEADING_TRACK_NUMBER = Regex("^\\s*(?:\\d{1,3}\\s*[-._):]+\\s*|0\\d\
  * "1999") are kept, and so is the whole name if nothing would be left.
  */
 fun cleanTrackTitle(title: String): String {
+    if (!UiPrefs.stripNumbers) return title
     val cleaned = title.replace(LEADING_TRACK_NUMBER, "").trim()
     return if (cleaned.isEmpty()) title else cleaned
 }
@@ -140,6 +141,8 @@ fun TrackRow(
     extraLine: String? = null,
     /** Bigger cover and text (album pages). */
     large: Boolean = false,
+    /** Album pages: the song's number in front; the playing song shows an equalizer icon instead. */
+    number: Int? = null,
 ) {
     Column(
         modifier = modifier
@@ -148,7 +151,7 @@ fun TrackRow(
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
         Row(
-            modifier = Modifier.padding(start = 16.dp, end = 12.dp, top = if (large) 12.dp else 8.dp, bottom = if (large) 12.dp else 8.dp),
+            modifier = Modifier.padding(start = 16.dp, end = 12.dp, top = if (large) 14.dp else 8.dp, bottom = if (large) 14.dp else 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (selected != null) {
@@ -159,13 +162,32 @@ fun TrackRow(
                 )
                 Spacer(Modifier.width(12.dp))
             }
-            val coverSize = if (large) 60.dp else 44.dp
+            if (number != null) {
+                Box(Modifier.width(34.dp), contentAlignment = Alignment.Center) {
+                    if (isCurrent) {
+                        Icon(AppIcons.Equalizer, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+                    } else {
+                        Text(
+                            text = number.toString(),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                    }
+                }
+                Spacer(Modifier.width(8.dp))
+            }
+            val coverSize = if (large) 72.dp else when (UiPrefs.rowSize) { 1 -> 54.dp; 2 -> 64.dp; else -> 44.dp }
             CoverImage(track, decodeSize = coverSize, modifier = Modifier.size(coverSize))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     text = cleanTrackTitle(track.title),
-                    style = if (large) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
+                    style = when {
+                        large -> MaterialTheme.typography.titleLarge
+                        UiPrefs.rowSize >= 1 -> MaterialTheme.typography.titleMedium
+                        else -> MaterialTheme.typography.bodyLarge
+                    },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
@@ -294,7 +316,7 @@ fun GroupedHeader(text: String, modifier: Modifier = Modifier, action: @Composab
  */
 @Composable
 fun AlphabetIndex(letters: List<String>, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
-    val rowHeight = 15.dp
+    val rowHeight = 22.dp
     val rowPx = with(LocalDensity.current) { rowHeight.toPx() }
     val padPx = with(LocalDensity.current) { 4.dp.toPx() }
     var lastLetter by remember { mutableStateOf<String?>(null) }
@@ -329,10 +351,10 @@ fun AlphabetIndex(letters: List<String>, onSelect: (String) -> Unit, modifier: M
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         letters.forEach { letter ->
-            Box(Modifier.size(width = 18.dp, height = rowHeight), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(width = 28.dp, height = rowHeight), contentAlignment = Alignment.Center) {
                 Text(
                     text = letter,
-                    fontSize = 11.sp,
+                    fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary,
                 )
@@ -556,16 +578,16 @@ fun PlayShuffleButtons(onPlay: () -> Unit, onShuffle: () -> Unit) {
     ) {
         androidx.compose.material3.FilledTonalIconButton(
             onClick = onShuffle,
-            modifier = Modifier.size(52.dp),
+            modifier = Modifier.size(64.dp),
         ) {
-            Icon(AppIcons.Shuffle, contentDescription = stringResource(R.string.shuffle), modifier = Modifier.size(24.dp))
+            Icon(AppIcons.Shuffle, contentDescription = stringResource(R.string.shuffle), modifier = Modifier.size(30.dp))
         }
-        Spacer(Modifier.width(24.dp))
+        Spacer(Modifier.width(32.dp))
         androidx.compose.material3.FilledIconButton(
             onClick = onPlay,
-            modifier = Modifier.size(68.dp),
+            modifier = Modifier.size(88.dp),
         ) {
-            Icon(AppIcons.Play, contentDescription = stringResource(R.string.play), modifier = Modifier.size(36.dp))
+            Icon(AppIcons.Play, contentDescription = stringResource(R.string.play), modifier = Modifier.size(46.dp))
         }
     }
 }

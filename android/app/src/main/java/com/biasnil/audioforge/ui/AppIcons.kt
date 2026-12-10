@@ -15,7 +15,7 @@ object AppIcons {
     val Play = icon("Play", "M8,5v14l11,-7z")
     val Pause = icon("Pause", "M6,19h4V5H6v14zm8,-14v14h4V5h-4z")
     val SkipNext = icon("SkipNext", "M6,18l8.5,-6L6,6v12zM16,6v12h2V6h-2z")
-    val SkipPrevious = icon("SkipPrevious", "M6,6h2v12H6zm3.5,6l8.5,6V6z")
+    val SkipPrevious = icon("SkipPrevious", "M18,18l-8.5,-6L18,6v12zM8,6v12H6V6h2z")
     val Shuffle = icon(
         "Shuffle",
         "M10.59,9.17L5.41,4 4,5.41l5.17,5.17 1.42,-1.41zM14.5,4l2.04,2.04L4,18.59 5.41,20 17.96,7.46 20,9.5V4h-5.5z" +
@@ -108,6 +108,7 @@ object AppIcons {
         "M12,2l-5.5,9h11zM17.5,13c-2.49,0 -4.5,2.01 -4.5,4.5s2.01,4.5 4.5,4.5 4.5,-2.01 4.5,-4.5 -2.01,-4.5 -4.5,-4.5z" +
             "M3,21.5h8v-8H3v8z",
     )
+    val Home = icon("Home", "M10,20v-6h4v6h5v-8h3L12,3 2,12h3v8z")
     val MoreHoriz = icon(
         "MoreHoriz",
         "M6,10c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2zM18,10c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 " +

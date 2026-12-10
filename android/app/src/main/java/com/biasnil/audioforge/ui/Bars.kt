@@ -60,9 +60,12 @@ internal fun OverflowMenu(content: @Composable (close: () -> Unit) -> Unit) {
     }
 }
 
+/** The key of the Home pseudo-tab (the first item of the tab bar). */
+const val HOME_TAB_KEY = "Home"
+
 /**
- * The iOS-style floating tab bar: a rounded pill with icon + label per
- * tab, the selected one highlighted.
+ * The floating tab bar, an oval pill: the selected tab shows its icon with the
+ * name beside it (on the same line); the others are icons.
  */
 @Composable
 fun AppTabBar(
@@ -72,41 +75,53 @@ fun AppTabBar(
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shape = RoundedCornerShape(32.dp),
+        shape = RoundedCornerShape(50),
         shadowElevation = 6.dp,
         modifier = Modifier
             .navigationBarsPadding()
             .fillMaxWidth()
             .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
     ) {
-        Row(Modifier.padding(4.dp)) {
+        Row(Modifier.padding(5.dp), verticalAlignment = Alignment.CenterVertically) {
             items.forEach { (key, tab) ->
                 val isSelected = key == selected
                 val color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                Column(
+                val icon = when {
+                    key == HOME_TAB_KEY -> AppIcons.Home
+                    tab != null -> tab.icon
+                    else -> AppIcons.MoreHoriz
+                }
+                val label = when {
+                    key == HOME_TAB_KEY -> "Home"
+                    tab != null -> stringResource(tab.title)
+                    else -> stringResource(R.string.tab_more)
+                }
+                Row(
                     modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(28.dp))
+                        .weight(if (isSelected) 2.4f else 1f)
+                        .clip(RoundedCornerShape(50))
                         .background(
-                            if (isSelected) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
+                            if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
                             else androidx.compose.ui.graphics.Color.Transparent
                         )
                         .clickable { onSelect(key) }
-                        .padding(vertical = 6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                        .padding(vertical = 12.dp, horizontal = 4.dp),
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(
-                        imageVector = tab?.icon ?: AppIcons.MoreHoriz,
-                        contentDescription = null,
-                        tint = color,
-                        modifier = Modifier.size(24.dp),
-                    )
-                    Text(
-                        text = stringResource(tab?.title ?: R.string.tab_more),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = color,
-                        maxLines = 1,
-                    )
+                    Icon(imageVector = icon, contentDescription = label, tint = color, modifier = Modifier.size(26.dp))
+                    if (isSelected) {
+                        androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                            color = color,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }

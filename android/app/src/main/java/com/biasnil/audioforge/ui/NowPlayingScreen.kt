@@ -62,6 +62,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import java.util.Locale
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -152,6 +154,13 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
         return
     }
 
+    val view = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.DisposableEffect(settings.keepScreenOn) {
+        val before = view.keepScreenOn
+        if (settings.keepScreenOn) view.keepScreenOn = true
+        onDispose { view.keepScreenOn = before }
+    }
+
     val coverNow by rememberCoverArt(track, decodeSize = 400.dp)
     // The last cover stays until the next one has loaded, so nothing blanks between songs.
     val coverHold = remember { arrayOfNulls<Bitmap>(1) }
@@ -236,6 +245,11 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
         var editingExtras by remember { mutableStateOf(false) }
         val extraKeys = remember(settings.nowPlayingExtras) { NowPlayingExtras.resolve(settings.nowPlayingExtras) }
 
+        val queue by playback.queueState.collectAsStateWithLifecycle()
+        val counter = if (track.isRadio) null else {
+            val at = queue.played.size + 1
+            if (queue.continuesAfter) "$at" else "$at/${at + queue.upcoming.size}"
+        }
         val loved = track.station.let { if (it != null) it.uuid in radioFavorites else stats[track.uri]?.favorite == true }
         val toggleLove = {
             val station = track.station
@@ -298,6 +312,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 onVolume = playback::setVolume,
                 onVolumeDone = playback::saveVolume,
                 onEdit = { editingExtras = true },
+                counter = counter,
             )
         }
 
@@ -309,6 +324,19 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 onRepeat = playback::cycleRepeatMode,
                 onUpNext = { onOpenPage(Page.UpNext) },
                 onBack = onBack,
+                center = if (showNav) { mod ->
+                    // The song's name sits in the option row itself, level with its buttons.
+                    AnimatedContent(
+                        targetState = track,
+                        contentKey = { it.uri },
+                        transitionSpec = songChange,
+                        modifier = mod.clipToBounds(),
+                        label = "title",
+                    ) { shown ->
+                        val (title, subtitle) = nowPlayingText(shown, state.liveTitle)
+                        TitleBlock(title, subtitle, large = true, modifier = Modifier.fillMaxWidth())
+                    }
+                } else null,
             )
         }
         val bottomNav: @Composable () -> Unit = {
@@ -399,13 +427,13 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 // The screen is cut in two. The upper half is only the picture: the live
                 // wallpaper (or the cover, or the visualizer), edge to edge. Everything else
                 // lives in the lower half.
-                val stageHeight = maxHeight * 0.46f
+                val stageHeight = maxHeight * 0.5f
                 val lowerHeight = maxHeight - stageHeight
                 val roomWidth = maxWidth
                 val frameShape = RoundedCornerShape(22.dp)
                 val navInset = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }
                 // The seek bar takes whatever the lower half has left over, within reason.
-                val waveHeight = (lowerHeight - navInset - 250.dp).coerceIn(110.dp, 190.dp)
+                val waveHeight = (lowerHeight - navInset - 190.dp).coerceIn(110.dp, 200.dp)
                 // A black fade over the lower half (the page colour in a light theme), so the
                 // controls always sit on a calm, dark ground whatever the picture is.
                 val fade = if (isDark(settings.appearance)) Color.Black else MaterialTheme.colorScheme.background
@@ -413,28 +441,38 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                     Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .height(lowerHeight)
+                        .height(150.dp + navInset)
                         .background(
                             Brush.verticalGradient(
                                 0f to Color.Transparent,
-                                0.45f to fade.copy(alpha = 0.42f),
-                                1f to fade.copy(alpha = 0.86f),
+                                0.4f to fade.copy(alpha = 0.7f),
+                                1f to fade.copy(alpha = 0.98f),
                             )
                         )
                 )
-                // The picture sits in a rounded frame with a shadow, under the status bar.
+                // The picture sits in a rounded frame with a shadow, under the status bar. The frame
+                // takes the cover's own shape (wide, tall or square), not a forced square.
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .fillMaxWidth()
                         .height(stageHeight)
                         .statusBarsPadding()
-                        .padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 14.dp)
-                        .shadow(22.dp, frameShape, clip = true, ambientColor = Color.Black, spotColor = Color.Black)
-                        .pointerInput(track.uri) {
-                            detectTapGestures(onLongPress = { if (!track.isRadio) trackActions.showMenu(track) })
-                        },
+                        .padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 14.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
+                    val ratio = (((cover?.width ?: 1).toFloat()) / ((cover?.height ?: 1).coerceAtLeast(1)).toFloat()).coerceIn(0.5f, 2f)
+                    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        val frameWidth = min(maxWidth, maxHeight * ratio)
+                        val frameHeight = frameWidth / ratio
+                        Box(
+                            modifier = Modifier
+                                .size(frameWidth, frameHeight)
+                                .shadow(22.dp, frameShape, clip = true, ambientColor = Color.Black, spotColor = Color.Black)
+                                .pointerInput(track.uri) {
+                                    detectTapGestures(onLongPress = { if (!track.isRadio) trackActions.showMenu(track) })
+                                },
+                        ) {
                     if (showVisualizer) {
                         Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
                             NowPlayingVisualizer(track, themeColor ?: MaterialTheme.colorScheme.primary, cover, Modifier.size(min(roomWidth - 60.dp, stageHeight - 110.dp)))
@@ -462,6 +500,8 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
+                        }
+                    }
                 }
                 Column(
                     modifier = Modifier
@@ -473,16 +513,6 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                     verticalArrangement = Arrangement.SpaceEvenly,
                 ) {
                     modeStrip(true)
-                    AnimatedContent(
-                        targetState = track,
-                        contentKey = { it.uri },
-                        transitionSpec = songChange,
-                        modifier = Modifier.fillMaxWidth(),
-                        label = "title",
-                    ) { shown ->
-                        val (title, subtitle) = nowPlayingText(shown, state.liveTitle)
-                        TitleBlock(title, subtitle, large = true, modifier = Modifier.fillMaxWidth())
-                    }
                     transport(waveHeight)
                     extrasRow()
                     bottomNav()
@@ -551,7 +581,6 @@ private fun TitleBlock(title: String, artist: String, large: Boolean, modifier: 
             text = artist.ifEmpty { stringResource(R.string.unknown_artist) },
             style = if (large) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontFamily = if (large) FontFamily.Serif else null,
             fontStyle = if (large) FontStyle.Italic else null,
             letterSpacing = if (large) 0.6.sp else TextUnit.Unspecified,
             maxLines = 1,
@@ -646,11 +675,12 @@ private fun ProgressBar(
             )
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(formatTime(shown), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(formatTime(shown), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = Color.White)
             Text(
                 "-" + formatTime((state.durationMs - shown).coerceAtLeast(0)),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.ExtraBold,
+                color = Color.White,
             )
         }
     }
@@ -745,11 +775,13 @@ private fun ModeStrip(
     onRepeat: () -> Unit,
     onUpNext: () -> Unit,
     onBack: () -> Unit,
+    /** The song's name, between shuffle and repeat (gets the weight modifier). */
+    center: (@Composable (Modifier) -> Unit)? = null,
 ) {
     val accent = MaterialTheme.colorScheme.primary
     val muted = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min = if (center != null) 60.dp else 44.dp), verticalAlignment = Alignment.CenterVertically) {
             if (showNav) {
                 IconButton(onClick = onUpNext) {
                     Icon(AppIcons.ListBullet, contentDescription = stringResource(R.string.up_next), tint = muted)
@@ -773,7 +805,7 @@ private fun ModeStrip(
                 Icon(AppIcons.Shuffle, contentDescription = stringResource(R.string.shuffle) + ": " + shuffleLabel, tint = shuffleColor, modifier = Modifier.size(22.dp))
                 Text(shuffleLabel, style = MaterialTheme.typography.labelSmall, color = shuffleColor)
             }
-            Spacer(Modifier.weight(1f))
+            if (center != null) center(Modifier.weight(1f).padding(horizontal = 6.dp)) else Spacer(Modifier.weight(1f))
             val repeatLabel = stringResource(
                 when (state.repeatMode) {
                     RepeatMode.Off -> R.string.mode_off
@@ -829,7 +861,7 @@ private fun BottomNav(editEnabled: Boolean, albumEnabled: Boolean, onEqualizer: 
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(content.copy(alpha = 0.09f))
+            .background(Color.Black.copy(alpha = 0.55f))
             .padding(horizontal = 6.dp, vertical = 2.dp),
     ) {
         Item(Modifier.weight(1f), AppIcons.Equalizer, stringResource(R.string.tab_equalizer), true, onEqualizer)
@@ -913,6 +945,8 @@ private fun Extras(
     onVolume: (Int) -> Unit,
     onVolumeDone: () -> Unit,
     onEdit: () -> Unit,
+    /** "3/25" next to the heart (null = hidden). */
+    counter: String? = null,
 ) {
     val accent = MaterialTheme.colorScheme.primary
     val normal = MaterialTheme.colorScheme.onSurface
@@ -924,36 +958,42 @@ private fun Extras(
         for (item in visible) key(item) {
             val slot = Modifier.weight(1f)
             when (item) {
-                NowPlayingExtras.LOVE -> ExtraSlot(slot, onClick = onToggleLove, onLongClick = onEdit) {
-                    Icon(
-                        imageVector = if (loved) AppIcons.Heart else AppIcons.HeartOutline,
-                        contentDescription = stringResource(if (loved) R.string.unlove else R.string.love),
-                        tint = if (loved) Color(0xFFFF2D55) else normal,
-                    )
+                NowPlayingExtras.LOVE -> ExtraSlot(Modifier.weight(if (counter != null) 1.6f else 1f), onClick = onToggleLove, onLongClick = onEdit) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = if (loved) AppIcons.Heart else AppIcons.HeartOutline,
+                            contentDescription = stringResource(if (loved) R.string.unlove else R.string.love),
+                            tint = if (loved) Color(0xFFFF2D55) else normal,
+                        )
+                        if (counter != null) {
+                            Spacer(Modifier.width(6.dp))
+                            Text(counter, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = normal, maxLines = 1)
+                        }
+                    }
                 }
                 NowPlayingExtras.SPEED -> {
-                    var menu by remember { mutableStateOf(false) }
-                    ExtraSlot(slot, onClick = { menu = true }, onLongClick = onEdit) {
+                    // Any speed from 0.25× to 4×: a bar, not a list of fixed choices. Tap the number for 1×.
+                    Column(Modifier.weight(2.6f), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
                             text = rateText(state.rate),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
-                                .background(normal.copy(alpha = 0.12f))
-                                .padding(horizontal = 9.dp, vertical = 5.dp),
+                                .clickable { onRate(1f) }
+                                .padding(horizontal = 8.dp),
                         )
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            RATES.forEach { rate ->
-                                DropdownMenuItem(
-                                    text = { Text(rateText(rate), color = if (rate == state.rate) accent else Color.Unspecified) },
-                                    onClick = {
-                                        menu = false
-                                        onRate(rate)
-                                    },
-                                )
-                            }
-                        }
+                        Slider(
+                            value = state.rate.coerceIn(0.25f, 4f),
+                            onValueChange = { onRate(it) },
+                            valueRange = 0.25f..4f,
+                            colors = SliderDefaults.colors(
+                                thumbColor = Color.White,
+                                activeTrackColor = accent,
+                                inactiveTrackColor = normal.copy(alpha = 0.2f),
+                            ),
+                            modifier = Modifier.height(24.dp),
+                        )
                     }
                 }
                 NowPlayingExtras.LYRICS -> ExtraSlot(slot, enabled = lyricsAvailable, onClick = onToggleLyrics, onLongClick = onEdit) {
@@ -1068,7 +1108,7 @@ private fun extraLabel(key: String): String = when (key) {
 }
 
 private fun rateText(rate: Float): String =
-    (if (rate == rate.toInt().toFloat()) rate.toInt().toString() else rate.toString().trimEnd('0')) + "×"
+    String.format(Locale.US, "%.2f", rate).trimEnd('0').trimEnd('.') + "×"
 
 /**
  * The visualizer in place of the cover: the song's own GIF / video (or the

@@ -112,6 +112,22 @@ data class AppSettings(
     val videoWallpaperEnabled: Boolean = true,
     /** Now Playing: a waveform that fills as the song plays instead of the plain slider (local songs under 10 minutes). */
     val waveformSeekBar: Boolean = true,
+    /** The app's colours follow the cover of the song that is playing. */
+    val coverColours: Boolean = true,
+    /** A cover-coloured glow behind the library screens. */
+    val colourfulBackground: Boolean = true,
+    /** Papyrus everywhere, if the font file was added (assets/fonts/papyrus.ttf). */
+    val usePapyrus: Boolean = true,
+    /** Song rows: 0 compact, 1 comfortable, 2 large. */
+    val rowSize: Int = 1,
+    /** Album pages: the song's number in front of each row. */
+    val showTrackNumbers: Boolean = true,
+    /** "01 - Intro" is shown as "Intro". */
+    val stripTrackNumbers: Boolean = true,
+    /** Closing Now Playing opens the song's album. */
+    val exitToAlbum: Boolean = true,
+    /** The screen stays on while Now Playing is open. */
+    val keepScreenOn: Boolean = false,
     /** 0-100; 100 = fully visible. */
     val videoWallpaperOpacityPercent: Int = 100,
     /** Now Playing: how big the song's video plays in the cover area. 0 = the cover's size, 100 = as big as the room allows. */
@@ -316,6 +332,14 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 musixmatchKeyEncrypted = root.optString("musixmatchKeyEncrypted", ""),
                 videoWallpaperEnabled = root.optBoolean("videoWallpaperEnabled", true),
                 waveformSeekBar = root.optBoolean("waveformSeekBar", true),
+                coverColours = root.optBoolean("coverColours", true),
+                colourfulBackground = root.optBoolean("colourfulBackground", true),
+                usePapyrus = root.optBoolean("usePapyrus", true),
+                rowSize = root.optInt("rowSize", 1).coerceIn(0, 2),
+                showTrackNumbers = root.optBoolean("showTrackNumbers", true),
+                stripTrackNumbers = root.optBoolean("stripTrackNumbers", true),
+                exitToAlbum = root.optBoolean("exitToAlbum", true),
+                keepScreenOn = root.optBoolean("keepScreenOn", false),
                 videoWallpaperOpacityPercent = root.optInt("videoWallpaperOpacityPercent", 100).coerceIn(0, 100),
                 videoWallpaperSizePercent = root.optInt("videoWallpaperSizePercent", 60).coerceIn(0, 100),
                 nowPlayingExtras = root.optJSONArray("nowPlayingExtras")?.toStringList(),
@@ -414,6 +438,14 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
             .put("musixmatchKeyEncrypted", settings.musixmatchKeyEncrypted)
             .put("videoWallpaperEnabled", settings.videoWallpaperEnabled)
             .put("waveformSeekBar", settings.waveformSeekBar)
+            .put("coverColours", settings.coverColours)
+            .put("colourfulBackground", settings.colourfulBackground)
+            .put("usePapyrus", settings.usePapyrus)
+            .put("rowSize", settings.rowSize)
+            .put("showTrackNumbers", settings.showTrackNumbers)
+            .put("stripTrackNumbers", settings.stripTrackNumbers)
+            .put("exitToAlbum", settings.exitToAlbum)
+            .put("keepScreenOn", settings.keepScreenOn)
             .put("videoWallpaperOpacityPercent", settings.videoWallpaperOpacityPercent)
             .put("videoWallpaperSizePercent", settings.videoWallpaperSizePercent)
             .apply { settings.nowPlayingExtras?.let { put("nowPlayingExtras", JSONArray(it)) } }

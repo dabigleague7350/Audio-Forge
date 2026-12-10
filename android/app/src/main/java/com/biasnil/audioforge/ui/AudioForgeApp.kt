@@ -87,9 +87,25 @@ internal val SOFT_LANDING = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 @Composable
 fun AudioForgeApp(container: AppContainer) {
     CompositionLocalProvider(LocalAppContainer provides container) {
+        val prefs by container.store.settings.collectAsStateWithLifecycle()
+        androidx.compose.runtime.SideEffect { UiPrefs.apply(prefs) }
+        CoverThemed { AudioForgeAppContent(container) }
+    }
+}
+
+@Composable
+private fun AudioForgeAppContent(container: AppContainer) {
+    CompositionLocalProvider(LocalAppContainer provides container) {
         var stack by rememberSaveable(stateSaver = PageStackSaver) { mutableStateOf(emptyList<Page>()) }
         val openPage: (Page) -> Unit = { page -> stack = stack + page }
-        val closePage: () -> Unit = { stack = stack.dropLast(1) }
+        val closePage: () -> Unit = {
+            // Leaving Now Playing lands on the playing song's album (unless it's already there).
+            val album = if (stack.lastOrNull() == Page.NowPlaying && container.store.settings.value.exitToAlbum) {
+                container.playback.state.value.current?.takeIf { !it.isRadio && it.album.isNotEmpty() }?.album
+            } else null
+            stack = stack.dropLast(1)
+            if (album != null && stack.lastOrNull() != Page.AlbumDetail(album)) stack = stack + Page.AlbumDetail(album)
+        }
 
         val requestAudioPermission = rememberAudioPermissionRequest()
         val snackbarHostState = remember { SnackbarHostState() }
@@ -289,10 +305,10 @@ private fun LibraryScreen(onOpenPage: (Page) -> Unit, onRequestAudioPermission: 
     }
 
     // Songs first, like the iOS app.
-    var selectedKey by rememberSaveable { mutableStateOf(LibraryTab.Songs.name) }
+    var selectedKey by rememberSaveable { mutableStateOf(HOME_TAB_KEY) }
     /** The tab opened from the More list, if any. */
     var moreTabName by rememberSaveable { mutableStateOf<String?>(null) }
-    val selectedKeys = barTabs.map { it.name } + if (moreTabs.isNotEmpty()) listOf(MORE_KEY) else emptyList()
+    val selectedKeys = listOf(HOME_TAB_KEY) + barTabs.map { it.name } + if (moreTabs.isNotEmpty()) listOf(MORE_KEY) else emptyList()
     if (selectedKey !in selectedKeys) selectedKey = selectedKeys.first()
     val moreTab = moreTabs.firstOrNull { it.name == moreTabName }
     BackHandler(enabled = selectedKey == MORE_KEY && moreTab != null) { moreTabName = null }
@@ -301,12 +317,29 @@ private fun LibraryScreen(onOpenPage: (Page) -> Unit, onRequestAudioPermission: 
     val shownSongs = rememberShownSongs(songsState)
     BackHandler(enabled = songsState.selecting) { songsState.endSelecting() }
 
+    val glow = MaterialTheme.colorScheme.primary
+    val hasSong = playback.current != null && settings.colourfulBackground
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .then(
+                if (hasSong) Modifier.background(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        0f to glow.copy(alpha = 0.50f),
+                        0.45f to glow.copy(alpha = 0.16f),
+                        1f to androidx.compose.ui.graphics.Color.Transparent,
+                    )
+                ) else Modifier
+            )
+    ) {
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         bottomBar = {
             Column {
                 MiniPlayerBar(state = playback, onOpenNowPlaying = { onOpenPage(Page.NowPlaying) })
                 AppTabBar(
-                    items = barTabs.map { it.name to it } + if (moreTabs.isNotEmpty()) listOf(MORE_KEY to null) else emptyList(),
+                    items = listOf<Pair<String, LibraryTab?>>(HOME_TAB_KEY to null) + barTabs.map { it.name to it } + if (moreTabs.isNotEmpty()) listOf(MORE_KEY to null) else emptyList(),
                     selected = selectedKey,
                     onSelect = { key ->
                         if (key == MORE_KEY && selectedKey == MORE_KEY) moreTabName = null // tap again: back to the list
@@ -321,6 +354,22 @@ private fun LibraryScreen(onOpenPage: (Page) -> Unit, onRequestAudioPermission: 
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
+            if (selectedKey == HOME_TAB_KEY) {
+                HomeMenu(
+                    tabs = barTabs + moreTabs,
+                    songCount = tracks.size,
+                    onOpen = { opened ->
+                        if (opened in barTabs) {
+                            selectedKey = opened.name
+                        } else {
+                            moreTabName = opened.name
+                            selectedKey = MORE_KEY
+                        }
+                    },
+                    onShuffleAll = { container.playback.playShuffled(tracks, from = null) },
+                )
+                return@Column
+            }
             val tab = if (selectedKey == MORE_KEY) moreTab else LibraryTab.valueOf(selectedKey)
             if (tab == null) {
                 MoreList(moreTabs, onOpen = { moreTabName = it.name })
@@ -394,6 +443,7 @@ private fun LibraryScreen(onOpenPage: (Page) -> Unit, onRequestAudioPermission: 
                 }
             }
         }
+    }
     }
 }
 
