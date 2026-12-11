@@ -537,6 +537,13 @@ private fun PlaybackSettings() {
             onCheckedChange = { on -> store.update { it.copy(rememberLongTrackPosition = on) } },
         )
     }
+    SettingsGroupLabel("Speed")
+    SettingsSwitchRow(
+        label = "Slowed + reverb",
+        checked = settings.slowedReverb,
+        info = "When the speed bar goes below 1x, the song slows down like a tape (the pitch drops too) and a reverb fades in, wetter the slower you go. Back at 1x it goes away. Needs no setup.",
+        onCheckedChange = { on -> store.update { it.copy(slowedReverb = on) } },
+    )
     SettingsGroupLabel("Now Playing")
     SettingsSwitchRow(
         label = "Open the album when closing the player",

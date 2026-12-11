@@ -224,11 +224,6 @@ private fun Greeting(songs: Int, albums: Int) {
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
         )
-        Text(
-            "$songs songs \u00B7 $albums albums",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }
 
@@ -330,7 +325,7 @@ private fun GenreChips(genres: List<TrackGroup>, onOpenPage: (Page) -> Unit) {
                 maxLines = 1,
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
-                    .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.85f))
+                    .background(glassColor())
                     .clickable { onOpenPage(Page.GenreDetail(genre.name)) }
                     .padding(horizontal = 16.dp, vertical = 10.dp),
             )
@@ -471,7 +466,7 @@ private fun ShortcutTile(icon: ImageVector, label: String, onClick: () -> Unit, 
         modifier = modifier
             .height(72.dp)
             .clip(RoundedCornerShape(18.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.82f))
+            .background(glassColor())
             .clickable(onClick = onClick)
             .padding(horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

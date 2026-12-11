@@ -79,7 +79,7 @@ fun HomeMenu(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(26.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainer)
+                        .background(glassColor())
                         .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.30f), accent.copy(alpha = 0.06f))))
                         .clickable { onOpen(tab) }
                         .heightIn(min = 132.dp)

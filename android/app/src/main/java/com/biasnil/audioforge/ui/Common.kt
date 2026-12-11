@@ -4,6 +4,8 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -109,6 +111,10 @@ fun cleanTrackTitle(title: String): String {
     return if (cleaned.isEmpty()) title else cleaned
 }
 
+/** The see-through fill used for buttons, tiles and chips: a light veil over whatever is behind. */
+@Composable
+fun glassColor(strength: Float = 0.08f): Color = MaterialTheme.colorScheme.onSurface.copy(alpha = strength)
+
 /** "Artist  •  Album", with the desktop's "Unknown Artist" fallback. */
 @Composable
 fun trackSubtitle(track: Track): String {
@@ -176,14 +182,14 @@ fun TrackRow(
                 }
                 Spacer(Modifier.width(8.dp))
             }
-            val coverSize = if (large) 72.dp else when (UiPrefs.rowSize) { 1 -> 54.dp; 2 -> 64.dp; else -> 44.dp }
+            val coverSize = if (large) 62.dp else when (UiPrefs.rowSize) { 1 -> 54.dp; 2 -> 64.dp; else -> 44.dp }
             CoverImage(track, decodeSize = coverSize, modifier = Modifier.size(coverSize))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     text = cleanTrackTitle(track.title),
                     style = when {
-                        large -> MaterialTheme.typography.titleLarge
+                        large -> MaterialTheme.typography.titleMedium
                         UiPrefs.rowSize >= 1 -> MaterialTheme.typography.titleMedium
                         else -> MaterialTheme.typography.bodyLarge
                     },
@@ -221,11 +227,26 @@ fun TrackRow(
             if (trailing != null) {
                 trailing()
             } else if (track.durationMs > 0) {
-                Text(
-                    text = formatTime(track.durationMs),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                // The length, with the file's format and bitrate small under it.
+                val info = listOfNotNull(
+                    track.fileName.substringAfterLast('.', "").uppercase().takeIf { it.length in 2..4 },
+                    track.bitrateKbps.takeIf { it > 0 }?.let { "${it}k" },
+                ).joinToString(" \u00B7 ")
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = formatTime(track.durationMs),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (info.isNotEmpty()) {
+                        Text(
+                            text = info,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                            maxLines = 1,
+                        )
+                    }
+                }
             }
         }
         if (showDivider) {
@@ -334,7 +355,7 @@ fun AlphabetIndex(letters: List<String>, onSelect: (String) -> Unit, modifier: M
         modifier = modifier
             .graphicsLayer { alpha = shown }
             .clip(RoundedCornerShape(50))
-            .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.8f))
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f))
             .padding(vertical = 4.dp)
             .pointerInput(letters) {
                 detectVerticalDragGestures(
@@ -573,33 +594,39 @@ fun InfoButton(text: String, title: String? = null, modifier: Modifier = Modifie
  * default blue family and did not match the cover's colour (a dull, wrong-coloured shuffle icon).
  */
 @Composable
-fun PlayShuffleButtons(onPlay: () -> Unit, onShuffle: () -> Unit) {
+fun PlayShuffleButtons(onPlay: () -> Unit, onShuffle: () -> Unit, onQueue: (() -> Unit)? = null) {
     val colors = MaterialTheme.colorScheme
+    val veil = androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(
+        containerColor = colors.onSurface.copy(alpha = 0.08f),
+        contentColor = colors.onSurface,
+    )
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
-        androidx.compose.material3.FilledIconButton(
-            onClick = onShuffle,
-            modifier = Modifier.size(52.dp),
-            colors = androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(
-                containerColor = colors.onSurface.copy(alpha = 0.14f),
-                contentColor = colors.onSurface,
-            ),
-        ) {
-            Icon(AppIcons.Shuffle, contentDescription = stringResource(R.string.shuffle), modifier = Modifier.size(26.dp))
+        androidx.compose.material3.FilledIconButton(onClick = onShuffle, modifier = Modifier.size(56.dp), colors = veil) {
+            Icon(AppIcons.Shuffle, contentDescription = stringResource(R.string.shuffle), modifier = Modifier.size(28.dp))
         }
-        Spacer(Modifier.width(28.dp))
+        Spacer(Modifier.width(24.dp))
+        // Play: no fill, a ring in the accent colour.
         androidx.compose.material3.FilledIconButton(
             onClick = onPlay,
-            modifier = Modifier.size(68.dp),
+            modifier = Modifier
+                .size(76.dp)
+                .border(2.5.dp, colors.primary, CircleShape),
             colors = androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(
-                containerColor = colors.primary,
-                contentColor = colors.onPrimary,
+                containerColor = Color.Transparent,
+                contentColor = colors.primary,
             ),
         ) {
-            Icon(AppIcons.Play, contentDescription = stringResource(R.string.play), modifier = Modifier.size(36.dp))
+            Icon(AppIcons.Play, contentDescription = stringResource(R.string.play), modifier = Modifier.size(40.dp))
+        }
+        if (onQueue != null) {
+            Spacer(Modifier.width(24.dp))
+            androidx.compose.material3.FilledIconButton(onClick = onQueue, modifier = Modifier.size(56.dp), colors = veil) {
+                Icon(AppIcons.QueueMusic, contentDescription = stringResource(R.string.queue_add), modifier = Modifier.size(28.dp))
+            }
         }
     }
 }

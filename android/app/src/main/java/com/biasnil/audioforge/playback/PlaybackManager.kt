@@ -53,6 +53,7 @@ import com.biasnil.audioforge.data.SongAnalysis
 import com.biasnil.audioforge.data.SongDataStore
 import com.biasnil.audioforge.data.SurroundPreset
 import com.biasnil.audioforge.data.harmonicOrder
+import com.biasnil.audioforge.data.ReverbPreset
 import com.biasnil.audioforge.data.Track
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -386,13 +387,19 @@ class PlaybackManager(
      */
     private fun refreshSpatial() {
         val base = spatialBase
-        val extra = ((rate - 1f) * 0.5f).coerceIn(0f, 0.5f)
+        // Faster than 1x: a little reverb wash on top. Slower (slowed + reverb): a hall that
+        // gets wetter the slower the song is.
+        val extra = if (store.settings.value.slowedReverb && rate < SLOWED_BELOW) {
+            0.2f + 0.4f * ((1f - rate) / 0.5f).coerceIn(0f, 1f)
+        } else {
+            ((rate - 1f) * 0.5f).coerceIn(0f, 0.5f)
+        }
         spatial.update(
             when {
                 extra <= 0f -> base
                 base.reverb == com.biasnil.audioforge.data.ReverbPreset.Off ->
                     base.copy(reverb = com.biasnil.audioforge.data.ReverbPreset.Hall, reverbMix = extra)
-                else -> base.copy(reverbMix = (base.reverbMix + extra).coerceAtMost(0.8f))
+                else -> base.copy(reverbMix = maxOf(base.reverbMix, extra).coerceAtMost(0.8f))
             }
         )
     }
@@ -650,7 +657,10 @@ class PlaybackManager(
     }
 
     private fun applyRate(slot: Slot) {
-        slot.player.playbackParameters = PlaybackParameters(rate * slot.rateFactor, pitch)
+        // Slowed + reverb: below 1x the pitch falls with the speed, like a slowed-down tape.
+        val tape = store.settings.value.slowedReverb && rate < SLOWED_BELOW
+        val effectivePitch = if (tape) (pitch * rate).coerceAtLeast(0.25f) else pitch
+        slot.player.playbackParameters = PlaybackParameters(rate * slot.rateFactor, effectivePitch)
     }
 
     private fun effectiveRate(slot: Slot): Float = rate * slot.rateFactor
@@ -1035,6 +1045,7 @@ class PlaybackManager(
             reverbMix = settings.reverbMixPercent / 100f,
         )
         refreshSpatial()
+        if (old == null || old.slowedReverb != settings.slowedReverb) slots.forEach(::applyRate)
         val attributes = audioAttributesFor(settings)
         if (attributes != audioAttributes) {
             audioAttributes = attributes
@@ -1384,3 +1395,6 @@ private fun Track.toMediaItem(): MediaItem =
                 .build()
         )
         .build()
+
+/** Under this speed, "slowed + reverb" is on. */
+private const val SLOWED_BELOW = 0.97f
