@@ -8,6 +8,12 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.graphics.Path
+import kotlin.math.abs
+import kotlin.math.floor
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,39 +23,76 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
 import androidx.compose.ui.unit.dp
 
-/** The Frutiger Aero accent: fresh lime, like the green of the old glossy icons. */
-val AeroAccent = Color(0xFFA8E85A)
+/** The Frutiger Aero accent: glossy aqua, the colour of the sky and the water in the background. */
+val AeroAccent = Color(0xFF5FD9F0)
+
+/** True while the Frutiger Aero look is on, so panels and tiles can add their glass sheen. */
+val LocalAeroStyle = compositionLocalOf { false }
+
+/** The Aero glass sheen on a tile: a bright gloss over its top half and a thin light rim. Nothing when Aero is off. */
+@Composable
+fun Modifier.aeroGloss(corner: Dp): Modifier {
+    if (!LocalAeroStyle.current) return this
+    return this.drawWithContent {
+        drawContent()
+        val r = corner.toPx()
+        drawRoundRect(
+            Brush.verticalGradient(
+                listOf(Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.02f)),
+                startY = 0f,
+                endY = size.height * 0.5f,
+            ),
+            size = Size(size.width, size.height * 0.5f),
+            cornerRadius = CornerRadius(r, r),
+        )
+        drawRoundRect(
+            Color.White.copy(alpha = 0.38f),
+            cornerRadius = CornerRadius(r, r),
+            style = Stroke(1.dp.toPx()),
+        )
+    }
+}
 
 /** False while a page covers the screen: the background then holds still instead of animating unseen. */
 val LocalBackdropAnimated = compositionLocalOf { true }
 
-private class Bubble(val x: Float, val size: Float, val cycles: Int, val phase: Float, val wobble: Float, val wobbleCycles: Int)
+private class Bubble(val size: Float, val xPhase: Float, val yPhase: Float, val xCycles: Int, val yCycles: Int)
+private class Bokeh(val x: Float, val y: Float, val size: Float, val cycles: Int, val phase: Float)
 private class Spark(val x: Float, val y: Float, val size: Float, val cycles: Int, val phase: Float)
 private class Ribbon(val y: Float, val thick: Float, val waves: Float, val speed: Int, val phase: Float, val slope: Float, val alpha: Float)
 private class Cloud(val y: Float, val size: Float, val phase: Float, val alpha: Float)
 
 /**
- * Frutiger Aero: a glossy sky fading from blue to aqua to lime green, a bright sun glow,
- * slow clouds, glass bubbles floating up and twinkling sparkles. One 60 second clock drives
- * everything (each particle repeats a whole number of times in it, so it loops without a jump),
- * and it is read only while drawing, so nothing recomposes.
+ * Frutiger Aero: a glossy sky fading from blue to aqua, a bright sun with light rays and lens
+ * flare, slow clouds, glowing green hills, soft bokeh, twinkling sparkles and a few huge glass
+ * bubbles that drift very slowly and bounce off the screen edges now and then. The sky, rays and
+ * hills never change, so they are drawn once; a 60 second clock drives the moving parts and a 4
+ * minute one the bubbles (each repeats a whole number of times, so both loop without a jump).
+ * They are read only while drawing, so nothing recomposes.
  */
 @Composable
 fun FrutigerAeroBackground(modifier: Modifier = Modifier) {
+    // A few huge bubbles, each with its own size, start point and drift. Sizes are in dp (diameter).
     val bubbles = remember {
-        val random = Random(11)
-        List(16) {
-            Bubble(random.nextFloat(), 14f + random.nextFloat() * 54f, 2 + random.nextInt(3), random.nextFloat(),
-                6f + random.nextFloat() * 16f, 3 + random.nextInt(3))
-        }
+        listOf(
+            Bubble(250f, 0.10f, 0.00f, 1, 1),
+            Bubble(190f, 0.55f, 0.35f, 1, 1),
+            Bubble(150f, 0.80f, 0.65f, 1, 1),
+            Bubble(220f, 0.30f, 0.85f, 1, 1),
+        )
     }
     val sparks = remember {
         val random = Random(5)
         List(34) { Spark(random.nextFloat(), random.nextFloat(), 3f + random.nextFloat() * 5f, 2 + random.nextInt(5), random.nextFloat()) }
+    }
+    val bokeh = remember {
+        val random = Random(41)
+        List(9) { Bokeh(random.nextFloat(), random.nextFloat(), 16f + random.nextFloat() * 30f, 1 + random.nextInt(3), random.nextFloat()) }
     }
     val clouds = remember {
         val random = Random(23)
@@ -62,34 +105,96 @@ fun FrutigerAeroBackground(modifier: Modifier = Modifier) {
             Ribbon(0.66f, 0.09f, 1.1f, 1, 0.7f, 0.08f, 0.18f),
         )
     }
-    val ribbonPath = remember { androidx.compose.ui.graphics.Path() }
+    val ribbonPath = remember { Path() }
+    val rayPath = remember { Path() }
+    val hillPath = remember { Path() }
     val animated = LocalBackdropAnimated.current
-    val clock = rememberInfiniteTransition().animateFloat(
+    val infinite = rememberInfiniteTransition()
+    val clock = infinite.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(60_000, easing = LinearEasing)),
     )
+    // The bubbles move on a much longer loop, so they drift very slowly and reach an edge only rarely.
+    val bubbleClock = infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(240_000, easing = LinearEasing)),
+    )
+
+    // Layer 1, never redrawn: sky, sun, light rays, lens flare and the glowing green hills.
     Canvas(modifier.fillMaxSize()) {
-        val t = if (animated) clock.value else 0.37f
         val w = size.width
         val h = size.height
-        // Sky.
         drawRect(
             Brush.verticalGradient(
                 0f to Color(0xFF071F45),
                 0.4f to Color(0xFF0B4778),
                 0.75f to Color(0xFF0B6E80),
-                1f to Color(0xFF1B6B4A),
+                1f to Color(0xFF127A78),
             )
         )
         // Sun glow.
+        val sun = Offset(w * 0.2f, h * 0.05f)
         drawRect(
             Brush.radialGradient(
                 listOf(Color(0xFF7FD6FF).copy(alpha = 0.34f), Color.Transparent),
-                center = Offset(w * 0.2f, h * 0.05f),
+                center = sun,
                 radius = w * 1.0f,
             )
         )
+        // Light rays fanning out from the sun.
+        val reach = h * 1.1f
+        listOf(12f to 0.07f, 28f to 0.05f, 44f to 0.06f, 60f to 0.04f, 76f to 0.05f).forEach { (deg, alpha) ->
+            val a0 = Math.toRadians((deg - 4.0))
+            val a1 = Math.toRadians((deg + 4.0))
+            rayPath.reset()
+            rayPath.moveTo(sun.x, sun.y)
+            rayPath.lineTo(sun.x + cos(a0).toFloat() * reach, sun.y + sin(a0).toFloat() * reach)
+            rayPath.lineTo(sun.x + cos(a1).toFloat() * reach, sun.y + sin(a1).toFloat() * reach)
+            rayPath.close()
+            drawPath(
+                rayPath,
+                Brush.radialGradient(listOf(Color.White.copy(alpha = alpha), Color.Transparent), center = sun, radius = reach),
+            )
+        }
+        // The sun's bright core and a lens flare: soft rings on the line towards the middle of the screen.
+        drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.85f), Color.Transparent), center = sun, radius = w * 0.16f), radius = w * 0.16f, center = sun)
+        val toCentre = Offset(w * 0.5f - sun.x, h * 0.45f - sun.y)
+        listOf(0.30f to 0.07f, 0.52f to 0.045f, 0.78f to 0.09f).forEach { (at, radius) ->
+            val c = Offset(sun.x + toCentre.x * at, sun.y + toCentre.y * at)
+            val r = w * radius
+            drawCircle(Color(0xFFBDF1FF).copy(alpha = 0.10f), radius = r, center = c)
+            drawCircle(Color.White.copy(alpha = 0.18f), radius = r, center = c, style = Stroke(1.5.dp.toPx()))
+        }
+        // Rolling hills glowing green at the bottom: the grass of the classic Aero wallpapers.
+        listOf(
+            Triple(0.86f, Color(0xFF38C46B), 0.34f),
+            Triple(0.92f, Color(0xFF8AE04C), 0.30f),
+        ).forEachIndexed { index, (top, grass, alpha) ->
+            hillPath.reset()
+            hillPath.moveTo(0f, h)
+            val steps = 24
+            for (i in 0..steps) {
+                val u = i.toFloat() / steps
+                val y = h * top + sin(2.0 * PI * (u * 1.1 + index * 0.37)).toFloat() * h * 0.022f
+                hillPath.lineTo(w * u, y)
+            }
+            hillPath.lineTo(w, h)
+            hillPath.close()
+            drawPath(
+                hillPath,
+                Brush.verticalGradient(listOf(grass.copy(alpha = alpha), grass.copy(alpha = 0.04f)), startY = h * top - h * 0.03f, endY = h),
+            )
+        }
+    }
+
+    // Layer 2: everything that moves.
+    Canvas(Modifier.fillMaxSize()) {
+        val t = if (animated) clock.value else 0.37f
+        val tb = if (animated) bubbleClock.value else 0.2f
+        val w = size.width
+        val h = size.height
         // Clouds drifting across.
         clouds.forEach { cloud ->
             val r = cloud.size.dp.toPx()
@@ -132,31 +237,50 @@ fun FrutigerAeroBackground(modifier: Modifier = Modifier) {
                 ),
             )
         }
+        // Soft bokeh discs breathing in and out.
+        bokeh.forEach { b ->
+            val pulse = 0.5f + 0.5f * sin(2.0 * PI * (t * b.cycles + b.phase)).toFloat()
+            val c = Offset(b.x * w, b.y * h)
+            val r = b.size.dp.toPx()
+            drawCircle(Color(0xFFD8F7FF).copy(alpha = 0.03f + 0.07f * pulse), radius = r, center = c)
+            drawCircle(Color.White.copy(alpha = 0.05f + 0.10f * pulse), radius = r, center = c, style = Stroke(1.dp.toPx()))
+        }
         // A veil so white text stays readable.
         drawRect(Color.Black.copy(alpha = 0.12f))
-        // Bubbles rising, swaying a little.
+        // Huge glass bubbles. Each slides in a straight line and turns around at the screen edges.
         bubbles.forEach { b ->
             val r = b.size.dp.toPx() / 2f
-            val progress = (b.phase + t * b.cycles) % 1f
-            val y = h + r - progress * (h + 2f * r)
-            val x = b.x * w + sin(2.0 * PI * (t * b.wobbleCycles + b.phase)).toFloat() * b.wobble.dp.toPx()
+            val x = r + bounce(b.xPhase + tb * b.xCycles) * (w - 2f * r).coerceAtLeast(0f)
+            val y = r + bounce(b.yPhase + tb * b.yCycles) * (h - 2f * r).coerceAtLeast(0f)
             val c = Offset(x, y)
             drawCircle(
-                Brush.radialGradient(listOf(Color.White.copy(alpha = 0.04f), Color.White.copy(alpha = 0.18f)), center = c, radius = r),
+                Brush.radialGradient(
+                    0f to Color.White.copy(alpha = 0.02f),
+                    0.7f to Color.White.copy(alpha = 0.07f),
+                    1f to Color.White.copy(alpha = 0.22f),
+                    center = c,
+                    radius = r,
+                ),
                 radius = r,
                 center = c,
             )
-            drawCircle(Color.White.copy(alpha = 0.42f), radius = r, center = c, style = Stroke(1.5.dp.toPx()))
+            drawCircle(Color.White.copy(alpha = 0.40f), radius = r, center = c, style = Stroke(2.dp.toPx()))
             // The window-shaped shine at the top left and a soft rim light at the bottom right.
-            drawOval(Color.White.copy(alpha = 0.7f), topLeft = Offset(c.x - r * 0.6f, c.y - r * 0.72f), size = Size(r * 0.55f, r * 0.3f))
+            drawOval(Color.White.copy(alpha = 0.55f), topLeft = Offset(c.x - r * 0.62f, c.y - r * 0.74f), size = Size(r * 0.55f, r * 0.28f))
             drawArc(
-                Color.White.copy(alpha = 0.35f),
+                Color.White.copy(alpha = 0.30f),
                 startAngle = 20f,
                 sweepAngle = 60f,
                 useCenter = false,
-                topLeft = Offset(c.x - r * 0.78f, c.y - r * 0.78f),
-                size = Size(r * 1.56f, r * 1.56f),
-                style = Stroke(2.dp.toPx()),
+                topLeft = Offset(c.x - r * 0.84f, c.y - r * 0.84f),
+                size = Size(r * 1.68f, r * 1.68f),
+                style = Stroke(4.dp.toPx()),
+            )
+            // Light bent through the glass: an aqua glow pooling in the lower half.
+            drawCircle(
+                Brush.radialGradient(listOf(Color(0xFF7FE8FF).copy(alpha = 0.16f), Color.Transparent), center = Offset(c.x + r * 0.15f, c.y + r * 0.55f), radius = r * 0.7f),
+                radius = r * 0.7f,
+                center = Offset(c.x + r * 0.15f, c.y + r * 0.55f),
             )
         }
         // Twinkling sparkles.
@@ -171,3 +295,6 @@ fun FrutigerAeroBackground(modifier: Modifier = Modifier) {
         }
     }
 }
+
+/** 0..1..0 as [u] grows: a straight run to one edge, a sharp turn, and a straight run back. */
+private fun bounce(u: Float): Float = 1f - abs(2f * (u - floor(u)) - 1f)

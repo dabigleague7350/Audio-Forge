@@ -3,6 +3,7 @@ package com.biasnil.audioforge.ui
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
@@ -26,8 +27,10 @@ fun CoverThemed(content: @Composable () -> Unit) {
     val playback by container.playback.state.collectAsStateWithLifecycle()
     val track = playback.current
     if (settings.frutigerAero) {
-        // Frutiger Aero: always dark text-on-glass with a lime accent, whatever is playing.
-        AudioForgeTheme(darkTheme = true, style = settings.themeStyle, accent = AeroAccent, content = content)
+        // Frutiger Aero: always dark text-on-glass with an aqua accent (the sky's colour), whatever is playing.
+        CompositionLocalProvider(LocalAeroStyle provides true) {
+            AudioForgeTheme(darkTheme = true, style = settings.themeStyle, accent = AeroAccent, content = content)
+        }
         return
     }
     if (track == null || track.isRadio || !settings.coverColours || settings.colourStyle != ColourStyle.AudioForge) {

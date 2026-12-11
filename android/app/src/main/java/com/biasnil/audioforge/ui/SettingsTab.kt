@@ -366,7 +366,7 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
     SettingsSwitchRow(
         label = "Frutiger Aero theme",
         checked = settings.frutigerAero,
-        info = "A glossy blue-to-green sky behind the whole app, with drifting clouds, floating bubbles and twinkling sparkles, and a lime accent. Turn it off to go back to the colours of the cover that is playing.",
+        info = "A glossy blue-to-aqua sky behind the whole app, with sun rays, green hills, drifting clouds, a few huge slow glass bubbles, twinkling sparkles and glossy glass tiles, and an aqua accent. Turn it off to go back to the colours of the cover that is playing.",
         onCheckedChange = { on -> store.update { it.copy(frutigerAero = on) } },
     )
     SettingsSwitchRow(

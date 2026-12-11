@@ -8,6 +8,7 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import android.os.SystemClock
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
 import kotlinx.coroutines.delay
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.animation.core.CubicBezierEasing
@@ -18,6 +19,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -89,6 +91,9 @@ import kotlinx.coroutines.flow.map
 /** Quick to start moving, very gentle to stop: the "smooth" feel of the page and player transitions. */
 /** How long a page takes to slide in or out. */
 internal const val PAGE_MS = 280
+
+/** How long the Now Playing sheet takes to fall away: a little quicker than it rose. */
+internal const val SHEET_EXIT_MS = 240
 
 internal val SOFT_LANDING = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
@@ -175,14 +180,19 @@ private fun AudioForgeAppContent(container: AppContainer) {
                         .drawBehind { drawRect(androidx.compose.ui.graphics.Color.Black.copy(alpha = dim.value)) }
                 )
 
-                // Pages slide over the library like a sheet: Now Playing rises from the bottom, other
-                // pages come in from the right and leave the same way. Only the page that moves is
-                // animated (a plain translation, no zoom, no fade, nothing squeezed to the left), so
-                // each frame is one cheap layer move. The page underneath never moves.
+                // Pages slide over the library from the right and leave the same way. Only the page that
+                // moves is animated (a plain translation, no zoom, no fade, nothing squeezed to the
+                // left), so each frame is one cheap layer move. The page underneath never moves.
+                // Now Playing is not one of these pages: it is a sheet of its own (see below) that
+                // rises over whatever is open without touching it, so the album page you came from
+                // keeps its background and stays exactly as it was, and is already there when the
+                // sheet leaves.
                 // The page's background goes first: it fades in over the library (the album's own
                 // blurred cover for an album, artist or genre; the main background otherwise) and
                 // the page then slides over it. On the way out it fades back while the page leaves.
-                val topPage = stack.lastOrNull()
+                val sheetOpen = stack.lastOrNull() == Page.NowPlaying
+                val pageStack = if (sheetOpen) stack.dropLast(1) else stack
+                val topPage = pageStack.lastOrNull()
                 var shownPage by remember { mutableStateOf<Page?>(null) }
                 if (topPage != null) shownPage = topPage
                 val backdropAlpha by animateFloatAsState(
@@ -205,20 +215,18 @@ private fun AudioForgeAppContent(container: AppContainer) {
                     }
                 }
 
+                // True for the one pass in which a page that was opened from Now Playing closes: the
+                // page then leaves over the sheet instead of under it.
+                val previousSize = remember { intArrayOf(0) }
+                val returningToSheet = sheetOpen && stack.size < previousSize[0]
+                androidx.compose.runtime.SideEffect { previousSize[0] = stack.size }
                 val pageSlide = tween<IntOffset>(PAGE_MS, easing = FastOutSlowInEasing)
                 AnimatedContent(
-                    targetState = stack,
+                    targetState = pageStack,
                     transitionSpec = {
                         val opening = targetState.size > initialState.size
                         val closing = targetState.size < initialState.size
-                        val sheet = (opening && targetState.lastOrNull() == Page.NowPlaying) ||
-                            (closing && initialState.lastOrNull() == Page.NowPlaying)
                         when {
-                            sheet && opening ->
-                                slideInVertically(pageSlide) { it } togetherWith ExitTransition.None
-                            sheet ->
-                                (EnterTransition.None togetherWith slideOutVertically(pageSlide) { it })
-                                    .apply { targetContentZIndex = -1f }
                             opening ->
                                 slideInHorizontally(pageSlide) { it } togetherWith ExitTransition.None
                             closing ->
@@ -228,52 +236,79 @@ private fun AudioForgeAppContent(container: AppContainer) {
                                 fadeIn(tween<Float>(140)) togetherWith fadeOut(tween<Float>(90))
                         }
                     },
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().zIndex(if (returningToSheet) 2f else 0f),
                     label = "pages",
                 ) { pages ->
                     val page = pages.lastOrNull()
                     if (page != null) {
                         // A page that has just been opened starts empty and fades its content in as
                         // soon as the slide has mostly finished, so building a heavy page (a long
-                        // album, Now Playing) never steals frames from the animation.
+                        // album) never steals frames from the animation.
                         val justOpened = remember(pages) { SystemClock.uptimeMillis() - openedAt[0] < 400L }
                         var ready by remember(pages) { mutableStateOf(!justOpened) }
                         LaunchedEffect(pages) {
                             if (!ready) {
-                                // Now Playing shows up while the sheet is still rising, the others at the end.
-                                delay(if (page == Page.NowPlaying) PAGE_MS / 2L else PAGE_MS - 60L)
+                                delay(PAGE_MS - 60L)
                                 ready = true
                             }
                         }
                         val contentAlpha by animateFloatAsState(
                             targetValue = if (ready) 1f else 0f,
-                            animationSpec = tween(durationMillis = if (justOpened) (if (page == Page.NowPlaying) 240 else 160) else 0),
+                            animationSpec = tween(durationMillis = if (justOpened) 160 else 0),
                             label = "pageContentAlpha",
                         )
-                        if (page == Page.NowPlaying) {
-                            // The sheet rises already showing the song's blurred cover (not an empty
-                            // black panel); the player itself fades in on top of it.
-                            Box(Modifier.fillMaxSize()) {
-                                CoverBackdrop(currentSong, Modifier.fillMaxSize())
-                                if (ready) {
-                                    Box(Modifier.fillMaxSize().graphicsLayer { alpha = contentAlpha }) {
-                                        PageContent(page, onOpenPage = openPage, onBack = closePage)
-                                    }
-                                }
-                            }
-                        } else {
-                            // The other pages are see-through: the background is the layer behind
-                            // them (it fades in first, see below), so nothing slides with its own.
-                            Box(Modifier.fillMaxSize()) {
-                                if (ready) {
-                                    Box(Modifier.fillMaxSize().graphicsLayer { alpha = contentAlpha }) {
-                                        SeeThroughScreens { PageContent(page, onOpenPage = openPage, onBack = closePage) }
-                                    }
+                        // The pages are see-through: the background is the layer behind them (it
+                        // fades in first, see above), so nothing slides with its own.
+                        Box(Modifier.fillMaxSize()) {
+                            if (ready) {
+                                Box(Modifier.fillMaxSize().graphicsLayer { alpha = contentAlpha }) {
+                                    SeeThroughScreens { PageContent(page, onOpenPage = openPage, onBack = closePage) }
                                 }
                             }
                         }
                     } else {
                         Box(Modifier.fillMaxSize()) // nothing open: the library shows through
+                    }
+                }
+
+                // The Now Playing sheet. It rises from the bottom over whatever is open (the page or
+                // the library below is not touched, not even faded), and on the way out it leaves
+                // quickly (starting slowly and speeding up, the way a thrown-away sheet falls) while
+                // what is underneath is already there, fully drawn, so nothing has to be built
+                // while it moves. It starts showing the song's blurred cover and the player fades in
+                // on top once the sheet is mostly up.
+                // When a page that was opened from Now Playing closes, the sheet is simply there
+                // again with no second rise; when a page opens over it, it just steps aside.
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = sheetOpen,
+                    modifier = Modifier.fillMaxSize().zIndex(1f),
+                    enter = if (returningToSheet) EnterTransition.None else slideInVertically(pageSlide) { it },
+                    exit = if (stack.contains(Page.NowPlaying)) {
+                        ExitTransition.None
+                    } else {
+                        slideOutVertically(tween<IntOffset>(SHEET_EXIT_MS, easing = FastOutLinearInEasing)) { it }
+                    },
+                ) {
+                    val justOpened = remember { SystemClock.uptimeMillis() - openedAt[0] < 400L }
+                    var ready by remember { mutableStateOf(!justOpened) }
+                    LaunchedEffect(Unit) {
+                        if (!ready) {
+                            delay(PAGE_MS / 2L)
+                            ready = true
+                        }
+                    }
+                    val contentAlpha by animateFloatAsState(
+                        targetValue = if (ready) 1f else 0f,
+                        animationSpec = tween(durationMillis = if (justOpened) 240 else 0),
+                        label = "sheetContentAlpha",
+                    )
+                    Box(Modifier.fillMaxSize()) {
+                        CoverBackdrop(currentSong, Modifier.fillMaxSize())
+                        if (ready) {
+                            Box(Modifier.fillMaxSize().graphicsLayer { alpha = contentAlpha }) {
+                                PageContent(Page.NowPlaying, onOpenPage = openPage, onBack = closePage)
+                            }
+                        }
                     }
                 }
 

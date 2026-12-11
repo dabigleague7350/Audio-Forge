@@ -52,8 +52,8 @@ import com.biasnil.audioforge.data.albumArtist
 import com.biasnil.audioforge.data.formatTime
 import com.biasnil.audioforge.data.homeSections
 
-private const val COLLAGE_CELL_DP = 76
-private const val ROW_COVER_DP = 112
+private const val COLLAGE_CELL_DP = 104
+private const val ROW_COVER_DP = 156
 
 /**
  * Home, in the spirit of Symfonium's: what you played last, what to pick up again, quick
@@ -103,7 +103,7 @@ fun HomeScreen(
         LazyColumn(
             modifier = Modifier.weight(1f),
             contentPadding = PaddingValues(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item(key = "greeting") { Greeting(songs = tracks.size, albums = groups.albums.size) }
             if (data.lastPlayed.isNotEmpty()) {
@@ -217,10 +217,10 @@ private fun Greeting(songs: Int, albums: Int) {
         in 18..22 -> "Good evening"
         else -> "Still up?"
     }
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) {
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
         Text(
             hello,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
         )
@@ -250,13 +250,13 @@ private fun SongCoverRow(songs: List<Track>, from: String) {
                 CoverImage(
                     track = track,
                     decodeSize = ROW_COVER_DP.dp,
-                    cornerRadius = 10.dp,
+                    cornerRadius = 14.dp,
                     modifier = Modifier.size(ROW_COVER_DP.dp),
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = track.title,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
@@ -264,7 +264,7 @@ private fun SongCoverRow(songs: List<Track>, from: String) {
                 )
                 Text(
                     text = track.artist,
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -298,7 +298,7 @@ private fun ArtistRow(artists: List<TrackGroup>, onOpenPage: (Page) -> Unit) {
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = artist.name,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Center,
@@ -320,14 +320,15 @@ private fun GenreChips(genres: List<TrackGroup>, onOpenPage: (Page) -> Unit) {
         items(genres, key = { it.name }) { genre ->
             Text(
                 text = genre.name,
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
                     .background(glassColor())
+                    .aeroGloss(25.dp)
                     .clickable { onOpenPage(Page.GenreDetail(genre.name)) }
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                    .padding(horizontal = 22.dp, vertical = 14.dp),
             )
         }
     }
@@ -337,12 +338,12 @@ private fun GenreChips(genres: List<TrackGroup>, onOpenPage: (Page) -> Unit) {
 private fun SectionTitle(text: String, big: Boolean = true) {
     Text(
         text = text,
-        style = if (big) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium,
+        style = if (big) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge,
         fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.onSurface,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 6.dp),
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 8.dp),
     )
 }
 
@@ -355,16 +356,16 @@ private fun AlbumCollage(albums: List<TrackGroup>, onOpenPage: (Page) -> Unit) {
         rows = GridCells.Fixed(2),
         modifier = Modifier
             .fillMaxWidth()
-            .height((COLLAGE_CELL_DP * 2 + 8).dp),
+            .height((COLLAGE_CELL_DP * 2 + 10).dp),
         contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         items(albums, key = { it.name }) { album ->
             CoverImage(
                 track = coverTrackOf(album),
                 decodeSize = COLLAGE_CELL_DP.dp,
-                cornerRadius = 8.dp,
+                cornerRadius = 12.dp,
                 modifier = Modifier
                     .size(COLLAGE_CELL_DP.dp)
                     .combinedClickable(
@@ -404,14 +405,14 @@ private fun AlbumRow(albums: List<TrackGroup>, onOpenPage: (Page) -> Unit, withT
                 CoverImage(
                     track = coverTrackOf(album),
                     decodeSize = ROW_COVER_DP.dp,
-                    cornerRadius = 10.dp,
+                    cornerRadius = 14.dp,
                     modifier = Modifier.size(ROW_COVER_DP.dp),
                 )
                 if (withText) {
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text = album.name,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
@@ -419,7 +420,7 @@ private fun AlbumRow(albums: List<TrackGroup>, onOpenPage: (Page) -> Unit, withT
                     )
                     Text(
                         text = artist,
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -430,31 +431,31 @@ private fun AlbumRow(albums: List<TrackGroup>, onOpenPage: (Page) -> Unit, withT
     }
 }
 
-/** Rounded shortcut tiles, four across: shuffle everything, then the library's sections. */
+/** Big rounded shortcut tiles, three across: shuffle everything, then the library's sections. */
 @Composable
 private fun Shortcuts(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit, onShuffleAll: () -> Unit) {
     val wanted = listOf(
         LibraryTab.Songs, LibraryTab.Albums, LibraryTab.Artists, LibraryTab.Playlists,
         LibraryTab.Genres, LibraryTab.Folders, LibraryTab.Podcasts, LibraryTab.Radio,
-    ).filter { it in tabs }.take(7)
+    ).filter { it in tabs }.take(8)
     Column(
         Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         val labels = wanted.map { stringResource(it.title) }
         val tiles = buildList<Triple<ImageVector, String, () -> Unit>> {
             add(Triple(AppIcons.Shuffle, "Shuffle", onShuffleAll))
             wanted.forEachIndexed { i, tab -> add(Triple(tab.icon, labels[i], { onOpen(tab) })) }
         }
-        tiles.chunked(4).forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        tiles.chunked(3).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 row.forEach { (icon, label, action) ->
                     ShortcutTile(icon, label, action, Modifier.weight(1f))
                 }
                 // Keeps the tiles of a short last row the same size as the others.
-                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
@@ -464,19 +465,20 @@ private fun Shortcuts(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit, onSh
 private fun ShortcutTile(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
-            .height(72.dp)
-            .clip(RoundedCornerShape(18.dp))
+            .height(108.dp)
+            .clip(RoundedCornerShape(24.dp))
             .background(glassColor())
+            .aeroGloss(24.dp)
             .clickable(onClick = onClick)
             .padding(horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.dp))
-        Spacer(Modifier.height(4.dp))
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(40.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             text = label,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -501,15 +503,15 @@ private fun MostPlayedSongRow(songs: List<Track>, index: Int) {
                 onClick = { playback.playQueue(songs, index, from = "Most played songs") },
                 onLongClick = { trackActions.showMenu(track) },
             )
-            .padding(horizontal = 16.dp, vertical = 5.dp),
+            .padding(horizontal = 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CoverImage(track, decodeSize = 44.dp, cornerRadius = 6.dp, modifier = Modifier.size(44.dp))
-        Spacer(Modifier.width(12.dp))
+        CoverImage(track, decodeSize = 68.dp, cornerRadius = 10.dp, modifier = Modifier.size(68.dp))
+        Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(
                 track.title,
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
@@ -518,7 +520,7 @@ private fun MostPlayedSongRow(songs: List<Track>, index: Int) {
             if (subtitle.isNotEmpty()) {
                 Text(
                     subtitle,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -528,7 +530,7 @@ private fun MostPlayedSongRow(songs: List<Track>, index: Int) {
         Spacer(Modifier.width(8.dp))
         Text(
             formatTime(track.durationMs),
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
