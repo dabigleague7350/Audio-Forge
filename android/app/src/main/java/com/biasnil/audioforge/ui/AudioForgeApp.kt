@@ -21,6 +21,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -114,11 +115,9 @@ private fun closeSoundFor(page: Page): AeroSounds.Kind = when (page) {
 fun AudioForgeApp(container: AppContainer) {
     CompositionLocalProvider(LocalAppContainer provides container) {
         val prefs by container.store.settings.collectAsStateWithLifecycle()
-        val soundPlayback by container.playback.state.collectAsStateWithLifecycle()
         androidx.compose.runtime.SideEffect {
             UiPrefs.apply(prefs)
             AeroSounds.enabled = prefs.uiSounds
-            AeroSounds.musicPlaying = soundPlayback.isPlaying
         }
         val soundContext = LocalContext.current
         LaunchedEffect(Unit) { AeroSounds.init(soundContext) }
@@ -220,9 +219,17 @@ private fun AudioForgeAppContent(container: AppContainer) {
                 val topPage = pageStack.lastOrNull()
                 var shownPage by remember { mutableStateOf<Page?>(null) }
                 if (topPage != null) shownPage = topPage
+                // The background must be solid before the page has gone far, or the library shows
+                // through the sliding page as a ghost: it comes in fast when a page opens, and on the
+                // way out it stays until the page has nearly left and only then lets go.
+                val backdropOn = topPage != null && topPage != Page.NowPlaying
                 val backdropAlpha by animateFloatAsState(
-                    targetValue = if (topPage != null && topPage != Page.NowPlaying) 1f else 0f,
-                    animationSpec = tween(durationMillis = PAGE_MS, easing = FastOutSlowInEasing),
+                    targetValue = if (backdropOn) 1f else 0f,
+                    animationSpec = if (backdropOn) {
+                        tween(durationMillis = 110, easing = LinearEasing)
+                    } else {
+                        tween(durationMillis = 140, delayMillis = PAGE_MS - 90, easing = LinearEasing)
+                    },
                     label = "pageBackdrop",
                 )
                 if (backdropAlpha > 0.001f) {
@@ -492,7 +499,10 @@ private fun LibraryScreen(onOpenPage: (Page) -> Unit, onRequestAudioPermission: 
     val selectedKeys = listOf(HOME_TAB_KEY) + barTabs.map { it.name } + if (moreTabs.isNotEmpty()) listOf(MORE_KEY) else emptyList()
     if (selectedKey !in selectedKeys) selectedKey = selectedKeys.first()
     val moreTab = moreTabs.firstOrNull { it.name == moreTabName }
-    BackHandler(enabled = selectedKey == MORE_KEY && moreTab != null) { moreTabName = null }
+    BackHandler(enabled = selectedKey == MORE_KEY && moreTab != null) {
+        AeroSounds.play(AeroSounds.Kind.PageClose)
+        moreTabName = null
+    }
 
     val songsState = remember { SongsTabState() }
     val shownSongs = rememberShownSongs(songsState)
@@ -513,7 +523,10 @@ private fun LibraryScreen(onOpenPage: (Page) -> Unit, onRequestAudioPermission: 
                     items = listOf<Pair<String, LibraryTab?>>(HOME_TAB_KEY to null) + barTabs.map { it.name to it } + if (moreTabs.isNotEmpty()) listOf(MORE_KEY to null) else emptyList(),
                     selected = selectedKey,
                     onSelect = { key ->
-                        if (key == MORE_KEY && selectedKey == MORE_KEY) moreTabName = null // tap again: back to the list
+                        if (key == MORE_KEY && selectedKey == MORE_KEY && moreTabName != null) {
+                            AeroSounds.play(AeroSounds.Kind.PageClose)
+                            moreTabName = null // tap again: back to the list
+                        }
                         selectedKey = key
                     },
                 )
@@ -544,14 +557,20 @@ private fun LibraryScreen(onOpenPage: (Page) -> Unit, onRequestAudioPermission: 
             }
             val tab = if (selectedKey == MORE_KEY) moreTab else LibraryTab.valueOf(selectedKey)
             if (tab == null) {
-                MoreList(moreTabs, onOpen = { moreTabName = it.name })
+                MoreList(moreTabs, onOpen = {
+                    AeroSounds.play(AeroSounds.Kind.PageOpen)
+                    moreTabName = it.name
+                })
                 return@Column
             }
             val selectingSongs = tab == LibraryTab.Songs && songsState.selecting
             TabHeader(
                 title = if (selectingSongs) stringResource(R.string.selected_count, songsState.selection.size)
                 else stringResource(tab.title),
-                onBack = if (selectedKey == MORE_KEY) ({ moreTabName = null }) else null,
+                onBack = if (selectedKey == MORE_KEY) ({
+                    AeroSounds.play(AeroSounds.Kind.PageClose)
+                    moreTabName = null
+                }) else null,
                 // A gear next to the title, so Settings is clearly Settings.
                 icon = if (tab == LibraryTab.Settings) tab.icon else null,
             ) {

@@ -19,8 +19,8 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Switch
+
+
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -115,6 +115,7 @@ fun ThemeSettings() {
                     .size(48.dp)
                     .clip(CircleShape)
                     .background(Color(argb))
+                    .aeroGloss(24.dp, strength = 0.9f)
                     .border(
                         width = if (selected) 3.dp else 0.dp,
                         color = if (selected) MaterialTheme.colorScheme.onSurface else Color.Transparent,

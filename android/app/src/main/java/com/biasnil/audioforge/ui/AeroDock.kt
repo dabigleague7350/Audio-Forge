@@ -60,9 +60,9 @@ fun AeroDock(
     val taskbar = win7 && !mix
     val shape = if (taskbar) RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp) else RoundedCornerShape(30.dp)
     val glass: Brush = when {
-        mix -> Brush.verticalGradient(listOf(Color(0xE67FDDF2), Color(0xE62B7FD0), Color(0xE60E3A7C)))
+        mix -> Brush.verticalGradient(listOf(Color(0xCC45B8EE), Color(0xCC1B72C6), Color(0xCC0A3A7C)))
         taskbar -> Brush.verticalGradient(listOf(Color(0xE64A74A6), Color(0xE61C4373), Color(0xE60B2142)))
-        aero -> Brush.verticalGradient(listOf(Color(0xD98FE6F7), Color(0xD93BB4E0), Color(0xD91C78B8)))
+        aero -> Brush.verticalGradient(listOf(Color(0xCC4FC0EE), Color(0xCC1F86CF), Color(0xCC0B4F90)))
         else -> Brush.verticalGradient(listOf(scheme.surfaceContainerHigh.copy(alpha = 0.96f), scheme.surfaceContainer.copy(alpha = 0.96f)))
     }
     val glassy = aero || win7 || mix
@@ -76,7 +76,8 @@ fun AeroDock(
             .navigationBarsPadding()
             .fillMaxWidth()
             .padding(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 8.dp)
-            .shadow(14.dp, shape, clip = false, ambientColor = Color(0xFF0A3A6A), spotColor = Color(0xFF0A3A6A))
+            // Under translucent glass a shadow shows through as a dark smudge, so only the solid classic bar gets one.
+            .then(if (glassy) Modifier else Modifier.shadow(14.dp, shape, clip = false))
     }
 
     Box(
@@ -133,12 +134,13 @@ fun AeroDock(
                                 Modifier
                                     .background(
                                         if (glassy) {
-                                            Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.50f), Color.White.copy(alpha = 0.12f)))
+                                            // A glowing glass capsule: bright at the top, melting into the bar below.
+                                            Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.36f), Color(0xFFA8EBFF).copy(alpha = 0.10f)))
                                         } else {
                                             Brush.verticalGradient(listOf(scheme.primary.copy(alpha = 0.30f), scheme.primary.copy(alpha = 0.12f)))
                                         }
                                     )
-                                    .border(1.dp, Color.White.copy(alpha = if (glassy) 0.65f else 0.0f), pill)
+                                    .border(1.dp, Color.White.copy(alpha = if (glassy) 0.70f else 0.0f), pill)
                             } else {
                                 Modifier
                             }
@@ -147,7 +149,12 @@ fun AeroDock(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                         ) {
-                            if (!isSelected) AeroSounds.play(AeroSounds.Kind.Tab)
+                            // Every tab plays the same glass blip a little higher than the one before, so
+                            // sliding along the bar plays a tiny rising scale.
+                            if (!isSelected) {
+                                val position = items.indexOfFirst { it.first == key }.coerceAtLeast(0)
+                                AeroSounds.play(AeroSounds.Kind.Dock, 0.88f + 0.08f * position)
+                            }
                             onSelect(key)
                         }
                         .padding(top = 7.dp, bottom = 5.dp),

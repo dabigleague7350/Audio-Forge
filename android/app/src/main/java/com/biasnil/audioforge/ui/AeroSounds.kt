@@ -17,18 +17,13 @@ import kotlin.math.sin
  * once on a background thread, kept as a tiny WAV in the cache folder and played through
  * a SoundPool, so they cost no download size, play instantly and never take audio focus
  * away from the music. They play on the media volume (the same slider as the music, not the
- * notification one). While a song is playing every sound stays silent except the bubble pop,
- * and Settings can switch them all off.
+ * notification one), on top of the song that is playing, and Settings can switch them all off.
  */
 object AeroSounds {
-    enum class Kind { PageOpen, PageClose, AlbumOpen, AlbumClose, SheetOpen, SheetClose, Tab, Pop, Tap }
+    enum class Kind { PageOpen, PageClose, AlbumOpen, AlbumClose, SheetOpen, SheetClose, Tab, Pop, Tap, Dock }
 
     @Volatile
     var enabled: Boolean = true
-
-    /** True while a song is playing: then only the bubble pop is allowed to make a sound. */
-    @Volatile
-    var musicPlaying: Boolean = false
 
     private var pool: SoundPool? = null
     private val ids = ConcurrentHashMap<Kind, Int>()
@@ -64,12 +59,12 @@ object AeroSounds {
         }.start()
     }
 
-    fun play(kind: Kind) {
+    /** [rate] 0.5..2 changes the pitch (and length) a little, so the same sound can play as a short scale. */
+    fun play(kind: Kind, rate: Float = 1f) {
         if (!enabled) return
-        if (musicPlaying && kind != Kind.Pop) return
         val id = ids[kind] ?: return
         if (id !in loaded) return
-        pool?.play(id, 1f, 1f, 1, 0, 1f)
+        pool?.play(id, 1f, 1f, 1, 0, rate.coerceIn(0.5f, 2f))
     }
 
     private const val RATE = 22050
@@ -87,6 +82,7 @@ object AeroSounds {
         Kind.Tab -> tick(2100.0, 0.30)
         Kind.Tap -> tick(1500.0, 0.26)
         Kind.Pop -> bloop()
+        Kind.Dock -> dock()
     }
 
     /** Bell-like notes: a sine plus two inharmonic partials, a fast attack, an exponential decay and a soft echo. */
@@ -142,6 +138,21 @@ object AeroSounds {
             out[i] = 0.9 * click + body + sparkle
         }
         return finish(withEcho(out), 0.55)
+    }
+
+    /** The navigation bar: a soft glass bubble blip, a quick rising water drop with a sparkle on top. */
+    private fun dock(): ShortArray {
+        val out = DoubleArray((0.15 * RATE).toInt())
+        var phase = 0.0
+        for (i in out.indices) {
+            val t = i.toDouble() / RATE
+            val freq = 560.0 + 720.0 * (1.0 - exp(-t * 45.0))
+            phase += 2 * PI * freq / RATE
+            val body = sin(phase) * exp(-t * 30.0)
+            val sparkle = 0.22 * sin(2 * PI * 3100.0 * t) * exp(-t * 70.0)
+            out[i] = body + sparkle
+        }
+        return finish(withEcho(out), 0.45)
     }
 
     private fun withEcho(dry: DoubleArray): DoubleArray {

@@ -407,6 +407,7 @@ private fun DrawScope.drawPop(c: Offset, r: Float, p: Float) {
     val fade = 1f - p
     drawCircle(Color.White.copy(alpha = 0.45f * fade), radius = r * (1f + 0.30f * p), center = c, style = Stroke(3.dp.toPx() * fade + 0.5f))
     drawCircle(Color(0xFF9FE8FF).copy(alpha = 0.18f * fade), radius = r * (1f + 0.15f * p), center = c)
+    drawCircle(Color.White.copy(alpha = 0.28f * fade), radius = r * (0.7f + 0.9f * p), center = c, style = Stroke(2.dp.toPx() * fade + 0.5f))
     for (k in 0 until 14) {
         val angle = 2.0 * PI * k / 14 + (k % 2) * 0.12
         val dist = r * (0.85f + 0.75f * p)
@@ -458,9 +459,9 @@ object AeroBubbles {
 }
 
 /**
- * Taps on the background pop the bubbles. The touch is only watched (after the screen's own
- * buttons and lists have had it), never taken: it counts only if nothing else used it, so
- * pressing a button or scrolling a list over a bubble leaves the bubble alone.
+ * Tapping a bubble pops it, wherever it is on the screen, even behind a tile or a list row: the
+ * touch is only watched (after the screen's own buttons and lists have had it), never taken, so
+ * the button still works too. A touch that moves (scrolling, dragging a slider) pops nothing.
  */
 fun Modifier.bubbleTaps(): Modifier = pointerInput(Unit) {
     awaitPointerEventScope {
@@ -482,7 +483,7 @@ fun Modifier.bubbleTaps(): Modifier = pointerInput(Unit) {
             } else if (change.previousPressed) {
                 val start = downAt
                 downAt = null
-                if (start != null && !change.isConsumed && change.uptimeMillis - downTime < 350L) {
+                if (start != null && change.uptimeMillis - downTime < 350L) {
                     if (AeroBubbles.tap(start.x, start.y)) AeroSounds.play(AeroSounds.Kind.Pop)
                 }
             }
