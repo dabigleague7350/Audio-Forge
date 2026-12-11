@@ -22,7 +22,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -320,7 +319,6 @@ private fun smartFieldLabel(field: SmartField): String = stringResource(
         SmartField.Bpm -> R.string.sort_bpm
         SmartField.Key -> R.string.smart_field_key
         SmartField.Minutes -> R.string.smart_field_minutes
-        SmartField.Rating -> R.string.smart_field_rating
     }
 )
 

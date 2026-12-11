@@ -4,7 +4,11 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import android.os.SystemClock
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.delay
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
@@ -41,7 +45,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -82,6 +85,9 @@ import com.biasnil.audioforge.playback.PlaybackError
 import kotlinx.coroutines.launch
 
 /** Quick to start moving, very gentle to stop: the "smooth" feel of the page and player transitions. */
+/** How long a page takes to slide in or out. */
+internal const val PAGE_MS = 280
+
 internal val SOFT_LANDING = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
 @Composable
@@ -97,7 +103,11 @@ fun AudioForgeApp(container: AppContainer) {
 private fun AudioForgeAppContent(container: AppContainer) {
     CompositionLocalProvider(LocalAppContainer provides container) {
         var stack by rememberSaveable(stateSaver = PageStackSaver) { mutableStateOf(emptyList<Page>()) }
-        val openPage: (Page) -> Unit = { page -> stack = stack + page }
+        val openedAt = remember { longArrayOf(0L) }
+        val openPage: (Page) -> Unit = { page ->
+            openedAt[0] = SystemClock.uptimeMillis()
+            stack = stack + page
+        }
         val closePage: () -> Unit = {
             // Leaving Now Playing lands on the playing song's album (unless it's already there).
             val album = if (stack.lastOrNull() == Page.NowPlaying && container.store.settings.value.exitToAlbum) {
@@ -155,7 +165,7 @@ private fun AudioForgeAppContent(container: AppContainer) {
                 // while drawing, so the animation never recomposes the library underneath.
                 val dim = animateFloatAsState(
                     targetValue = if (stack.isNotEmpty()) 0.28f else 0f,
-                    animationSpec = tween(durationMillis = 280, easing = SOFT_LANDING),
+                    animationSpec = tween(durationMillis = PAGE_MS, easing = FastOutSlowInEasing),
                     label = "pagesDim",
                 )
                 Box(
@@ -164,9 +174,11 @@ private fun AudioForgeAppContent(container: AppContainer) {
                         .drawBehind { drawRect(androidx.compose.ui.graphics.Color.Black.copy(alpha = dim.value)) }
                 )
 
-                // Now Playing grows out of the mini player (and shrinks back into it); other pages slide in a
-                // short way from the right with a fade and a slight zoom, and mirror that
-                // on the way back (the closing page stays on top while it leaves).
+                // Pages slide over the library like a sheet: Now Playing rises from the bottom, other
+                // pages come in from the right and leave the same way. Only the page that moves is
+                // animated (a plain translation, no zoom, no fade, nothing squeezed to the left), so
+                // each frame is one cheap layer move. The page underneath never moves.
+                val pageSlide = tween<IntOffset>(PAGE_MS, easing = FastOutSlowInEasing)
                 AnimatedContent(
                     targetState = stack,
                     transitionSpec = {
@@ -174,32 +186,19 @@ private fun AudioForgeAppContent(container: AppContainer) {
                         val closing = targetState.size < initialState.size
                         val sheet = (opening && targetState.lastOrNull() == Page.NowPlaying) ||
                             (closing && initialState.lastOrNull() == Page.NowPlaying)
-                        // Roughly where the mini player's cover sits (bottom left).
-                        val miniPlayerOrigin = TransformOrigin(0.12f, 0.95f)
                         when {
                             sheet && opening ->
-                                (scaleIn(tween<Float>(520, easing = SOFT_LANDING), initialScale = 0.12f, transformOrigin = miniPlayerOrigin) +
-                                    fadeIn(tween<Float>(300, easing = LinearOutSlowInEasing))) togetherWith ExitTransition.None
+                                slideInVertically(pageSlide) { it } togetherWith ExitTransition.None
                             sheet ->
-                                (fadeIn(tween<Float>(200)) togetherWith
-                                    (scaleOut(tween<Float>(460, easing = SOFT_LANDING), targetScale = 0.12f, transformOrigin = miniPlayerOrigin) +
-                                        fadeOut(tween<Float>(320, delayMillis = 80, easing = LinearOutSlowInEasing))))
+                                (EnterTransition.None togetherWith slideOutVertically(pageSlide) { it })
                                     .apply { targetContentZIndex = -1f }
-                            // Lighter than before (no zoom, shorter): fewer pixels to move per frame,
-                            // so the slide keeps up on slower phones.
                             opening ->
-                                (slideInHorizontally(tween<IntOffset>(320, easing = SOFT_LANDING)) { it / 5 } +
-                                    fadeIn(tween<Float>(220, easing = LinearOutSlowInEasing))) togetherWith
-                                    (slideOutHorizontally(tween<IntOffset>(320, easing = SOFT_LANDING)) { -it / 10 } +
-                                        fadeOut(tween<Float>(180, easing = LinearOutSlowInEasing)))
+                                slideInHorizontally(pageSlide) { it } togetherWith ExitTransition.None
                             closing ->
-                                ((slideInHorizontally(tween<IntOffset>(320, easing = SOFT_LANDING)) { -it / 10 } +
-                                    fadeIn(tween<Float>(220, easing = LinearOutSlowInEasing))) togetherWith
-                                    (slideOutHorizontally(tween<IntOffset>(300, easing = SOFT_LANDING)) { it / 5 } +
-                                        fadeOut(tween<Float>(200, easing = LinearOutSlowInEasing))))
+                                (EnterTransition.None togetherWith slideOutHorizontally(pageSlide) { it })
                                     .apply { targetContentZIndex = -1f }
-                            else -> // one page replaced by another: fade through
-                                fadeIn(tween<Float>(200, delayMillis = 60)) togetherWith fadeOut(tween<Float>(80))
+                            else -> // one page replaced by another: a quick cross-fade
+                                fadeIn(tween<Float>(140)) togetherWith fadeOut(tween<Float>(90))
                         }
                     },
                     modifier = Modifier.fillMaxSize(),
@@ -207,8 +206,28 @@ private fun AudioForgeAppContent(container: AppContainer) {
                 ) { pages ->
                     val page = pages.lastOrNull()
                     if (page != null) {
+                        // A page that has just been opened starts empty and fades its content in as
+                        // soon as the slide has mostly finished, so building a heavy page (a long
+                        // album, Now Playing) never steals frames from the animation.
+                        val justOpened = remember(pages) { SystemClock.uptimeMillis() - openedAt[0] < 400L }
+                        var ready by remember(pages) { mutableStateOf(!justOpened) }
+                        LaunchedEffect(pages) {
+                            if (!ready) {
+                                delay(PAGE_MS.toLong() - 60L)
+                                ready = true
+                            }
+                        }
+                        val contentAlpha by animateFloatAsState(
+                            targetValue = if (ready) 1f else 0f,
+                            animationSpec = tween(durationMillis = if (justOpened) 160 else 0),
+                            label = "pageContentAlpha",
+                        )
                         Surface(Modifier.fillMaxSize()) {
-                            PageContent(page, onOpenPage = openPage, onBack = closePage)
+                            if (ready) {
+                                Box(Modifier.fillMaxSize().graphicsLayer { alpha = contentAlpha }) {
+                                    PageContent(page, onOpenPage = openPage, onBack = closePage)
+                                }
+                            }
                         }
                     } else {
                         Box(Modifier.fillMaxSize()) // nothing open: the library shows through
@@ -235,7 +254,6 @@ private fun PageContent(page: Page, onOpenPage: (Page) -> Unit, onBack: () -> Un
     when (page) {
         Page.NowPlaying -> NowPlayingScreen(onBack = onBack, onOpenPage = onOpenPage)
         Page.UpNext -> UpNextPage(onBack = onBack)
-        Page.Search -> SearchPage(onBack = onBack, onOpenPage = onOpenPage)
         Page.FullLyrics -> FullLyricsPage(onBack = onBack)
         Page.Equalizer -> EqualizerPage(onBack = onBack)
         is Page.SmartPlaylistDetail -> SmartPlaylistPage(page.id, onBack = onBack, onOpenPage = onOpenPage)
@@ -466,8 +484,7 @@ private fun MoreList(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
-                        // Glass tiles: the cover's colours show through instead of flat dark grey boxes.
-                        .background(glassColor())
+                        .background(MaterialTheme.colorScheme.surfaceContainer)
                         .clickable { onOpen(tab) }
                         .heightIn(min = 104.dp)
                         .padding(16.dp),

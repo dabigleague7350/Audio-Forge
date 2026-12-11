@@ -97,7 +97,7 @@ class PlaybackService : MediaLibraryService() {
         // The notification: previous, play/pause, next and the X, with the three you use most
         // in the compact view.
         setMediaNotificationProvider(
-            AudioForgeNotificationProvider(this) { id -> text(id) }.also { it.setSmallIcon(R.drawable.widget_ic_music_note) }
+            AudioForgeNotificationProvider(this) { id -> text(id) }.also { it.setSmallIcon(R.drawable.ic_notification) }
         )
 
         // A crossfade hands playback to the other player; point the session at it.
@@ -337,7 +337,6 @@ class PlaybackService : MediaLibraryService() {
         SmartPlaylist.RECENTLY_PLAYED_ID -> text(R.string.smart_recently_played)
         SmartPlaylist.RECENTLY_ADDED_ID -> text(R.string.smart_recently_added)
         SmartPlaylist.NEVER_PLAYED_ID -> text(R.string.smart_never_played)
-        SmartPlaylist.TOP_RATED_ID -> text(R.string.smart_top_rated)
         else -> smart.name
     }
 

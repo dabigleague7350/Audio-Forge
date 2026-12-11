@@ -52,8 +52,8 @@ private fun CoverShader(track: Track, dark: Boolean, page: Color) {
         val picture = cover ?: return@produceState
         value = withContext(Dispatchers.Default) { SoftBlur.fromCover(picture) }
     }
-    val saturated = remember { ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(1.45f) }) }
-    Crossfade(targetState = blurred, animationSpec = tween(700), label = "coverShader", modifier = Modifier.fillMaxSize()) { image ->
+    val saturated = remember { ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(1.05f) }) }
+    Crossfade(targetState = blurred, animationSpec = tween(350), label = "coverShader", modifier = Modifier.fillMaxSize()) { image ->
         if (image != null) {
             Box(Modifier.fillMaxSize()) {
                 Image(
@@ -61,7 +61,7 @@ private fun CoverShader(track: Track, dark: Boolean, page: Color) {
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     colorFilter = saturated,
-                    modifier = Modifier.fillMaxSize().alpha(if (dark) 0.85f else 0.75f),
+                    modifier = Modifier.fillMaxSize().alpha(if (dark) 0.7f else 0.7f),
                 )
                 // Keeps text readable: dark glass on a dark theme, milky glass on a light one.
                 Box(Modifier.fillMaxSize().background((if (dark) Color.Black else Color.White).copy(alpha = if (dark) 0.38f else 0.42f)))
@@ -70,8 +70,8 @@ private fun CoverShader(track: Track, dark: Boolean, page: Color) {
                     Modifier.fillMaxSize().background(
                         Brush.verticalGradient(
                             0f to Color.Transparent,
-                            0.55f to page.copy(alpha = 0.18f),
-                            1f to page.copy(alpha = 0.62f),
+                            0.40f to page.copy(alpha = 0.22f),
+                            1f to page.copy(alpha = 0.60f),
                         )
                     )
                 )

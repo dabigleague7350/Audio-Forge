@@ -53,7 +53,6 @@ import com.biasnil.audioforge.data.SongAnalysis
 import com.biasnil.audioforge.data.SongDataStore
 import com.biasnil.audioforge.data.SurroundPreset
 import com.biasnil.audioforge.data.harmonicOrder
-import com.biasnil.audioforge.data.ReverbPreset
 import com.biasnil.audioforge.data.Track
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -371,14 +370,31 @@ class PlaybackManager(
 
     /** Playback speed; the pitch stays the same. */
     fun setRate(newRate: Float) {
-        val clamped = newRate.coerceIn(0.25f, 4f)
-        // A little reverb wash while the speed moves, fading out after it settles.
-        if (clamped != rate) spatial.triggerSplash()
-        rate = clamped
+        rate = newRate.coerceIn(0.25f, 4f)
+        refreshSpatial()
         slots.forEach(::applyRate)
-        spatial.update(spatialParams(store.settings.value))
         updateBitPerfect()
         publish()
+    }
+
+    /** The reverb settings as chosen in Effects (before the speed adds any of its own). */
+    private var spatialBase = SpatialParams()
+
+    /**
+     * Playing faster also adds reverb: a Hall that grows with the speed (about a quarter wet at
+     * 1.5x, half at 2x). If a reverb is already chosen in Effects, the speed adds to its mix.
+     */
+    private fun refreshSpatial() {
+        val base = spatialBase
+        val extra = ((rate - 1f) * 0.5f).coerceIn(0f, 0.5f)
+        spatial.update(
+            when {
+                extra <= 0f -> base
+                base.reverb == com.biasnil.audioforge.data.ReverbPreset.Off ->
+                    base.copy(reverb = com.biasnil.audioforge.data.ReverbPreset.Hall, reverbMix = extra)
+                else -> base.copy(reverbMix = (base.reverbMix + extra).coerceAtMost(0.8f))
+            }
+        )
     }
 
     fun setSleepTimer(timer: SleepTimer) {
@@ -634,31 +650,7 @@ class PlaybackManager(
     }
 
     private fun applyRate(slot: Slot) {
-        // Slowed + reverb: below 1x the pitch falls with the speed, like a slowed-down tape.
-        val tape = store.settings.value.slowedReverb && rate < SLOWED_BELOW
-        val effectivePitch = if (tape) (pitch * rate).coerceAtLeast(0.25f) else pitch
-        slot.player.playbackParameters = PlaybackParameters(rate * slot.rateFactor, effectivePitch)
-    }
-
-    /**
-     * The reverb to play: the one chosen in Effects, plus -- with "slowed + reverb" on and the
-     * speed below 1x -- a hall that gets wetter the slower the song is.
-     */
-    private fun spatialParams(settings: AppSettings): SpatialParams {
-        var reverb = settings.reverbPreset
-        var mix = settings.reverbMixPercent / 100f
-        if (settings.slowedReverb && rate < SLOWED_BELOW) {
-            val amount = ((1f - rate) / 0.5f).coerceIn(0f, 1f)
-            if (reverb == ReverbPreset.Off) reverb = ReverbPreset.Hall
-            mix = maxOf(mix, 0.2f + 0.4f * amount)
-        }
-        return SpatialParams(
-            surround = settings.surroundPreset,
-            surroundAmount = settings.surroundAmountPercent / 100f,
-            width = settings.stereoWidthPercent / 100f,
-            reverb = reverb,
-            reverbMix = mix,
-        )
+        slot.player.playbackParameters = PlaybackParameters(rate * slot.rateFactor, pitch)
     }
 
     private fun effectiveRate(slot: Slot): Float = rate * slot.rateFactor
@@ -1035,8 +1027,14 @@ class PlaybackManager(
         applyTone(settings)
         slots.forEach { it.effects.limiterEnabled = settings.limiterEnabled }
         equalizer.update(settings.eqEnabled, settings.eqBandGainsDb)
-        spatial.update(spatialParams(settings))
-        if (old == null || old.slowedReverb != settings.slowedReverb) slots.forEach(::applyRate)
+        spatialBase = SpatialParams(
+            surround = settings.surroundPreset,
+            surroundAmount = settings.surroundAmountPercent / 100f,
+            width = settings.stereoWidthPercent / 100f,
+            reverb = settings.reverbPreset,
+            reverbMix = settings.reverbMixPercent / 100f,
+        )
+        refreshSpatial()
         val attributes = audioAttributesFor(settings)
         if (attributes != audioAttributes) {
             audioAttributes = attributes
@@ -1386,6 +1384,3 @@ private fun Track.toMediaItem(): MediaItem =
                 .build()
         )
         .build()
-
-/** Under this speed, "slowed + reverb" is on. */
-private const val SLOWED_BELOW = 0.97f

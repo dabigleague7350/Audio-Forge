@@ -4,8 +4,6 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.rememberCoroutineScope
@@ -35,7 +33,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -84,40 +81,6 @@ private fun QueueMenuItems(tracks: List<Track>, close: () -> Unit) {
 }
 
 /**
- * The album's cover, big, in the cover's own shape (square, 4:3, 16:9, tall...): never
- * cropped to a square.
- */
-@Composable
-private fun AlbumCover(track: Track) {
-    val cover by rememberCoverArt(track, decodeSize = 420.dp)
-    val picture = cover
-    val ratio = if (picture != null) {
-        (picture.width.toFloat() / picture.height.coerceAtLeast(1).toFloat()).coerceIn(0.5f, 2f)
-    } else 1f
-    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        val width = minOf(maxWidth * 0.9f, 360.dp * ratio)
-        val shape = RoundedCornerShape(16.dp)
-        Box(
-            Modifier
-                .size(width, width / ratio)
-                .shadow(16.dp, shape)
-                .clip(shape)
-        ) {
-            if (picture != null) {
-                androidx.compose.foundation.Image(
-                    bitmap = picture.asImageBitmap(),
-                    contentDescription = null,
-                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else {
-                CoverImage(track, decodeSize = 200.dp, modifier = Modifier.fillMaxSize())
-            }
-        }
-    }
-}
-
-/**
  * An album's, artist's or genre's songs (the iOS SongCollectionView): a
  * cover header with Play and Shuffle, then the songs. Tapping one plays the
  * group from there.
@@ -162,7 +125,14 @@ fun GroupPage(title: String, tracks: List<Track>, onBack: () -> Unit, onOpenPage
                             .padding(horizontal = 16.dp, vertical = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        AlbumCover(tracks.firstOrNull { it.folderCoverUri != null } ?: tracks.first())
+                        CoverImage(
+                            track = tracks.firstOrNull { it.folderCoverUri != null } ?: tracks.first(),
+                            decodeSize = 170.dp,
+                            cornerRadius = 10.dp,
+                            modifier = Modifier
+                                .size(170.dp)
+                                .shadow(12.dp, RoundedCornerShape(10.dp)),
+                        )
                         Spacer(Modifier.height(8.dp))
                         Text(
                             text = pluralStringResource(R.plurals.song_count, tracks.size, tracks.size),
@@ -173,7 +143,6 @@ fun GroupPage(title: String, tracks: List<Track>, onBack: () -> Unit, onOpenPage
                         PlayShuffleButtons(
                             onPlay = { playback.playQueue(tracks, 0, from = title) },
                             onShuffle = { playback.playShuffled(tracks, from = title) },
-                            onQueue = { trackActions.addToQueue(tracks) },
                         )
                     }
                 }
@@ -345,7 +314,6 @@ fun PlaylistPage(playlistId: String, onBack: () -> Unit, onOpenPage: (Page) -> U
                     )
                 } else {
                     ListItem(
-                        colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                         headlineContent = {
                             Text(
                                 text = unavailableTrackLabel(row.uri),
@@ -499,7 +467,6 @@ fun AddTracksPage(playlistId: String, onBack: () -> Unit) {
                 itemsIndexed(shown, key = { _, track -> track.uri }) { _, track ->
                     val checked = track.uri in selected
                     ListItem(
-                        colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                         leadingContent = { Checkbox(checked = checked, onCheckedChange = null) },
                         headlineContent = { Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         supportingContent = { Text(trackSubtitle(track), maxLines = 1, overflow = TextOverflow.Ellipsis) },

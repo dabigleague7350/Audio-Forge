@@ -14,7 +14,6 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -95,6 +94,7 @@ private val SETTINGS_CATALOG: List<SettingEntry> = listOf(
     SettingEntry("lyrics.lock_screen", SettingsSection.Lyrics, R.string.settings_lyrics_lock_screen, aliases = listOf("lyrics", "android auto", "car", "notification")),
     SettingEntry("lyrics.musixmatch", SettingsSection.Lyrics, R.string.settings_musixmatch_key_hint, aliases = listOf("lyrics", "api key", "musixmatch")),
     // Library
+    SettingEntry("library.refresh", SettingsSection.Library, R.string.refresh_library, aliases = listOf("rescan", "scan", "reload", "missing songs")),
     SettingEntry("library.duplicates", SettingsSection.Library, R.string.duplicates_find, aliases = listOf("duplicate", "same song", "copies")),
     SettingEntry("library.stats", SettingsSection.Library, R.string.listening_stats, aliases = listOf("statistics", "history", "most played", "time")),
     SettingEntry("library.length", SettingsSection.Library, R.string.length_skip, aliases = listOf("short", "long", "ringtone", "sounds", "missing songs", "length", "seconds", "minutes")),

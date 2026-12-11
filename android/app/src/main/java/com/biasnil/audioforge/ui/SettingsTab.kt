@@ -33,7 +33,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -42,7 +41,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -101,9 +99,6 @@ fun SettingsTab(onOpenPage: (Page) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     /** A search result was Language: it's highlighted on this page. */
     var focusLanguage by remember { mutableStateOf(false) }
-
-    // Opening Settings rescans the library by itself (no Refresh button any more).
-    LaunchedEffect(Unit) { container.library.refreshIfStale() }
 
     Column(
         Modifier
@@ -288,6 +283,19 @@ private fun LibrarySettings(onOpenPage: (Page) -> Unit) {
         modifier = Modifier.padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        SettingAnchor("library.refresh") {
+            OutlinedButton(
+                onClick = {
+                    // Files may have been changed elsewhere: covers are read again too.
+                    container.coverArt.clearAll()
+                    container.library.refresh()
+                },
+                enabled = !scanning,
+            ) {
+                Text(stringResource(R.string.refresh_library))
+            }
+        }
+        Spacer(Modifier.width(12.dp))
         SettingAnchor("library.duplicates") {
             OutlinedButton(onClick = { onOpenPage(Page.Duplicates) }) {
                 Text(stringResource(R.string.duplicates_find))
@@ -487,6 +495,13 @@ private fun PlaybackSettings() {
             onCheckedChange = { on -> store.update { it.copy(replayGainEnabled = on) } },
         )
     }
+    SettingAnchor("playback.autodj") {
+        SettingsSwitchRow(
+            label = "Auto-DJ (keeps the queue filled with similar songs)",
+            checked = settings.autoDj,
+            onCheckedChange = { on -> store.update { it.copy(autoDj = on) } },
+        )
+    }
     SettingAnchor("playback.crossfade") {
         SettingsSwitchRow(
             label = stringResource(R.string.settings_crossfade),
@@ -522,13 +537,6 @@ private fun PlaybackSettings() {
             onCheckedChange = { on -> store.update { it.copy(rememberLongTrackPosition = on) } },
         )
     }
-    SettingsGroupLabel("Speed")
-    SettingsSwitchRow(
-        label = "Slowed + reverb",
-        checked = settings.slowedReverb,
-        info = "When the speed bar goes below 1x, the song slows down like a tape (the pitch drops too) and a reverb fades in, wetter the slower you go. Back at 1x it goes away. Needs no setup.",
-        onCheckedChange = { on -> store.update { it.copy(slowedReverb = on) } },
-    )
     SettingsGroupLabel("Now Playing")
     SettingsSwitchRow(
         label = "Open the album when closing the player",

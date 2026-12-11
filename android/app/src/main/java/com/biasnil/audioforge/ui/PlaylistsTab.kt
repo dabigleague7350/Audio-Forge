@@ -28,7 +28,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -339,7 +338,6 @@ fun smartName(smart: SmartPlaylist): String = when (smart.id) {
     SmartPlaylist.RECENTLY_PLAYED_ID -> stringResource(R.string.smart_recently_played)
     SmartPlaylist.RECENTLY_ADDED_ID -> stringResource(R.string.smart_recently_added)
     SmartPlaylist.NEVER_PLAYED_ID -> stringResource(R.string.smart_never_played)
-    SmartPlaylist.TOP_RATED_ID -> stringResource(R.string.smart_top_rated)
     else -> smart.name.ifEmpty { stringResource(R.string.smart_playlist) }
 }
 
@@ -349,7 +347,6 @@ fun smartIcon(smart: SmartPlaylist): ImageVector = when (smart.id) {
     SmartPlaylist.RECENTLY_PLAYED_ID -> AppIcons.History
     SmartPlaylist.RECENTLY_ADDED_ID -> AppIcons.AddCircle
     SmartPlaylist.NEVER_PLAYED_ID -> AppIcons.Sparkle
-    SmartPlaylist.TOP_RATED_ID -> AppIcons.Heart
     else -> AppIcons.Tune
 }
 

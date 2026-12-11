@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -43,10 +42,9 @@ fun MiniPlayerBar(state: PlaybackState, onOpenNowPlaying: () -> Unit, modifier: 
     val position by rememberPlaybackPositionMs()
 
     Surface(
-        // Frosted: the cover's colours behind the bar tint it instead of a flat grey slab.
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
         shape = RoundedCornerShape(50),
-        shadowElevation = 0.dp,
+        shadowElevation = 6.dp,
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 10.dp, vertical = 4.dp),
@@ -86,24 +84,14 @@ fun MiniPlayerBar(state: PlaybackState, onOpenNowPlaying: () -> Unit, modifier: 
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                // Previous, play/pause, next: always in this order, left to right.
-                androidx.compose.runtime.CompositionLocalProvider(
-                    androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = playback::previous) {
-                            Icon(AppIcons.SkipPrevious, contentDescription = stringResource(R.string.previous))
-                        }
-                        IconButton(onClick = playback::togglePlayPause) {
-                            Icon(
-                                imageVector = if (state.isPlaying) AppIcons.Pause else AppIcons.Play,
-                                contentDescription = stringResource(if (state.isPlaying) R.string.pause else R.string.play),
-                            )
-                        }
-                        IconButton(onClick = playback::next) {
-                            Icon(AppIcons.SkipNext, contentDescription = stringResource(R.string.next))
-                        }
-                    }
+                IconButton(onClick = playback::togglePlayPause) {
+                    Icon(
+                        imageVector = if (state.isPlaying) AppIcons.Pause else AppIcons.Play,
+                        contentDescription = stringResource(if (state.isPlaying) R.string.pause else R.string.play),
+                    )
+                }
+                IconButton(onClick = playback::next) {
+                    Icon(AppIcons.FastForward, contentDescription = stringResource(R.string.next))
                 }
             }
             // Thin progress line, inset from the rounded corners with round ends.

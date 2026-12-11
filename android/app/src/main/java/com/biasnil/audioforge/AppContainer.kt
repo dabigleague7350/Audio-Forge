@@ -123,6 +123,31 @@ class AppContainer(context: Context) {
                 if (track != null && library.isAudiobook(track.uri)) audiobookStore.setLastPart(bookKey(track), track.uri)
             }
         }
+        // Auto-DJ, as in MediaMonkey: with it on, the last songs of the queue are followed by
+        // more of the same (the current song's artist and genre first), so the music never stops.
+        appScope.launch {
+            playback.queueState.collect { queue ->
+                if (!store.settings.value.autoDj) return@collect
+                val current = queue.current?.item ?: return@collect
+                if (current.isRadio || queue.upcoming.isNotEmpty() || queue.continuesAfter) return@collect
+                val heard = (queue.played.takeLast(40).map { it.item.uri } + current.uri).toHashSet()
+                val picks = library.tracks.value
+                    .asSequence()
+                    .filter { it.uri !in heard && it.durationMs in 30_000L..900_000L }
+                    .map { track ->
+                        val score = (if (track.artist.isNotEmpty() && track.artist == current.artist) 2f else 0f) +
+                            (if (track.genre.isNotEmpty() && track.genre == current.genre) 3f else 0f) +
+                            kotlin.random.Random.nextFloat() * 3f
+                        score to track
+                    }
+                    .sortedByDescending { it.first }
+                    .take(8)
+                    .map { it.second }
+                    .toList()
+                    .shuffled()
+                if (picks.isNotEmpty()) playback.addToQueue(picks)
+            }
+        }
         // Last session's queue, paused where it was. Saved songs are looked up
         // by URI, so this waits for the first library scan.
         appScope.launch {

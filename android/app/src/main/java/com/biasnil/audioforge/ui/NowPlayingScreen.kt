@@ -8,11 +8,11 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -75,7 +75,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -197,12 +196,10 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
         }
         val songChange: AnimatedContentTransitionScope<Track>.() -> ContentTransform = {
             val dir = slideDir
-            // Slides about two thirds of the width, with a long soft landing; the old
-            // one fades out quickly so the two never look doubled up.
-            (slideInHorizontally(tween<IntOffset>(520, easing = SOFT_LANDING)) { (it * 0.7f * dir).toInt() } +
-                fadeIn(tween<Float>(360, delayMillis = 40, easing = LinearOutSlowInEasing))) togetherWith
-                (slideOutHorizontally(tween<IntOffset>(520, easing = SOFT_LANDING)) { (-it * 0.7f * dir).toInt() } +
-                    fadeOut(tween<Float>(240, easing = LinearOutSlowInEasing)))
+            // A plain slide, one layer move per frame: the new song comes in from the side it
+            // is heading to and the old one leaves the other way. No fades, no zoom.
+            slideInHorizontally(tween<IntOffset>(320, easing = FastOutSlowInEasing)) { (it * dir) } togetherWith
+                slideOutHorizontally(tween<IntOffset>(320, easing = FastOutSlowInEasing)) { (-it * dir) }
         }
 
         // Warm the covers of the songs on either side of this one, once its change has
@@ -314,7 +311,6 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 onVolumeDone = playback::saveVolume,
                 onEdit = { editingExtras = true },
                 counter = counter,
-                slowedReverb = settings.slowedReverb,
             )
         }
 
@@ -362,7 +358,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
             // a blurred copy of the video fades in over it, like a mirror of the wallpaper.
             // Both change with a crossfade, never with a cut.
             val soft = remember(cover) { cover?.let { SoftBlur.fromCover(it) } }
-            Crossfade(targetState = soft, animationSpec = tween(700), label = "softCover", modifier = Modifier.fillMaxSize()) { image ->
+            Crossfade(targetState = soft, animationSpec = tween(350), label = "softCover", modifier = Modifier.fillMaxSize()) { image ->
                 if (image != null) {
                     Image(
                         bitmap = image,
@@ -482,7 +478,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                     } else {
                         // The cover is always underneath: it shows while a video loads, when a
                         // song has no video, and if a video can't play.
-                        Crossfade(targetState = cover, animationSpec = tween(600), label = "stageCover", modifier = Modifier.fillMaxSize()) { bitmap ->
+                        Crossfade(targetState = cover, animationSpec = tween(300), label = "stageCover", modifier = Modifier.fillMaxSize()) { bitmap ->
                             if (bitmap != null) {
                                 val image = remember(bitmap) { bitmap.asImageBitmap() }
                                 Image(
@@ -723,15 +719,14 @@ private fun Controls(
     onBack5: () -> Unit,
     onForward5: () -> Unit,
 ) {
-    val ring = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
+    val ring = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)
     @Composable
     fun Round(size: Dp, icon: ImageVector, description: String, iconSize: Dp, onClick: () -> Unit) {
         Box(
             modifier = Modifier
                 .size(size)
                 .clip(CircleShape)
-                .background(androidx.compose.ui.graphics.Color.Transparent)
-                .border(1.5.dp, ring, CircleShape)
+                .background(ring)
                 .clickable(onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
@@ -743,8 +738,8 @@ private fun Controls(
         horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Round(54.dp, AppIcons.SkipPrevious, stringResource(R.string.previous), 30.dp, onPrevious)
         Round(46.dp, AppIcons.FastRewind, "-5 s", 26.dp, onBack5)
+        Round(54.dp, AppIcons.SkipPrevious, stringResource(R.string.previous), 30.dp, onPrevious)
         // White circle with a dark symbol, like play.circle.fill.
         Box(
             modifier = Modifier
@@ -761,8 +756,8 @@ private fun Controls(
                 modifier = Modifier.size(40.dp),
             )
         }
-        Round(46.dp, AppIcons.FastForward, "+5 s", 26.dp, onForward5)
         Round(54.dp, AppIcons.SkipNext, stringResource(R.string.next), 30.dp, onNext)
+        Round(46.dp, AppIcons.FastForward, "+5 s", 26.dp, onForward5)
     }
 }
 
@@ -950,8 +945,6 @@ private fun Extras(
     onEdit: () -> Unit,
     /** "3/25" next to the heart (null = hidden). */
     counter: String? = null,
-    /** "Slowed + reverb" is on (the speed label says so below 1x). */
-    slowedReverb: Boolean = false,
 ) {
     val accent = MaterialTheme.colorScheme.primary
     val normal = MaterialTheme.colorScheme.onSurface
@@ -980,7 +973,7 @@ private fun Extras(
                     // Any speed from 0.25× to 4×: a bar, not a list of fixed choices. Tap the number for 1×.
                     Column(Modifier.weight(2.6f), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            text = rateText(state.rate) + if (slowedReverb && state.rate < 0.97f) " \u00B7 slowed + reverb" else "",
+                            text = rateText(state.rate),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier

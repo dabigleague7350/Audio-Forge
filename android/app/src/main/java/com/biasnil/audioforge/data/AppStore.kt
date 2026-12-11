@@ -65,6 +65,8 @@ data class AppSettings(
     val volumePercent: Int = 100,
     val replayGainEnabled: Boolean = true,
     val crossfadeEnabled: Boolean = false,
+    /** MediaMonkey's Auto-DJ: when the queue is about to run out, add songs like the current one. */
+    val autoDj: Boolean = false,
     val crossfadeSeconds: Int = 5,
     val eqEnabled: Boolean = false,
     /** One per band, see EqualizerSettings.FREQUENCIES_HZ. */
@@ -114,8 +116,6 @@ data class AppSettings(
     val waveformSeekBar: Boolean = true,
     /** The app's colours follow the cover of the song that is playing. */
     val coverColours: Boolean = true,
-    /** Below 1x: tape-style slow-down (the pitch drops too) and a reverb that grows the slower it gets. */
-    val slowedReverb: Boolean = true,
     /** A cover-coloured glow behind the library screens. */
     val colourfulBackground: Boolean = true,
     /** Papyrus everywhere, if the font file was added (assets/fonts/papyrus.ttf). */
@@ -296,6 +296,7 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 volumePercent = root.optInt("volumePercent", 100).coerceIn(0, AppSettings.MAX_VOLUME_PERCENT),
                 replayGainEnabled = root.optBoolean("replayGainEnabled", true),
                 crossfadeEnabled = root.optBoolean("crossfadeEnabled", false),
+                autoDj = root.optBoolean("autoDj", false),
                 crossfadeSeconds = root.optInt("crossfadeSeconds", 5).coerceIn(AppSettings.CROSSFADE_SECONDS_RANGE),
                 eqEnabled = root.optBoolean("eqEnabled", false),
                 eqBandGainsDb = root.optJSONArray("eqBandGainsDb").toFloatList(AppSettings.EQ_BAND_COUNT),
@@ -335,7 +336,6 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 videoWallpaperEnabled = root.optBoolean("videoWallpaperEnabled", true),
                 waveformSeekBar = root.optBoolean("waveformSeekBar", true),
                 coverColours = root.optBoolean("coverColours", true),
-                slowedReverb = root.optBoolean("slowedReverb", true),
                 colourfulBackground = root.optBoolean("colourfulBackground", true),
                 usePapyrus = root.optBoolean("usePapyrus", true),
                 rowSize = root.optInt("rowSize", 1).coerceIn(0, 2),
@@ -407,6 +407,7 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
             .apply { settings.tabBar?.let { put("tabBar", JSONArray(it)) } }
             .put("replayGainEnabled", settings.replayGainEnabled)
             .put("crossfadeEnabled", settings.crossfadeEnabled)
+            .put("autoDj", settings.autoDj)
             .put("crossfadeSeconds", settings.crossfadeSeconds)
             .put("eqEnabled", settings.eqEnabled)
             .put("eqBandGainsDb", JSONArray(settings.eqBandGainsDb.map { it.toDouble() }))
@@ -442,7 +443,6 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
             .put("videoWallpaperEnabled", settings.videoWallpaperEnabled)
             .put("waveformSeekBar", settings.waveformSeekBar)
             .put("coverColours", settings.coverColours)
-            .put("slowedReverb", settings.slowedReverb)
             .put("colourfulBackground", settings.colourfulBackground)
             .put("usePapyrus", settings.usePapyrus)
             .put("rowSize", settings.rowSize)

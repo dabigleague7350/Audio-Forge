@@ -1,5 +1,8 @@
 package com.biasnil.audioforge.ui
 
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -22,12 +25,10 @@ import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -74,12 +75,6 @@ fun HomeScreen(
     // Changes only when the shuffle button is tapped, so the random lists stay put while you scroll.
     var seed by rememberSaveable { mutableStateOf(System.nanoTime()) }
 
-    // Opening Home picks fresh suggestions and quietly rescans the library for new files.
-    LaunchedEffect(Unit) {
-        seed = System.nanoTime()
-        container.library.refreshIfStale()
-    }
-
     val sections = rememberInBackground(groups.albums, groups.artists, groups.genres, tracks, stats, seed, debounceMs = 400) {
         homeSections(
             groups.albums, tracks, stats, System.currentTimeMillis(), seed,
@@ -87,17 +82,49 @@ fun HomeScreen(
         )
     }
 
+    // The suggestions are reshuffled every time Home is opened (from another tab or from Settings),
+    // so there is no refresh button to remember.
+    LaunchedEffect(Unit) { seed = System.nanoTime() }
+
+    // Search: the icon opens a box that looks through songs, albums and artists right here.
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var settledQuery by remember { mutableStateOf(query) }
+    LaunchedEffect(query) {
+        delay(180)
+        settledQuery = query
+    }
+
     Column(Modifier.fillMaxSize()) {
         TabHeader("Home") {
-            IconButton(onClick = { onOpenPage(Page.Search) }) {
+            IconButton(onClick = {
+                searchOpen = !searchOpen
+                if (!searchOpen) query = ""
+            }) {
                 Icon(AppIcons.Search, contentDescription = stringResource(R.string.search_hint))
             }
             IconButton(onClick = { onOpen(LibraryTab.Settings) }) {
                 Icon(AppIcons.Settings, contentDescription = stringResource(LibraryTab.Settings.title))
             }
         }
+        if (searchOpen) {
+            SearchField(
+                query = query,
+                onQueryChange = { query = it },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+        }
         if (tracks.isEmpty() && (groups.ready || sections != null)) {
             LibraryEmptyState(onRequestAudioPermission)
+            return@Column
+        }
+        if (searchOpen && settledQuery.isNotBlank()) {
+            HomeSearchResults(
+                query = settledQuery.trim(),
+                groups = groups,
+                onOpenPage = onOpenPage,
+                modifier = Modifier.weight(1f),
+            )
             return@Column
         }
         val data = sections ?: HomeSections()
@@ -225,6 +252,11 @@ private fun Greeting(songs: Int, albums: Int) {
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
         )
+        Text(
+            "$songs songs \u00B7 $albums albums",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -326,7 +358,7 @@ private fun GenreChips(genres: List<TrackGroup>, onOpenPage: (Page) -> Unit) {
                 maxLines = 1,
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
-                    .background(glassColor())
+                    .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.85f))
                     .clickable { onOpenPage(Page.GenreDetail(genre.name)) }
                     .padding(horizontal = 16.dp, vertical = 10.dp),
             )
@@ -467,7 +499,7 @@ private fun ShortcutTile(icon: ImageVector, label: String, onClick: () -> Unit, 
         modifier = modifier
             .height(72.dp)
             .clip(RoundedCornerShape(18.dp))
-            .background(glassColor())
+            .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.82f))
             .clickable(onClick = onClick)
             .padding(horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -538,3 +570,65 @@ private fun MostPlayedSongRow(songs: List<Track>, index: Int) {
 /** Whose cover stands for an album: a song from an added folder with a cover file, else the first song. */
 private fun coverTrackOf(album: TrackGroup): Track =
     album.tracks.firstOrNull { it.folderCoverUri != null } ?: album.tracks.first()
+
+
+/** What the Home search box finds: matching artists, albums and songs. */
+@Composable
+private fun HomeSearchResults(
+    query: String,
+    groups: com.biasnil.audioforge.data.LibraryGroups,
+    onOpenPage: (Page) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val artists = remember(query, groups.artists) {
+        groups.artists.filter { it.name.contains(query, ignoreCase = true) }.take(30)
+    }
+    val albums = remember(query, groups.albums) {
+        groups.albums.filter { group ->
+            group.name.contains(query, ignoreCase = true) ||
+                group.tracks.firstOrNull()?.artist?.contains(query, ignoreCase = true) == true
+        }.take(30)
+    }
+    val songs = remember(query, groups.byTitle) {
+        com.biasnil.audioforge.data.searchTracks(groups.byTitle, query).take(40)
+    }
+    if (artists.isEmpty() && albums.isEmpty() && songs.isEmpty()) {
+        Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(
+                text = stringResource(R.string.search_no_results),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        return
+    }
+    LazyColumn(
+        modifier = modifier,
+        contentPadding = PaddingValues(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (artists.isNotEmpty()) {
+            item(key = "sArtists") {
+                Column {
+                    SectionTitle("Artists", big = false)
+                    ArtistRow(artists, onOpenPage)
+                }
+            }
+        }
+        if (albums.isNotEmpty()) {
+            item(key = "sAlbums") {
+                Column {
+                    SectionTitle("Albums", big = false)
+                    AlbumRow(albums, onOpenPage)
+                }
+            }
+        }
+        if (songs.isNotEmpty()) {
+            item(key = "sSongs") {
+                Column {
+                    SectionTitle("Songs", big = false)
+                    SongCoverRow(songs, from = "Search")
+                }
+            }
+        }
+    }
+}

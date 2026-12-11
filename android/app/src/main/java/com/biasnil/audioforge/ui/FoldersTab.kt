@@ -19,7 +19,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -100,7 +99,6 @@ fun FoldersTab(onRequestAudioPermission: () -> Unit) {
         }
         settings.folders.forEach { folder ->
             ListItem(
-                colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                 headlineContent = {
                     Text(folderLabel(folder), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 },
@@ -173,11 +171,18 @@ private fun PhoneLibraryFolders() {
         val bookItself = folder.key in settings.audiobookFolders
         val bookByParent = !bookItself && settings.audiobookFolders.any { isInFolder(folder.key, it) }
         ListItem(
-            colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+            leadingContent = { Icon(AppIcons.Folder, contentDescription = null, modifier = Modifier.size(40.dp)) },
             headlineContent = { Text(folder.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             supportingContent = {
                 Column {
-                    Text("${folder.path}  •  ${trackCountText(folder.trackCount)}", maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    // The song count first, then where the folder lives (its own name is the title,
+                    // so it isn't repeated at the end of the path).
+                    val parent = folder.path.trimEnd('/').substringBeforeLast('/', "")
+                    Text(
+                        text = trackCountText(folder.trackCount) + if (parent.isNotEmpty()) "  •  $parent" else "",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         PodcastChip(
                             selected = podcastItself || podcastByParent,
