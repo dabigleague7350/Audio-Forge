@@ -51,6 +51,9 @@ import kotlin.random.Random
  */
 val LocalWin7 = compositionLocalOf { false }
 
+// True while the animated backdrop should run; false while a page covers the library.
+val LocalBackdropAnimated = compositionLocalOf { true }
+
 /** The accent: the bright blue of Windows 7's window glass. */
 val Win7Accent = Color(0xFF4DA6FF)
 
