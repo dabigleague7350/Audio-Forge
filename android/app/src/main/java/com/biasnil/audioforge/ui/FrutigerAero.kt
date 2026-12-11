@@ -8,6 +8,13 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.getValue
+import android.os.SystemClock
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.unit.Dp
@@ -34,32 +41,44 @@ val AeroAccent = Color(0xFF5FD9F0)
 /** True while the Frutiger Aero look is on, so panels and tiles can add their glass sheen. */
 val LocalAeroStyle = compositionLocalOf { false }
 
-/** The Aero glass sheen on a tile: a bright gloss over its top half and a thin light rim. Nothing when Aero is off. */
+/**
+ * The Aero glass sheen on a tile: a bright gloss over its top half and a thin light rim (in the
+ * Windows 7 look also the diagonal glare of Aero Glass). Nothing when Aero is off; [strength]
+ * 0..1 turns it down for tiles that hold text.
+ */
 @Composable
-fun Modifier.aeroGloss(corner: Dp): Modifier {
-    if (!LocalAeroStyle.current) return this
+fun Modifier.aeroGloss(corner: Dp, strength: Float = 1f): Modifier {
+    if (!LocalAeroStyle.current || strength <= 0f) return this
+    val win7 = LocalWin7.current
     return this.drawWithContent {
         drawContent()
         val r = corner.toPx()
         drawRoundRect(
             Brush.verticalGradient(
-                listOf(Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.02f)),
+                listOf(Color.White.copy(alpha = 0.30f * strength), Color.White.copy(alpha = 0.02f * strength)),
                 startY = 0f,
                 endY = size.height * 0.5f,
             ),
             size = Size(size.width, size.height * 0.5f),
             cornerRadius = CornerRadius(r, r),
         )
+        if (win7) {
+            // A diagonal glare from the top left corner, like the reflection on Aero Glass windows.
+            val glare = Path().apply {
+                moveTo(0f, 0f)
+                lineTo(size.width * 0.62f, 0f)
+                lineTo(0f, size.height * 0.85f)
+                close()
+            }
+            drawPath(glare, Color.White.copy(alpha = 0.10f * strength))
+        }
         drawRoundRect(
-            Color.White.copy(alpha = 0.38f),
+            Color.White.copy(alpha = 0.38f * strength),
             cornerRadius = CornerRadius(r, r),
             style = Stroke(1.dp.toPx()),
         )
     }
 }
-
-/** False while a page covers the screen: the background then holds still instead of animating unseen. */
-val LocalBackdropAnimated = compositionLocalOf { true }
 
 private class Bubble(val size: Float, val xPhase: Float, val yPhase: Float, val xCycles: Int, val yCycles: Int)
 private class Bokeh(val x: Float, val y: Float, val size: Float, val cycles: Int, val phase: Float)
@@ -248,40 +267,41 @@ fun FrutigerAeroBackground(modifier: Modifier = Modifier) {
         // A veil so white text stays readable.
         drawRect(Color.Black.copy(alpha = 0.12f))
         // Huge glass bubbles. Each slides in a straight line and turns around at the screen edges.
-        bubbles.forEach { b ->
+        // Tap one on the background and it pops; a few seconds later a new one grows back.
+        val now = SystemClock.uptimeMillis()
+        AeroBubbles.version // read so a pop redraws even when the clocks are standing still
+        bubbles.forEachIndexed { index, b ->
             val r = b.size.dp.toPx() / 2f
             val x = r + bounce(b.xPhase + tb * b.xCycles) * (w - 2f * r).coerceAtLeast(0f)
             val y = r + bounce(b.yPhase + tb * b.yCycles) * (h - 2f * r).coerceAtLeast(0f)
             val c = Offset(x, y)
-            drawCircle(
-                Brush.radialGradient(
-                    0f to Color.White.copy(alpha = 0.02f),
-                    0.7f to Color.White.copy(alpha = 0.07f),
-                    1f to Color.White.copy(alpha = 0.22f),
-                    center = c,
-                    radius = r,
-                ),
-                radius = r,
-                center = c,
-            )
-            drawCircle(Color.White.copy(alpha = 0.40f), radius = r, center = c, style = Stroke(2.dp.toPx()))
-            // The window-shaped shine at the top left and a soft rim light at the bottom right.
-            drawOval(Color.White.copy(alpha = 0.55f), topLeft = Offset(c.x - r * 0.62f, c.y - r * 0.74f), size = Size(r * 0.55f, r * 0.28f))
-            drawArc(
-                Color.White.copy(alpha = 0.30f),
-                startAngle = 20f,
-                sweepAngle = 60f,
-                useCenter = false,
-                topLeft = Offset(c.x - r * 0.84f, c.y - r * 0.84f),
-                size = Size(r * 1.68f, r * 1.68f),
-                style = Stroke(4.dp.toPx()),
-            )
-            // Light bent through the glass: an aqua glow pooling in the lower half.
-            drawCircle(
-                Brush.radialGradient(listOf(Color(0xFF7FE8FF).copy(alpha = 0.16f), Color.Transparent), center = Offset(c.x + r * 0.15f, c.y + r * 0.55f), radius = r * 0.7f),
-                radius = r * 0.7f,
-                center = Offset(c.x + r * 0.15f, c.y + r * 0.55f),
-            )
+            val age = now - AeroBubbles.poppedAt[index]
+            val popped = AeroBubbles.poppedAt[index] != 0L
+            // Only the copy of the background that is really on screen and moving fills these in.
+            if (animated) {
+                AeroBubbles.xs[index] = x
+                AeroBubbles.ys[index] = y
+                AeroBubbles.rs[index] = r
+                AeroBubbles.lastDrawMs = now
+            }
+            when {
+                !popped || age >= AeroBubbles.POP_MS + AeroBubbles.GONE_MS + AeroBubbles.GROW_MS -> {
+                    AeroBubbles.alive[index] = true
+                    drawGlassBubble(c, r)
+                }
+                age < AeroBubbles.POP_MS -> {
+                    AeroBubbles.alive[index] = false
+                    drawPop(c, r, age.toFloat() / AeroBubbles.POP_MS)
+                }
+                age < AeroBubbles.POP_MS + AeroBubbles.GONE_MS -> AeroBubbles.alive[index] = false
+                else -> {
+                    // Growing back: starts small and settles with a gentle overshoot.
+                    val g = (age - AeroBubbles.POP_MS - AeroBubbles.GONE_MS).toFloat() / AeroBubbles.GROW_MS
+                    val eased = 1f - (1f - g) * (1f - g)
+                    AeroBubbles.alive[index] = g > 0.7f
+                    drawGlassBubble(c, r * (0.15f + 0.85f * eased))
+                }
+            }
         }
         // Twinkling sparkles.
         sparks.forEach { s ->
@@ -298,3 +318,125 @@ fun FrutigerAeroBackground(modifier: Modifier = Modifier) {
 
 /** 0..1..0 as [u] grows: a straight run to one edge, a sharp turn, and a straight run back. */
 private fun bounce(u: Float): Float = 1f - abs(2f * (u - floor(u)) - 1f)
+
+/** One glass bubble: a faint body, a bright rim, a window shine, a rim light and light pooling at the bottom. */
+private fun DrawScope.drawGlassBubble(c: Offset, r: Float) {
+    drawCircle(
+        Brush.radialGradient(
+            0f to Color.White.copy(alpha = 0.02f),
+            0.7f to Color.White.copy(alpha = 0.07f),
+            1f to Color.White.copy(alpha = 0.22f),
+            center = c,
+            radius = r,
+        ),
+        radius = r,
+        center = c,
+    )
+    drawCircle(Color.White.copy(alpha = 0.40f), radius = r, center = c, style = Stroke(2.dp.toPx()))
+    // The window-shaped shine at the top left and a soft rim light at the bottom right.
+    drawOval(Color.White.copy(alpha = 0.55f), topLeft = Offset(c.x - r * 0.62f, c.y - r * 0.74f), size = Size(r * 0.55f, r * 0.28f))
+    drawArc(
+        Color.White.copy(alpha = 0.30f),
+        startAngle = 20f,
+        sweepAngle = 60f,
+        useCenter = false,
+        topLeft = Offset(c.x - r * 0.84f, c.y - r * 0.84f),
+        size = Size(r * 1.68f, r * 1.68f),
+        style = Stroke(4.dp.toPx()),
+    )
+    // Light bent through the glass: an aqua glow pooling in the lower half.
+    val glow = Offset(c.x + r * 0.15f, c.y + r * 0.55f)
+    drawCircle(
+        Brush.radialGradient(listOf(Color(0xFF7FE8FF).copy(alpha = 0.16f), Color.Transparent), center = glow, radius = r * 0.7f),
+        radius = r * 0.7f,
+        center = glow,
+    )
+}
+
+/** A bubble popping: its rim stretches and fades while a ring of droplets flies outwards. [p] runs 0..1. */
+private fun DrawScope.drawPop(c: Offset, r: Float, p: Float) {
+    val fade = 1f - p
+    drawCircle(Color.White.copy(alpha = 0.45f * fade), radius = r * (1f + 0.30f * p), center = c, style = Stroke(3.dp.toPx() * fade + 0.5f))
+    drawCircle(Color(0xFF9FE8FF).copy(alpha = 0.18f * fade), radius = r * (1f + 0.15f * p), center = c)
+    for (k in 0 until 14) {
+        val angle = 2.0 * PI * k / 14 + (k % 2) * 0.12
+        val dist = r * (0.85f + 0.75f * p)
+        val dot = Offset(c.x + cos(angle).toFloat() * dist, c.y + sin(angle).toFloat() * dist)
+        drawCircle(Color.White.copy(alpha = 0.8f * fade), radius = (3f + (k % 3) * 2f).dp.toPx() * fade, center = dot)
+    }
+}
+
+/**
+ * Where the huge bubbles are right now and which are popped, so a tap on the background can
+ * pop one. The drawing fills in the positions every frame; [tap] reads them.
+ */
+object AeroBubbles {
+    const val COUNT = 4
+    const val POP_MS = 420L
+    const val GONE_MS = 4500L
+    const val GROW_MS = 900L
+
+    internal val xs = FloatArray(COUNT)
+    internal val ys = FloatArray(COUNT)
+    internal val rs = FloatArray(COUNT)
+    internal val alive = BooleanArray(COUNT)
+    internal val poppedAt = LongArray(COUNT)
+
+    /** When the visible, moving background last drew; taps only count while this is recent. */
+    @Volatile
+    internal var lastDrawMs = 0L
+
+    /** Read while drawing, so changing it redraws the bubbles even if no animation is running. */
+    var version by mutableIntStateOf(0)
+        private set
+
+    /** Pops the bubble under ([x], [y]) (screen pixels), if any. Returns whether one popped. */
+    fun tap(x: Float, y: Float): Boolean {
+        if (SystemClock.uptimeMillis() - lastDrawMs > 400L) return false
+        for (i in COUNT - 1 downTo 0) {
+            if (!alive[i] || rs[i] <= 0f) continue
+            val dx = x - xs[i]
+            val dy = y - ys[i]
+            if (dx * dx + dy * dy <= rs[i] * rs[i]) {
+                poppedAt[i] = SystemClock.uptimeMillis()
+                alive[i] = false
+                version++
+                return true
+            }
+        }
+        return false
+    }
+}
+
+/**
+ * Taps on the background pop the bubbles. The touch is only watched (after the screen's own
+ * buttons and lists have had it), never taken: it counts only if nothing else used it, so
+ * pressing a button or scrolling a list over a bubble leaves the bubble alone.
+ */
+fun Modifier.bubbleTaps(): Modifier = pointerInput(Unit) {
+    awaitPointerEventScope {
+        var downAt: Offset? = null
+        var downTime = 0L
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Final)
+            val change = event.changes.firstOrNull() ?: continue
+            if (event.changes.size > 1) {
+                downAt = null
+                continue
+            }
+            if (change.pressed && !change.previousPressed) {
+                downAt = change.position
+                downTime = change.uptimeMillis
+            } else if (change.pressed) {
+                val start = downAt
+                if (start != null && (change.position - start).getDistance() > 28f) downAt = null
+            } else if (change.previousPressed) {
+                val start = downAt
+                downAt = null
+                if (start != null && !change.isConsumed && change.uptimeMillis - downTime < 350L) {
+                    if (AeroBubbles.tap(start.x, start.y)) AeroSounds.play(AeroSounds.Kind.Pop)
+                }
+            }
+        }
+    }
+}

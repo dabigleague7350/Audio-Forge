@@ -49,7 +49,7 @@ fun MiniPlayerBar(state: PlaybackState, onOpenNowPlaying: () -> Unit, modifier: 
             .fillMaxWidth()
             .padding(horizontal = 10.dp, vertical = 4.dp),
     ) {
-        Box(Modifier.clip(RoundedCornerShape(50))) {
+        Box(Modifier.clip(RoundedCornerShape(50)).aeroGloss(36.dp, strength = 0.6f)) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

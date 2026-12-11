@@ -86,6 +86,10 @@ fun AppTabBar(
     selected: String,
     onSelect: (String) -> Unit,
 ) {
+    if (LocalWin7.current) {
+        Win7TaskBar(items, selected, onSelect)
+        return
+    }
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.35f),
         shape = RoundedCornerShape(50),
@@ -117,7 +121,11 @@ fun AppTabBar(
                             if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
                             else androidx.compose.ui.graphics.Color.Transparent
                         )
-                        .clickable { onSelect(key) }
+                        .aeroGloss(25.dp, strength = if (isSelected) 1f else 0f)
+                        .clickable {
+                            if (!isSelected) AeroSounds.play(AeroSounds.Kind.Tab)
+                            onSelect(key)
+                        }
                         .padding(vertical = 12.dp, horizontal = 4.dp),
                     horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,

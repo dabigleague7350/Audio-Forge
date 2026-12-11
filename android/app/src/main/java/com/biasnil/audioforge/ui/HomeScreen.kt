@@ -45,6 +45,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.biasnil.audioforge.R
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import com.biasnil.audioforge.playback.SleepTimer
+import androidx.compose.ui.platform.LocalContext
 import com.biasnil.audioforge.data.HomeSections
 import com.biasnil.audioforge.data.Track
 import com.biasnil.audioforge.data.TrackGroup
@@ -123,7 +127,7 @@ fun HomeScreen(
                 }
             }
             item(key = "shortcuts") {
-                Shortcuts(tabs, onOpen, onShuffleAll)
+                QuickPlays(tracks, groups.albums, data, onShuffleAll)
             }
             if (data.recentlyAdded.isNotEmpty()) {
                 item(key = "recent") {
@@ -431,28 +435,86 @@ private fun AlbumRow(albums: List<TrackGroup>, onOpenPage: (Page) -> Unit, withT
     }
 }
 
-/** Big rounded shortcut tiles, three across: shuffle everything, then the library's sections. */
+private class QuickPlay(val icon: ImageVector, val label: String, val action: () -> Unit)
+
+/**
+ * Big glass tiles, three across: one-tap ways to start music that the tab list doesn't have
+ * (the tabs themselves are all in the bar and in More). Mixes only use real songs, so
+ * audiobooks, long recordings and radio stay out.
+ */
 @Composable
-private fun Shortcuts(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit, onShuffleAll: () -> Unit) {
-    val wanted = listOf(
-        LibraryTab.Songs, LibraryTab.Albums, LibraryTab.Artists, LibraryTab.Playlists,
-        LibraryTab.Genres, LibraryTab.Folders, LibraryTab.Podcasts, LibraryTab.Radio,
-    ).filter { it in tabs }.take(8)
+private fun QuickPlays(tracks: List<Track>, albums: List<TrackGroup>, data: HomeSections, onShuffleAll: () -> Unit) {
+    val playback = LocalAppContainer.current.playback
+    val context = LocalContext.current
+    val sleep by remember { playback.state.map { it.sleepTimer }.distinctUntilChanged() }
+        .collectAsStateWithLifecycle(initialValue = SleepTimer.Off)
+    val songs = remember(tracks) { tracks.filter { !it.isRadio && it.durationMs in 30_000L..20L * 60_000L } }
+
+    fun mix(list: List<Track>, from: String) {
+        AeroSounds.play(AeroSounds.Kind.Tap)
+        if (list.isEmpty()) {
+            android.widget.Toast.makeText(context, "Nothing here yet", android.widget.Toast.LENGTH_SHORT).show()
+        } else {
+            playback.playQueue(list.shuffled().take(40), 0, from = from)
+        }
+    }
+
+    val tiles = listOf(
+        QuickPlay(AppIcons.Shuffle, "Shuffle all") {
+            AeroSounds.play(AeroSounds.Kind.Tap)
+            onShuffleAll()
+        },
+        QuickPlay(AppIcons.Album, "Surprise album") {
+            AeroSounds.play(AeroSounds.Kind.Tap)
+            val pick = albums.filter { it.tracks.size >= 3 }.ifEmpty { albums }.randomOrNull()
+            if (pick == null) {
+                android.widget.Toast.makeText(context, "Nothing here yet", android.widget.Toast.LENGTH_SHORT).show()
+            } else {
+                playback.playQueue(pick.tracks, 0, from = pick.name)
+            }
+        },
+        QuickPlay(AppIcons.Sparkle, "Quick mix") { mix(songs, "Quick mix") },
+        QuickPlay(AppIcons.Heart, "Loved mix") { mix(data.lovedSongs, "Loved mix") },
+        QuickPlay(AppIcons.Flame, "Fresh finds") { mix(songs.sortedByDescending { it.dateAddedMs }.take(60), "Fresh finds") },
+        QuickPlay(AppIcons.History, "Forgotten gems") { mix(data.neverPlayed, "Forgotten gems") },
+        QuickPlay(AppIcons.Replay, "Throwback") {
+            val dated = songs.filter { it.year > 0 }.sortedBy { it.year }
+            mix(dated.take(maxOf(20, dated.size / 3)), "Throwback")
+        },
+        QuickPlay(AppIcons.MusicNote, "Short & sweet") { mix(songs.filter { it.durationMs < 3 * 60_000L }, "Short & sweet") },
+        QuickPlay(
+            AppIcons.Moon,
+            when (val timer = sleep) {
+                is SleepTimer.Minutes -> "Sleep ${timer.minutes} min"
+                SleepTimer.EndOfTrack -> "Sleep: song end"
+                else -> "Sleep timer"
+            },
+        ) {
+            AeroSounds.play(AeroSounds.Kind.Tap)
+            // Each tap moves on: off, 15, 30, 60 minutes, the end of the song, off again.
+            playback.setSleepTimer(
+                when (val timer = sleep) {
+                    SleepTimer.Off -> SleepTimer.Minutes(15)
+                    is SleepTimer.Minutes -> when (timer.minutes) {
+                        15 -> SleepTimer.Minutes(30)
+                        30 -> SleepTimer.Minutes(60)
+                        else -> SleepTimer.EndOfTrack
+                    }
+                    SleepTimer.EndOfTrack -> SleepTimer.Off
+                }
+            )
+        },
+    )
     Column(
         Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        val labels = wanted.map { stringResource(it.title) }
-        val tiles = buildList<Triple<ImageVector, String, () -> Unit>> {
-            add(Triple(AppIcons.Shuffle, "Shuffle", onShuffleAll))
-            wanted.forEachIndexed { i, tab -> add(Triple(tab.icon, labels[i], { onOpen(tab) })) }
-        }
         tiles.chunked(3).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                row.forEach { (icon, label, action) ->
-                    ShortcutTile(icon, label, action, Modifier.weight(1f))
+                row.forEach { tile ->
+                    ShortcutTile(tile.icon, tile.label, tile.action, Modifier.weight(1f))
                 }
                 // Keeps the tiles of a short last row the same size as the others.
                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }

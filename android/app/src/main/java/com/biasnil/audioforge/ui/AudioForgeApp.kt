@@ -97,11 +97,29 @@ internal const val SHEET_EXIT_MS = 240
 
 internal val SOFT_LANDING = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
+/** Albums, artists and genres open with a richer chime; Now Playing is the big sparkle. */
+private fun openSoundFor(page: Page): AeroSounds.Kind = when (page) {
+    is Page.AlbumDetail, is Page.ArtistDetail, is Page.GenreDetail -> AeroSounds.Kind.AlbumOpen
+    Page.NowPlaying -> AeroSounds.Kind.SheetOpen
+    else -> AeroSounds.Kind.PageOpen
+}
+
+private fun closeSoundFor(page: Page): AeroSounds.Kind = when (page) {
+    is Page.AlbumDetail, is Page.ArtistDetail, is Page.GenreDetail -> AeroSounds.Kind.AlbumClose
+    Page.NowPlaying -> AeroSounds.Kind.SheetClose
+    else -> AeroSounds.Kind.PageClose
+}
+
 @Composable
 fun AudioForgeApp(container: AppContainer) {
     CompositionLocalProvider(LocalAppContainer provides container) {
         val prefs by container.store.settings.collectAsStateWithLifecycle()
-        androidx.compose.runtime.SideEffect { UiPrefs.apply(prefs) }
+        androidx.compose.runtime.SideEffect {
+            UiPrefs.apply(prefs)
+            AeroSounds.enabled = prefs.uiSounds
+        }
+        val soundContext = LocalContext.current
+        LaunchedEffect(Unit) { AeroSounds.init(soundContext) }
         CoverThemed { AudioForgeAppContent(container) }
     }
 }
@@ -113,9 +131,13 @@ private fun AudioForgeAppContent(container: AppContainer) {
         val openedAt = remember { longArrayOf(0L) }
         val openPage: (Page) -> Unit = { page ->
             openedAt[0] = SystemClock.uptimeMillis()
+            AeroSounds.play(openSoundFor(page))
             stack = stack + page
         }
-        val closePage: () -> Unit = { stack = stack.dropLast(1) }
+        val closePage: () -> Unit = {
+            stack.lastOrNull()?.let { AeroSounds.play(closeSoundFor(it)) }
+            stack = stack.dropLast(1)
+        }
 
         // Only the song itself (not every playback tick) matters here: it colours Now Playing's sheet.
         val currentSong by remember { container.playback.state.map { it.current }.distinctUntilChanged() }
@@ -155,7 +177,8 @@ private fun AudioForgeAppContent(container: AppContainer) {
         }
 
         CompositionLocalProvider(LocalTrackActions provides trackActions) {
-            Box(Modifier.fillMaxSize()) {
+            // bubbleTaps only watches touches nobody else used: tapping bare background pops a bubble.
+            Box(Modifier.fillMaxSize().bubbleTaps()) {
                 // The library stays composed underneath the pages, so its tab,
                 // search text and scroll position are still there on the way back.
                 // While a page covers it, the library's animated background holds still.
@@ -354,6 +377,7 @@ private fun AppBackdrop(modifier: Modifier = Modifier) {
     val playback by container.playback.state.collectAsStateWithLifecycle()
     Box(modifier) {
         when {
+            settings.windows7Look -> Windows7Background()
             settings.frutigerAero -> FrutigerAeroBackground()
             settings.colourfulBackground -> CoverBackdrop(playback.current, Modifier.fillMaxSize())
             else -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
@@ -452,7 +476,7 @@ private fun LibraryScreen(onOpenPage: (Page) -> Unit, onRequestAudioPermission: 
     val playback by container.playback.state.collectAsStateWithLifecycle()
 
     val (barTabs, moreTabs) = remember(settings.tabBar, settings.hiddenTabs) {
-        val (bar, more) = splitTabBar(LibraryTab.entries.map { it.name }, settings.tabBar, hiddenTabNames(settings.hiddenTabs))
+        val (bar, more) = splitTabBar(activeTabNames(), settings.tabBar, hiddenTabNames(settings.hiddenTabs))
         bar.map(LibraryTab::valueOf) to more.map(LibraryTab::valueOf)
     }
 
@@ -615,6 +639,7 @@ private fun MoreList(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit) {
                         .clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
                         // Glass tiles: the cover's colours show through instead of flat dark grey boxes.
                         .background(glassColor())
+                        .aeroGloss(20.dp, strength = 0.7f)
                         .clickable { onOpen(tab) }
                         .heightIn(min = 104.dp)
                         .padding(16.dp),

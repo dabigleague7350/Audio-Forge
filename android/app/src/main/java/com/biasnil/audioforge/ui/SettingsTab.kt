@@ -365,9 +365,21 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
     SettingsGroupLabel("Colours")
     SettingsSwitchRow(
         label = "Frutiger Aero theme",
-        checked = settings.frutigerAero,
-        info = "A glossy blue-to-aqua sky behind the whole app, with sun rays, green hills, drifting clouds, a few huge slow glass bubbles, twinkling sparkles and glossy glass tiles, and an aqua accent. Turn it off to go back to the colours of the cover that is playing.",
-        onCheckedChange = { on -> store.update { it.copy(frutigerAero = on) } },
+        checked = settings.frutigerAero && !settings.windows7Look,
+        info = "A glossy blue-to-aqua sky behind the whole app, with sun rays, green hills, drifting clouds, a few huge slow glass bubbles you can pop by tapping the background, twinkling sparkles and glossy glass tiles, and an aqua accent. Turn it off to go back to the colours of the cover that is playing.",
+        onCheckedChange = { on -> store.update { it.copy(frutigerAero = on, windows7Look = if (on) false else it.windows7Look) } },
+    )
+    SettingsSwitchRow(
+        label = "Windows 7 theme",
+        checked = settings.windows7Look,
+        info = "A retro Windows 7 look instead of Frutiger Aero: the deep blue desktop with its burst of light and slow light streaks, Aero Glass panels with a diagonal glare, a taskbar for a tab bar with a glossy start orb for Home, and Windows blue as the accent.",
+        onCheckedChange = { on -> store.update { it.copy(windows7Look = on) } },
+    )
+    SettingsSwitchRow(
+        label = "Interface sounds",
+        checked = settings.uiSounds,
+        info = "Soft glassy chimes when pages, albums and Now Playing open and close, when you change tab and when you pop a bubble. They use the phone's touch-sound volume and never interrupt the music.",
+        onCheckedChange = { on -> store.update { it.copy(uiSounds = on) } },
     )
     SettingsSwitchRow(
         label = "Colours follow the cover",

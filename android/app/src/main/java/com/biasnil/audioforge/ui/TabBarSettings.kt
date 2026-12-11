@@ -44,7 +44,7 @@ import com.biasnil.audioforge.data.tabBarFromEditList
 fun TabBarSettings(modifier: Modifier = Modifier) {
     val store = LocalAppContainer.current.store
     val settings by store.settings.collectAsStateWithLifecycle()
-    val all = remember { LibraryTab.entries.map { it.name } }
+    val all = remember { activeTabNames() }
     val hidden = hiddenTabNames(settings.hiddenTabs)
     val bar = effectiveTabBar(all, settings.tabBar, hidden)
     val list = tabBarEditList(all, settings.tabBar, hidden)

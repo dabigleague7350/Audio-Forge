@@ -30,3 +30,9 @@ enum class LibraryTab(@StringRes val title: Int, val icon: ImageVector, val hide
 /** The hidden tabs that can be hidden (Songs and Settings always show somewhere). */
 fun hiddenTabNames(hiddenTabs: Set<String>): Set<String> =
     LibraryTab.entries.filter { it.hideable && it.name in hiddenTabs }.map { it.name }.toSet()
+
+/** Podcasts and Charts were taken out of the app's menus; the entries stay only so old saved settings still load. */
+val RETIRED_TABS: Set<LibraryTab> = setOf(LibraryTab.Podcasts, LibraryTab.Charts)
+
+/** The names of every tab that is still part of the app (what the tab bar and More are built from). */
+fun activeTabNames(): List<String> = LibraryTab.entries.filter { it !in RETIRED_TABS }.map { it.name }

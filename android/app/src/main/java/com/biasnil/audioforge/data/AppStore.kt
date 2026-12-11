@@ -118,6 +118,10 @@ data class AppSettings(
     val coverColours: Boolean = true,
     /** The Frutiger Aero look: a glossy sky behind the app with floating bubbles and sparkles. */
     val frutigerAero: Boolean = true,
+    /** A Windows 7 look instead of Frutiger Aero: blue glass, a taskbar-style tab bar and light streaks. */
+    val windows7Look: Boolean = false,
+    /** Soft glassy sound effects: pages opening and closing, tabs, popping bubbles. */
+    val uiSounds: Boolean = true,
     /** Below 1x: tape-style slow-down (the pitch drops too) and a reverb that grows the slower it gets. */
     val slowedReverb: Boolean = true,
     /** A cover-coloured glow behind the library screens. */
@@ -339,6 +343,8 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 waveformSeekBar = root.optBoolean("waveformSeekBar", true),
                 coverColours = root.optBoolean("coverColours", true),
                 frutigerAero = root.optBoolean("frutigerAero", true),
+                windows7Look = root.optBoolean("windows7Look", false),
+                uiSounds = root.optBoolean("uiSounds", true),
                 slowedReverb = root.optBoolean("slowedReverb", true),
                 colourfulBackground = root.optBoolean("colourfulBackground", true),
                 usePapyrus = root.optBoolean("usePapyrus", true),
@@ -447,6 +453,8 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
             .put("waveformSeekBar", settings.waveformSeekBar)
             .put("coverColours", settings.coverColours)
             .put("frutigerAero", settings.frutigerAero)
+            .put("windows7Look", settings.windows7Look)
+            .put("uiSounds", settings.uiSounds)
             .put("slowedReverb", settings.slowedReverb)
             .put("colourfulBackground", settings.colourfulBackground)
             .put("usePapyrus", settings.usePapyrus)

@@ -26,6 +26,13 @@ fun CoverThemed(content: @Composable () -> Unit) {
     val settings by container.store.settings.collectAsStateWithLifecycle()
     val playback by container.playback.state.collectAsStateWithLifecycle()
     val track = playback.current
+    if (settings.windows7Look) {
+        // Windows 7: dark glass, the Aero Glass blue as the accent.
+        CompositionLocalProvider(LocalAeroStyle provides true, LocalWin7 provides true) {
+            AudioForgeTheme(darkTheme = true, style = settings.themeStyle, accent = Win7Accent, content = content)
+        }
+        return
+    }
     if (settings.frutigerAero) {
         // Frutiger Aero: always dark text-on-glass with an aqua accent (the sky's colour), whatever is playing.
         CompositionLocalProvider(LocalAeroStyle provides true) {
