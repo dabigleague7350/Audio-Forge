@@ -206,7 +206,7 @@ private fun SettingsGroup(content: @Composable () -> Unit) {
         Modifier
             .padding(horizontal = 16.dp, vertical = 8.dp)
             .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .background(glassColor())
     ) { content() }
 }
 
@@ -363,6 +363,12 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
 
     // Look and feel.
     SettingsGroupLabel("Colours")
+    SettingsSwitchRow(
+        label = "Frutiger Aero theme",
+        checked = settings.frutigerAero,
+        info = "A glossy blue-to-green sky behind the whole app, with drifting clouds, floating bubbles and twinkling sparkles, and a lime accent. Turn it off to go back to the colours of the cover that is playing.",
+        onCheckedChange = { on -> store.update { it.copy(frutigerAero = on) } },
+    )
     SettingsSwitchRow(
         label = "Colours follow the cover",
         checked = settings.coverColours,
@@ -545,12 +551,6 @@ private fun PlaybackSettings() {
         onCheckedChange = { on -> store.update { it.copy(slowedReverb = on) } },
     )
     SettingsGroupLabel("Now Playing")
-    SettingsSwitchRow(
-        label = "Open the album when closing the player",
-        checked = settings.exitToAlbum,
-        info = "Closing Now Playing takes you to the album of the song that is playing.",
-        onCheckedChange = { on -> store.update { it.copy(exitToAlbum = on) } },
-    )
     SettingsSwitchRow(
         label = "Keep the screen on",
         checked = settings.keepScreenOn,

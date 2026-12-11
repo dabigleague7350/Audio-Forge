@@ -25,6 +25,11 @@ fun CoverThemed(content: @Composable () -> Unit) {
     val settings by container.store.settings.collectAsStateWithLifecycle()
     val playback by container.playback.state.collectAsStateWithLifecycle()
     val track = playback.current
+    if (settings.frutigerAero) {
+        // Frutiger Aero: always dark text-on-glass with a lime accent, whatever is playing.
+        AudioForgeTheme(darkTheme = true, style = settings.themeStyle, accent = AeroAccent, content = content)
+        return
+    }
     if (track == null || track.isRadio || !settings.coverColours || settings.colourStyle != ColourStyle.AudioForge) {
         content()
         return

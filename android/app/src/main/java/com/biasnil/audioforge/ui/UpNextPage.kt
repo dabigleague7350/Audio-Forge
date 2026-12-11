@@ -140,7 +140,7 @@ fun UpNextPage(onBack: () -> Unit) {
                         isCurrent = false,
                         onClick = { playback.jumpTo(entry.id) },
                         onLongClick = { trackActions.showMenu(entry.item) },
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        containerColor = glassColor(),
                         shape = groupedShape(index, played.size),
                         showDivider = index < played.lastIndex,
                         modifier = Modifier
@@ -156,7 +156,7 @@ fun UpNextPage(onBack: () -> Unit) {
                     isCurrent = true,
                     onClick = {},
                     onLongClick = { trackActions.showMenu(current.item) },
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    containerColor = glassColor(),
                     shape = RoundedCornerShape(12.dp),
                     showDivider = false,
                     modifier = Modifier.padding(horizontal = 16.dp),
@@ -237,7 +237,7 @@ private fun LazyListScope.upcomingRows(
             track = entry.item,
             isCurrent = false,
             onClick = { onPlay(entry.id) },
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            containerColor = glassColor(),
             shape = groupedShape(index, rows.size),
             showDivider = index < rows.lastIndex,
             modifier = Modifier
@@ -296,7 +296,7 @@ private fun NoteCard(text: String) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
-            .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(12.dp))
+            .background(glassColor(), RoundedCornerShape(12.dp))
             .padding(16.dp),
     )
 }

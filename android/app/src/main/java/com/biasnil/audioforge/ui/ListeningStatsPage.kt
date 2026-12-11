@@ -226,7 +226,7 @@ private fun Summary(stats: ListeningStats, locale: Locale) {
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .background(glassColor())
             .padding(16.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
@@ -270,7 +270,7 @@ private fun TopList(title: String, items: List<RankedItem>) {
         Modifier
             .padding(horizontal = 16.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .background(glassColor())
     ) {
         items.forEachIndexed { index, item ->
             Row(

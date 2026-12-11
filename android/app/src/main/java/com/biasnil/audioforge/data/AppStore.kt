@@ -116,6 +116,8 @@ data class AppSettings(
     val waveformSeekBar: Boolean = true,
     /** The app's colours follow the cover of the song that is playing. */
     val coverColours: Boolean = true,
+    /** The Frutiger Aero look: a glossy sky behind the app with floating bubbles and sparkles. */
+    val frutigerAero: Boolean = true,
     /** Below 1x: tape-style slow-down (the pitch drops too) and a reverb that grows the slower it gets. */
     val slowedReverb: Boolean = true,
     /** A cover-coloured glow behind the library screens. */
@@ -128,8 +130,6 @@ data class AppSettings(
     val showTrackNumbers: Boolean = true,
     /** "01 - Intro" is shown as "Intro". */
     val stripTrackNumbers: Boolean = true,
-    /** Closing Now Playing opens the song's album. */
-    val exitToAlbum: Boolean = true,
     /** The screen stays on while Now Playing is open. */
     val keepScreenOn: Boolean = false,
     /** 0-100; 100 = fully visible. */
@@ -338,13 +338,13 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 videoWallpaperEnabled = root.optBoolean("videoWallpaperEnabled", true),
                 waveformSeekBar = root.optBoolean("waveformSeekBar", true),
                 coverColours = root.optBoolean("coverColours", true),
+                frutigerAero = root.optBoolean("frutigerAero", true),
                 slowedReverb = root.optBoolean("slowedReverb", true),
                 colourfulBackground = root.optBoolean("colourfulBackground", true),
                 usePapyrus = root.optBoolean("usePapyrus", true),
                 rowSize = root.optInt("rowSize", 1).coerceIn(0, 2),
                 showTrackNumbers = root.optBoolean("showTrackNumbers", true),
                 stripTrackNumbers = root.optBoolean("stripTrackNumbers", true),
-                exitToAlbum = root.optBoolean("exitToAlbum", true),
                 keepScreenOn = root.optBoolean("keepScreenOn", false),
                 videoWallpaperOpacityPercent = root.optInt("videoWallpaperOpacityPercent", 100).coerceIn(0, 100),
                 videoWallpaperSizePercent = root.optInt("videoWallpaperSizePercent", 60).coerceIn(0, 100),
@@ -446,13 +446,13 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
             .put("videoWallpaperEnabled", settings.videoWallpaperEnabled)
             .put("waveformSeekBar", settings.waveformSeekBar)
             .put("coverColours", settings.coverColours)
+            .put("frutigerAero", settings.frutigerAero)
             .put("slowedReverb", settings.slowedReverb)
             .put("colourfulBackground", settings.colourfulBackground)
             .put("usePapyrus", settings.usePapyrus)
             .put("rowSize", settings.rowSize)
             .put("showTrackNumbers", settings.showTrackNumbers)
             .put("stripTrackNumbers", settings.stripTrackNumbers)
-            .put("exitToAlbum", settings.exitToAlbum)
             .put("keepScreenOn", settings.keepScreenOn)
             .put("videoWallpaperOpacityPercent", settings.videoWallpaperOpacityPercent)
             .put("videoWallpaperSizePercent", settings.videoWallpaperSizePercent)

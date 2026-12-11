@@ -71,7 +71,7 @@ fun TabBarSettings(modifier: Modifier = Modifier) {
             val dragging = reorder.draggedKey == key
             val rowModifier = Modifier
                 .graphicsLayer { if (dragging) translationY = reorder.offset }
-                .background(if (dragging) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surface)
+                .background(if (dragging) MaterialTheme.colorScheme.surfaceContainerHigh else androidx.compose.ui.graphics.Color.Transparent)
             if (name == null) {
                 // The line between the tab bar and More.
                 Row(rowModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

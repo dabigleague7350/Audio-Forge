@@ -365,7 +365,7 @@ private fun Waveform(
     Canvas(
         modifier
             .clip(RoundedCornerShape(8.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .background(glassColor())
             .onSizeChanged { width = it.width }
             .pointerInput(from, to) { detectTapGestures { onTap(frameAt(it.x, size.width)) } }
             .let { m ->

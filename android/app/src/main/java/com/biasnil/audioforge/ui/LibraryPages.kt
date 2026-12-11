@@ -249,7 +249,7 @@ private fun RuleEditor(rule: SmartRule, onChange: (SmartRule) -> Unit, onRemove:
     Column(
         Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(12.dp))
+            .background(glassColor(), RoundedCornerShape(12.dp))
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {

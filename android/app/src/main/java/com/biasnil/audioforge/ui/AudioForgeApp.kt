@@ -108,14 +108,7 @@ private fun AudioForgeAppContent(container: AppContainer) {
             openedAt[0] = SystemClock.uptimeMillis()
             stack = stack + page
         }
-        val closePage: () -> Unit = {
-            // Leaving Now Playing lands on the playing song's album (unless it's already there).
-            val album = if (stack.lastOrNull() == Page.NowPlaying && container.store.settings.value.exitToAlbum) {
-                container.playback.state.value.current?.takeIf { !it.isRadio && it.album.isNotEmpty() }?.album
-            } else null
-            stack = stack.dropLast(1)
-            if (album != null && stack.lastOrNull() != Page.AlbumDetail(album)) stack = stack + Page.AlbumDetail(album)
-        }
+        val closePage: () -> Unit = { stack = stack.dropLast(1) }
 
         val requestAudioPermission = rememberAudioPermissionRequest()
         val snackbarHostState = remember { SnackbarHostState() }
@@ -155,7 +148,10 @@ private fun AudioForgeAppContent(container: AppContainer) {
             Box(Modifier.fillMaxSize()) {
                 // The library stays composed underneath the pages, so its tab,
                 // search text and scroll position are still there on the way back.
-                LibraryScreen(onOpenPage = openPage, onRequestAudioPermission = requestAudioPermission)
+                // While a page covers it, the library's animated background holds still.
+                CompositionLocalProvider(LocalBackdropAnimated provides stack.isEmpty()) {
+                    LibraryScreen(onOpenPage = openPage, onRequestAudioPermission = requestAudioPermission)
+                }
                 // After the library's own back handlers (leave the More tab, end
                 // a selection): the last one registered wins, and an open page
                 // has to close first. A page's own handlers come later still.
@@ -222,10 +218,24 @@ private fun AudioForgeAppContent(container: AppContainer) {
                             animationSpec = tween(durationMillis = if (justOpened) 160 else 0),
                             label = "pageContentAlpha",
                         )
-                        Surface(Modifier.fillMaxSize()) {
-                            if (ready) {
-                                Box(Modifier.fillMaxSize().graphicsLayer { alpha = contentAlpha }) {
-                                    PageContent(page, onOpenPage = openPage, onBack = closePage)
+                        if (page == Page.NowPlaying) {
+                            // Now Playing paints its own picture.
+                            Surface(Modifier.fillMaxSize()) {
+                                if (ready) {
+                                    Box(Modifier.fillMaxSize().graphicsLayer { alpha = contentAlpha }) {
+                                        PageContent(page, onOpenPage = openPage, onBack = closePage)
+                                    }
+                                }
+                            }
+                        } else {
+                            // Every other page sits on the same background as the library, with
+                            // see-through screens and cards on top (Settings, About, Stats...).
+                            Box(Modifier.fillMaxSize()) {
+                                AppBackdrop(Modifier.fillMaxSize())
+                                if (ready) {
+                                    Box(Modifier.fillMaxSize().graphicsLayer { alpha = contentAlpha }) {
+                                        SeeThroughScreens { PageContent(page, onOpenPage = openPage, onBack = closePage) }
+                                    }
                                 }
                             }
                         }
@@ -244,6 +254,39 @@ private fun AudioForgeAppContent(container: AppContainer) {
                 )
             }
         }
+    }
+}
+
+/** The background of every screen: the Aero sky, the playing cover's glow, or plain. */
+@Composable
+private fun AppBackdrop(modifier: Modifier = Modifier) {
+    val container = LocalAppContainer.current
+    val settings by container.store.settings.collectAsStateWithLifecycle()
+    val playback by container.playback.state.collectAsStateWithLifecycle()
+    Box(modifier) {
+        when {
+            settings.frutigerAero -> FrutigerAeroBackground()
+            settings.colourfulBackground -> CoverBackdrop(playback.current, Modifier.fillMaxSize())
+            else -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
+        }
+    }
+}
+
+/**
+ * Screens paint the theme's background colour first; with that colour see-through, the
+ * [AppBackdrop] behind shows (and text keeps the right colour, since Scaffold picks it from the theme).
+ */
+@Composable
+private fun SeeThroughScreens(content: @Composable () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val clear = remember(scheme) { scheme.copy(background = androidx.compose.ui.graphics.Color.Transparent) }
+    MaterialTheme(colorScheme = clear, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
+        Surface(
+            color = androidx.compose.ui.graphics.Color.Transparent,
+            contentColor = clear.onBackground,
+            modifier = Modifier.fillMaxSize(),
+            content = content,
+        )
     }
 }
 
@@ -339,11 +382,7 @@ private fun LibraryScreen(onOpenPage: (Page) -> Unit, onRequestAudioPermission: 
 
     // The playing song's cover as a soft shader behind every tab (see CoverBackdrop).
     Box(Modifier.fillMaxSize()) {
-    if (settings.colourfulBackground) {
-        CoverBackdrop(playback.current, Modifier.fillMaxSize())
-    } else {
-        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
-    }
+    AppBackdrop(Modifier.fillMaxSize())
     Scaffold(
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
         // A transparent container has no matching "on" colour, so without this every Text
