@@ -8,6 +8,7 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import android.os.SystemClock
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.delay
 import androidx.compose.ui.graphics.TransformOrigin
@@ -21,7 +22,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -219,16 +219,15 @@ private fun AudioForgeAppContent(container: AppContainer) {
                 val topPage = pageStack.lastOrNull()
                 var shownPage by remember { mutableStateOf<Page?>(null) }
                 if (topPage != null) shownPage = topPage
-                // The background must be solid before the page has gone far, or the library shows
-                // through the sliding page as a ghost: it comes in fast when a page opens, and on the
-                // way out it stays until the page has nearly left and only then lets go.
-                val backdropOn = topPage != null && topPage != Page.NowPlaying
                 val backdropAlpha by animateFloatAsState(
-                    targetValue = if (backdropOn) 1f else 0f,
-                    animationSpec = if (backdropOn) {
-                        tween(durationMillis = 110, easing = LinearEasing)
+                    targetValue = if (topPage != null && topPage != Page.NowPlaying) 1f else 0f,
+                    // The backdrop covers the library first (quickly) and the page then slides in
+                    // over it; on the way out the page leaves first and the backdrop fades after,
+                    // so the library never shows through the sliding page.
+                    animationSpec = if (topPage != null && topPage != Page.NowPlaying) {
+                        tween(durationMillis = 110, easing = FastOutSlowInEasing)
                     } else {
-                        tween(durationMillis = 140, delayMillis = PAGE_MS - 90, easing = LinearEasing)
+                        tween(durationMillis = 180, delayMillis = 120, easing = FastOutSlowInEasing)
                     },
                     label = "pageBackdrop",
                 )
@@ -253,6 +252,7 @@ private fun AudioForgeAppContent(container: AppContainer) {
                 val returningToSheet = sheetOpen && stack.size < previousSize[0]
                 androidx.compose.runtime.SideEffect { previousSize[0] = stack.size }
                 val pageSlide = tween<IntOffset>(PAGE_MS, easing = FastOutSlowInEasing)
+                val pageSlideIn = tween<IntOffset>(PAGE_MS, delayMillis = 60, easing = FastOutSlowInEasing)
                 AnimatedContent(
                     targetState = pageStack,
                     transitionSpec = {
@@ -260,7 +260,7 @@ private fun AudioForgeAppContent(container: AppContainer) {
                         val closing = targetState.size < initialState.size
                         when {
                             opening ->
-                                slideInHorizontally(pageSlide) { it } togetherWith ExitTransition.None
+                                slideInHorizontally(pageSlideIn) { it } togetherWith ExitTransition.None
                             closing ->
                                 (EnterTransition.None togetherWith slideOutHorizontally(pageSlide) { it })
                                     .apply { targetContentZIndex = -1f }
@@ -410,9 +410,42 @@ private fun SeeThroughScreens(content: @Composable () -> Unit) {
             color = androidx.compose.ui.graphics.Color.Transparent,
             contentColor = clear.onBackground,
             modifier = Modifier.fillMaxSize(),
-            content = content,
+            content = { GlassPanels(content) },
         )
     }
+}
+
+/**
+ * In the glass looks (Aero, Windows 7, Aero 7) the settings controls and bars use glass instead
+ * of the app's near-black panels: tracks, cards and text fields are see-through white, the
+ * top bars have no fill and the outlines are light. Dialogs and menus stay solid (deep blue),
+ * so they remain readable. Does nothing in the Classic look.
+ */
+@Composable
+private fun GlassPanels(content: @Composable () -> Unit) {
+    if (!LocalAeroStyle.current) {
+        content()
+        return
+    }
+    val scheme = MaterialTheme.colorScheme
+    val glass = remember(scheme) {
+        val dark = scheme.onSurface.luminance() > 0.5f
+        val tint = if (dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color(0xFF0B3C6E)
+        val panel = if (dark) androidx.compose.ui.graphics.Color(0xFF123A66) else androidx.compose.ui.graphics.Color(0xFFE6F4FF)
+        scheme.copy(
+            background = androidx.compose.ui.graphics.Color.Transparent,
+            surface = androidx.compose.ui.graphics.Color.Transparent,
+            surfaceVariant = tint.copy(alpha = 0.14f),
+            surfaceContainerLowest = panel,
+            surfaceContainerLow = panel,
+            surfaceContainer = panel,
+            surfaceContainerHigh = panel,
+            surfaceContainerHighest = tint.copy(alpha = if (dark) 0.22f else 0.16f),
+            outline = tint.copy(alpha = 0.50f),
+            outlineVariant = tint.copy(alpha = 0.25f),
+        )
+    }
+    MaterialTheme(colorScheme = glass, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes, content = content)
 }
 
 @Composable
@@ -499,10 +532,15 @@ private fun LibraryScreen(onOpenPage: (Page) -> Unit, onRequestAudioPermission: 
     val selectedKeys = listOf(HOME_TAB_KEY) + barTabs.map { it.name } + if (moreTabs.isNotEmpty()) listOf(MORE_KEY) else emptyList()
     if (selectedKey !in selectedKeys) selectedKey = selectedKeys.first()
     val moreTab = moreTabs.firstOrNull { it.name == moreTabName }
-    BackHandler(enabled = selectedKey == MORE_KEY && moreTab != null) {
-        AeroSounds.play(AeroSounds.Kind.PageClose)
-        moreTabName = null
+    // Opening a tab from the More list and leaving it again sound like opening and closing a page.
+    val lastMoreTab = remember { arrayOf(moreTabName) }
+    LaunchedEffect(moreTabName) {
+        val before = lastMoreTab[0]
+        if (before == null && moreTabName != null) AeroSounds.play(AeroSounds.Kind.PageOpen)
+        else if (before != null && moreTabName == null) AeroSounds.play(AeroSounds.Kind.PageClose)
+        lastMoreTab[0] = moreTabName
     }
+    BackHandler(enabled = selectedKey == MORE_KEY && moreTab != null) { moreTabName = null }
 
     val songsState = remember { SongsTabState() }
     val shownSongs = rememberShownSongs(songsState)
@@ -523,16 +561,14 @@ private fun LibraryScreen(onOpenPage: (Page) -> Unit, onRequestAudioPermission: 
                     items = listOf<Pair<String, LibraryTab?>>(HOME_TAB_KEY to null) + barTabs.map { it.name to it } + if (moreTabs.isNotEmpty()) listOf(MORE_KEY to null) else emptyList(),
                     selected = selectedKey,
                     onSelect = { key ->
-                        if (key == MORE_KEY && selectedKey == MORE_KEY && moreTabName != null) {
-                            AeroSounds.play(AeroSounds.Kind.PageClose)
-                            moreTabName = null // tap again: back to the list
-                        }
+                        if (key == MORE_KEY && selectedKey == MORE_KEY) moreTabName = null // tap again: back to the list
                         selectedKey = key
                     },
                 )
             }
         },
     ) { innerPadding ->
+        GlassPanels {
         Column(
             Modifier
                 .fillMaxSize()
@@ -557,20 +593,14 @@ private fun LibraryScreen(onOpenPage: (Page) -> Unit, onRequestAudioPermission: 
             }
             val tab = if (selectedKey == MORE_KEY) moreTab else LibraryTab.valueOf(selectedKey)
             if (tab == null) {
-                MoreList(moreTabs, onOpen = {
-                    AeroSounds.play(AeroSounds.Kind.PageOpen)
-                    moreTabName = it.name
-                })
+                MoreList(moreTabs, onOpen = { moreTabName = it.name })
                 return@Column
             }
             val selectingSongs = tab == LibraryTab.Songs && songsState.selecting
             TabHeader(
                 title = if (selectingSongs) stringResource(R.string.selected_count, songsState.selection.size)
                 else stringResource(tab.title),
-                onBack = if (selectedKey == MORE_KEY) ({
-                    AeroSounds.play(AeroSounds.Kind.PageClose)
-                    moreTabName = null
-                }) else null,
+                onBack = if (selectedKey == MORE_KEY) ({ moreTabName = null }) else null,
                 // A gear next to the title, so Settings is clearly Settings.
                 icon = if (tab == LibraryTab.Settings) tab.icon else null,
             ) {
@@ -633,6 +663,7 @@ private fun LibraryScreen(onOpenPage: (Page) -> Unit, onRequestAudioPermission: 
                     LibraryTab.Charts -> ChartsTab()
                 }
             }
+        }
         }
     }
     }

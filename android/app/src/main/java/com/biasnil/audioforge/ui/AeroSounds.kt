@@ -17,10 +17,10 @@ import kotlin.math.sin
  * once on a background thread, kept as a tiny WAV in the cache folder and played through
  * a SoundPool, so they cost no download size, play instantly and never take audio focus
  * away from the music. They play on the media volume (the same slider as the music, not the
- * notification one), on top of the song that is playing, and Settings can switch them all off.
+ * notification one), also while a song is playing, and Settings can switch them all off.
  */
 object AeroSounds {
-    enum class Kind { PageOpen, PageClose, AlbumOpen, AlbumClose, SheetOpen, SheetClose, Tab, Pop, Tap, Dock }
+    enum class Kind { PageOpen, PageClose, AlbumOpen, AlbumClose, SheetOpen, SheetClose, Tab, Pop, Tap }
 
     @Volatile
     var enabled: Boolean = true
@@ -49,7 +49,7 @@ object AeroSounds {
         Thread {
             for (kind in Kind.entries) {
                 try {
-                    val file = File(cacheDir, "aero_${kind.name}_${if (kind == Kind.Pop) "v2" else "v1"}.wav")
+                    val file = File(cacheDir, "aero_${kind.name}_${when (kind) { Kind.Pop -> "v3"; Kind.Tab -> "v2"; else -> "v1" }}.wav")
                     if (!file.exists()) file.writeBytes(wav(synth(kind)))
                     ids[kind] = p.load(file.absolutePath, 1)
                 } catch (_: Exception) {
@@ -59,12 +59,11 @@ object AeroSounds {
         }.start()
     }
 
-    /** [rate] 0.5..2 changes the pitch (and length) a little, so the same sound can play as a short scale. */
-    fun play(kind: Kind, rate: Float = 1f) {
+    fun play(kind: Kind) {
         if (!enabled) return
         val id = ids[kind] ?: return
         if (id !in loaded) return
-        pool?.play(id, 1f, 1f, 1, 0, rate.coerceIn(0.5f, 2f))
+        pool?.play(id, 1f, 1f, 1, 0, 1f)
     }
 
     private const val RATE = 22050
@@ -79,10 +78,9 @@ object AeroSounds {
         // Now Playing is the big one: a sparkling run up, and a soft fall back down.
         Kind.SheetOpen -> chime(listOf(523.3, 659.3, 784.0, 1046.5), step = 0.07, tail = 0.55, gain = 0.42)
         Kind.SheetClose -> chime(listOf(1046.5, 784.0, 523.3), step = 0.06, tail = 0.40, gain = 0.32)
-        Kind.Tab -> tick(2100.0, 0.30)
+        Kind.Tab -> swish()
         Kind.Tap -> tick(1500.0, 0.26)
         Kind.Pop -> bloop()
-        Kind.Dock -> dock()
     }
 
     /** Bell-like notes: a sine plus two inharmonic partials, a fast attack, an exponential decay and a soft echo. */
@@ -118,41 +116,51 @@ object AeroSounds {
     }
 
     /**
-     * A bubble popping: a tiny burst of airy noise for the skin tearing, a short glassy "plink"
-     * whose pitch falls as the water snaps back, and a faint high sparkle on top.
+     * The tab sound: a soft glassy "swish" (air sliding past, a band that sweeps upward) that
+     * lands on one warm bell note.
+     */
+    private fun swish(): ShortArray {
+        val out = DoubleArray((0.26 * RATE).toInt())
+        val random = java.util.Random(5)
+        var low = 0.0
+        var band = 0.0
+        for (i in out.indices) {
+            val t = i.toDouble() / RATE
+            val sweep = (t / 0.10).coerceAtMost(1.0)
+            // Noise through a low-pass whose cut-off rises with the sweep, minus a slower copy of itself.
+            val a = 0.05 + 0.30 * sweep
+            low += a * (random.nextGaussian() - low)
+            band += 0.04 * (low - band)
+            val air = (low - band) * sin(PI * sweep.coerceAtMost(1.0)) * exp(-t * 14.0)
+            val bell = if (t >= 0.07) {
+                val u = t - 0.07
+                (sin(2 * PI * 1318.5 * u) + 0.30 * sin(2 * PI * 1318.5 * 2.76 * u) * exp(-u * 10.0)) * exp(-u * 16.0)
+            } else 0.0
+            out[i] = 1.6 * air + 0.9 * bell
+        }
+        return finish(withEcho(out), 0.34)
+    }
+
+    /**
+     * A bubble popping: a dry, soft "pop" (a very short low-passed burst of air), the water
+     * snapping shut under it as one quick falling thump, and a tiny wet tick after.
      */
     private fun bloop(): ShortArray {
-        val out = DoubleArray((0.16 * RATE).toInt())
-        val random = java.util.Random(11)
+        val out = DoubleArray((0.14 * RATE).toInt())
+        val random = java.util.Random(23)
         var phase = 0.0
         var low = 0.0
         for (i in out.indices) {
             val t = i.toDouble() / RATE
-            // Noise run through a one-pole low-pass, so the click is soft rather than hissy.
-            low += 0.35 * (random.nextGaussian() - low)
-            val click = low * exp(-t * 260.0)
-            val freq = 1500.0 * exp(-t * 14.0) + 380.0
+            low += (0.55 * exp(-t * 55.0) + 0.04) * (random.nextGaussian() - low)
+            val burst = low * exp(-t * 150.0)
+            val freq = 140.0 + 520.0 * exp(-t * 70.0)
             phase += 2 * PI * freq / RATE
-            val body = sin(phase) * exp(-t * 52.0)
-            val sparkle = 0.18 * sin(2 * PI * 4200.0 * t) * exp(-t * 90.0)
-            out[i] = 0.9 * click + body + sparkle
+            val thump = sin(phase) * exp(-t * 38.0)
+            val tick = if (t > 0.045) 0.22 * sin(2 * PI * 1900.0 * (t - 0.045)) * exp(-(t - 0.045) * 160.0) else 0.0
+            out[i] = 1.3 * burst + thump + tick
         }
-        return finish(withEcho(out), 0.55)
-    }
-
-    /** The navigation bar: a soft glass bubble blip, a quick rising water drop with a sparkle on top. */
-    private fun dock(): ShortArray {
-        val out = DoubleArray((0.15 * RATE).toInt())
-        var phase = 0.0
-        for (i in out.indices) {
-            val t = i.toDouble() / RATE
-            val freq = 560.0 + 720.0 * (1.0 - exp(-t * 45.0))
-            phase += 2 * PI * freq / RATE
-            val body = sin(phase) * exp(-t * 30.0)
-            val sparkle = 0.22 * sin(2 * PI * 3100.0 * t) * exp(-t * 70.0)
-            out[i] = body + sparkle
-        }
-        return finish(withEcho(out), 0.45)
+        return finish(out, 0.6)
     }
 
     private fun withEcho(dry: DoubleArray): DoubleArray {
