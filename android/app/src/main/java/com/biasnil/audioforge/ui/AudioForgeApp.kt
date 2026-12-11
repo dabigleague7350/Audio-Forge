@@ -254,6 +254,7 @@ private fun PageContent(page: Page, onOpenPage: (Page) -> Unit, onBack: () -> Un
     when (page) {
         Page.NowPlaying -> NowPlayingScreen(onBack = onBack, onOpenPage = onOpenPage)
         Page.UpNext -> UpNextPage(onBack = onBack)
+        Page.Search -> SearchPage(onBack = onBack, onOpenPage = onOpenPage)
         Page.FullLyrics -> FullLyricsPage(onBack = onBack)
         Page.Equalizer -> EqualizerPage(onBack = onBack)
         is Page.SmartPlaylistDetail -> SmartPlaylistPage(page.id, onBack = onBack, onOpenPage = onOpenPage)

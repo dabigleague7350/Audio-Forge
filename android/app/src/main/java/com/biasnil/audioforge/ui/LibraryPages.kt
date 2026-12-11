@@ -319,6 +319,7 @@ private fun smartFieldLabel(field: SmartField): String = stringResource(
         SmartField.Bpm -> R.string.sort_bpm
         SmartField.Key -> R.string.smart_field_key
         SmartField.Minutes -> R.string.smart_field_minutes
+        SmartField.Rating -> R.string.smart_field_rating
     }
 )
 
