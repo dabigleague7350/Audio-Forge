@@ -61,7 +61,12 @@ private class Streak(val y: Float, val thick: Float, val waves: Float, val phase
 private class Mote(val x: Float, val size: Float, val cycles: Int, val phase: Float, val sway: Float)
 
 @Composable
-fun Windows7Background(modifier: Modifier = Modifier) {
+fun Windows7Background(
+    modifier: Modifier = Modifier,
+    /** The bright daytime desktop instead of the night one (Settings -> Appearance -> Light). */
+    light: Boolean = false,
+    veil: Color = Color.Black.copy(alpha = 0.10f),
+) {
     val streaks = remember {
         listOf(
             Streak(0.30f, 0.16f, 1.1f, 0.0f, 0.13f),
@@ -89,12 +94,13 @@ fun Windows7Background(modifier: Modifier = Modifier) {
     Canvas(modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
+        val sky = if (light) {
+            arrayOf(0f to Color(0xFF2E78D2), 0.55f to Color(0xFF58A8EE), 1f to Color(0xFF9EDCFF))
+        } else {
+            arrayOf(0f to Color(0xFF031636), 0.55f to Color(0xFF0A4492), 1f to Color(0xFF1B7FD0))
+        }
         drawRect(
-            Brush.verticalGradient(
-                0f to Color(0xFF031636),
-                0.55f to Color(0xFF0A4492),
-                1f to Color(0xFF1B7FD0),
-            )
+            Brush.verticalGradient(*sky)
         )
         val origin = Offset(w * 0.22f, h * 1.04f)
         drawRect(
@@ -163,7 +169,7 @@ fun Windows7Background(modifier: Modifier = Modifier) {
             drawCircle(Color(0xFFD6F2FF).copy(alpha = 0.10f), radius = r * 3f, center = c)
             drawCircle(Color.White.copy(alpha = 0.55f), radius = r * 0.7f, center = c)
         }
-        drawRect(Color.Black.copy(alpha = 0.10f))
+        drawRect(veil)
     }
 }
 

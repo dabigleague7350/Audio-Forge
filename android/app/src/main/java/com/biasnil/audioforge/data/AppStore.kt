@@ -120,6 +120,8 @@ data class AppSettings(
     val frutigerAero: Boolean = true,
     /** A Windows 7 look instead of Frutiger Aero: blue glass, a taskbar-style tab bar and light streaks. */
     val windows7Look: Boolean = false,
+    /** Both looks at once: the Windows 7 desktop and glass with Frutiger Aero's bubbles, sparkles and aqua. Wins over the two above. */
+    val aeroSeven: Boolean = false,
     /** Soft glassy sound effects: pages opening and closing, tabs, popping bubbles. */
     val uiSounds: Boolean = true,
     /** Below 1x: tape-style slow-down (the pitch drops too) and a reverb that grows the slower it gets. */
@@ -344,6 +346,7 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 coverColours = root.optBoolean("coverColours", true),
                 frutigerAero = root.optBoolean("frutigerAero", true),
                 windows7Look = root.optBoolean("windows7Look", false),
+                aeroSeven = root.optBoolean("aeroSeven", false),
                 uiSounds = root.optBoolean("uiSounds", true),
                 slowedReverb = root.optBoolean("slowedReverb", true),
                 colourfulBackground = root.optBoolean("colourfulBackground", true),
@@ -454,6 +457,7 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
             .put("coverColours", settings.coverColours)
             .put("frutigerAero", settings.frutigerAero)
             .put("windows7Look", settings.windows7Look)
+            .put("aeroSeven", settings.aeroSeven)
             .put("uiSounds", settings.uiSounds)
             .put("slowedReverb", settings.slowedReverb)
             .put("colourfulBackground", settings.colourfulBackground)

@@ -41,6 +41,9 @@ val AeroAccent = Color(0xFF5FD9F0)
 /** True while the Frutiger Aero look is on, so panels and tiles can add their glass sheen. */
 val LocalAeroStyle = compositionLocalOf { false }
 
+/** True in the Aero 7 mix (set together with LocalAeroStyle and LocalWin7). */
+val LocalAeroMix = compositionLocalOf { false }
+
 /**
  * The Aero glass sheen on a tile: a bright gloss over its top half and a thin light rim (in the
  * Windows 7 look also the diagonal glare of Aero Glass). Nothing when Aero is off; [strength]
@@ -95,7 +98,15 @@ private class Cloud(val y: Float, val size: Float, val phase: Float, val alpha: 
  * They are read only while drawing, so nothing recomposes.
  */
 @Composable
-fun FrutigerAeroBackground(modifier: Modifier = Modifier) {
+fun FrutigerAeroBackground(
+    modifier: Modifier = Modifier,
+    /** The Aero 7 mix: Windows 7's deep blue desktop and rising burst of light under Aero's bubbles. */
+    win7Mix: Boolean = false,
+    /** A bright daytime sky instead of the night one (Settings -> Appearance -> Light). */
+    light: Boolean = false,
+    /** Laid over everything so text stays readable; see [glassVeil]. */
+    veil: Color = Color.Black.copy(alpha = 0.12f),
+) {
     // A few huge bubbles, each with its own size, start point and drift. Sizes are in dp (diameter).
     val bubbles = remember {
         listOf(
@@ -145,14 +156,52 @@ fun FrutigerAeroBackground(modifier: Modifier = Modifier) {
     Canvas(modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
-        drawRect(
-            Brush.verticalGradient(
-                0f to Color(0xFF071F45),
-                0.4f to Color(0xFF0B4778),
-                0.75f to Color(0xFF0B6E80),
-                1f to Color(0xFF127A78),
+        if (win7Mix) {
+            drawRect(
+                Brush.verticalGradient(
+                    if (light) listOf(Color(0xFF2F7FD8), Color(0xFF5FB3F0), Color(0xFFB4EBFA))
+                    else listOf(Color(0xFF031636), Color(0xFF0A4492), Color(0xFF1580B8))
+                )
             )
-        )
+            val origin = Offset(w * 0.22f, h * 1.04f)
+            drawRect(
+                Brush.radialGradient(
+                    listOf(Color(0xFFB9F4FF).copy(alpha = 0.60f), Color(0xFF3FC6F5).copy(alpha = 0.22f), Color.Transparent),
+                    center = origin,
+                    radius = h * 0.95f,
+                )
+            )
+            val burst = h * 1.4f
+            listOf(-150f to 0.07f, -128f to 0.05f, -108f to 0.09f, -88f to 0.05f, -68f to 0.07f, -48f to 0.05f, -30f to 0.06f).forEach { (deg, alpha) ->
+                val a0 = Math.toRadians((deg - 5.0))
+                val a1 = Math.toRadians((deg + 5.0))
+                rayPath.reset()
+                rayPath.moveTo(origin.x, origin.y)
+                rayPath.lineTo(origin.x + cos(a0).toFloat() * burst, origin.y + sin(a0).toFloat() * burst)
+                rayPath.lineTo(origin.x + cos(a1).toFloat() * burst, origin.y + sin(a1).toFloat() * burst)
+                rayPath.close()
+                drawPath(rayPath, Brush.radialGradient(listOf(Color.White.copy(alpha = alpha), Color.Transparent), center = origin, radius = burst))
+            }
+            // The Aero Glass glare across the top, and Aero's sun glowing in the corner.
+            rayPath.reset()
+            rayPath.moveTo(0f, 0f)
+            rayPath.lineTo(w * 0.85f, 0f)
+            rayPath.lineTo(0f, h * 0.42f)
+            rayPath.close()
+            drawPath(rayPath, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.01f)), start = Offset(0f, 0f), end = Offset(w * 0.5f, h * 0.3f)))
+            drawCircle(
+                Brush.radialGradient(listOf(Color.White.copy(alpha = 0.55f), Color.Transparent), center = Offset(w * 0.9f, h * 0.04f), radius = w * 0.3f),
+                radius = w * 0.3f,
+                center = Offset(w * 0.9f, h * 0.04f),
+            )
+            return@Canvas
+        }
+        val sky = if (light) {
+            arrayOf(0f to Color(0xFF3F96E6), 0.4f to Color(0xFF6CC4F4), 0.75f to Color(0xFFA9E7F4), 1f to Color(0xFFB8EBCF))
+        } else {
+            arrayOf(0f to Color(0xFF071F45), 0.4f to Color(0xFF0B4778), 0.75f to Color(0xFF0B6E80), 1f to Color(0xFF127A78))
+        }
+        drawRect(Brush.verticalGradient(*sky))
         // Sun glow.
         val sun = Offset(w * 0.2f, h * 0.05f)
         drawRect(
@@ -264,8 +313,8 @@ fun FrutigerAeroBackground(modifier: Modifier = Modifier) {
             drawCircle(Color(0xFFD8F7FF).copy(alpha = 0.03f + 0.07f * pulse), radius = r, center = c)
             drawCircle(Color.White.copy(alpha = 0.05f + 0.10f * pulse), radius = r, center = c, style = Stroke(1.dp.toPx()))
         }
-        // A veil so white text stays readable.
-        drawRect(Color.Black.copy(alpha = 0.12f))
+        // A veil so the text on top stays readable.
+        drawRect(veil)
         // Huge glass bubbles. Each slides in a straight line and turns around at the screen edges.
         // Tap one on the background and it pops; a few seconds later a new one grows back.
         val now = SystemClock.uptimeMillis()
@@ -439,4 +488,14 @@ fun Modifier.bubbleTaps(): Modifier = pointerInput(Unit) {
             }
         }
     }
+}
+
+/**
+ * The veil over a glass background: a little black on the night sky (Pure black on), a little
+ * white on the softer dark sky (Pure black off) and on the daytime sky.
+ */
+fun glassVeil(light: Boolean, pureBlack: Boolean): Color = when {
+    light -> Color.White.copy(alpha = 0.08f)
+    pureBlack -> Color.Black.copy(alpha = 0.12f)
+    else -> Color.White.copy(alpha = 0.05f)
 }

@@ -114,9 +114,11 @@ private fun closeSoundFor(page: Page): AeroSounds.Kind = when (page) {
 fun AudioForgeApp(container: AppContainer) {
     CompositionLocalProvider(LocalAppContainer provides container) {
         val prefs by container.store.settings.collectAsStateWithLifecycle()
+        val soundPlayback by container.playback.state.collectAsStateWithLifecycle()
         androidx.compose.runtime.SideEffect {
             UiPrefs.apply(prefs)
             AeroSounds.enabled = prefs.uiSounds
+            AeroSounds.musicPlaying = soundPlayback.isPlaying
         }
         val soundContext = LocalContext.current
         LaunchedEffect(Unit) { AeroSounds.init(soundContext) }
@@ -376,9 +378,12 @@ private fun AppBackdrop(modifier: Modifier = Modifier) {
     val settings by container.store.settings.collectAsStateWithLifecycle()
     val playback by container.playback.state.collectAsStateWithLifecycle()
     Box(modifier) {
+        val light = !com.biasnil.audioforge.ui.theme.isDark(settings.appearance)
+        val veil = glassVeil(light, settings.pureBlack)
         when {
-            settings.windows7Look -> Windows7Background()
-            settings.frutigerAero -> FrutigerAeroBackground()
+            settings.aeroSeven -> FrutigerAeroBackground(win7Mix = true, light = light, veil = veil)
+            settings.windows7Look -> Windows7Background(light = light, veil = veil)
+            settings.frutigerAero -> FrutigerAeroBackground(light = light, veil = veil)
             settings.colourfulBackground -> CoverBackdrop(playback.current, Modifier.fillMaxSize())
             else -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
         }

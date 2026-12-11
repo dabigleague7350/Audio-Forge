@@ -76,75 +76,12 @@ internal fun OverflowMenu(content: @Composable (close: () -> Unit) -> Unit) {
 /** The key of the Home pseudo-tab (the first item of the tab bar). */
 const val HOME_TAB_KEY = "Home"
 
-/**
- * The floating tab bar, an oval pill: the selected tab shows its icon with the
- * name beside it (on the same line); the others are icons.
- */
+/** The bottom tab bar: see [AeroDock]. */
 @Composable
 fun AppTabBar(
     items: List<Pair<String, LibraryTab?>>,
     selected: String,
     onSelect: (String) -> Unit,
 ) {
-    if (LocalWin7.current) {
-        Win7TaskBar(items, selected, onSelect)
-        return
-    }
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.35f),
-        shape = RoundedCornerShape(50),
-        shadowElevation = 0.dp,
-        modifier = Modifier
-            .navigationBarsPadding()
-            .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
-    ) {
-        Row(Modifier.padding(5.dp), verticalAlignment = Alignment.CenterVertically) {
-            items.forEach { (key, tab) ->
-                val isSelected = key == selected
-                val color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                val icon = when {
-                    key == HOME_TAB_KEY -> AppIcons.Home
-                    tab != null -> tab.icon
-                    else -> AppIcons.MoreHoriz
-                }
-                val label = when {
-                    key == HOME_TAB_KEY -> "Home"
-                    tab != null -> stringResource(tab.title)
-                    else -> stringResource(R.string.tab_more)
-                }
-                Row(
-                    modifier = Modifier
-                        .weight(if (isSelected) 2.4f else 1f)
-                        .clip(RoundedCornerShape(50))
-                        .background(
-                            if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
-                            else androidx.compose.ui.graphics.Color.Transparent
-                        )
-                        .aeroGloss(25.dp, strength = if (isSelected) 1f else 0f)
-                        .clickable {
-                            if (!isSelected) AeroSounds.play(AeroSounds.Kind.Tab)
-                            onSelect(key)
-                        }
-                        .padding(vertical = 12.dp, horizontal = 4.dp),
-                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(imageVector = icon, contentDescription = label, tint = color, modifier = Modifier.size(26.dp))
-                    if (isSelected) {
-                        androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                            color = color,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
-        }
-    }
+    AeroDock(items, selected, onSelect)
 }

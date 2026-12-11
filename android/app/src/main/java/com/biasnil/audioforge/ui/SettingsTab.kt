@@ -363,35 +363,58 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
 
     // Look and feel.
     SettingsGroupLabel("Colours")
-    SettingsSwitchRow(
-        label = "Frutiger Aero theme",
-        checked = settings.frutigerAero && !settings.windows7Look,
-        info = "A glossy blue-to-aqua sky behind the whole app, with sun rays, green hills, drifting clouds, a few huge slow glass bubbles you can pop by tapping the background, twinkling sparkles and glossy glass tiles, and an aqua accent. Turn it off to go back to the colours of the cover that is playing.",
-        onCheckedChange = { on -> store.update { it.copy(frutigerAero = on, windows7Look = if (on) false else it.windows7Look) } },
-    )
-    SettingsSwitchRow(
-        label = "Windows 7 theme",
-        checked = settings.windows7Look,
-        info = "A retro Windows 7 look instead of Frutiger Aero: the deep blue desktop with its burst of light and slow light streaks, Aero Glass panels with a diagonal glare, a taskbar for a tab bar with a glossy start orb for Home, and Windows blue as the accent.",
-        onCheckedChange = { on -> store.update { it.copy(windows7Look = on) } },
-    )
+    val lookIndex = when {
+        settings.aeroSeven -> 3
+        settings.windows7Look -> 2
+        settings.frutigerAero -> 1
+        else -> 0
+    }
+    SettingAnchor("appearance.look") {
+        val looks = listOf("Classic", "Aero", "Win 7", "Aero 7")
+        SingleChoiceSegmentedButtonRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+        ) {
+            looks.forEachIndexed { index, label ->
+                SegmentedButton(
+                    selected = lookIndex == index,
+                    onClick = {
+                        store.update { it.copy(frutigerAero = index == 1, windows7Look = index == 2, aeroSeven = index == 3) }
+                    },
+                    shape = SegmentedButtonDefaults.itemShape(index, looks.size),
+                ) { Text(label, maxLines = 1) }
+            }
+        }
+        Text(
+            text = when (lookIndex) {
+                1 -> "Frutiger Aero: a glossy blue-to-aqua sky with sun rays, drifting clouds, huge glass bubbles you can pop by tapping the background, twinkling sparkles, glass tiles and an aqua glass tab bar."
+                2 -> "Windows 7: the deep blue desktop with its burst of light and slow light streaks, Aero Glass panels with a diagonal glare, and a taskbar for a tab bar with a glossy start orb for Home."
+                3 -> "Aero 7: both at once. The Windows 7 desktop and its burst of light, with Aero's glass bubbles, clouds and sparkles floating over it, and a floating glass tab bar with the start orb."
+                else -> "Classic: the app's own plain look, with the colours chosen below."
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+        )
+    }
     SettingsSwitchRow(
         label = "Interface sounds",
         checked = settings.uiSounds,
-        info = "Soft glassy chimes when pages, albums and Now Playing open and close, when you change tab and when you pop a bubble. They use the phone's touch-sound volume and never interrupt the music.",
+        info = "Soft glassy chimes when pages, albums and Now Playing open and close and when you change tab, and the pop of a bubble. They play on the media volume. While a song is playing everything is silent except the bubble pop.",
         onCheckedChange = { on -> store.update { it.copy(uiSounds = on) } },
     )
     SettingsSwitchRow(
         label = "Colours follow the cover",
         checked = settings.coverColours,
-        info = "Buttons, highlights and tiles take the main colour of the cover of the song that is playing. Only with the app's own colours (not Material You or a custom accent).",
+        info = "Buttons, highlights and tiles take the main colour of the cover of the song that is playing, in every look. Only with the app's own colours (not Material You or a custom accent).",
         onCheckedChange = { on -> store.update { it.copy(coverColours = on) } },
     )
     SettingsSwitchRow(
         label = "Colourful background",
         checked = settings.colourfulBackground,
-        enabled = settings.coverColours,
-        info = "A glow in the cover's colour behind the library screens, so the background stands apart from the rows and bars.",
+        enabled = settings.coverColours && lookIndex == 0,
+        info = "A glow in the cover's colour behind the library screens, so the background stands apart from the rows and bars. Classic look only: the glass looks have their own sky.",
         onCheckedChange = { on -> store.update { it.copy(colourfulBackground = on) } },
     )
     SettingsGroupLabel("Text")

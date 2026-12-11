@@ -16,14 +16,19 @@ import kotlin.math.sin
  * bells, airy chimes and bubble "bloops". Nothing is bundled: each sound is synthesised
  * once on a background thread, kept as a tiny WAV in the cache folder and played through
  * a SoundPool, so they cost no download size, play instantly and never take audio focus
- * away from the music. They use the system-sound volume, so they follow the phone's
- * "touch sounds" level, and Settings can switch them off.
+ * away from the music. They play on the media volume (the same slider as the music, not the
+ * notification one). While a song is playing every sound stays silent except the bubble pop,
+ * and Settings can switch them all off.
  */
 object AeroSounds {
     enum class Kind { PageOpen, PageClose, AlbumOpen, AlbumClose, SheetOpen, SheetClose, Tab, Pop, Tap }
 
     @Volatile
     var enabled: Boolean = true
+
+    /** True while a song is playing: then only the bubble pop is allowed to make a sound. */
+    @Volatile
+    var musicPlaying: Boolean = false
 
     private var pool: SoundPool? = null
     private val ids = ConcurrentHashMap<Kind, Int>()
@@ -37,7 +42,9 @@ object AeroSounds {
             .setMaxStreams(4)
             .setAudioAttributes(
                 AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                    // USAGE_GAME is on the media volume, and unlike USAGE_MEDIA a SoundPool
+                    // using it never asks for audio focus, so the music is not interrupted.
+                    .setUsage(AudioAttributes.USAGE_GAME)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                     .build()
             )
@@ -47,7 +54,7 @@ object AeroSounds {
         Thread {
             for (kind in Kind.entries) {
                 try {
-                    val file = File(cacheDir, "aero_${kind.name}_v1.wav")
+                    val file = File(cacheDir, "aero_${kind.name}_${if (kind == Kind.Pop) "v2" else "v1"}.wav")
                     if (!file.exists()) file.writeBytes(wav(synth(kind)))
                     ids[kind] = p.load(file.absolutePath, 1)
                 } catch (_: Exception) {
@@ -59,6 +66,7 @@ object AeroSounds {
 
     fun play(kind: Kind) {
         if (!enabled) return
+        if (musicPlaying && kind != Kind.Pop) return
         val id = ids[kind] ?: return
         if (id !in loaded) return
         pool?.play(id, 1f, 1f, 1, 0, 1f)
@@ -113,17 +121,27 @@ object AeroSounds {
         return finish(out, gain)
     }
 
-    /** A water-drop "bloop": the pitch glides up very quickly while the sound dies away. */
+    /**
+     * A bubble popping: a tiny burst of airy noise for the skin tearing, a short glassy "plink"
+     * whose pitch falls as the water snaps back, and a faint high sparkle on top.
+     */
     private fun bloop(): ShortArray {
-        val out = DoubleArray((0.22 * RATE).toInt())
+        val out = DoubleArray((0.16 * RATE).toInt())
+        val random = java.util.Random(11)
         var phase = 0.0
+        var low = 0.0
         for (i in out.indices) {
             val t = i.toDouble() / RATE
-            val freq = 320.0 + 900.0 * (1.0 - exp(-t * 38.0))
+            // Noise run through a one-pole low-pass, so the click is soft rather than hissy.
+            low += 0.35 * (random.nextGaussian() - low)
+            val click = low * exp(-t * 260.0)
+            val freq = 1500.0 * exp(-t * 14.0) + 380.0
             phase += 2 * PI * freq / RATE
-            out[i] = sin(phase) * exp(-t * 24.0) + 0.25 * sin(phase * 2.0) * exp(-t * 40.0)
+            val body = sin(phase) * exp(-t * 52.0)
+            val sparkle = 0.18 * sin(2 * PI * 4200.0 * t) * exp(-t * 90.0)
+            out[i] = 0.9 * click + body + sparkle
         }
-        return finish(withEcho(out), 0.5)
+        return finish(withEcho(out), 0.55)
     }
 
     private fun withEcho(dry: DoubleArray): DoubleArray {
