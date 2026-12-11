@@ -22,13 +22,14 @@ import kotlin.random.Random
 import androidx.compose.ui.unit.dp
 
 /** The Frutiger Aero accent: fresh lime, like the green of the old glossy icons. */
-val AeroAccent = Color(0xFFB8F34A)
+val AeroAccent = Color(0xFFA8E85A)
 
 /** False while a page covers the screen: the background then holds still instead of animating unseen. */
 val LocalBackdropAnimated = compositionLocalOf { true }
 
 private class Bubble(val x: Float, val size: Float, val cycles: Int, val phase: Float, val wobble: Float, val wobbleCycles: Int)
 private class Spark(val x: Float, val y: Float, val size: Float, val cycles: Int, val phase: Float)
+private class Ribbon(val y: Float, val thick: Float, val waves: Float, val speed: Int, val phase: Float, val slope: Float, val alpha: Float)
 private class Cloud(val y: Float, val size: Float, val phase: Float, val alpha: Float)
 
 /**
@@ -41,7 +42,7 @@ private class Cloud(val y: Float, val size: Float, val phase: Float, val alpha: 
 fun FrutigerAeroBackground(modifier: Modifier = Modifier) {
     val bubbles = remember {
         val random = Random(11)
-        List(24) {
+        List(16) {
             Bubble(random.nextFloat(), 14f + random.nextFloat() * 54f, 2 + random.nextInt(3), random.nextFloat(),
                 6f + random.nextFloat() * 16f, 3 + random.nextInt(3))
         }
@@ -52,8 +53,16 @@ fun FrutigerAeroBackground(modifier: Modifier = Modifier) {
     }
     val clouds = remember {
         val random = Random(23)
-        List(5) { Cloud(0.05f + random.nextFloat() * 0.6f, 60f + random.nextFloat() * 70f, random.nextFloat(), 0.16f + random.nextFloat() * 0.14f) }
+        List(3) { Cloud(0.05f + random.nextFloat() * 0.6f, 60f + random.nextFloat() * 70f, random.nextFloat(), 0.08f + random.nextFloat() * 0.08f) }
     }
+    val ribbons = remember {
+        listOf(
+            Ribbon(0.18f, 0.10f, 1.3f, 1, 0.0f, 0.10f, 0.20f),
+            Ribbon(0.42f, 0.14f, 1.8f, 2, 0.4f, -0.06f, 0.16f),
+            Ribbon(0.66f, 0.09f, 1.1f, 1, 0.7f, 0.08f, 0.18f),
+        )
+    }
+    val ribbonPath = remember { androidx.compose.ui.graphics.Path() }
     val animated = LocalBackdropAnimated.current
     val clock = rememberInfiniteTransition().animateFloat(
         initialValue = 0f,
@@ -67,18 +76,18 @@ fun FrutigerAeroBackground(modifier: Modifier = Modifier) {
         // Sky.
         drawRect(
             Brush.verticalGradient(
-                0f to Color(0xFF1B8FE0),
-                0.45f to Color(0xFF2EB5E8),
-                0.75f to Color(0xFF3FD0C0),
-                1f to Color(0xFF7BE07A),
+                0f to Color(0xFF071F45),
+                0.4f to Color(0xFF0B4778),
+                0.75f to Color(0xFF0B6E80),
+                1f to Color(0xFF1B6B4A),
             )
         )
         // Sun glow.
         drawRect(
             Brush.radialGradient(
-                listOf(Color.White.copy(alpha = 0.55f), Color.Transparent),
-                center = Offset(w * 0.22f, h * 0.06f),
-                radius = w * 0.95f,
+                listOf(Color(0xFF7FD6FF).copy(alpha = 0.34f), Color.Transparent),
+                center = Offset(w * 0.2f, h * 0.05f),
+                radius = w * 1.0f,
             )
         )
         // Clouds drifting across.
@@ -94,8 +103,37 @@ fun FrutigerAeroBackground(modifier: Modifier = Modifier) {
                 )
             }
         }
-        // A light veil so white text stays readable on the bright sky.
-        drawRect(Color.Black.copy(alpha = 0.2f))
+        // Windows-Vista style light ribbons, slowly waving.
+        ribbons.forEachIndexed { index, ribbon ->
+            ribbonPath.reset()
+            val steps = 28
+            val topY = ribbon.y * h
+            val thick = ribbon.thick * h
+            for (i in 0..steps) {
+                val x = w * i / steps
+                val u = i.toFloat() / steps
+                val y = topY + sin(2.0 * PI * (u * ribbon.waves + t * ribbon.speed + ribbon.phase)).toFloat() * h * 0.05f + u * h * ribbon.slope
+                if (i == 0) ribbonPath.moveTo(x, y) else ribbonPath.lineTo(x, y)
+            }
+            for (i in steps downTo 0) {
+                val x = w * i / steps
+                val u = i.toFloat() / steps
+                val y = topY + thick * (0.6f + 0.4f * sin(2.0 * PI * (u + index * 0.3f)).toFloat()) +
+                    sin(2.0 * PI * (u * ribbon.waves + t * ribbon.speed + ribbon.phase + 0.08)).toFloat() * h * 0.05f + u * h * ribbon.slope
+                ribbonPath.lineTo(x, y)
+            }
+            ribbonPath.close()
+            drawPath(
+                ribbonPath,
+                Brush.verticalGradient(
+                    listOf(Color(0xFF9FE3FF).copy(alpha = 0.0f), Color(0xFF9FE3FF).copy(alpha = ribbon.alpha), Color(0xFF9FE3FF).copy(alpha = 0.0f)),
+                    startY = topY - h * 0.08f,
+                    endY = topY + thick + h * 0.08f,
+                ),
+            )
+        }
+        // A veil so white text stays readable.
+        drawRect(Color.Black.copy(alpha = 0.12f))
         // Bubbles rising, swaying a little.
         bubbles.forEach { b ->
             val r = b.size.dp.toPx() / 2f
@@ -104,11 +142,11 @@ fun FrutigerAeroBackground(modifier: Modifier = Modifier) {
             val x = b.x * w + sin(2.0 * PI * (t * b.wobbleCycles + b.phase)).toFloat() * b.wobble.dp.toPx()
             val c = Offset(x, y)
             drawCircle(
-                Brush.radialGradient(listOf(Color.White.copy(alpha = 0.04f), Color.White.copy(alpha = 0.24f)), center = c, radius = r),
+                Brush.radialGradient(listOf(Color.White.copy(alpha = 0.04f), Color.White.copy(alpha = 0.18f)), center = c, radius = r),
                 radius = r,
                 center = c,
             )
-            drawCircle(Color.White.copy(alpha = 0.55f), radius = r, center = c, style = Stroke(1.5.dp.toPx()))
+            drawCircle(Color.White.copy(alpha = 0.42f), radius = r, center = c, style = Stroke(1.5.dp.toPx()))
             // The window-shaped shine at the top left and a soft rim light at the bottom right.
             drawOval(Color.White.copy(alpha = 0.7f), topLeft = Offset(c.x - r * 0.6f, c.y - r * 0.72f), size = Size(r * 0.55f, r * 0.3f))
             drawArc(

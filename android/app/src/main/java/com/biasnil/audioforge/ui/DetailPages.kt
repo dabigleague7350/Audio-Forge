@@ -129,10 +129,7 @@ fun GroupPage(title: String, tracks: List<Track>, onBack: () -> Unit, onOpenPage
 
     // The album's own cover, softly blurred, fills the page behind everything (CoverBackdrop).
     Box(Modifier.fillMaxSize()) {
-        CoverBackdrop(
-            track = tracks.firstOrNull { it.folderCoverUri != null } ?: tracks.firstOrNull(),
-            modifier = Modifier.fillMaxSize(),
-        )
+        // (the album's blurred cover is the page backdrop at the root, faded in before the page slides)
         Scaffold(
             containerColor = androidx.compose.ui.graphics.Color.Transparent,
             topBar = {

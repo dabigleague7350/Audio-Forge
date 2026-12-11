@@ -83,6 +83,8 @@ import com.biasnil.audioforge.data.tracksInAlbum
 import com.biasnil.audioforge.data.tracksInGenre
 import com.biasnil.audioforge.playback.PlaybackError
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 /** Quick to start moving, very gentle to stop: the "smooth" feel of the page and player transitions. */
 /** How long a page takes to slide in or out. */
@@ -110,6 +112,9 @@ private fun AudioForgeAppContent(container: AppContainer) {
         }
         val closePage: () -> Unit = { stack = stack.dropLast(1) }
 
+        // Only the song itself (not every playback tick) matters here: it colours Now Playing's sheet.
+        val currentSong by remember { container.playback.state.map { it.current }.distinctUntilChanged() }
+            .collectAsStateWithLifecycle(initialValue = null)
         val requestAudioPermission = rememberAudioPermissionRequest()
         val snackbarHostState = remember { SnackbarHostState() }
         val context = LocalContext.current
@@ -174,6 +179,32 @@ private fun AudioForgeAppContent(container: AppContainer) {
                 // pages come in from the right and leave the same way. Only the page that moves is
                 // animated (a plain translation, no zoom, no fade, nothing squeezed to the left), so
                 // each frame is one cheap layer move. The page underneath never moves.
+                // The page's background goes first: it fades in over the library (the album's own
+                // blurred cover for an album, artist or genre; the main background otherwise) and
+                // the page then slides over it. On the way out it fades back while the page leaves.
+                val topPage = stack.lastOrNull()
+                var shownPage by remember { mutableStateOf<Page?>(null) }
+                if (topPage != null) shownPage = topPage
+                val backdropAlpha by animateFloatAsState(
+                    targetValue = if (topPage != null && topPage != Page.NowPlaying) 1f else 0f,
+                    animationSpec = tween(durationMillis = PAGE_MS, easing = FastOutSlowInEasing),
+                    label = "pageBackdrop",
+                )
+                if (backdropAlpha > 0.001f) {
+                    Box(Modifier.fillMaxSize().graphicsLayer { alpha = backdropAlpha }) {
+                        val key: Any = when (val p = shownPage) {
+                            is Page.AlbumDetail, is Page.ArtistDetail, is Page.GenreDetail -> p
+                            else -> "main"
+                        }
+                        androidx.compose.animation.Crossfade(
+                            targetState = key,
+                            animationSpec = tween(240),
+                            modifier = Modifier.fillMaxSize(),
+                            label = "pageBackdropKind",
+                        ) { kind -> PageBackdrop(kind as? Page) }
+                    }
+                }
+
                 val pageSlide = tween<IntOffset>(PAGE_MS, easing = FastOutSlowInEasing)
                 AnimatedContent(
                     targetState = stack,
@@ -209,18 +240,21 @@ private fun AudioForgeAppContent(container: AppContainer) {
                         var ready by remember(pages) { mutableStateOf(!justOpened) }
                         LaunchedEffect(pages) {
                             if (!ready) {
-                                delay(PAGE_MS.toLong() - 60L)
+                                // Now Playing shows up while the sheet is still rising, the others at the end.
+                                delay(if (page == Page.NowPlaying) PAGE_MS / 2L else PAGE_MS - 60L)
                                 ready = true
                             }
                         }
                         val contentAlpha by animateFloatAsState(
                             targetValue = if (ready) 1f else 0f,
-                            animationSpec = tween(durationMillis = if (justOpened) 160 else 0),
+                            animationSpec = tween(durationMillis = if (justOpened) (if (page == Page.NowPlaying) 240 else 160) else 0),
                             label = "pageContentAlpha",
                         )
                         if (page == Page.NowPlaying) {
-                            // Now Playing paints its own picture.
-                            Surface(Modifier.fillMaxSize()) {
+                            // The sheet rises already showing the song's blurred cover (not an empty
+                            // black panel); the player itself fades in on top of it.
+                            Box(Modifier.fillMaxSize()) {
+                                CoverBackdrop(currentSong, Modifier.fillMaxSize())
                                 if (ready) {
                                     Box(Modifier.fillMaxSize().graphicsLayer { alpha = contentAlpha }) {
                                         PageContent(page, onOpenPage = openPage, onBack = closePage)
@@ -228,10 +262,9 @@ private fun AudioForgeAppContent(container: AppContainer) {
                                 }
                             }
                         } else {
-                            // Every other page sits on the same background as the library, with
-                            // see-through screens and cards on top (Settings, About, Stats...).
+                            // The other pages are see-through: the background is the layer behind
+                            // them (it fades in first, see below), so nothing slides with its own.
                             Box(Modifier.fillMaxSize()) {
-                                AppBackdrop(Modifier.fillMaxSize())
                                 if (ready) {
                                     Box(Modifier.fillMaxSize().graphicsLayer { alpha = contentAlpha }) {
                                         SeeThroughScreens { PageContent(page, onOpenPage = openPage, onBack = closePage) }
@@ -254,6 +287,27 @@ private fun AudioForgeAppContent(container: AppContainer) {
                 )
             }
         }
+    }
+}
+
+/** What is behind a page: an album's own cover for album pages, otherwise the main background. */
+@Composable
+private fun PageBackdrop(page: Page?) {
+    val container = LocalAppContainer.current
+    val tracks by container.library.tracks.collectAsStateWithLifecycle()
+    val group = when (page) {
+        is Page.AlbumDetail -> remember(tracks, page.name) { tracksInAlbum(tracks, page.name) }
+        is Page.ArtistDetail -> remember(tracks, page.name) { tracksByArtist(tracks, page.name) }
+        is Page.GenreDetail -> remember(tracks, page.name) { tracksInGenre(tracks, page.name) }
+        else -> null
+    }
+    if (group != null) {
+        CoverBackdrop(
+            track = group.firstOrNull { it.folderCoverUri != null } ?: group.firstOrNull(),
+            modifier = Modifier.fillMaxSize(),
+        )
+    } else {
+        AppBackdrop(Modifier.fillMaxSize())
     }
 }
 
