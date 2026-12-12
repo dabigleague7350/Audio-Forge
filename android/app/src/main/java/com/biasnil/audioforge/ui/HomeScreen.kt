@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -454,6 +455,9 @@ private fun AlbumRow(albums: List<TrackGroup>, onOpenPage: (Page) -> Unit, withT
 
 private class QuickPlay(val icon: ImageVector, val label: String, val action: () -> Unit)
 
+/** A mix waiting to be looked over before it plays: where it comes from, all its songs, and the 40 picked. */
+private class MixPreview(val from: String, val source: List<Track>, val picked: List<Track>)
+
 /**
  * Glossy glass orbs, four across, one-tap ways to start music that the tab list doesn't have
  * (the tabs themselves are all in the bar and in More). Mixes only use real songs, so audiobooks,
@@ -466,7 +470,7 @@ private fun QuickPlays(tracks: List<Track>, albums: List<TrackGroup>, data: Home
     val sleep by remember { playback.state.map { it.sleepTimer }.distinctUntilChanged() }
         .collectAsStateWithLifecycle(initialValue = SleepTimer.Off)
     val songs = remember(tracks) { tracks.filter { !it.isRadio && it.durationMs in 30_000L..20L * 60_000L } }
-    var dialog by remember { mutableStateOf<String?>(null) }
+    var preview by remember { mutableStateOf<MixPreview?>(null) }
 
     fun nothing() {
         android.widget.Toast.makeText(context, "Nothing here yet", android.widget.Toast.LENGTH_SHORT).show()
@@ -474,7 +478,8 @@ private fun QuickPlays(tracks: List<Track>, albums: List<TrackGroup>, data: Home
 
     fun mix(list: List<Track>, from: String) {
         AeroSounds.play(AeroSounds.Kind.Tap)
-        if (list.isEmpty()) nothing() else playback.playQueue(list.shuffled().take(40), 0, from = from)
+        // Look the mix over first; it only plays when you press Play.
+        if (list.isEmpty()) nothing() else preview = MixPreview(from, list, list.shuffled().take(40))
     }
 
     val orbs = listOf(
@@ -487,10 +492,6 @@ private fun QuickPlays(tracks: List<Track>, albums: List<TrackGroup>, data: Home
         QuickPlay(AppIcons.Heart, "Loved") { mix(data.lovedSongs, "Loved mix") },
         QuickPlay(AppIcons.Flame, "Fresh finds") { mix(songs.sortedByDescending { it.dateAddedMs }.take(60), "Fresh finds") },
         QuickPlay(AppIcons.History, "Hidden gems") { mix(data.neverPlayed, "Hidden gems") },
-        QuickPlay(AppIcons.Replay, "Decades") {
-            AeroSounds.play(AeroSounds.Kind.Tap)
-            dialog = "decades"
-        },
         QuickPlay(AppIcons.MusicNote, "Genre roulette") {
             AeroSounds.play(AeroSounds.Kind.Tap)
             val genres = songs.filter { it.genre.isNotBlank() }.groupBy { it.genre }.filterValues { it.size >= 5 }
@@ -498,20 +499,8 @@ private fun QuickPlays(tracks: List<Track>, albums: List<TrackGroup>, data: Home
             if (pick == null) {
                 nothing()
             } else {
-                android.widget.Toast.makeText(context, "Genre roulette: ${pick.key}", android.widget.Toast.LENGTH_SHORT).show()
-                playback.playQueue(pick.value.shuffled().take(40), 0, from = pick.key)
+                preview = MixPreview(pick.key, pick.value, pick.value.shuffled().take(40))
             }
-        },
-        QuickPlay(
-            AppIcons.Moon,
-            when (val timer = sleep) {
-                is SleepTimer.Minutes -> "Sleep ${timer.minutes} min"
-                SleepTimer.EndOfTrack -> "Sleep: song end"
-                else -> "Sleep timer"
-            },
-        ) {
-            AeroSounds.play(AeroSounds.Kind.Tap)
-            dialog = "sleep"
         },
     )
     Column(
@@ -528,51 +517,110 @@ private fun QuickPlays(tracks: List<Track>, albums: List<TrackGroup>, data: Home
         }
     }
 
-    when (dialog) {
-        "decades" -> {
-            val decades = remember(songs) {
-                songs.filter { it.year in 1900..2100 }.groupBy { it.year / 10 * 10 }.filterValues { it.size >= 5 }.toSortedMap()
-            }
-            if (decades.isEmpty()) {
-                dialog = null
-                nothing()
-            } else {
-                PickerDialog(
-                    title = "Pick a decade",
-                    options = decades.map { (decade, list) ->
-                        "${decade}s  ·  ${list.size} songs" to {
-                            playback.playQueue(list.shuffled().take(40), 0, from = "${decade}s")
-                            Unit
+    preview?.let { current ->
+        MixPreviewDialog(
+            preview = current,
+            onPlay = {
+                playback.playQueue(current.picked, 0, from = current.from)
+                preview = null
+            },
+            onAgain = { preview = MixPreview(current.from, current.source, current.source.shuffled().take(40)) },
+            onDismiss = { preview = null },
+        )
+    }
+}
+
+/** The songs of a mix in a glass panel, with "Shuffle again" and "Play". Nothing plays until Play is pressed. */
+@Composable
+private fun MixPreviewDialog(preview: MixPreview, onPlay: () -> Unit, onAgain: () -> Unit, onDismiss: () -> Unit) {
+    val accent = MaterialTheme.colorScheme.primary
+    val shape = RoundedCornerShape(28.dp)
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        Column(
+            Modifier
+                .clip(shape)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            androidx.compose.ui.graphics.lerp(accent, Color.Black, 0.30f).copy(alpha = 0.94f),
+                            androidx.compose.ui.graphics.lerp(accent, Color.Black, 0.62f).copy(alpha = 0.96f),
+                        )
+                    )
+                )
+                .aeroGloss(28.dp)
+                .border(1.dp, Color.White.copy(alpha = 0.55f), shape)
+                .padding(top = 18.dp),
+        ) {
+            Text(
+                preview.from,
+                style = MaterialTheme.typography.titleLarge,
+                color = Color.White,
+                modifier = Modifier.padding(horizontal = 22.dp),
+            )
+            Text(
+                "${preview.picked.size} songs. Look them over, then play.",
+                style = MaterialTheme.typography.bodySmall,
+                color = Color.White.copy(alpha = 0.8f),
+                modifier = Modifier.padding(horizontal = 22.dp, vertical = 2.dp),
+            )
+            LazyColumn(Modifier.heightIn(max = 380.dp).padding(top = 8.dp)) {
+                items(preview.picked, key = { it.uri }) { track ->
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CoverImage(track = track, decodeSize = 40.dp, cornerRadius = 8.dp, modifier = Modifier.size(40.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(track.title, style = MaterialTheme.typography.bodyMedium, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(track.artist, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                    },
-                    highlighted = null,
-                    onDismiss = { dialog = null },
+                    }
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    "Shuffle again",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Color.White,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(50))
+                        .background(Color.White.copy(alpha = 0.18f))
+                        .clickable {
+                            AeroSounds.play(AeroSounds.Kind.Tap)
+                            onAgain()
+                        }
+                        .padding(vertical = 12.dp),
+                )
+                Text(
+                    "Play",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF0B2A44),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(50))
+                        .background(Color.White.copy(alpha = 0.92f))
+                        .clickable {
+                            AeroSounds.play(AeroSounds.Kind.Tap)
+                            onPlay()
+                        }
+                        .padding(vertical = 12.dp),
                 )
             }
-        }
-        "sleep" -> {
-            val choices = listOf(
-                "Off" to SleepTimer.Off,
-                "15 minutes" to SleepTimer.Minutes(15),
-                "30 minutes" to SleepTimer.Minutes(30),
-                "45 minutes" to SleepTimer.Minutes(45),
-                "60 minutes" to SleepTimer.Minutes(60),
-                "90 minutes" to SleepTimer.Minutes(90),
-                "End of this song" to SleepTimer.EndOfTrack,
-            )
-            PickerDialog(
-                title = "Sleep timer",
-                options = choices.map { (label, timer) -> label to { playback.setSleepTimer(timer); Unit } },
-                highlighted = choices.indexOfFirst { it.second == sleep }.takeIf { it >= 0 },
-                onDismiss = { dialog = null },
-            )
         }
     }
 }
 
 /** A glass picker: a few options in a glossy panel. Picking one runs it and closes the panel. */
 @Composable
-private fun PickerDialog(
+internal fun PickerDialog(
     title: String,
     options: List<Pair<String, () -> Unit>>,
     highlighted: Int?,

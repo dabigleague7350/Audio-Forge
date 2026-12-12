@@ -47,6 +47,10 @@ object AeroSounds {
     @Volatile
     private var introPending = true
 
+    /** When the intro sound started (0 = it has not played): the bubble transition on screen follows it. */
+    @Volatile
+    var introStartMs: Long = 0L
+
     private fun allowed(): Boolean = enabled && !(muteWhilePlaying && musicPlaying)
 
     /** Starts building and loading the sounds (once). Cheap to call again. */
@@ -74,8 +78,9 @@ object AeroSounds {
             popIds[0] = p.load(app, R.raw.bubble_pop_1, 1)
             popIds[1] = p.load(app, R.raw.bubble_pop_2, 1)
             popIds[2] = p.load(app, R.raw.bubble_pop_3, 1)
-            rareId = p.load(app, R.raw.bubble_rare, 1)
-            for (kind in listOf(Kind.PageOpen, Kind.PageClose, Kind.AlbumOpen, Kind.AlbumClose, Kind.SheetOpen, Kind.SheetClose)) {
+            // The fanfare, cut so it starts at once (the old file had half a second of quiet in front) and sped up.
+            rareId = p.load(app, R.raw.bubble_rare_fast, 1)
+            for (kind in listOf(Kind.PageOpen, Kind.PageClose, Kind.AlbumOpen, Kind.AlbumClose, Kind.SheetOpen, Kind.SheetClose, Kind.Dock)) {
                 try {
                     val file = File(cacheDir, "aero_${kind.name}_v1.wav")
                     if (!file.exists()) file.writeBytes(wav(synth(kind)))
@@ -89,7 +94,10 @@ object AeroSounds {
                 if (!introPending) return@Thread
                 if (introId > 0 && introId in loaded) {
                     introPending = false
-                    if (allowed()) p.play(introId, 0.9f, 0.9f, 1, 0, 1f)
+                    if (allowed()) {
+                        introStartMs = android.os.SystemClock.uptimeMillis()
+                        p.play(introId, 0.9f, 0.9f, 1, 0, 1f)
+                    }
                     return@Thread
                 }
                 Thread.sleep(150)
@@ -102,18 +110,19 @@ object AeroSounds {
         if (!allowed()) return
         when (kind) {
             // The navigation bar and taps: the keypad click, higher for the taps.
-            Kind.Dock, Kind.Tab -> playId(keypadId, 0.9f, rate)
+            Kind.Tab -> playId(keypadId, 0.9f, rate)
+            // The navigation bar has its own sound now: a water droplet, a little higher for each tab.
+            Kind.Dock -> playId(ids[Kind.Dock] ?: return, 0.9f, rate)
             Kind.Tap -> playId(keypadId, 0.6f, rate * 1.25f)
             else -> playId(ids[kind] ?: return, 1f, rate)
         }
     }
 
     /**
-     * A bubble pops: one of the three pop recordings at a slightly different pitch each time and,
-     * rarely, the fanfare one. Returns true when it was the rare one, so the screen can celebrate too.
+     * A bubble pops: one of the three pop recordings at a slightly different pitch each time, or
+     * (when [rare], every 100th pop) the fanfare. Returns [rare], so the screen can celebrate too.
      */
-    fun playPop(): Boolean {
-        val rare = kotlin.random.Random.nextInt(12) == 0
+    fun playPop(rare: Boolean): Boolean {
         if (!allowed()) return rare
         if (rare && rareId > 0) {
             playId(rareId, 1f, 1f)
@@ -140,7 +149,25 @@ object AeroSounds {
         Kind.AlbumClose -> chime(listOf(784.0, 587.3, 440.0), step = 0.06, tail = 0.32, gain = 0.32)
         // Now Playing is the big one: a sparkling run up, and a soft fall back down.
         Kind.SheetOpen -> chime(listOf(523.3, 659.3, 784.0, 1046.5), step = 0.07, tail = 0.55, gain = 0.42)
+        // The navigation bar: a water droplet.
+        Kind.Dock -> droplet()
         else -> chime(listOf(1046.5, 784.0, 523.3), step = 0.06, tail = 0.40, gain = 0.32)
+    }
+
+    /** A water droplet: a sine gliding up fast with a soft second partial and a quick decay. */
+    private fun droplet(): ShortArray {
+        val n = (RATE * 0.22).toInt()
+        val out = ShortArray(n)
+        var phase = 0.0
+        for (i in 0 until n) {
+            val t = i.toDouble() / RATE
+            val freq = 520.0 + 900.0 * (1.0 - exp(-t * 55.0))
+            phase += 2.0 * PI * freq / RATE
+            val env = exp(-t * 22.0) * (1.0 - exp(-t * 900.0))
+            val v = (sin(phase) + 0.35 * sin(2.0 * phase)) * env * 0.5
+            out[i] = (v.coerceIn(-1.0, 1.0) * Short.MAX_VALUE).toInt().toShort()
+        }
+        return out
     }
 
     /** Bell-like notes: a sine plus two inharmonic partials, a fast attack, an exponential decay and a soft echo. */

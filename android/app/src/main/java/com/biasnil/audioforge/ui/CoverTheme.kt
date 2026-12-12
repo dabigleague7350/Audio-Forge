@@ -14,8 +14,11 @@ import com.biasnil.audioforge.ui.theme.AudioForgeTheme
 import com.biasnil.audioforge.ui.theme.isDark
 import com.biasnil.audioforge.ui.theme.themeStyle
 
-/** The accent of the Aero 7 mix: the aqua of Aero on the blue of Windows 7. */
-val MixAccent = Color(0xFF4FC3F7)
+/** The accent of the Aqua look: the turquoise of shallow water. */
+val AquaAccent = Color(0xFF2FD3E6)
+
+/** The accent of the Eco look: fresh leaf green. */
+val EcoAccent = Color(0xFF8DE04B)
 
 /**
  * Re-colours the whole app after the cover of the song that is playing: its main
@@ -34,23 +37,16 @@ fun CoverThemed(content: @Composable () -> Unit) {
     val playback by container.playback.state.collectAsStateWithLifecycle()
     val track = playback.current
     val dark = isDark(settings.appearance)
-    if (settings.aeroSeven) {
+    if (settings.ecoLook || settings.aquaLook || settings.frutigerAero) {
+        // The glass looks all share the glossy panels, the Windows 7 glare and the floating bar with
+        // its Home orb (Windows 7 and Aero are one look now); each has its own accent colour.
+        val accent = when {
+            settings.ecoLook -> EcoAccent
+            settings.aquaLook -> AquaAccent
+            else -> AeroAccent
+        }
         CompositionLocalProvider(LocalAeroStyle provides true, LocalWin7 provides true, LocalAeroMix provides true) {
-            ThemedWithCover(settings, track, dark, MixAccent, content)
-        }
-        return
-    }
-    if (settings.windows7Look) {
-        // Windows 7: glass, the Aero Glass blue as the accent.
-        CompositionLocalProvider(LocalAeroStyle provides true, LocalWin7 provides true) {
-            ThemedWithCover(settings, track, dark, Win7Accent, content)
-        }
-        return
-    }
-    if (settings.frutigerAero) {
-        // Frutiger Aero: glossy glass with an aqua accent (the sky's colour).
-        CompositionLocalProvider(LocalAeroStyle provides true) {
-            ThemedWithCover(settings, track, dark, AeroAccent, content)
+            ThemedWithCover(settings, track, dark, accent, content)
         }
         return
     }

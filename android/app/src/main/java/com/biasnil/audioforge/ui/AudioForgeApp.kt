@@ -116,16 +116,36 @@ private fun closeSoundFor(page: Page): AeroSounds.Kind = when (page) {
 fun AudioForgeApp(container: AppContainer) {
     CompositionLocalProvider(LocalAppContainer provides container) {
         val prefs by container.store.settings.collectAsStateWithLifecycle()
-        val soundPlayback by container.playback.state.collectAsStateWithLifecycle()
+        // Read here, while composing (inside the SideEffect it was never tracked, so the sounds kept
+        // thinking no music was playing and "Silent while music plays" did nothing).
+        val musicPlaying by remember { container.playback.state.map { it.isPlaying }.distinctUntilChanged() }
+            .collectAsStateWithLifecycle(initialValue = false)
+        val uiSounds = prefs.uiSounds
+        val muteWhilePlaying = prefs.uiSoundsMuteWhilePlaying
         androidx.compose.runtime.SideEffect {
             UiPrefs.apply(prefs)
-            AeroSounds.enabled = prefs.uiSounds
-            AeroSounds.muteWhilePlaying = prefs.uiSoundsMuteWhilePlaying
-            AeroSounds.musicPlaying = soundPlayback.isPlaying
+            AeroSounds.enabled = uiSounds
+            AeroSounds.muteWhilePlaying = muteWhilePlaying
+            AeroSounds.musicPlaying = musicPlaying
         }
         val soundContext = LocalContext.current
         LaunchedEffect(Unit) { AeroSounds.init(soundContext) }
-        CoverThemed { AudioForgeAppContent(container) }
+        // The bubble counters: loaded once, saved at every pop.
+        LaunchedEffect(Unit) {
+            val saved = container.store.settings.value
+            AeroBubbles.total = saved.bubblesPopped
+            AeroBubbles.goldenCount = saved.goldenBubbles
+            AeroBubbles.onCountsChanged = { total, golden ->
+                container.store.update { it.copy(bubblesPopped = total, goldenBubbles = golden) }
+            }
+        }
+        Box(Modifier.fillMaxSize()) {
+            CoverThemed { AudioForgeAppContent(container) }
+            // The golden bubble's fanfare (and its girl) plays over everything and takes no touches.
+            GoldenFanfareOverlay()
+            // The bubble transition that goes with the intro sound (once per launch).
+            BubbleIntroOverlay()
+        }
     }
 }
 
@@ -398,8 +418,8 @@ private fun AppBackdrop(modifier: Modifier = Modifier) {
         val tint: androidx.compose.ui.graphics.Color? =
             if (settings.skyTint && (settings.colourStyle != ColourStyle.AudioForge || (settings.coverColours && current != null && !current.isRadio))) accent else null
         when {
-            settings.aeroSeven -> FrutigerAeroBackground(win7Mix = true, light = light, veil = veil, tint = tint)
-            settings.windows7Look -> Windows7Background(light = light, veil = veil, tint = tint)
+            settings.ecoLook -> EcoBackground(light = light, veil = veil, tint = tint)
+            settings.aquaLook -> AquaBackground(light = light, veil = veil, tint = tint)
             settings.frutigerAero -> FrutigerAeroBackground(light = light, veil = veil, tint = tint)
             settings.colourfulBackground -> CoverBackdrop(playback.current, Modifier.fillMaxSize())
             else -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))

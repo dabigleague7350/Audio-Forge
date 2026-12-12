@@ -122,6 +122,14 @@ data class AppSettings(
     val windows7Look: Boolean = false,
     /** Both looks at once: the Windows 7 desktop and glass with Frutiger Aero's bubbles, sparkles and aqua. Wins over the two above. */
     val aeroSeven: Boolean = false,
+    /** The Aqua look: an underwater world. */
+    val aquaLook: Boolean = false,
+    /** The Eco look: green hills, wind turbines and a blue sky. */
+    val ecoLook: Boolean = false,
+    /** How many bubbles have been popped (every 100th pop plays the fanfare). */
+    val bubblesPopped: Int = 0,
+    /** How many golden bubbles (1 pop in 100) have been popped. */
+    val goldenBubbles: Int = 0,
     /** Soft glassy sound effects: pages opening and closing, tabs, popping bubbles. */
     val uiSounds: Boolean = true,
     /** Keep the interface sounds silent while a song is playing. */
@@ -348,9 +356,15 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 videoWallpaperEnabled = root.optBoolean("videoWallpaperEnabled", true),
                 waveformSeekBar = root.optBoolean("waveformSeekBar", true),
                 coverColours = root.optBoolean("coverColours", true),
-                frutigerAero = root.optBoolean("frutigerAero", true),
-                windows7Look = root.optBoolean("windows7Look", false),
-                aeroSeven = root.optBoolean("aeroSeven", false),
+                frutigerAero = root.optBoolean("frutigerAero", true) ||
+                    root.optBoolean("windows7Look", false) || root.optBoolean("aeroSeven", false),
+                // Windows 7 and the Aero 7 mix are gone: they are now part of the one Aero look.
+                windows7Look = false,
+                aeroSeven = false,
+                aquaLook = root.optBoolean("aquaLook", false),
+                ecoLook = root.optBoolean("ecoLook", false),
+                bubblesPopped = root.optInt("bubblesPopped", 0).coerceAtLeast(0),
+                goldenBubbles = root.optInt("goldenBubbles", 0).coerceAtLeast(0),
                 uiSounds = root.optBoolean("uiSounds", true),
                 uiSoundsMuteWhilePlaying = root.optBoolean("uiSoundsMuteWhilePlaying", true),
                 skyTint = root.optBoolean("skyTint", false),
@@ -464,6 +478,10 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
             .put("frutigerAero", settings.frutigerAero)
             .put("windows7Look", settings.windows7Look)
             .put("aeroSeven", settings.aeroSeven)
+            .put("aquaLook", settings.aquaLook)
+            .put("ecoLook", settings.ecoLook)
+            .put("bubblesPopped", settings.bubblesPopped)
+            .put("goldenBubbles", settings.goldenBubbles)
             .put("uiSounds", settings.uiSounds)
             .put("uiSoundsMuteWhilePlaying", settings.uiSoundsMuteWhilePlaying)
             .put("skyTint", settings.skyTint)

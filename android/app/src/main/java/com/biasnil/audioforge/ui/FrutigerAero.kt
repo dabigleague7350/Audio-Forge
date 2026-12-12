@@ -85,11 +85,71 @@ fun Modifier.aeroGloss(corner: Dp, strength: Float = 1f): Modifier {
     }
 }
 
-private class Bubble(val size: Float, val xPhase: Float, val yPhase: Float, val xCycles: Int, val yCycles: Int, val wobble: Float)
+internal class Bubble(val size: Float, val xPhase: Float, val yPhase: Float, val xCycles: Int, val yCycles: Int, val wobble: Float)
 private class Bokeh(val x: Float, val y: Float, val size: Float, val cycles: Int, val phase: Float)
 private class Spark(val x: Float, val y: Float, val size: Float, val cycles: Int, val phase: Float)
 private class Ribbon(val y: Float, val thick: Float, val waves: Float, val speed: Int, val phase: Float, val slope: Float, val alpha: Float)
 private class Cloud(val y: Float, val size: Float, val phase: Float, val alpha: Float)
+
+/**
+ * The seven big glass bubbles shared by the Aero, Aqua and Eco looks: five different sizes
+ * (diameter in dp), each with its own start point and drift.
+ */
+internal val AERO_BUBBLES = listOf(
+    Bubble(250f, 0.10f, 0.00f, 1, 1, 0.00f),
+    Bubble(200f, 0.55f, 0.35f, 1, 1, 0.30f),
+    Bubble(160f, 0.80f, 0.65f, 1, 1, 0.60f),
+    Bubble(120f, 0.30f, 0.85f, 1, 1, 0.90f),
+    Bubble(90f, 0.65f, 0.20f, 1, 1, 0.15f),
+    Bubble(200f, 0.90f, 0.50f, 1, 1, 0.45f),
+    Bubble(120f, 0.45f, 0.75f, 1, 1, 0.70f),
+)
+
+/**
+ * Draws the bubbles: each slides in a straight line and turns around at the screen edges. Tap one
+ * and it pops; a few seconds later a new one grows back. Only the copy of the background that is
+ * really on screen and moving ([animated]) tells [AeroBubbles] where they are.
+ */
+internal fun DrawScope.drawBubbleField(bubbles: List<Bubble>, tb: Float, animated: Boolean) {
+    val w = size.width
+    val h = size.height
+    val now = SystemClock.uptimeMillis()
+    AeroBubbles.version // read so a pop redraws even when the clocks are standing still
+    val seconds = tb * 240f
+    bubbles.forEachIndexed { index, b ->
+        val r = b.size.dp.toPx() / 2f
+        val x = r + bounce(b.xPhase + tb * b.xCycles) * (w - 2f * r).coerceAtLeast(0f)
+        val y = r + bounce(b.yPhase + tb * b.yCycles) * (h - 2f * r).coerceAtLeast(0f)
+        val c = Offset(x, y)
+        val age = now - AeroBubbles.poppedAt[index]
+        val popped = AeroBubbles.poppedAt[index] != 0L
+        // Only the copy of the background that is really on screen and moving fills these in.
+        if (animated) {
+            AeroBubbles.xs[index] = x
+            AeroBubbles.ys[index] = y
+            AeroBubbles.rs[index] = r
+            AeroBubbles.lastDrawMs = now
+        }
+        when {
+            !popped || age >= AeroBubbles.POP_MS + AeroBubbles.GONE_MS + AeroBubbles.GROW_MS -> {
+                AeroBubbles.alive[index] = true
+                drawGlassBubble(c, r, seconds, b.wobble)
+            }
+            age < AeroBubbles.POP_MS -> {
+                AeroBubbles.alive[index] = false
+                drawPop(c, r, age.toFloat() / AeroBubbles.POP_MS)
+            }
+            age < AeroBubbles.POP_MS + AeroBubbles.GONE_MS -> AeroBubbles.alive[index] = false
+            else -> {
+                // Growing back: starts small and settles.
+                val g = (age - AeroBubbles.POP_MS - AeroBubbles.GONE_MS).toFloat() / AeroBubbles.GROW_MS
+                val eased = 1f - (1f - g) * (1f - g)
+                AeroBubbles.alive[index] = g > 0.7f
+                drawGlassBubble(c, r * (0.15f + 0.85f * eased), seconds, b.wobble)
+            }
+        }
+    }
+}
 
 /**
  * Frutiger Aero: a glossy sky fading from blue to aqua, a bright sun with light rays and lens
@@ -102,8 +162,6 @@ private class Cloud(val y: Float, val size: Float, val phase: Float, val alpha: 
 @Composable
 fun FrutigerAeroBackground(
     modifier: Modifier = Modifier,
-    /** The Aero 7 mix: Windows 7's deep blue desktop and rising burst of light under Aero's bubbles. */
-    win7Mix: Boolean = false,
     /** A bright daytime sky instead of the night one (Settings -> Appearance -> Light). */
     light: Boolean = false,
     /** Laid over everything so text stays readable; see [glassVeil]. */
@@ -111,17 +169,7 @@ fun FrutigerAeroBackground(
     /** The accent chosen in Settings > Appearance (a custom colour, or the playing cover's); the sky takes some of it. */
     tint: Color? = null,
 ) {
-    // A few huge bubbles, each with its own size, start point and drift. Sizes are in dp (diameter).
-    val bubbles = remember {
-        listOf(
-            Bubble(250f, 0.10f, 0.00f, 1, 1, 0.00f),
-            Bubble(190f, 0.55f, 0.35f, 1, 1, 0.30f),
-            Bubble(150f, 0.80f, 0.65f, 1, 1, 0.60f),
-            Bubble(220f, 0.30f, 0.85f, 1, 1, 0.90f),
-            Bubble(120f, 0.65f, 0.20f, 1, 1, 0.15f),
-            Bubble(170f, 0.90f, 0.50f, 1, 1, 0.45f),
-        )
-    }
+    val bubbles = AERO_BUBBLES
     val sparks = remember {
         val random = Random(5)
         List(34) { Spark(random.nextFloat(), random.nextFloat(), 3f + random.nextFloat() * 5f, 2 + random.nextInt(5), random.nextFloat()) }
@@ -164,46 +212,6 @@ fun FrutigerAeroBackground(
         val h = size.height
         // The sky takes on part of the chosen colour, so the Colours settings are visible in the glass looks too.
         fun tinted(c: Color): Color = if (tint == null) c else androidx.compose.ui.graphics.lerp(c, tint, 0.42f)
-        if (win7Mix) {
-            drawRect(
-                Brush.verticalGradient(
-                    (if (light) listOf(Color(0xFF2F7FD8), Color(0xFF5FB3F0), Color(0xFFB4EBFA))
-                    else listOf(Color(0xFF031636), Color(0xFF0A4492), Color(0xFF1580B8))).map { tinted(it) }
-                )
-            )
-            val origin = Offset(w * 0.22f, h * 1.04f)
-            drawRect(
-                Brush.radialGradient(
-                    listOf(Color(0xFFB9F4FF).copy(alpha = 0.60f), Color(0xFF3FC6F5).copy(alpha = 0.22f), Color.Transparent),
-                    center = origin,
-                    radius = h * 0.95f,
-                )
-            )
-            val burst = h * 1.4f
-            listOf(-150f to 0.07f, -128f to 0.05f, -108f to 0.09f, -88f to 0.05f, -68f to 0.07f, -48f to 0.05f, -30f to 0.06f).forEach { (deg, alpha) ->
-                val a0 = Math.toRadians((deg - 5.0))
-                val a1 = Math.toRadians((deg + 5.0))
-                rayPath.reset()
-                rayPath.moveTo(origin.x, origin.y)
-                rayPath.lineTo(origin.x + cos(a0).toFloat() * burst, origin.y + sin(a0).toFloat() * burst)
-                rayPath.lineTo(origin.x + cos(a1).toFloat() * burst, origin.y + sin(a1).toFloat() * burst)
-                rayPath.close()
-                drawPath(rayPath, Brush.radialGradient(listOf(Color.White.copy(alpha = alpha), Color.Transparent), center = origin, radius = burst))
-            }
-            // The Aero Glass glare across the top, and Aero's sun glowing in the corner.
-            rayPath.reset()
-            rayPath.moveTo(0f, 0f)
-            rayPath.lineTo(w * 0.85f, 0f)
-            rayPath.lineTo(0f, h * 0.42f)
-            rayPath.close()
-            drawPath(rayPath, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.01f)), start = Offset(0f, 0f), end = Offset(w * 0.5f, h * 0.3f)))
-            drawCircle(
-                Brush.radialGradient(listOf(Color.White.copy(alpha = 0.55f), Color.Transparent), center = Offset(w * 0.9f, h * 0.04f), radius = w * 0.3f),
-                radius = w * 0.3f,
-                center = Offset(w * 0.9f, h * 0.04f),
-            )
-            return@Canvas
-        }
         val sky = if (light) {
             arrayOf(0f to Color(0xFF3F96E6), 0.4f to Color(0xFF6CC4F4), 0.75f to Color(0xFFA9E7F4), 1f to Color(0xFFB8EBCF))
         } else {
@@ -242,6 +250,26 @@ fun FrutigerAeroBackground(
             val r = w * radius
             drawCircle(Color(0xFFBDF1FF).copy(alpha = 0.10f), radius = r, center = c)
             drawCircle(Color.White.copy(alpha = 0.18f), radius = r, center = c, style = Stroke(1.5.dp.toPx()))
+        }
+        // Windows 7's burst of light rising from the bottom left, under the hills (the mix of the two looks).
+        val burstOrigin = Offset(w * 0.18f, h * 1.02f)
+        drawRect(
+            Brush.radialGradient(
+                listOf(Color(0xFFB9F4FF).copy(alpha = 0.30f), Color(0xFF3FC6F5).copy(alpha = 0.10f), Color.Transparent),
+                center = burstOrigin,
+                radius = h * 0.8f,
+            )
+        )
+        val burstReach = h * 1.3f
+        listOf(-150f to 0.05f, -122f to 0.04f, -98f to 0.06f, -72f to 0.04f, -46f to 0.05f).forEach { (deg, alpha) ->
+            val a0 = Math.toRadians((deg - 5.0))
+            val a1 = Math.toRadians((deg + 5.0))
+            rayPath.reset()
+            rayPath.moveTo(burstOrigin.x, burstOrigin.y)
+            rayPath.lineTo(burstOrigin.x + cos(a0).toFloat() * burstReach, burstOrigin.y + sin(a0).toFloat() * burstReach)
+            rayPath.lineTo(burstOrigin.x + cos(a1).toFloat() * burstReach, burstOrigin.y + sin(a1).toFloat() * burstReach)
+            rayPath.close()
+            drawPath(rayPath, Brush.radialGradient(listOf(Color.White.copy(alpha = alpha), Color.Transparent), center = burstOrigin, radius = burstReach))
         }
         // Rolling hills glowing green at the bottom: the grass of the classic Aero wallpapers.
         listOf(
@@ -323,49 +351,7 @@ fun FrutigerAeroBackground(
         }
         // A veil so the text on top stays readable.
         drawRect(veil)
-        // Glass bubbles. Each slides in a straight line and turns around at the screen edges.
-        // Tap one and it pops; a few seconds later a new one grows back.
-        val now = SystemClock.uptimeMillis()
-        AeroBubbles.version // read so a pop redraws even when the clocks are standing still
-        val seconds = tb * 240f
-        bubbles.forEachIndexed { index, b ->
-            val r = b.size.dp.toPx() / 2f
-            val x = r + bounce(b.xPhase + tb * b.xCycles) * (w - 2f * r).coerceAtLeast(0f)
-            val y = r + bounce(b.yPhase + tb * b.yCycles) * (h - 2f * r).coerceAtLeast(0f)
-            val c = Offset(x, y)
-            val age = now - AeroBubbles.poppedAt[index]
-            val popped = AeroBubbles.poppedAt[index] != 0L
-            // Only the copy of the background that is really on screen and moving fills these in.
-            if (animated) {
-                AeroBubbles.xs[index] = x
-                AeroBubbles.ys[index] = y
-                AeroBubbles.rs[index] = r
-                AeroBubbles.lastDrawMs = now
-            }
-            when {
-                !popped || age >= AeroBubbles.POP_MS + AeroBubbles.GONE_MS + AeroBubbles.GROW_MS -> {
-                    AeroBubbles.alive[index] = true
-                    drawGlassBubble(c, r, seconds, b.wobble)
-                }
-                age < AeroBubbles.POP_MS -> {
-                    AeroBubbles.alive[index] = false
-                    drawPop(c, r, age.toFloat() / AeroBubbles.POP_MS)
-                }
-                age < AeroBubbles.POP_MS + AeroBubbles.GONE_MS -> AeroBubbles.alive[index] = false
-                else -> {
-                    // Growing back: starts small and settles.
-                    val g = (age - AeroBubbles.POP_MS - AeroBubbles.GONE_MS).toFloat() / AeroBubbles.GROW_MS
-                    val eased = 1f - (1f - g) * (1f - g)
-                    AeroBubbles.alive[index] = g > 0.7f
-                    drawGlassBubble(c, r * (0.15f + 0.85f * eased), seconds, b.wobble)
-                }
-            }
-        }
-        // The rare pop comes with a little fanfare: a golden ring, confetti and twinkling stars.
-        val fanfareAge = now - AeroBubbles.fanfareAt
-        if (AeroBubbles.fanfareAt != 0L && fanfareAge < AeroBubbles.FANFARE_MS) {
-            drawFanfare(Offset(AeroBubbles.fanfareX, AeroBubbles.fanfareY), fanfareAge.toFloat() / AeroBubbles.FANFARE_MS)
-        }
+        drawBubbleField(bubbles, tb, animated)
         // Twinkling sparkles.
         sparks.forEach { s ->
             val twinkle = 0.5f + 0.5f * sin(2.0 * PI * (t * s.cycles + s.phase)).toFloat()
@@ -518,11 +504,10 @@ private fun DrawScope.drawFanfare(c: Offset, p: Float) {
  * The drawing fills in the positions every frame; [tap] reads them.
  */
 object AeroBubbles {
-    const val COUNT = 6
+    const val COUNT = 7
     const val POP_MS = 460L
     const val GONE_MS = 4500L
     const val GROW_MS = 900L
-    const val FANFARE_MS = 1600L
 
     internal val xs = FloatArray(COUNT)
     internal val ys = FloatArray(COUNT)
@@ -530,9 +515,20 @@ object AeroBubbles {
     internal val alive = BooleanArray(COUNT)
     internal val poppedAt = LongArray(COUNT)
 
-    internal var fanfareAt = 0L
-    internal var fanfareX = 0f
-    internal var fanfareY = 0f
+    /** Where the last golden bubble popped, and which golden bubble it was (read by [GoldenFanfareOverlay]). */
+    internal var goldenX = 0f
+    internal var goldenY = 0f
+    var goldenVersion by mutableIntStateOf(0)
+        private set
+    /** How many golden bubbles have been popped so far. */
+    var goldenCount by mutableIntStateOf(0)
+    /** How many bubbles have been popped so far. */
+    var total by mutableIntStateOf(0)
+    /** Set by the app: saves the two counters. */
+    var onCountsChanged: ((total: Int, golden: Int) -> Unit)? = null
+    /** The time of the last pop, for the counter's little toast. */
+    var lastPopMs by androidx.compose.runtime.mutableLongStateOf(0L)
+        private set
     private var lastX = 0f
     private var lastY = 0f
 
@@ -563,12 +559,22 @@ object AeroBubbles {
         return false
     }
 
-    /** Starts the fanfare where the last bubble popped. */
-    fun startFanfare() {
-        fanfareAt = SystemClock.uptimeMillis()
-        fanfareX = lastX
-        fanfareY = lastY
-        version++
+    /**
+     * Counts the pop that has just happened. One pop in a hundred is a golden bubble (returns true):
+     * the golden fanfare starts where it popped and the golden count goes up.
+     */
+    fun registerPop(): Boolean {
+        total++
+        lastPopMs = SystemClock.uptimeMillis()
+        val golden = Random.nextInt(100) == 0
+        if (golden) {
+            goldenCount++
+            goldenX = lastX
+            goldenY = lastY
+            goldenVersion++
+        }
+        onCountsChanged?.invoke(total, goldenCount)
+        return golden
     }
 }
 
@@ -599,7 +605,7 @@ fun Modifier.bubbleTaps(): Modifier = pointerInput(Unit) {
                 downAt = null
                 if (start != null && change.uptimeMillis - downTime < 350L) {
                     if (AeroBubbles.tap(start.x, start.y)) {
-                        if (AeroSounds.playPop()) AeroBubbles.startFanfare()
+                        AeroSounds.playPop(AeroBubbles.registerPop())
                     }
                 }
             }

@@ -339,6 +339,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 } else null,
             )
         }
+        var playerDialog by remember { mutableStateOf<String?>(null) }
         val bottomNav: @Composable () -> Unit = {
             BottomNav(
                 editEnabled = !track.isRadio,
@@ -346,7 +347,13 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 onEqualizer = { onOpenPage(Page.Equalizer) },
                 onAlbum = { onOpenPage(Page.AlbumDetail(track.album)) },
                 onEdit = { onOpenPage(Page.SongEditor(track.uri)) },
+                onSleep = { playerDialog = "sleep" },
+                onDecades = { playerDialog = "decades" },
             )
+            when (playerDialog) {
+                "sleep" -> SleepTimerDialog { playerDialog = null }
+                "decades" -> DecadesDialog { playerDialog = null }
+            }
         }
 
         BoxWithConstraints(
@@ -843,7 +850,15 @@ private fun ModeStrip(
 
 /** Equalizer, the song's album, and the song editor, in a bar along the bottom. */
 @Composable
-private fun BottomNav(editEnabled: Boolean, albumEnabled: Boolean, onEqualizer: () -> Unit, onAlbum: () -> Unit, onEdit: () -> Unit) {
+private fun BottomNav(
+    editEnabled: Boolean,
+    albumEnabled: Boolean,
+    onEqualizer: () -> Unit,
+    onAlbum: () -> Unit,
+    onEdit: () -> Unit,
+    onSleep: () -> Unit,
+    onDecades: () -> Unit,
+) {
     val content = MaterialTheme.colorScheme.onSurface
     @Composable
     fun Item(modifier: Modifier, icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
@@ -869,6 +884,8 @@ private fun BottomNav(editEnabled: Boolean, albumEnabled: Boolean, onEqualizer: 
         Item(Modifier.weight(1f), AppIcons.Equalizer, stringResource(R.string.tab_equalizer), true, onEqualizer)
         Item(Modifier.weight(1f), AppIcons.Album, stringResource(R.string.tab_albums), albumEnabled, onAlbum)
         Item(Modifier.weight(1f), AppIcons.Cut, stringResource(R.string.editor_title), editEnabled, onEdit)
+        Item(Modifier.weight(1f), AppIcons.Moon, "Sleep", true, onSleep)
+        Item(Modifier.weight(1f), AppIcons.Replay, "Decades", true, onDecades)
     }
 }
 

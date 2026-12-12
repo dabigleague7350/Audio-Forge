@@ -41,14 +41,11 @@ internal fun DetailTopBar(
     actions: @Composable () -> Unit = {},
 ) {
     TopAppBar(
-        colors = if (transparent) {
-            androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
-                containerColor = androidx.compose.ui.graphics.Color.Transparent,
-                scrolledContainerColor = androidx.compose.ui.graphics.Color.Transparent,
-            )
-        } else {
-            androidx.compose.material3.TopAppBarDefaults.topAppBarColors()
-        },
+        // Always see-through: the page's background shows through every top bar (not only over a cover).
+        colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+            containerColor = androidx.compose.ui.graphics.Color.Transparent,
+            scrolledContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+        ),
         title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         navigationIcon = {
             IconButton(onClick = onBack) {

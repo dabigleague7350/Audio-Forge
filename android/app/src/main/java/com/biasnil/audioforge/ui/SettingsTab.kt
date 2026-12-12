@@ -343,7 +343,6 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
             }
         }
     }
-    ThemeSettings()
     SettingAnchor("appearance.waveform") {
         SettingsSwitchRow(
             label = stringResource(R.string.settings_waveform_seekbar),
@@ -359,13 +358,13 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
     // Look and feel.
     SettingsGroupLabel("Colours")
     val lookIndex = when {
-        settings.aeroSeven -> 3
-        settings.windows7Look -> 2
+        settings.ecoLook -> 3
+        settings.aquaLook -> 2
         settings.frutigerAero -> 1
         else -> 0
     }
     SettingAnchor("appearance.look") {
-        val looks = listOf("Classic", "Aero", "Win 7", "Aero 7")
+        val looks = listOf("Classic", "Aero", "Aqua", "Eco")
         SingleChoiceSegmentedButtonRow(
             modifier = Modifier
                 .fillMaxWidth()
@@ -375,7 +374,15 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
                 SegmentedButton(
                     selected = lookIndex == index,
                     onClick = {
-                        store.update { it.copy(frutigerAero = index == 1, windows7Look = index == 2, aeroSeven = index == 3) }
+                        store.update {
+                            it.copy(
+                                frutigerAero = index == 1,
+                                aquaLook = index == 2,
+                                ecoLook = index == 3,
+                                windows7Look = false,
+                                aeroSeven = false,
+                            )
+                        }
                     },
                     shape = SegmentedButtonDefaults.itemShape(index, looks.size),
                 ) { Text(label, maxLines = 1) }
@@ -383,15 +390,23 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
         }
         Text(
             text = when (lookIndex) {
-                1 -> "Frutiger Aero: a glossy blue-to-aqua sky with sun rays, drifting clouds, huge glass bubbles you can pop by tapping the background, twinkling sparkles, glass tiles and an aqua glass tab bar."
-                2 -> "Windows 7: the deep blue desktop with its burst of light and slow light streaks, Aero Glass panels with a diagonal glare, and a taskbar for a tab bar with a glossy start orb for Home."
-                3 -> "Aero 7: both at once. The Windows 7 desktop and its burst of light, with Aero's glass bubbles, clouds and sparkles floating over it, and a floating glass tab bar with the start orb."
+                1 -> "Frutiger Aero (with a touch of Windows 7): a glossy blue-to-aqua sky with sun rays and a rising burst of light, drifting clouds, seven big glass bubbles you can pop by tapping the background, twinkling sparkles, glass panels with a diagonal glare and a floating glass tab bar with a glossy Home orb."
+                2 -> "Frutiger Aqua: an underwater world with shafts of sunlight and a faint rainbow, a dolphin and tropical fish swimming by, swaying seaweed, rising bubbles and the seven glass bubbles."
+                3 -> "Frutiger Eco: a bright sky over rolling green hills, wind turbines turning, leaves drifting down, glass dew-drop bubbles and a skyline on the horizon."
                 else -> "Classic: the app's own plain look, with the colours chosen below."
             },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
         )
+        if (lookIndex != 0) {
+            Text(
+                text = "Bubbles popped: ${AeroBubbles.total}  \u00B7  golden bubbles: ${AeroBubbles.goldenCount} (1 pop in 100)",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+        }
     }
     SettingsSwitchRow(
         label = "Interface sounds",
