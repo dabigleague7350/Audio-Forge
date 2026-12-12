@@ -1,6 +1,6 @@
 <resources>
     <!-- Malay. Machine-drafted, needs native review before release. -->
-    <string name="app_name">AudioForge</string>
+    <string name="app_name">Track Fusion</string>
 
     <string name="tab_albums">Album</string>
     <string name="tab_tracks">Trek</string>
@@ -19,7 +19,7 @@
 
     <!-- Library -->
     <string name="library_scanning">Mengimbas muzik anda…</string>
-    <string name="library_needs_permission">AudioForge memerlukan akses kepada muzik pada telefon ini untuk menunjukkan pustaka muziknya. Ia hanya membaca fail audio.</string>
+    <string name="library_needs_permission">Track Fusion memerlukan akses kepada muzik pada telefon ini untuk menunjukkan pustaka muziknya. Ia hanya membaca fail audio.</string>
     <string name="library_empty">Tiada muzik ditemui. Tambah folder dalam tab Folder, atau pastikan muzik anda ada pada telefon ini.</string>
     <string name="allow_access">Benarkan akses</string>
     <string name="refresh_library">Muat semula pustaka</string>
@@ -116,12 +116,12 @@
     <string name="tags_remove_field">Alih keluar medan</string>
     <string name="tags_hint">Petua: tekan lama pada lagu dalam mana-mana senarai untuk mengedit tagnya.</string>
     <string name="tags_folder_access_title">Benarkan pengeditan dalam folder ini</string>
-    <string name="tags_folder_access_text">Folder ini ditambah sebelum AudioForge boleh mengedit tag, jadi ia hanya ada kebenaran untuk membacanya. Pada skrin seterusnya, pilih folder yang sama sekali lagi dan ketik \"Gunakan folder ini\" untuk membenarkan tag disimpan ke dalam failnya. Ini hanya perlu sekali bagi setiap folder.</string>
+    <string name="tags_folder_access_text">Folder ini ditambah sebelum Track Fusion boleh mengedit tag, jadi ia hanya ada kebenaran untuk membacanya. Pada skrin seterusnya, pilih folder yang sama sekali lagi dan ketik \"Gunakan folder ini\" untuk membenarkan tag disimpan ke dalam failnya. Ini hanya perlu sekali bagi setiap folder.</string>
     <string name="tags_folder_access_continue">Teruskan</string>
     <string name="tags_error_wrong_folder">Itu folder yang berlainan. Pilih folder yang sama tempat lagu itu berada untuk membenarkan pengeditan.</string>
     <string name="tags_error_unsupported">Jenis fail ini tidak boleh diedit (fail Opus belum disokong).</string>
     <string name="tags_error_not_a_number">%1$s mestilah nombor bulat.</string>
-    <string name="tags_error_permission">AudioForge tidak dibenarkan mengubah fail ini.</string>
+    <string name="tags_error_permission">Track Fusion tidak dibenarkan mengubah fail ini.</string>
     <string name="tags_error_io">Tidak dapat membaca atau menulis fail. Fail mungkin telah dialihkan atau dipadam.</string>
     <string name="tags_error_write">Tidak dapat menyimpan tag.</string>
     <!-- Cover art -->
@@ -475,8 +475,8 @@
     <string name="stats_top_albums">Album teratas</string>
     <string name="stats_top_genres">Genre teratas</string>
     <string name="stats_genres_hint">Genre datang daripada Kesan Genre dalam Tetapan, atau tag genre setiap lagu.</string>
-    <string name="stats_since">Pendengaran direkodkan mulai AudioForge 1.4.1, jadi main balik sebelum itu tidak dikira. Lagu dikira selepas 30 saat, atau separuh lagu jika ia lebih pendek. Semuanya kekal dalam telefon anda.</string>
-    <string name="year_in_review">AudioForge: Imbasan Tahunan</string>
+    <string name="stats_since">Pendengaran direkodkan mulai Track Fusion 1.4.1, jadi main balik sebelum itu tidak dikira. Lagu dikira selepas 30 saat, atau separuh lagu jika ia lebih pendek. Semuanya kekal dalam telefon anda.</string>
+    <string name="year_in_review">Track Fusion: Imbasan Tahunan</string>
     <string name="year_in_review_share">Kongsi Imbasan Tahunan</string>
     <string name="year_in_review_top_genre">Genre teratas: %1$s</string>
     <plurals name="stats_plays">
@@ -618,7 +618,7 @@
     <string name="theme_pure_black">Hitam tulen</string>
     <string name="theme_pure_black_explanation">Mod gelap menggunakan hitam sebenar, yang menjimatkan bateri pada skrin OLED. Dimatikan: kelabu gelap yang lebih lembut.</string>
     <string name="theme_colours">Warna</string>
-    <string name="theme_colours_app">Biru AudioForge</string>
+    <string name="theme_colours_app">Biru Track Fusion</string>
     <string name="theme_colours_material_you">Material You</string>
     <string name="theme_colours_material_you_explanation">Warna daripada kertas dinding anda</string>
     <string name="theme_colours_custom">Warna anda (pilih di bawah)</string>
@@ -699,15 +699,15 @@
     <string name="editor_no_lyrics">Tiada lirik ditemui untuk lagu ini.</string>
     <string name="editor_back_5">Undur 5 saat</string>
     <string name="editor_shift_all">Semua:</string>
-    <string name="editor_lyric_explanation">Mainkan lagu dan ketik satu baris, kemudian ketik Tetapkan sekarang apabila ia bermula; baris seterusnya dipilih untuk anda. −0.05 / +0.05 mengalihkan satu baris, dan Semua mengalihkan setiap baris. Simpan mengekalkan masa baharu dalam AudioForge; Eksport .lrc menyimpan fail yang boleh dibaca pemain lain.</string>
+    <string name="editor_lyric_explanation">Mainkan lagu dan ketik satu baris, kemudian ketik Tetapkan sekarang apabila ia bermula; baris seterusnya dipilih untuk anda. −0.05 / +0.05 mengalihkan satu baris, dan Semua mengalihkan setiap baris. Simpan mengekalkan masa baharu dalam Track Fusion; Eksport .lrc menyimpan fail yang boleh dibaca pemain lain.</string>
     <string name="editor_set_now">Tetapkan sekarang</string>
     <string name="editor_lyrics_save">Simpan</string>
-    <string name="editor_lyrics_saved">Disimpan. AudioForge menggunakan masa baharu untuk lagu ini.</string>
+    <string name="editor_lyrics_saved">Disimpan. Track Fusion menggunakan masa baharu untuk lagu ini.</string>
     <string name="editor_lrc_export">Eksport .lrc</string>
     <string name="editor_lrc_exported">Fail .lrc telah disimpan.</string>
     <string name="tags_file_name">Nama fail</string>
     <string name="lrc_access_title">Kemas kini fail lirik juga?</string>
-    <string name="lrc_access_text">Jika lagu ini ada fail lirik .lrc di sebelahnya, AudioForge boleh menamakannya semula dan mengemas kini tajuk serta artisnya. Android memerlukan anda memilih folder lagu itu sekali.</string>
+    <string name="lrc_access_text">Jika lagu ini ada fail lirik .lrc di sebelahnya, Track Fusion boleh menamakannya semula dan mengemas kini tajuk serta artisnya. Android memerlukan anda memilih folder lagu itu sekali.</string>
     <string name="lrc_access_choose">Pilih folder</string>
     <string name="lrc_access_skip">Bukan sekarang</string>
     <string name="lrc_access_never">Jangan tanya lagi</string>

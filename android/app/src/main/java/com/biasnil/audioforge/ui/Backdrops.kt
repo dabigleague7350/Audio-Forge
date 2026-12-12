@@ -29,12 +29,6 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
 
-/** Frutiger Aqua's accent: the bright blue-green of sunlit water. */
-val AquaAccent = Color(0xFF2CC9EE)
-
-/** Frutiger Eco's accent: fresh leaf green. */
-val EcoAccent = Color(0xFF6CD65A)
-
 private class Fish(val y: Float, val size: Float, val cycles: Int, val phase: Float, val body: Color, val stripe: Color, val leftToRight: Boolean)
 private class Strand(val x: Float, val height: Float, val phase: Float, val color: Color)
 private class Riser(val x: Float, val size: Float, val cycles: Int, val phase: Float)

@@ -1,6 +1,6 @@
 <resources>
     <!-- Simplified Chinese (mainland terms). Machine-drafted, needs native review before release. -->
-    <string name="app_name">AudioForge</string>
+    <string name="app_name">Track Fusion</string>
 
     <string name="tab_albums">专辑</string>
     <string name="tab_tracks">曲目</string>
@@ -19,7 +19,7 @@
 
     <!-- Library -->
     <string name="library_scanning">正在扫描你的音乐…</string>
-    <string name="library_needs_permission">AudioForge 需要访问这部手机上的音乐，才能显示音乐库。只会读取音频文件。</string>
+    <string name="library_needs_permission">Track Fusion 需要访问这部手机上的音乐，才能显示音乐库。只会读取音频文件。</string>
     <string name="library_empty">未找到音乐。请在“文件夹”标签页中添加文件夹，或确认音乐已存放在这部手机上。</string>
     <string name="allow_access">允许访问</string>
     <string name="refresh_library">刷新音乐库</string>
@@ -116,12 +116,12 @@
     <string name="tags_remove_field">移除字段</string>
     <string name="tags_hint">提示：在任意列表中长按歌曲即可编辑它的标签。</string>
     <string name="tags_folder_access_title">允许在此文件夹中编辑</string>
-    <string name="tags_folder_access_text">这个文件夹是在 AudioForge 支持编辑标签之前添加的，因此只有读取权限。在下一个界面中，请再次选择同一个文件夹，然后点按“使用此文件夹”，以允许将标签保存到其中的文件。每个文件夹只需操作一次。</string>
+    <string name="tags_folder_access_text">这个文件夹是在 Track Fusion 支持编辑标签之前添加的，因此只有读取权限。在下一个界面中，请再次选择同一个文件夹，然后点按“使用此文件夹”，以允许将标签保存到其中的文件。每个文件夹只需操作一次。</string>
     <string name="tags_folder_access_continue">继续</string>
     <string name="tags_error_wrong_folder">选择的不是同一个文件夹。请选择歌曲所在的文件夹以允许编辑。</string>
     <string name="tags_error_unsupported">无法编辑此类文件（暂不支持 Opus 文件）。</string>
     <string name="tags_error_not_a_number">%1$s 必须是整数。</string>
-    <string name="tags_error_permission">AudioForge 未获准修改此文件。</string>
+    <string name="tags_error_permission">Track Fusion 未获准修改此文件。</string>
     <string name="tags_error_io">无法读取或写入文件。文件可能已被移动或删除。</string>
     <string name="tags_error_write">无法保存标签。</string>
     <!-- Cover art -->
@@ -437,7 +437,7 @@
     <string name="widgets_background_translucent">半透明</string>
     <string name="widgets_background_hint">用于从这里添加的小组件。要更改主屏幕上已有的小组件，请长按它并打开其设置。</string>
     <string name="widgets_add">添加</string>
-    <string name="widgets_pin_unsupported">你的主屏幕不允许应用添加小组件。请长按主屏幕空白处，选择“小组件”，然后找到 AudioForge。</string>
+    <string name="widgets_pin_unsupported">你的主屏幕不允许应用添加小组件。请长按主屏幕空白处，选择“小组件”，然后找到 Track Fusion。</string>
     <string name="widgets_size">%1$d × %2$d</string>
     <string name="widgets_preview_of">%1$s 小组件预览</string>
     <string name="widget_style_mini">迷你</string>
@@ -475,8 +475,8 @@
     <string name="stats_top_albums">最常听的专辑</string>
     <string name="stats_top_genres">最常听的流派</string>
     <string name="stats_genres_hint">流派来自设置中的“检测流派”，或每首歌的流派标签。</string>
-    <string name="stats_since">从 AudioForge 1.4.1 开始记录收听，之前的播放不计入。一首歌播放 30 秒后计入；较短的歌曲播放一半即计入。所有数据都保存在你的手机上。</string>
-    <string name="year_in_review">AudioForge 年度回顾</string>
+    <string name="stats_since">从 Track Fusion 1.4.1 开始记录收听，之前的播放不计入。一首歌播放 30 秒后计入；较短的歌曲播放一半即计入。所有数据都保存在你的手机上。</string>
+    <string name="year_in_review">Track Fusion 年度回顾</string>
     <string name="year_in_review_share">分享年度回顾</string>
     <string name="year_in_review_top_genre">最常听的流派：%1$s</string>
     <plurals name="stats_plays">
@@ -618,7 +618,7 @@
     <string name="theme_pure_black">纯黑</string>
     <string name="theme_pure_black_explanation">深色模式使用纯黑，在 OLED 屏幕上更省电。关闭时使用较柔和的深灰色。</string>
     <string name="theme_colours">颜色</string>
-    <string name="theme_colours_app">AudioForge 蓝</string>
+    <string name="theme_colours_app">Track Fusion 蓝</string>
     <string name="theme_colours_material_you">Material You</string>
     <string name="theme_colours_material_you_explanation">取自你的壁纸的颜色</string>
     <string name="theme_colours_custom">自选颜色（在下方选择）</string>
@@ -699,15 +699,15 @@
     <string name="editor_no_lyrics">没有找到这首歌的歌词。</string>
     <string name="editor_back_5">后退 5 秒</string>
     <string name="editor_shift_all">全部：</string>
-    <string name="editor_lyric_explanation">播放歌曲并点一行，在它开始时点“设为现在”；会自动选中下一行。−0.05 / +0.05 微调一行，“全部”移动所有行。“保存”会在 AudioForge 中保留新时间；“导出 .lrc”会保存其他播放器也能读取的文件。</string>
+    <string name="editor_lyric_explanation">播放歌曲并点一行，在它开始时点“设为现在”；会自动选中下一行。−0.05 / +0.05 微调一行，“全部”移动所有行。“保存”会在 Track Fusion 中保留新时间；“导出 .lrc”会保存其他播放器也能读取的文件。</string>
     <string name="editor_set_now">设为现在</string>
     <string name="editor_lyrics_save">保存</string>
-    <string name="editor_lyrics_saved">已保存。AudioForge 会为这首歌使用新的时间。</string>
+    <string name="editor_lyrics_saved">已保存。Track Fusion 会为这首歌使用新的时间。</string>
     <string name="editor_lrc_export">导出 .lrc</string>
     <string name="editor_lrc_exported">.lrc 文件已保存。</string>
     <string name="tags_file_name">文件名</string>
     <string name="lrc_access_title">也更新歌词文件吗？</string>
-    <string name="lrc_access_text">如果这首歌旁边有 .lrc 歌词文件，AudioForge 可以把它重命名并更新标题和艺人。Android 需要你选择一次这首歌所在的文件夹。</string>
+    <string name="lrc_access_text">如果这首歌旁边有 .lrc 歌词文件，Track Fusion 可以把它重命名并更新标题和艺人。Android 需要你选择一次这首歌所在的文件夹。</string>
     <string name="lrc_access_choose">选择文件夹</string>
     <string name="lrc_access_skip">暂不</string>
     <string name="lrc_access_never">不再询问</string>

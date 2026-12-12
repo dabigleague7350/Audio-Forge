@@ -1,6 +1,6 @@
 <resources>
     <!-- French. Machine-drafted, needs native review before release. -->
-    <string name="app_name">AudioForge</string>
+    <string name="app_name">Track Fusion</string>
 
     <string name="tab_albums">Albums</string>
     <string name="tab_tracks">Pistes</string>
@@ -21,7 +21,7 @@
 
     <!-- Library -->
     <string name="library_scanning">Recherche de votre musique…</string>
-    <string name="library_needs_permission">AudioForge a besoin d\'accéder à la musique de ce téléphone pour afficher sa bibliothèque. Seuls les fichiers audio sont lus.</string>
+    <string name="library_needs_permission">Track Fusion a besoin d\'accéder à la musique de ce téléphone pour afficher sa bibliothèque. Seuls les fichiers audio sont lus.</string>
     <string name="library_empty">Aucune musique trouvée. Ajoutez un dossier dans l\'onglet Dossiers, ou vérifiez que votre musique est bien sur ce téléphone.</string>
     <string name="allow_access">Autoriser l\'accès</string>
     <string name="refresh_library">Actualiser la bibliothèque</string>
@@ -118,12 +118,12 @@
     <string name="tags_remove_field">Retirer le champ</string>
     <string name="tags_hint">Astuce : appuyez longuement sur un titre dans n\'importe quelle liste pour modifier ses balises.</string>
     <string name="tags_folder_access_title">Autoriser la modification dans ce dossier</string>
-    <string name="tags_folder_access_text">Ce dossier a été ajouté avant qu\'AudioForge puisse modifier les balises, il n\'est donc autorisé qu\'en lecture. Dans l\'écran suivant, choisissez à nouveau le même dossier et appuyez sur « Utiliser ce dossier » pour autoriser l\'enregistrement des balises dans ses fichiers. Ce n\'est nécessaire qu\'une fois par dossier.</string>
+    <string name="tags_folder_access_text">Ce dossier a été ajouté avant qu\'Track Fusion puisse modifier les balises, il n\'est donc autorisé qu\'en lecture. Dans l\'écran suivant, choisissez à nouveau le même dossier et appuyez sur « Utiliser ce dossier » pour autoriser l\'enregistrement des balises dans ses fichiers. Ce n\'est nécessaire qu\'une fois par dossier.</string>
     <string name="tags_folder_access_continue">Continuer</string>
     <string name="tags_error_wrong_folder">Ce n\'était pas le bon dossier. Choisissez le dossier qui contient le titre pour autoriser la modification.</string>
     <string name="tags_error_unsupported">Ce type de fichier ne peut pas être modifié (les fichiers Opus ne sont pas encore pris en charge).</string>
     <string name="tags_error_not_a_number">%1$s doit être un nombre entier.</string>
-    <string name="tags_error_permission">AudioForge n\'a pas été autorisé à modifier ce fichier.</string>
+    <string name="tags_error_permission">Track Fusion n\'a pas été autorisé à modifier ce fichier.</string>
     <string name="tags_error_io">Impossible de lire ou d\'écrire le fichier. Il a peut-être été déplacé ou supprimé.</string>
     <string name="tags_error_write">Impossible d\'enregistrer les balises.</string>
     <!-- Cover art -->
@@ -495,8 +495,8 @@
     <string name="stats_top_albums">Albums les plus écoutés</string>
     <string name="stats_top_genres">Genres les plus écoutés</string>
     <string name="stats_genres_hint">Les genres viennent de Détecter les genres dans les Réglages, ou de l\'étiquette de genre de chaque morceau.</string>
-    <string name="stats_since">L\'écoute est enregistrée à partir d\'AudioForge 1.4.1 : les lectures précédentes ne sont pas comptées. Un morceau compte après 30 secondes, ou la moitié s\'il est plus court. Tout reste sur votre téléphone.</string>
-    <string name="year_in_review">AudioForge : votre année en musique</string>
+    <string name="stats_since">L\'écoute est enregistrée à partir d\'Track Fusion 1.4.1 : les lectures précédentes ne sont pas comptées. Un morceau compte après 30 secondes, ou la moitié s\'il est plus court. Tout reste sur votre téléphone.</string>
+    <string name="year_in_review">Track Fusion : votre année en musique</string>
     <string name="year_in_review_share">Partager votre année en musique</string>
     <string name="year_in_review_top_genre">Genre préféré : %1$s</string>
     <plurals name="stats_plays">
@@ -644,7 +644,7 @@
     <string name="theme_pure_black">Noir pur</string>
     <string name="theme_pure_black_explanation">Le mode sombre utilise un vrai noir, qui économise la batterie sur les écrans OLED. Désactivé : un gris foncé plus doux.</string>
     <string name="theme_colours">Couleurs</string>
-    <string name="theme_colours_app">Bleu AudioForge</string>
+    <string name="theme_colours_app">Bleu Track Fusion</string>
     <string name="theme_colours_material_you">Material You</string>
     <string name="theme_colours_material_you_explanation">Couleurs de votre fond d\'écran</string>
     <string name="theme_colours_custom">Votre couleur (choisissez ci-dessous)</string>
@@ -725,15 +725,15 @@
     <string name="editor_no_lyrics">Aucune parole trouvée pour ce morceau.</string>
     <string name="editor_back_5">Reculer de 5 secondes</string>
     <string name="editor_shift_all">Tout :</string>
-    <string name="editor_lyric_explanation">Lisez le morceau et touchez une ligne, puis « Maintenant » quand elle commence ; la ligne suivante est choisie pour vous. −0.05 / +0.05 décalent une ligne, Tout décale toutes les lignes. Enregistrer garde le nouveau minutage dans AudioForge ; Exporter .lrc crée un fichier lisible par d\'autres lecteurs.</string>
+    <string name="editor_lyric_explanation">Lisez le morceau et touchez une ligne, puis « Maintenant » quand elle commence ; la ligne suivante est choisie pour vous. −0.05 / +0.05 décalent une ligne, Tout décale toutes les lignes. Enregistrer garde le nouveau minutage dans Track Fusion ; Exporter .lrc crée un fichier lisible par d\'autres lecteurs.</string>
     <string name="editor_set_now">Maintenant</string>
     <string name="editor_lyrics_save">Enregistrer</string>
-    <string name="editor_lyrics_saved">Enregistré. AudioForge utilise le nouveau minutage pour ce morceau.</string>
+    <string name="editor_lyrics_saved">Enregistré. Track Fusion utilise le nouveau minutage pour ce morceau.</string>
     <string name="editor_lrc_export">Exporter .lrc</string>
     <string name="editor_lrc_exported">Le fichier .lrc a été enregistré.</string>
     <string name="tags_file_name">Nom du fichier</string>
     <string name="lrc_access_title">Mettre aussi à jour le fichier de paroles ?</string>
-    <string name="lrc_access_text">Si ce morceau a un fichier de paroles .lrc à côté, AudioForge peut le renommer et mettre à jour son titre et son artiste. Android vous demande de choisir le dossier du morceau une fois.</string>
+    <string name="lrc_access_text">Si ce morceau a un fichier de paroles .lrc à côté, Track Fusion peut le renommer et mettre à jour son titre et son artiste. Android vous demande de choisir le dossier du morceau une fois.</string>
     <string name="lrc_access_choose">Choisir le dossier</string>
     <string name="lrc_access_skip">Pas maintenant</string>
     <string name="lrc_access_never">Ne plus demander</string>

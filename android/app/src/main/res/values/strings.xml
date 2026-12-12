@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">AudioForge</string>
+    <string name="app_name">Track Fusion</string>
 
     <!-- Same tabs, same order as the desktop app -->
     <string name="tab_albums">Albums</string>
@@ -20,7 +20,7 @@
 
     <!-- Library -->
     <string name="library_scanning">Scanning your music…</string>
-    <string name="library_needs_permission">AudioForge needs access to the music on this phone to show its music library. It only reads audio files.</string>
+    <string name="library_needs_permission">Track Fusion needs access to the music on this phone to show its music library. It only reads audio files.</string>
     <string name="library_empty">No music found. Add a folder in the Folders tab, or check that your music is on this phone.</string>
     <string name="allow_access">Allow access</string>
     <string name="refresh_library">Refresh library</string>
@@ -117,12 +117,12 @@
     <string name="tags_remove_field">Remove field</string>
     <string name="tags_hint">Tip: long-press a song in any list to edit its tags.</string>
     <string name="tags_folder_access_title">Allow editing in this folder</string>
-    <string name="tags_folder_access_text">This folder was added before AudioForge could edit tags, so it only has permission to read it. In the next screen, choose the same folder again and tap \"Use this folder\" to allow saving tags into its files. This is only needed once per folder.</string>
+    <string name="tags_folder_access_text">This folder was added before Track Fusion could edit tags, so it only has permission to read it. In the next screen, choose the same folder again and tap \"Use this folder\" to allow saving tags into its files. This is only needed once per folder.</string>
     <string name="tags_folder_access_continue">Continue</string>
     <string name="tags_error_wrong_folder">That was a different folder. Pick the same folder the song is in to allow editing.</string>
     <string name="tags_error_unsupported">This file type can\'t be edited (Opus files aren\'t supported yet).</string>
     <string name="tags_error_not_a_number">%1$s must be a whole number.</string>
-    <string name="tags_error_permission">AudioForge wasn\'t allowed to change this file.</string>
+    <string name="tags_error_permission">Track Fusion wasn\'t allowed to change this file.</string>
     <string name="tags_error_io">Couldn\'t read or write the file. It may have been moved or deleted.</string>
     <string name="tags_error_write">Couldn\'t save the tags.</string>
     <!-- Cover art -->
@@ -489,8 +489,8 @@
     <string name="stats_top_albums">Top albums</string>
     <string name="stats_top_genres">Top genres</string>
     <string name="stats_genres_hint">Genres come from Detect Genres in Settings, or from each song\'s genre tag.</string>
-    <string name="stats_since">Listening is recorded from AudioForge 1.4.1 on, so earlier plays aren\'t included. A song counts after 30 seconds, or half of it if it\'s shorter. It all stays on your phone.</string>
-    <string name="year_in_review">AudioForge Year in Review</string>
+    <string name="stats_since">Listening is recorded from Track Fusion 1.4.1 on, so earlier plays aren\'t included. A song counts after 30 seconds, or half of it if it\'s shorter. It all stays on your phone.</string>
+    <string name="year_in_review">Track Fusion Year in Review</string>
     <string name="year_in_review_share">Share Year in Review</string>
     <string name="year_in_review_top_genre">Top genre: %1$s</string>
     <plurals name="stats_plays">
@@ -635,7 +635,7 @@
     <string name="theme_pure_black">Pure black</string>
     <string name="theme_pure_black_explanation">Dark mode uses true black, which saves battery on OLED screens. Off: a softer dark grey.</string>
     <string name="theme_colours">Colours</string>
-    <string name="theme_colours_app">AudioForge blue</string>
+    <string name="theme_colours_app">Track Fusion blue</string>
     <string name="theme_colours_material_you">Material You</string>
     <string name="theme_colours_material_you_explanation">Colours from your wallpaper</string>
     <string name="theme_colours_custom">Your colour (pick one below)</string>
@@ -716,15 +716,15 @@
     <string name="editor_no_lyrics">No lyrics found for this song.</string>
     <string name="editor_back_5">Back 5 seconds</string>
     <string name="editor_shift_all">All:</string>
-    <string name="editor_lyric_explanation">Play the song and tap a line, then tap Set to now when it starts; the next line is picked for you. −0.05 / +0.05 nudge a line, and All moves every line. Save keeps the new timing for this song in AudioForge; Export .lrc saves a file other players can read.</string>
+    <string name="editor_lyric_explanation">Play the song and tap a line, then tap Set to now when it starts; the next line is picked for you. −0.05 / +0.05 nudge a line, and All moves every line. Save keeps the new timing for this song in Track Fusion; Export .lrc saves a file other players can read.</string>
     <string name="editor_set_now">Set to now</string>
     <string name="editor_lyrics_save">Save</string>
-    <string name="editor_lyrics_saved">Saved. AudioForge uses the new timing for this song.</string>
+    <string name="editor_lyrics_saved">Saved. Track Fusion uses the new timing for this song.</string>
     <string name="editor_lrc_export">Export .lrc</string>
     <string name="editor_lrc_exported">The .lrc file was saved.</string>
     <string name="tags_file_name">File name</string>
     <string name="lrc_access_title">Update the lyrics file too?</string>
-    <string name="lrc_access_text">If this song has a .lrc lyrics file next to it, AudioForge can rename it and update its title and artist to match. Android needs you to choose the song\'s folder once.</string>
+    <string name="lrc_access_text">If this song has a .lrc lyrics file next to it, Track Fusion can rename it and update its title and artist to match. Android needs you to choose the song\'s folder once.</string>
     <string name="lrc_access_choose">Choose folder</string>
     <string name="lrc_access_skip">Not now</string>
     <string name="lrc_access_never">Don\'t ask again</string>
