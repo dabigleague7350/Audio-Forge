@@ -67,11 +67,11 @@ fun AquaBackground(
     }
     val risers = remember {
         val random = Random(31)
-        List(26) { Riser(random.nextFloat(), 2f + random.nextFloat() * 5f, 1 + random.nextInt(3), random.nextFloat()) }
+        List(14) { Riser(random.nextFloat(), 2f + random.nextFloat() * 5f, 1 + random.nextInt(3), random.nextFloat()) }
     }
     val strands = remember {
         val random = Random(8)
-        List(10) {
+        List(5) {
             Strand(
                 x = it / 9f * 0.96f + 0.02f,
                 height = 0.07f + random.nextFloat() * 0.07f,
@@ -286,7 +286,7 @@ fun EcoBackground(
     }
     val leaves = remember {
         val random = Random(12)
-        List(9) {
+        List(5) {
             Leaf(
                 x = random.nextFloat(),
                 size = 9f + random.nextFloat() * 9f,
@@ -303,11 +303,11 @@ fun EcoBackground(
     }
     val pollen = remember {
         val random = Random(77)
-        List(18) { Riser(random.nextFloat(), 2f + random.nextFloat() * 3f, 1 + random.nextInt(2), random.nextFloat()) }
+        List(10) { Riser(random.nextFloat(), 2f + random.nextFloat() * 3f, 1 + random.nextInt(2), random.nextFloat()) }
     }
     val daisies = remember {
         val random = Random(5)
-        List(46) { Offset(random.nextFloat(), random.nextFloat()) }
+        List(26) { Offset(random.nextFloat(), random.nextFloat()) }
     }
     val bubbles = AERO_BUBBLES
     val unitLeaf = remember {

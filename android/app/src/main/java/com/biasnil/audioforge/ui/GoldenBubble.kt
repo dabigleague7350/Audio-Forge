@@ -35,7 +35,9 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -51,7 +53,7 @@ private const val FANFARE_MS = 2000
 
 /**
  * The fanfare of a golden bubble (1 in 100): a golden ring, confetti, twinkling stars, one of six
- * little anime-style characters (a different one each time, shouting a catchphrase) popping up where
+ * anime-style characters (a different one each time, shouting a catchphrase) popping up where
  * the bubble was, and "Golden bubble #N", the running count. It is drawn above everything, takes no
  * touches, and plays out in about two seconds.
  */
@@ -81,14 +83,18 @@ fun GoldenFanfareOverlay() {
         val leave = if (p > 0.85f) (1f - p) / 0.15f else 1f
         val scale = pop * overshoot * leave
         val number = AeroBubbles.goldenCount
-        val girl = 74.dp.toPx() * scale
+        val girl = 62.dp.toPx() * scale
         val who = CAST[(number - 1).coerceAtLeast(0) % CAST.size]
         val hop = 14.dp.toPx() * sin(PI * p * 3).toFloat().coerceAtLeast(0f)
-        drawCharacter(Offset(centre.x, centre.y - 30.dp.toPx() - hop), girl, who, p, hairPath)
+        val headY = centre.y - 30.dp.toPx() - hop
+        // A bust: cut off at the chest, just above the counter.
+        clipRect(top = 0f, bottom = headY + girl * 1.5f) {
+            drawCharacter(Offset(centre.x, headY), girl, who, p, hairPath)
+        }
         // The catchphrase, in a speech bubble above the head.
         if (scale > 0.6f) {
             val said = measurer.measure(who.line, TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFF3A2A4A)))
-            drawSpeech(Offset(centre.x + girl * 0.15f, centre.y - 30.dp.toPx() - hop - girl * (if (who.gear == Gear.WitchHat) 1.12f else 0.78f)), said, pop * leave)
+            drawSpeech(Offset(centre.x + girl * 0.15f, centre.y - 30.dp.toPx() - hop - girl * (if (who.gear == Gear.WitchHat) 1.30f else 0.95f)), said, pop * leave)
         }
         // The counter.
         val label = measurer.measure(
@@ -151,34 +157,34 @@ private fun DrawScope.drawCircleRing(c: Offset, radius: Float, colour: Color, wi
 
 
 // ---------------------------------------------------------------------------------------------
-// The cast: six original characters, drawn with paths (no pictures). Golden bubble #1 is Mochi,
-// #2 Kuro, and so on, round and round, so the rare pop is a little different every time.
+// The cast: six original characters in a clean, modern anime style (proper proportions, big shaded
+// eyes with lashes and highlights, flowing hair with a sheen, a school or stage outfit), drawn with
+// paths, no pictures. Golden bubble #1 is Aoi, #2 Hikari, and so on, round and round.
 // ---------------------------------------------------------------------------------------------
 
-private enum class Hair { TwinTails, CatBob, Spiky, LongWitch, Bob, FoxLong }
-private enum class Gear { Bow, CatEars, Headband, WitchHat, Headphones, FoxEars }
-private enum class Face { Shiny, Wink, Happy, Stars }
+private enum class Hair { Long, TwinTails, Ponytail, Bob }
+private enum class Gear { Bow, Headphones, WitchHat, Hairpin, CatEars, Beret }
 
 private class Character(
     val name: String,
-    /** What they shout when the golden bubble pops. */
+    /** What she says when the golden bubble pops. */
     val line: String,
     val hair: Color,
     val eyes: Color,
     val outfit: Color,
     val trim: Color,
+    val ribbon: Color,
     val style: Hair,
     val gear: Gear,
-    val face: Face,
 )
 
 private val CAST = listOf(
-    Character("Mochi", "Nice pop!", Color(0xFFFF8FB8), Color(0xFFB04C9A), Color(0xFFFFFFFF), Color(0xFFFF5C8A), Hair.TwinTails, Gear.Bow, Face.Shiny),
-    Character("Kuro", "Nyaa~!", Color(0xFF4A4468), Color(0xFF4FC3F7), Color(0xFF7E6BD6), Color(0xFFFFE27A), Hair.CatBob, Gear.CatEars, Face.Wink),
-    Character("Ren", "Pop pop pop!", Color(0xFFFF9A3C), Color(0xFF2E8B57), Color(0xFF3DBE8B), Color(0xFFFFFFFF), Hair.Spiky, Gear.Headband, Face.Happy),
-    Character("Mira", "Magic!", Color(0xFF9B7BFF), Color(0xFFFFC857), Color(0xFF4A3B8F), Color(0xFFFFE27A), Hair.LongWitch, Gear.WitchHat, Face.Stars),
-    Character("Sora", "Beat drop!", Color(0xFF7CCBFF), Color(0xFF2B6FD6), Color(0xFFFFFFFF), Color(0xFF39C2E8), Hair.Bob, Gear.Headphones, Face.Shiny),
-    Character("Hana", "Kon kon!", Color(0xFF8BE08A), Color(0xFFE0A030), Color(0xFFE5484D), Color(0xFFFFE27A), Hair.FoxLong, Gear.FoxEars, Face.Wink),
+    Character("Aoi", "Nice pop!", Color(0xFF26304F), Color(0xFF3FA7E0), Color(0xFFF4F6FA), Color(0xFF1F2F57), Color(0xFFE23B55), Hair.Long, Gear.Hairpin),
+    Character("Hikari", "Pop pop pop!", Color(0xFFFFB347), Color(0xFFD9544D), Color(0xFFFFFFFF), Color(0xFFE23B55), Color(0xFFFF6F91), Hair.TwinTails, Gear.Bow),
+    Character("Yuki", "Beat drop!", Color(0xFFDDE8F5), Color(0xFF6FA8FF), Color(0xFF39445E), Color(0xFF8FD3FF), Color(0xFF8FD3FF), Hair.Bob, Gear.Headphones),
+    Character("Mizuki", "Magic!", Color(0xFF7A4BC8), Color(0xFFFFC857), Color(0xFF2B2253), Color(0xFFFFD36B), Color(0xFFFFD36B), Hair.Long, Gear.WitchHat),
+    Character("Rin", "Nyaa~!", Color(0xFF3B2A3A), Color(0xFF58C79A), Color(0xFFF3E4EE), Color(0xFFE15C8E), Color(0xFFE15C8E), Hair.Ponytail, Gear.CatEars),
+    Character("Akari", "Kon kon!", Color(0xFFE2506B), Color(0xFFF2B33D), Color(0xFFFFFFFF), Color(0xFF2F3E6B), Color(0xFFFFD36B), Hair.Bob, Gear.Beret),
 )
 
 private fun darker(c: Color, k: Float) = Color(c.red * k, c.green * k, c.blue * k, 1f)
@@ -203,174 +209,185 @@ private fun DrawScope.drawSpeech(tip: Offset, text: androidx.compose.ui.text.Tex
     if (size > 0.85f) drawText(text, topLeft = Offset(left + padX, top + padY))
 }
 
+private fun lighter(c: Color, k: Float = 0.45f) = Color(c.red + (1f - c.red) * k, c.green + (1f - c.green) * k, c.blue + (1f - c.blue) * k, 1f)
+
+private fun Path.m(o: Offset) = moveTo(o.x, o.y)
+private fun Path.l(o: Offset) = lineTo(o.x, o.y)
+private fun Path.cu(a: Offset, b: Offset, d: Offset) = cubicTo(a.x, a.y, b.x, b.y, d.x, d.y)
+
 /**
- * One character, [s] px tall, head centred on [c]: back hair and ears, the body with a waving arm,
- * the head, the fringe, the face and the accessory. [t] (0..1, the fanfare's progress) drives the wave.
+ * One character as a bust: [s] px is the height of her head, centred on [c], with the shoulders reaching
+ * about 1.5 heads below (the caller cuts the picture off there). Order of drawing: the hair behind, neck,
+ * shoulders and uniform, the head, the face, the fringe and side locks, the accessory. [t] (0..1, the
+ * fanfare's progress) drives the sway of the hair and the blinking.
  */
 private fun DrawScope.drawCharacter(c: Offset, s: Float, ch: Character, t: Float, scratch: Path) {
     if (s < 2f) return
-    val skin = Color(0xFFFFE3D1)
-    val ink = Color(0xFF3A2A4A)
-    val hair = ch.hair
-    val hairDark = darker(hair, 0.78f)
-    val wave = sin(t * 2.0 * PI * 5.0).toFloat()
+    val skin = Color(0xFFFFE6D6)
+    val skinShade = Color(0xFFF1C3AB)
+    val ink = Color(0xFF2B2240)
+    val hairDark = darker(ch.hair, 0.72f)
+    val hairLight = lighter(ch.hair)
+    val sway = sin(t * 2.0 * PI * 3.0).toFloat()
+    val blink = ((t * 9f) % 1f) > 0.94f
+    fun p(x: Float, y: Float) = Offset(c.x + x * s, c.y + y * s)
+    val hairBrush = Brush.verticalGradient(listOf(ch.hair, hairDark), startY = c.y - 0.5f * s, endY = c.y + 1.7f * s)
 
-    // Behind the head: the hair that hangs down, and animal ears.
-    when (ch.style) {
-        Hair.TwinTails -> {
-            rotate(degrees = 14f, pivot = Offset(c.x - s * 0.50f, c.y)) {
-                drawOval(hairDark, topLeft = Offset(c.x - s * 0.64f, c.y - s * 0.05f), size = Size(s * 0.26f, s * 0.78f))
+    rotate(degrees = 2.5f * sway, pivot = p(0f, 1.5f)) {
+        // The hair behind.
+        when (ch.style) {
+            Hair.Long -> {
+                scratch.reset()
+                scratch.m(p(-0.50f, -0.20f)); scratch.cu(p(-0.72f, 0.50f), p(-0.62f, 1.30f), p(-0.42f, 1.75f))
+                scratch.l(p(0.42f, 1.75f)); scratch.cu(p(0.62f, 1.30f), p(0.72f, 0.50f), p(0.50f, -0.20f)); scratch.close()
+                drawPath(scratch, hairBrush)
             }
-            rotate(degrees = -14f, pivot = Offset(c.x + s * 0.50f, c.y)) {
-                drawOval(hairDark, topLeft = Offset(c.x + s * 0.38f, c.y - s * 0.05f), size = Size(s * 0.26f, s * 0.78f))
+            Hair.Bob -> {
+                scratch.reset()
+                scratch.m(p(-0.50f, -0.10f)); scratch.cu(p(-0.62f, 0.55f), p(-0.52f, 0.80f), p(-0.36f, 0.84f))
+                scratch.l(p(0.36f, 0.84f)); scratch.cu(p(0.52f, 0.80f), p(0.62f, 0.55f), p(0.50f, -0.10f)); scratch.close()
+                drawPath(scratch, hairBrush)
+            }
+            Hair.TwinTails -> {
+                drawCircle(hairDark, radius = 0.50f * s, center = p(0f, -0.02f))
+                for (side in listOf(-1f, 1f)) {
+                    val sw = 0.06f * sway * side
+                    scratch.reset()
+                    scratch.m(p(side * 0.40f, -0.20f)); scratch.cu(p(side * 1.00f + sw, 0.10f), p(side * 1.05f + sw, 1.00f), p(side * 0.85f + sw, 1.80f))
+                    scratch.cu(p(side * 0.60f + sw, 1.10f), p(side * 0.58f, 0.50f), p(side * 0.36f, 0.15f)); scratch.close()
+                    drawPath(scratch, hairBrush)
+                }
+            }
+            Hair.Ponytail -> {
+                drawCircle(hairDark, radius = 0.50f * s, center = p(0f, -0.02f))
+                scratch.reset()
+                scratch.m(p(0.30f, -0.45f)); scratch.cu(p(1.05f + 0.05f * sway, -0.50f), p(1.00f, 0.60f), p(0.70f, 1.55f))
+                scratch.cu(p(0.62f, 0.90f), p(0.50f, 0.10f), p(0.30f, -0.10f)); scratch.close()
+                drawPath(scratch, hairBrush)
             }
         }
-        Hair.LongWitch, Hair.FoxLong ->
-            drawOval(hairDark, topLeft = Offset(c.x - s * 0.52f, c.y - s * 0.10f), size = Size(s * 1.04f, s * 1.18f))
-        Hair.Bob, Hair.CatBob ->
-            drawRoundRect(hairDark, topLeft = Offset(c.x - s * 0.54f, c.y - s * 0.14f), size = Size(s * 1.08f, s * 0.84f), cornerRadius = CornerRadius(s * 0.32f, s * 0.32f))
-        Hair.Spiky -> Unit
-    }
-    drawCircle(hairDark, radius = s * 0.52f, center = Offset(c.x, c.y - s * 0.02f))
-    if (ch.gear == Gear.CatEars || ch.gear == Gear.FoxEars) {
-        val fox = ch.gear == Gear.FoxEars
+
+        // Neck, shoulders and the uniform: a V of collar, a skin-coloured neckline and a ribbon bow.
+        scratch.reset()
+        scratch.m(p(-0.13f, 0.45f)); scratch.l(p(0.13f, 0.45f)); scratch.l(p(0.17f, 0.95f)); scratch.l(p(-0.17f, 0.95f)); scratch.close()
+        drawPath(scratch, skinShade)
+        scratch.reset()
+        scratch.m(p(-1.05f, 1.62f)); scratch.cu(p(-1.00f, 1.05f), p(-0.55f, 0.86f), p(-0.14f, 0.80f))
+        scratch.l(p(0.14f, 0.80f)); scratch.cu(p(0.55f, 0.86f), p(1.00f, 1.05f), p(1.05f, 1.62f)); scratch.close()
+        drawPath(scratch, ch.outfit)
+        scratch.reset()
+        scratch.m(p(-0.16f, 0.80f)); scratch.l(p(0.16f, 0.80f)); scratch.l(p(0f, 1.08f)); scratch.close()
+        drawPath(scratch, skin)
         for (side in listOf(-1f, 1f)) {
             scratch.reset()
-            scratch.moveTo(c.x + side * s * 0.46f, c.y - s * 0.12f)
-            scratch.lineTo(c.x + side * s * (if (fox) 0.50f else 0.52f), c.y - s * (if (fox) 0.72f else 0.62f))
-            scratch.lineTo(c.x + side * s * 0.14f, c.y - s * 0.40f)
-            scratch.close()
-            drawPath(scratch, hair)
-            scratch.reset()
-            scratch.moveTo(c.x + side * s * 0.40f, c.y - s * 0.20f)
-            scratch.lineTo(c.x + side * s * 0.46f, c.y - s * 0.54f)
-            scratch.lineTo(c.x + side * s * 0.22f, c.y - s * 0.38f)
-            scratch.close()
-            drawPath(scratch, Color(0xFFFFB3C8))
-        }
-    }
-
-    // The body: a dress or jacket with a collar, two legs and the arms (one waves).
-    scratch.reset()
-    scratch.moveTo(c.x - s * 0.22f, c.y + s * 0.42f)
-    scratch.lineTo(c.x + s * 0.22f, c.y + s * 0.42f)
-    scratch.lineTo(c.x + s * 0.34f, c.y + s * 0.92f)
-    scratch.lineTo(c.x - s * 0.34f, c.y + s * 0.92f)
-    scratch.close()
-    drawPath(scratch, ch.outfit)
-    drawRect(ch.trim, topLeft = Offset(c.x - s * 0.34f, c.y + s * 0.86f), size = Size(s * 0.68f, s * 0.06f))
-    drawRect(skin, topLeft = Offset(c.x - s * 0.20f, c.y + s * 0.92f), size = Size(s * 0.14f, s * 0.16f))
-    drawRect(skin, topLeft = Offset(c.x + s * 0.06f, c.y + s * 0.92f), size = Size(s * 0.14f, s * 0.16f))
-    val armWidth = s * 0.10f
-    val shoulderL = Offset(c.x - s * 0.20f, c.y + s * 0.50f)
-    val shoulderR = Offset(c.x + s * 0.20f, c.y + s * 0.50f)
-    val handL = Offset(c.x - s * 0.36f, c.y + s * 0.80f)
-    val handR = Offset(c.x + s * (0.42f + 0.04f * wave), c.y + s * (0.20f + 0.05f * wave))
-    drawLine(ch.outfit, shoulderL, handL, strokeWidth = armWidth, cap = StrokeCap.Round)
-    drawLine(ch.outfit, shoulderR, handR, strokeWidth = armWidth, cap = StrokeCap.Round)
-    drawCircle(skin, radius = s * 0.055f, center = handL)
-    drawCircle(skin, radius = s * 0.055f, center = handR)
-
-    // The head.
-    drawCircle(skin, radius = s * 0.44f, center = Offset(c.x, c.y + s * 0.06f))
-
-    // The fringe (or the spikes).
-    if (ch.style == Hair.Spiky) {
-        val pts = listOf(
-            -0.46f to 0.02f, -0.52f to -0.30f, -0.30f to -0.22f, -0.28f to -0.60f, -0.10f to -0.30f, 0.05f to -0.68f,
-            0.16f to -0.30f, 0.34f to -0.58f, 0.36f to -0.22f, 0.54f to -0.30f, 0.46f to 0.02f, 0.30f to -0.06f,
-            0.12f to 0.10f, -0.04f to -0.06f, -0.24f to 0.10f, -0.34f to -0.04f,
-        )
-        scratch.reset()
-        pts.forEachIndexed { i, (x, y) ->
-            if (i == 0) scratch.moveTo(c.x + x * s, c.y + y * s) else scratch.lineTo(c.x + x * s, c.y + y * s)
-        }
-        scratch.close()
-        drawPath(scratch, hair)
-    } else {
-        drawArc(hair, startAngle = 180f, sweepAngle = 180f, useCenter = true, topLeft = Offset(c.x - s * 0.47f, c.y - s * 0.40f), size = Size(s * 0.94f, s * 0.94f))
-        scratch.reset()
-        scratch.moveTo(c.x - s * 0.44f, c.y + s * 0.06f)
-        scratch.lineTo(c.x - s * 0.26f, c.y + s * 0.16f)
-        scratch.lineTo(c.x - s * 0.10f, c.y + s * 0.02f)
-        scratch.lineTo(c.x + s * 0.04f, c.y + s * 0.18f)
-        scratch.lineTo(c.x + s * 0.20f, c.y + s * 0.02f)
-        scratch.lineTo(c.x + s * 0.44f, c.y + s * 0.06f)
-        scratch.lineTo(c.x + s * 0.44f, c.y - s * 0.10f)
-        scratch.lineTo(c.x - s * 0.44f, c.y - s * 0.10f)
-        scratch.close()
-        drawPath(scratch, hair)
-    }
-
-    // The eyes.
-    for (side in listOf(-1f, 1f)) {
-        val ex = c.x + side * s * 0.17f
-        val ey = c.y + s * 0.14f
-        val closed = ch.face == Face.Happy || (ch.face == Face.Wink && side > 0f)
-        if (closed) {
-            drawArc(ink, startAngle = 200f, sweepAngle = 140f, useCenter = false, topLeft = Offset(ex - s * 0.08f, ey - s * 0.06f), size = Size(s * 0.16f, s * 0.16f), style = Stroke(s * 0.035f, cap = StrokeCap.Round))
-        } else {
-            drawOval(Color.White, topLeft = Offset(ex - s * 0.085f, ey - s * 0.12f), size = Size(s * 0.17f, s * 0.24f))
-            drawOval(ch.eyes, topLeft = Offset(ex - s * 0.07f, ey - s * 0.10f), size = Size(s * 0.14f, s * 0.21f))
-            drawOval(ink, topLeft = Offset(ex - s * 0.035f, ey - s * 0.05f), size = Size(s * 0.07f, s * 0.12f))
-            if (ch.face == Face.Stars) {
-                // Sparkle eyes: a big four-point glint.
-                val g = s * 0.05f
-                drawLine(Color.White, Offset(ex - g, ey - s * 0.04f), Offset(ex + g, ey - s * 0.04f), strokeWidth = s * 0.018f, cap = StrokeCap.Round)
-                drawLine(Color.White, Offset(ex, ey - s * 0.04f - g), Offset(ex, ey - s * 0.04f + g), strokeWidth = s * 0.018f, cap = StrokeCap.Round)
-            } else {
-                drawCircle(Color.White, radius = s * 0.025f, center = Offset(ex - s * 0.02f, ey - s * 0.06f))
-            }
-            drawCircle(Color.White.copy(alpha = 0.8f), radius = s * 0.012f, center = Offset(ex + s * 0.03f, ey + s * 0.04f))
-        }
-    }
-    // Blush, and a smile (open when they are cheering).
-    drawOval(Color(0xFFFF8FA8).copy(alpha = 0.45f), topLeft = Offset(c.x - s * 0.36f, c.y + s * 0.22f), size = Size(s * 0.14f, s * 0.07f))
-    drawOval(Color(0xFFFF8FA8).copy(alpha = 0.45f), topLeft = Offset(c.x + s * 0.22f, c.y + s * 0.22f), size = Size(s * 0.14f, s * 0.07f))
-    if (ch.face == Face.Happy || ch.face == Face.Stars) {
-        drawArc(Color(0xFFC9475F), startAngle = 0f, sweepAngle = 180f, useCenter = true, topLeft = Offset(c.x - s * 0.07f, c.y + s * 0.20f), size = Size(s * 0.14f, s * 0.13f))
-    } else {
-        drawArc(Color(0xFFC9475F), startAngle = 20f, sweepAngle = 140f, useCenter = false, topLeft = Offset(c.x - s * 0.05f, c.y + s * 0.22f), size = Size(s * 0.10f, s * 0.08f), style = Stroke(s * 0.025f, cap = StrokeCap.Round))
-    }
-
-    // The accessory.
-    when (ch.gear) {
-        Gear.Bow -> {
-            val bow = Offset(c.x + s * 0.30f, c.y - s * 0.38f)
-            scratch.reset()
-            scratch.moveTo(bow.x, bow.y)
-            scratch.lineTo(bow.x + s * 0.16f, bow.y - s * 0.09f)
-            scratch.lineTo(bow.x + s * 0.16f, bow.y + s * 0.09f)
-            scratch.close()
-            scratch.moveTo(bow.x, bow.y)
-            scratch.lineTo(bow.x - s * 0.16f, bow.y - s * 0.09f)
-            scratch.lineTo(bow.x - s * 0.16f, bow.y + s * 0.09f)
-            scratch.close()
+            scratch.m(p(side * 0.16f, 0.80f)); scratch.l(p(side * 0.80f, 1.06f)); scratch.l(p(side * 0.10f, 1.52f)); scratch.l(p(0f, 1.08f)); scratch.close()
             drawPath(scratch, ch.trim)
-            drawCircle(Color(0xFFFFB3C8), radius = s * 0.045f, center = bow)
+            drawLine(Color.White.copy(alpha = 0.75f), p(side * 0.74f, 1.08f), p(side * 0.12f, 1.46f), strokeWidth = 0.025f * s)
         }
-        Gear.Headband -> {
-            drawRoundRect(ch.trim, topLeft = Offset(c.x - s * 0.45f, c.y - s * 0.14f), size = Size(s * 0.90f, s * 0.09f), cornerRadius = CornerRadius(s * 0.04f, s * 0.04f))
-            drawRoundRect(Color(0xFF9AA5B1), topLeft = Offset(c.x - s * 0.12f, c.y - s * 0.15f), size = Size(s * 0.24f, s * 0.11f), cornerRadius = CornerRadius(s * 0.02f, s * 0.02f))
-        }
-        Gear.WitchHat -> {
-            val sway = s * 0.06f * wave
+        // The bow at the chest.
+        for (side in listOf(-1f, 1f)) {
             scratch.reset()
-            scratch.moveTo(c.x - s * 0.34f, c.y - s * 0.20f)
-            scratch.lineTo(c.x + s * 0.10f + sway, c.y - s * 1.00f)
-            scratch.lineTo(c.x + s * 0.34f, c.y - s * 0.20f)
-            scratch.close()
-            drawPath(scratch, ch.outfit)
-            drawOval(darker(ch.outfit, 0.85f), topLeft = Offset(c.x - s * 0.62f, c.y - s * 0.34f), size = Size(s * 1.24f, s * 0.28f))
-            drawRect(ch.trim, topLeft = Offset(c.x - s * 0.33f, c.y - s * 0.30f), size = Size(s * 0.66f, s * 0.07f))
-            drawCircle(ch.trim, radius = s * 0.05f, center = Offset(c.x + s * 0.10f + sway * 0.5f, c.y - s * 0.62f))
+            scratch.m(p(0f, 1.20f)); scratch.l(p(side * 0.26f, 1.08f)); scratch.l(p(side * 0.26f, 1.34f)); scratch.close()
+            drawPath(scratch, ch.ribbon)
         }
-        Gear.Headphones -> {
-            drawArc(ch.trim, startAngle = 180f, sweepAngle = 180f, useCenter = false, topLeft = Offset(c.x - s * 0.50f, c.y - s * 0.46f), size = Size(s * 1.0f, s * 1.0f), style = Stroke(s * 0.06f, cap = StrokeCap.Round))
-            drawRoundRect(ch.trim, topLeft = Offset(c.x - s * 0.57f, c.y + s * 0.00f), size = Size(s * 0.14f, s * 0.26f), cornerRadius = CornerRadius(s * 0.05f, s * 0.05f))
-            drawRoundRect(ch.trim, topLeft = Offset(c.x + s * 0.43f, c.y + s * 0.00f), size = Size(s * 0.14f, s * 0.26f), cornerRadius = CornerRadius(s * 0.05f, s * 0.05f))
+        drawCircle(darker(ch.ribbon, 0.85f), radius = 0.05f * s, center = p(0f, 1.20f))
+
+        // The head, with a pointed chin and a soft shade towards it.
+        scratch.reset()
+        scratch.m(p(-0.40f, -0.05f)); scratch.cu(p(-0.40f, 0.45f), p(-0.18f, 0.62f), p(0f, 0.66f))
+        scratch.cu(p(0.18f, 0.62f), p(0.40f, 0.45f), p(0.40f, -0.05f)); scratch.cu(p(0.40f, -0.40f), p(0.20f, -0.52f), p(0f, -0.52f))
+        scratch.cu(p(-0.20f, -0.52f), p(-0.40f, -0.40f), p(-0.40f, -0.05f)); scratch.close()
+        drawPath(scratch, Brush.verticalGradient(listOf(skin, skin, skinShade), startY = c.y - 0.3f * s, endY = c.y + 0.7f * s))
+
+        // The face: big shaded eyes with lashes and two highlights, brows, a small nose and mouth, blush.
+        for (side in listOf(-1f, 1f)) {
+            val ex = side * 0.19f
+            val ey = 0.16f
+            if (blink) {
+                drawArc(ink, startAngle = 20f, sweepAngle = 140f, useCenter = false, topLeft = p(ex - 0.12f, ey - 0.06f), size = Size(0.24f * s, 0.12f * s), style = Stroke(0.03f * s, cap = StrokeCap.Round))
+            } else {
+                drawOval(Color.White, topLeft = p(ex - 0.115f, ey - 0.15f), size = Size(0.23f * s, 0.30f * s))
+                drawOval(
+                    Brush.verticalGradient(listOf(darker(ch.eyes, 0.55f), ch.eyes, lighter(ch.eyes)), startY = c.y + (ey - 0.13f) * s, endY = c.y + (ey + 0.13f) * s),
+                    topLeft = p(ex - 0.085f, ey - 0.13f),
+                    size = Size(0.17f * s, 0.27f * s),
+                )
+                drawOval(ink, topLeft = p(ex - 0.04f, ey - 0.06f), size = Size(0.08f * s, 0.14f * s))
+                drawCircle(Color.White, radius = 0.03f * s, center = p(ex - 0.03f, ey - 0.08f))
+                drawCircle(Color.White.copy(alpha = 0.8f), radius = 0.014f * s, center = p(ex + 0.035f, ey + 0.07f))
+                drawArc(ink, startAngle = 195f, sweepAngle = 150f, useCenter = false, topLeft = p(ex - 0.125f, ey - 0.17f), size = Size(0.25f * s, 0.30f * s), style = Stroke(0.035f * s, cap = StrokeCap.Round))
+                drawLine(ink, p(ex + side * 0.12f, ey - 0.06f), p(ex + side * 0.165f, ey - 0.10f), strokeWidth = 0.03f * s, cap = StrokeCap.Round)
+            }
+            drawArc(hairDark, startAngle = 200f, sweepAngle = 110f, useCenter = false, topLeft = p(ex - 0.11f, ey - 0.30f), size = Size(0.22f * s, 0.16f * s), style = Stroke(0.02f * s, cap = StrokeCap.Round))
+            drawCircle(
+                Brush.radialGradient(listOf(Color(0xFFFF8FA8).copy(alpha = 0.40f), Color.Transparent), center = p(side * 0.28f, 0.34f), radius = 0.11f * s),
+                radius = 0.11f * s,
+                center = p(side * 0.28f, 0.34f),
+            )
         }
-        Gear.CatEars, Gear.FoxEars -> Unit // drawn behind the head
+        drawLine(skinShade, p(0f, 0.31f), p(0.018f, 0.35f), strokeWidth = 0.016f * s, cap = StrokeCap.Round)
+        drawArc(Color(0xFFD1485F), startAngle = 10f, sweepAngle = 160f, useCenter = true, topLeft = p(-0.07f, 0.41f), size = Size(0.14f * s, 0.10f * s))
+
+        // The fringe in pointed locks, with the sheen of the hair, and the locks that frame the face.
+        scratch.reset()
+        scratch.m(p(-0.47f, 0.03f)); scratch.cu(p(-0.55f, -0.70f), p(0.55f, -0.70f), p(0.47f, 0.03f))
+        scratch.l(p(0.36f, 0.00f)); scratch.l(p(0.30f, 0.14f)); scratch.l(p(0.16f, -0.06f)); scratch.l(p(0.04f, 0.18f))
+        scratch.l(p(-0.10f, -0.06f)); scratch.l(p(-0.24f, 0.12f)); scratch.l(p(-0.36f, -0.02f)); scratch.close()
+        drawPath(scratch, hairBrush)
+        drawArc(hairLight.copy(alpha = 0.55f), startAngle = 205f, sweepAngle = 50f, useCenter = false, topLeft = p(-0.40f, -0.54f), size = Size(0.80f * s, 0.74f * s), style = Stroke(0.05f * s, cap = StrokeCap.Round))
+        for (side in listOf(-1f, 1f)) {
+            scratch.reset()
+            scratch.m(p(side * 0.44f, -0.05f)); scratch.cu(p(side * 0.52f, 0.30f), p(side * 0.50f, 0.70f), p(side * 0.40f, 1.05f))
+            scratch.cu(p(side * 0.36f, 0.70f), p(side * 0.34f, 0.35f), p(side * 0.30f, 0.05f)); scratch.close()
+            drawPath(scratch, hairBrush)
+        }
+
+        // The accessory.
+        when (ch.gear) {
+            Gear.Bow -> for (side in listOf(-1f, 1f)) {
+                scratch.reset()
+                scratch.m(p(0.36f, -0.46f)); scratch.l(p(0.36f + side * 0.22f, -0.58f)); scratch.l(p(0.36f + side * 0.22f, -0.34f)); scratch.close()
+                drawPath(scratch, ch.ribbon)
+                drawCircle(darker(ch.ribbon, 0.85f), radius = 0.045f * s, center = p(0.36f, -0.46f))
+            }
+            Gear.Headphones -> {
+                drawArc(ch.trim, startAngle = 180f, sweepAngle = 180f, useCenter = false, topLeft = p(-0.50f, -0.56f), size = Size(1.00f * s, 1.05f * s), style = Stroke(0.07f * s, cap = StrokeCap.Round))
+                drawRoundRect(ch.trim, topLeft = p(-0.58f, 0.00f), size = Size(0.15f * s, 0.30f * s), cornerRadius = CornerRadius(0.06f * s, 0.06f * s))
+                drawRoundRect(ch.trim, topLeft = p(0.43f, 0.00f), size = Size(0.15f * s, 0.30f * s), cornerRadius = CornerRadius(0.06f * s, 0.06f * s))
+            }
+            Gear.WitchHat -> {
+                val tip = 0.06f * sway
+                scratch.reset()
+                scratch.m(p(-0.42f, -0.42f)); scratch.l(p(0.08f + tip, -1.25f)); scratch.l(p(0.42f, -0.42f)); scratch.close()
+                drawPath(scratch, ch.outfit)
+                drawOval(darker(ch.outfit, 0.85f), topLeft = p(-0.72f, -0.54f), size = Size(1.44f * s, 0.30f * s))
+                drawRect(ch.trim, topLeft = p(-0.41f, -0.52f), size = Size(0.82f * s, 0.08f * s))
+                drawCircle(ch.trim, radius = 0.05f * s, center = p(0.10f + tip * 0.5f, -0.78f))
+            }
+            Gear.Hairpin -> {
+                val star = p(-0.30f, -0.18f)
+                scratch.reset()
+                scratch.m(Offset(star.x, star.y - 0.12f * s)); scratch.l(Offset(star.x + 0.035f * s, star.y - 0.035f * s))
+                scratch.l(Offset(star.x + 0.12f * s, star.y)); scratch.l(Offset(star.x + 0.035f * s, star.y + 0.035f * s))
+                scratch.l(Offset(star.x, star.y + 0.12f * s)); scratch.l(Offset(star.x - 0.035f * s, star.y + 0.035f * s))
+                scratch.l(Offset(star.x - 0.12f * s, star.y)); scratch.l(Offset(star.x - 0.035f * s, star.y - 0.035f * s)); scratch.close()
+                drawPath(scratch, ch.ribbon)
+            }
+            Gear.CatEars -> for (side in listOf(-1f, 1f)) {
+                scratch.reset()
+                scratch.m(p(side * 0.46f, -0.30f)); scratch.l(p(side * 0.40f, -0.82f)); scratch.l(p(side * 0.10f, -0.54f)); scratch.close()
+                drawPath(scratch, ch.hair)
+                scratch.reset()
+                scratch.m(p(side * 0.40f, -0.38f)); scratch.l(p(side * 0.37f, -0.68f)); scratch.l(p(side * 0.19f, -0.50f)); scratch.close()
+                drawPath(scratch, Color(0xFFFFB3C8))
+            }
+            Gear.Beret -> {
+                rotate(degrees = -8f, pivot = p(0f, -0.50f)) {
+                    drawOval(ch.trim, topLeft = p(-0.52f, -0.66f), size = Size(1.04f * s, 0.38f * s))
+                    drawCircle(darker(ch.trim, 0.8f), radius = 0.04f * s, center = p(0f, -0.68f))
+                }
+            }
+        }
     }
 }
 

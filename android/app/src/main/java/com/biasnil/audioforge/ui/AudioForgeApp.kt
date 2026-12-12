@@ -62,6 +62,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -148,6 +149,8 @@ fun AudioForgeApp(container: AppContainer) {
             GoldenCounterBadge()
             // The bubble transition that goes with the intro sound (once per launch).
             BubbleIntroOverlay()
+            // Clean screen with a song playing: a bubble on every beat, to pop in time (like osu!).
+            BeatBubbleOverlay()
         }
     }
 }
@@ -563,6 +566,10 @@ private fun LibraryScreen(onOpenPage: (Page) -> Unit, onRequestAudioPermission: 
         label = "tabsReveal",
     )
 
+    // False once a part has fully slid away; flips only twice per animation, so nothing redraws per frame.
+    val playerShown by remember(hidden) { derivedStateOf { playerReveal.value > 0.002f || !hidden } }
+    val tabsShown by remember(hidden) { derivedStateOf { tabsReveal.value > 0.002f || !hidden } }
+
     // The playing song's cover as a soft shader behind every tab (see CoverBackdrop).
     Box(Modifier.fillMaxSize()) {
     AppBackdrop(Modifier.fillMaxSize())
@@ -573,15 +580,19 @@ private fun LibraryScreen(onOpenPage: (Page) -> Unit, onRequestAudioPermission: 
         contentColor = MaterialTheme.colorScheme.onBackground,
         bottomBar = {
             Column {
-                MiniPlayerBar(
-                    state = playback,
-                    onOpenNowPlaying = { onOpenPage(Page.NowPlaying) },
-                    modifier = Modifier.graphicsLayer {
-                        val r = playerReveal.value
-                        translationY = (1f - r) * size.height * 3.2f
-                        alpha = r.coerceIn(0f, 1f)
-                    },
-                )
+                // Once slid away (Clean screen) the mini player and the tab bar are not composed at all, so
+                // nothing invisible is left under the finger to catch taps meant for the bubbles.
+                if (playerShown) {
+                    MiniPlayerBar(
+                        state = playback,
+                        onOpenNowPlaying = { onOpenPage(Page.NowPlaying) },
+                        modifier = Modifier.graphicsLayer {
+                            val r = playerReveal.value
+                            translationY = (1f - r) * size.height * 3.2f
+                            alpha = r.coerceIn(0f, 1f)
+                        },
+                    )
+                }
                 Box(
                     Modifier.graphicsLayer {
                         val r = tabsReveal.value
@@ -589,7 +600,7 @@ private fun LibraryScreen(onOpenPage: (Page) -> Unit, onRequestAudioPermission: 
                         alpha = r.coerceIn(0f, 1f)
                     }
                 ) {
-                AppTabBar(
+                if (tabsShown) AppTabBar(
                     items = listOf<Pair<String, LibraryTab?>>(HOME_TAB_KEY to null) + barTabs.map { it.name to it } + if (moreTabs.isNotEmpty()) listOf(MORE_KEY to null) else emptyList(),
                     selected = selectedKey,
                     onSelect = { key ->
@@ -610,7 +621,7 @@ private fun LibraryScreen(onOpenPage: (Page) -> Unit, onRequestAudioPermission: 
                 .padding(innerPadding)
                 .graphicsLayer {
                     val r = contentReveal.value
-                    translationY = (1f - r) * size.height * 0.85f
+                    translationY = (1f - r) * size.height * 1.3f
                     alpha = r.coerceIn(0f, 1f)
                 }
         ) {

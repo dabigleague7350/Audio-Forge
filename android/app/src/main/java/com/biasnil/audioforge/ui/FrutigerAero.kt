@@ -293,9 +293,6 @@ fun FrutigerAeroBackground(
 /** 0..1..0 as [u] grows: a straight run to one edge, a sharp turn, and a straight run back. */
 private fun bounce(u: Float): Float = 1f - abs(2f * (u - floor(u)) - 1f)
 
-private val FILM_COLOURS = listOf(
-    Color(0xFF66E5FF), Color(0xFFB59BFF), Color(0xFFFF8AE8), Color(0xFFFFF08A), Color(0xFF8CFFB8), Color(0xFF66E5FF),
-)
 
 /**
  * One soap bubble, drawn the way a real one looks: almost clear in the middle and brighter towards
@@ -303,7 +300,7 @@ private val FILM_COLOURS = listOf(
  * small one on the far side, and a body that wobbles a little as it floats. [seconds] drives the
  * film and the wobble, [phase] makes each bubble's wobble different.
  */
-private fun DrawScope.drawGlassBubble(c: Offset, r: Float, seconds: Float, phase: Float) {
+internal fun DrawScope.drawGlassBubble(c: Offset, r: Float, seconds: Float, phase: Float) {
     val wobble = 0.03f * sin(2.0 * PI * (seconds / 7f + phase)).toFloat()
     scale(1f + wobble, 1f - wobble, pivot = c) {
         // The body: almost clear, a little more cloudy towards the rim (the glass is thicker where you look along it).
@@ -331,15 +328,7 @@ private fun DrawScope.drawGlassBubble(c: Offset, r: Float, seconds: Float, phase
             radius = r * 0.62f,
             center = focus,
         )
-        // The thin film: a band of pastel colour near the edge, turning slowly, kept subtle.
-        rotate(degrees = seconds * 9f + phase * 360f, pivot = c) {
-            drawCircle(
-                Brush.sweepGradient(FILM_COLOURS.map { it.copy(alpha = 0.30f) }, center = c),
-                radius = r * 0.94f,
-                center = c,
-                style = Stroke(r * 0.06f),
-            )
-        }
+        // (no rainbow film: the glass is clear, with white and pale blue only)
         // A faint dark-blue line just outside the rim and a bright one on it: the edge of the glass.
         drawCircle(Color(0xFF2A7FB5).copy(alpha = 0.16f), radius = r + 1.dp.toPx(), center = c, style = Stroke(1.dp.toPx()))
         drawCircle(Color.White.copy(alpha = 0.50f), radius = r, center = c, style = Stroke(1.2.dp.toPx()))
@@ -376,7 +365,7 @@ private fun DrawScope.drawGlassBubble(c: Offset, r: Float, seconds: Float, phase
     }
 }
 
-private fun DrawScope.drawPop(c: Offset, r: Float, p: Float) {
+internal fun DrawScope.drawPop(c: Offset, r: Float, p: Float) {
     val fade = 1f - p
     drawCircle(Color.White.copy(alpha = 0.45f * fade), radius = r * (1f + 0.30f * p), center = c, style = Stroke(3.dp.toPx() * fade + 0.5f))
     drawCircle(Color.White.copy(alpha = 0.28f * fade), radius = r * (0.7f + 0.9f * p), center = c, style = Stroke(2.dp.toPx() * fade + 0.5f))
@@ -389,7 +378,7 @@ private fun DrawScope.drawPop(c: Offset, r: Float, p: Float) {
         val dx = cos(angle).toFloat()
         val dy = sin(angle).toFloat()
         drawLine(
-            FILM_COLOURS[k % 5].copy(alpha = 0.75f * fade),
+            Color.White.copy(alpha = 0.70f * fade),
             Offset(c.x + dx * from, c.y + dy * from),
             Offset(c.x + dx * to, c.y + dy * to),
             strokeWidth = 2.dp.toPx() * fade + 0.5f,
@@ -493,14 +482,14 @@ object AeroBubbles {
      * Counts the pop that has just happened. One pop in a hundred is a golden bubble (returns true):
      * the golden fanfare starts where it popped and the golden count goes up.
      */
-    fun registerPop(): Boolean {
+    fun registerPop(atX: Float = lastX, atY: Float = lastY): Boolean {
         total++
         lastPopMs = SystemClock.uptimeMillis()
         val golden = Random.nextInt(100) == 0
         if (golden) {
             goldenCount++
-            goldenX = lastX
-            goldenY = lastY
+            goldenX = atX
+            goldenY = atY
             goldenVersion++
         }
         onCountsChanged?.invoke(total, goldenCount)
@@ -534,7 +523,9 @@ fun Modifier.bubbleTaps(): Modifier = pointerInput(Unit) {
                 val start = downAt
                 downAt = null
                 if (start != null && change.uptimeMillis - downTime < 350L) {
-                    if (AeroBubbles.tap(start.x, start.y)) {
+                    if (BeatBubbles.tap(start.x, start.y)) {
+                        AeroSounds.playPop(AeroBubbles.registerPop(BeatBubbles.lastPopX, BeatBubbles.lastPopY))
+                    } else if (AeroBubbles.tap(start.x, start.y)) {
                         AeroSounds.playPop(AeroBubbles.registerPop())
                     }
                 }
