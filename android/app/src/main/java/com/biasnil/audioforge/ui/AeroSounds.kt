@@ -53,6 +53,9 @@ object AeroSounds {
 
     private fun allowed(): Boolean = enabled && !(muteWhilePlaying && musicPlaying)
 
+    /** Whether the bubble intro is still going to play this launch (sounds on, not muted by music). */
+    fun introExpected(): Boolean = introPending && allowed()
+
     /** Starts building and loading the sounds (once). Cheap to call again. */
     fun init(context: Context) {
         if (pool != null) return

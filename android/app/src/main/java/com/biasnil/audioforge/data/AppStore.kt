@@ -130,6 +130,8 @@ data class AppSettings(
     val bubblesPopped: Int = 0,
     /** How many golden bubbles (1 pop in 100) have been popped. */
     val goldenBubbles: Int = 0,
+    /** Frutiger looks: a "Clean screen" button on Home hides every button so only the bubbles are left to pop. */
+    val cleanScreenButton: Boolean = true,
     /** Soft glassy sound effects: pages opening and closing, tabs, popping bubbles. */
     val uiSounds: Boolean = true,
     /** Keep the interface sounds silent while a song is playing. */
@@ -365,6 +367,7 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 ecoLook = root.optBoolean("ecoLook", false),
                 bubblesPopped = root.optInt("bubblesPopped", 0).coerceAtLeast(0),
                 goldenBubbles = root.optInt("goldenBubbles", 0).coerceAtLeast(0),
+                cleanScreenButton = root.optBoolean("cleanScreenButton", true),
                 uiSounds = root.optBoolean("uiSounds", true),
                 uiSoundsMuteWhilePlaying = root.optBoolean("uiSoundsMuteWhilePlaying", true),
                 skyTint = root.optBoolean("skyTint", false),
@@ -482,6 +485,7 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
             .put("ecoLook", settings.ecoLook)
             .put("bubblesPopped", settings.bubblesPopped)
             .put("goldenBubbles", settings.goldenBubbles)
+            .put("cleanScreenButton", settings.cleanScreenButton)
             .put("uiSounds", settings.uiSounds)
             .put("uiSoundsMuteWhilePlaying", settings.uiSoundsMuteWhilePlaying)
             .put("skyTint", settings.skyTint)

@@ -94,6 +94,9 @@ fun HomeScreen(
     val tracks by container.library.tracks.collectAsStateWithLifecycle()
     val groups by container.library.groups.collectAsStateWithLifecycle()
     val stats by container.songData.stats.collectAsStateWithLifecycle()
+    val cleanScreenButton by remember { container.store.settings.map { it.cleanScreenButton }.distinctUntilChanged() }
+        .collectAsStateWithLifecycle(initialValue = true)
+    val glassLook = LocalAeroStyle.current
     // Changes only when the shuffle button is tapped, so the random lists stay put while you scroll.
     var seed by rememberSaveable { mutableStateOf(System.nanoTime()) }
 
@@ -110,6 +113,15 @@ fun HomeScreen(
 
     Column(Modifier.fillMaxSize()) {
         TabHeader("Home") {
+            // Clean screen: every button slides away so only the background and its bubbles are left to pop.
+            if (glassLook && cleanScreenButton) {
+                IconButton(onClick = {
+                    AeroSounds.play(AeroSounds.Kind.PageOpen)
+                    UiReveal.cleanScreen = true
+                }) {
+                    Icon(AppIcons.Fullscreen, contentDescription = "Clean screen")
+                }
+            }
             IconButton(onClick = { onOpenPage(Page.Search) }) {
                 Icon(AppIcons.Search, contentDescription = stringResource(R.string.search_hint))
             }

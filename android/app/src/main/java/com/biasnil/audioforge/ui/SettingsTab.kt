@@ -406,6 +406,12 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )
+            SettingsSwitchRow(
+                label = "Clean screen button",
+                checked = settings.cleanScreenButton,
+                info = "Adds a button to Home that hides every other button, the lists and the tab bar, so only the background and its bubbles are left to pop. Back, or the button at the bottom, brings everything back. The bubble counters show while it is on.",
+                onCheckedChange = { on -> store.update { it.copy(cleanScreenButton = on) } },
+            )
         }
     }
     SettingsSwitchRow(

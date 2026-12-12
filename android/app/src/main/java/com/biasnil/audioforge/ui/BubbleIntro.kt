@@ -29,6 +29,22 @@ import kotlin.random.Random
 /** How long the bubble transition runs: the length of the intro sound. */
 private const val INTRO_MS = 3000L
 
+/** When in the run (0..1) the water has cleared enough for the screen to start sliding up. */
+private const val REVEAL_AT = 0.50f
+
+/**
+ * Whether the library screen (title bar, lists, mini player, tab bar) is out of the way, below the
+ * screen, so only the background is left: held while the bubble intro plays (everything then slides
+ * up from the bottom as the bubbles clear) and while Clean screen is on.
+ */
+object UiReveal {
+    /** True from launch until the bubbles have cleared (released at once if there is no intro). */
+    var introHolding by mutableStateOf(true)
+    /** Clean screen: all the buttons are hidden so the bubbles can be popped. */
+    var cleanScreen by mutableStateOf(false)
+    val hidden: Boolean get() = introHolding || cleanScreen
+}
+
 /**
  * One bubble of the transition: where it ends up on the screen ([tx], [ty], as fractions), how big
  * it is (dp across), when in the run it appears ([born], 0..1), how fast it floats off the top
@@ -64,6 +80,12 @@ fun BubbleIntroOverlay() {
         }.sortedByDescending { it.size }
     }
     LaunchedEffect(Unit) {
+        // No intro sound (sounds off, or muted while music plays): nothing to wait for, so nothing is held back.
+        if (!AeroSounds.introExpected() && AeroSounds.introStartMs == 0L) {
+            UiReveal.introHolding = false
+            done = true
+            return@LaunchedEffect
+        }
         var waited = 0
         while (AeroSounds.introStartMs == 0L && waited < 4000) {
             delay(50)
@@ -76,8 +98,10 @@ fun BubbleIntroOverlay() {
                 val elapsed = SystemClock.uptimeMillis() - started
                 if (elapsed >= INTRO_MS) break
                 progress = (elapsed.toFloat() / INTRO_MS).coerceIn(0f, 1f)
+                if (progress >= REVEAL_AT) UiReveal.introHolding = false
             }
         }
+        UiReveal.introHolding = false
         done = true
     }
     if (done) return

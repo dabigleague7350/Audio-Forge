@@ -143,6 +143,9 @@ fun AudioForgeApp(container: AppContainer) {
             CoverThemed { AudioForgeAppContent(container) }
             // The golden bubble's fanfare (and its girl) plays over everything and takes no touches.
             GoldenFanfareOverlay()
+            // Clean screen's counters and its way back, and the golden counter after a rare pop.
+            CleanScreenOverlay()
+            GoldenCounterBadge()
             // The bubble transition that goes with the intro sound (once per launch).
             BubbleIntroOverlay()
         }
@@ -214,6 +217,8 @@ private fun AudioForgeAppContent(container: AppContainer) {
                 // a selection): the last one registered wins, and an open page
                 // has to close first. A page's own handlers come later still.
                 BackHandler(enabled = stack.isNotEmpty(), onBack = closePage)
+                // Clean screen: back brings the buttons back.
+                BackHandler(enabled = UiReveal.cleanScreen) { UiReveal.cleanScreen = false }
 
                 // A soft dim over the library while a page is open. Its value is only read
                 // while drawing, so the animation never recomposes the library underneath.
@@ -538,6 +543,26 @@ private fun LibraryScreen(onOpenPage: (Page) -> Unit, onRequestAudioPermission: 
     val shownSongs = rememberShownSongs(songsState)
     BackHandler(enabled = songsState.selecting) { songsState.endSelecting() }
 
+    // The screen's own parts (title + list, then the mini player, then the tab bar) sit below the screen
+    // while the bubble intro plays and in Clean screen, leaving only the background; when that ends they
+    // slide up from the bottom one after the other.
+    val hidden = UiReveal.hidden
+    val contentReveal = animateFloatAsState(
+        targetValue = if (hidden) 0f else 1f,
+        animationSpec = tween(durationMillis = if (hidden) 260 else 620, easing = if (hidden) FastOutSlowInEasing else SOFT_LANDING),
+        label = "contentReveal",
+    )
+    val playerReveal = animateFloatAsState(
+        targetValue = if (hidden) 0f else 1f,
+        animationSpec = tween(durationMillis = if (hidden) 240 else 580, delayMillis = if (hidden) 0 else 140, easing = if (hidden) FastOutSlowInEasing else SOFT_LANDING),
+        label = "playerReveal",
+    )
+    val tabsReveal = animateFloatAsState(
+        targetValue = if (hidden) 0f else 1f,
+        animationSpec = tween(durationMillis = if (hidden) 220 else 560, delayMillis = if (hidden) 0 else 260, easing = if (hidden) FastOutSlowInEasing else SOFT_LANDING),
+        label = "tabsReveal",
+    )
+
     // The playing song's cover as a soft shader behind every tab (see CoverBackdrop).
     Box(Modifier.fillMaxSize()) {
     AppBackdrop(Modifier.fillMaxSize())
@@ -548,7 +573,22 @@ private fun LibraryScreen(onOpenPage: (Page) -> Unit, onRequestAudioPermission: 
         contentColor = MaterialTheme.colorScheme.onBackground,
         bottomBar = {
             Column {
-                MiniPlayerBar(state = playback, onOpenNowPlaying = { onOpenPage(Page.NowPlaying) })
+                MiniPlayerBar(
+                    state = playback,
+                    onOpenNowPlaying = { onOpenPage(Page.NowPlaying) },
+                    modifier = Modifier.graphicsLayer {
+                        val r = playerReveal.value
+                        translationY = (1f - r) * size.height * 3.2f
+                        alpha = r.coerceIn(0f, 1f)
+                    },
+                )
+                Box(
+                    Modifier.graphicsLayer {
+                        val r = tabsReveal.value
+                        translationY = (1f - r) * size.height * 2.2f
+                        alpha = r.coerceIn(0f, 1f)
+                    }
+                ) {
                 AppTabBar(
                     items = listOf<Pair<String, LibraryTab?>>(HOME_TAB_KEY to null) + barTabs.map { it.name to it } + if (moreTabs.isNotEmpty()) listOf(MORE_KEY to null) else emptyList(),
                     selected = selectedKey,
@@ -560,6 +600,7 @@ private fun LibraryScreen(onOpenPage: (Page) -> Unit, onRequestAudioPermission: 
                         selectedKey = key
                     },
                 )
+                }
             }
         },
     ) { innerPadding ->
@@ -567,6 +608,11 @@ private fun LibraryScreen(onOpenPage: (Page) -> Unit, onRequestAudioPermission: 
             Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .graphicsLayer {
+                    val r = contentReveal.value
+                    translationY = (1f - r) * size.height * 0.85f
+                    alpha = r.coerceIn(0f, 1f)
+                }
         ) {
             if (selectedKey == HOME_TAB_KEY) {
                 HomeScreen(
