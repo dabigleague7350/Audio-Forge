@@ -7,6 +7,9 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.res.imageResource
+import com.biasnil.audioforge.R
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
@@ -21,6 +24,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import kotlin.math.abs
 import kotlin.math.floor
 import androidx.compose.runtime.remember
@@ -206,91 +210,12 @@ fun FrutigerAeroBackground(
         animationSpec = infiniteRepeatable(tween(240_000, easing = LinearEasing)),
     )
 
-    // Layer 1, never redrawn: sky, sun, light rays, lens flare and the glowing green hills.
+    // Layer 1, never redrawn: sky, sun, light rays and glowing hills, a rendered picture.
+    val photo = ImageBitmap.imageResource(R.drawable.bg_aero)
     Canvas(modifier.fillMaxSize()) {
-        val w = size.width
-        val h = size.height
-        // The sky takes on part of the chosen colour, so the Colours settings are visible in the glass looks too.
-        fun tinted(c: Color): Color = if (tint == null) c else androidx.compose.ui.graphics.lerp(c, tint, 0.42f)
-        val sky = if (light) {
-            arrayOf(0f to Color(0xFF3F96E6), 0.4f to Color(0xFF6CC4F4), 0.75f to Color(0xFFA9E7F4), 1f to Color(0xFFB8EBCF))
-        } else {
-            arrayOf(0f to Color(0xFF071F45), 0.4f to Color(0xFF0B4778), 0.75f to Color(0xFF0B6E80), 1f to Color(0xFF127A78))
-        }
-        drawRect(Brush.verticalGradient(*sky.map { it.first to tinted(it.second) }.toTypedArray()))
-        // Sun glow.
-        val sun = Offset(w * 0.2f, h * 0.05f)
-        drawRect(
-            Brush.radialGradient(
-                listOf(Color(0xFF7FD6FF).copy(alpha = 0.34f), Color.Transparent),
-                center = sun,
-                radius = w * 1.0f,
-            )
-        )
-        // Light rays fanning out from the sun.
-        val reach = h * 1.1f
-        listOf(12f to 0.07f, 28f to 0.05f, 44f to 0.06f, 60f to 0.04f, 76f to 0.05f).forEach { (deg, alpha) ->
-            val a0 = Math.toRadians((deg - 4.0))
-            val a1 = Math.toRadians((deg + 4.0))
-            rayPath.reset()
-            rayPath.moveTo(sun.x, sun.y)
-            rayPath.lineTo(sun.x + cos(a0).toFloat() * reach, sun.y + sin(a0).toFloat() * reach)
-            rayPath.lineTo(sun.x + cos(a1).toFloat() * reach, sun.y + sin(a1).toFloat() * reach)
-            rayPath.close()
-            drawPath(
-                rayPath,
-                Brush.radialGradient(listOf(Color.White.copy(alpha = alpha), Color.Transparent), center = sun, radius = reach),
-            )
-        }
-        // The sun's bright core and a lens flare: soft rings on the line towards the middle of the screen.
-        drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.85f), Color.Transparent), center = sun, radius = w * 0.16f), radius = w * 0.16f, center = sun)
-        val toCentre = Offset(w * 0.5f - sun.x, h * 0.45f - sun.y)
-        listOf(0.30f to 0.07f, 0.52f to 0.045f, 0.78f to 0.09f).forEach { (at, radius) ->
-            val c = Offset(sun.x + toCentre.x * at, sun.y + toCentre.y * at)
-            val r = w * radius
-            drawCircle(Color(0xFFBDF1FF).copy(alpha = 0.10f), radius = r, center = c)
-            drawCircle(Color.White.copy(alpha = 0.18f), radius = r, center = c, style = Stroke(1.5.dp.toPx()))
-        }
-        // Windows 7's burst of light rising from the bottom left, under the hills (the mix of the two looks).
-        val burstOrigin = Offset(w * 0.18f, h * 1.02f)
-        drawRect(
-            Brush.radialGradient(
-                listOf(Color(0xFFB9F4FF).copy(alpha = 0.30f), Color(0xFF3FC6F5).copy(alpha = 0.10f), Color.Transparent),
-                center = burstOrigin,
-                radius = h * 0.8f,
-            )
-        )
-        val burstReach = h * 1.3f
-        listOf(-150f to 0.05f, -122f to 0.04f, -98f to 0.06f, -72f to 0.04f, -46f to 0.05f).forEach { (deg, alpha) ->
-            val a0 = Math.toRadians((deg - 5.0))
-            val a1 = Math.toRadians((deg + 5.0))
-            rayPath.reset()
-            rayPath.moveTo(burstOrigin.x, burstOrigin.y)
-            rayPath.lineTo(burstOrigin.x + cos(a0).toFloat() * burstReach, burstOrigin.y + sin(a0).toFloat() * burstReach)
-            rayPath.lineTo(burstOrigin.x + cos(a1).toFloat() * burstReach, burstOrigin.y + sin(a1).toFloat() * burstReach)
-            rayPath.close()
-            drawPath(rayPath, Brush.radialGradient(listOf(Color.White.copy(alpha = alpha), Color.Transparent), center = burstOrigin, radius = burstReach))
-        }
-        // Rolling hills glowing green at the bottom: the grass of the classic Aero wallpapers.
-        listOf(
-            Triple(0.86f, Color(0xFF38C46B), 0.34f),
-            Triple(0.92f, Color(0xFF8AE04C), 0.30f),
-        ).forEachIndexed { index, (top, grass, alpha) ->
-            hillPath.reset()
-            hillPath.moveTo(0f, h)
-            val steps = 24
-            for (i in 0..steps) {
-                val u = i.toFloat() / steps
-                val y = h * top + sin(2.0 * PI * (u * 1.1 + index * 0.37)).toFloat() * h * 0.022f
-                hillPath.lineTo(w * u, y)
-            }
-            hillPath.lineTo(w, h)
-            hillPath.close()
-            drawPath(
-                hillPath,
-                Brush.verticalGradient(listOf(grass.copy(alpha = alpha), grass.copy(alpha = 0.04f)), startY = h * top - h * 0.03f, endY = h),
-            )
-        }
+        drawCoverImage(photo)
+        if (tint != null) drawRect(tint.copy(alpha = 0.22f))
+        if (!light) drawRect(Color(0xFF03122A).copy(alpha = 0.45f))
     }
 
     // Layer 2: everything that moves.
@@ -381,71 +306,76 @@ private val FILM_COLOURS = listOf(
 private fun DrawScope.drawGlassBubble(c: Offset, r: Float, seconds: Float, phase: Float) {
     val wobble = 0.03f * sin(2.0 * PI * (seconds / 7f + phase)).toFloat()
     scale(1f + wobble, 1f - wobble, pivot = c) {
-        // The body: clear in the middle, more and more white towards the rim.
+        // The body: almost clear, a little more cloudy towards the rim (the glass is thicker where you look along it).
         drawCircle(
             Brush.radialGradient(
-                0f to Color.White.copy(alpha = 0.0f),
-                0.72f to Color.White.copy(alpha = 0.03f),
-                0.92f to Color.White.copy(alpha = 0.13f),
-                1f to Color.White.copy(alpha = 0.30f),
+                0f to Color(0xFFD8F6FF).copy(alpha = 0.03f),
+                0.68f to Color(0xFFD8F6FF).copy(alpha = 0.05f),
+                0.88f to Color.White.copy(alpha = 0.16f),
+                0.97f to Color.White.copy(alpha = 0.36f),
+                1f to Color(0xFF9ADFF5).copy(alpha = 0.22f),
                 center = c,
                 radius = r,
             ),
             radius = r,
             center = c,
         )
-        // The thin film: a band of pastel rainbow colour around the edge, turning slowly.
-        rotate(degrees = seconds * 9f + phase * 360f, pivot = c) {
-            drawCircle(
-                Brush.sweepGradient(FILM_COLOURS.map { it.copy(alpha = 0.42f) }, center = c),
-                radius = r * 0.93f,
-                center = c,
-                style = Stroke(r * 0.085f),
-            )
-        }
-        // A faint wash of the same colours inside, strongest on the shadow side.
-        val wash = Offset(c.x + r * 0.30f, c.y + r * 0.42f)
+        // Light that passes through the bubble and gathers on the far side, like a real water drop.
+        val focus = Offset(c.x + r * 0.34f, c.y + r * 0.40f)
         drawCircle(
             Brush.radialGradient(
-                listOf(Color(0xFFFF9AE8).copy(alpha = 0.16f), Color(0xFF66E5FF).copy(alpha = 0.12f), Color.Transparent),
-                center = wash,
-                radius = r * 0.75f,
+                listOf(Color.White.copy(alpha = 0.30f), Color(0xFFBDF3FF).copy(alpha = 0.12f), Color.Transparent),
+                center = focus,
+                radius = r * 0.62f,
             ),
-            radius = r * 0.75f,
-            center = wash,
+            radius = r * 0.62f,
+            center = focus,
         )
-        // The very thin outline.
-        drawCircle(Color.White.copy(alpha = 0.34f), radius = r, center = c, style = Stroke(1.5.dp.toPx()))
-        // The big window reflection at the top left, brighter in its middle, and a small round one beside it.
-        drawOval(
-            Brush.verticalGradient(
-                listOf(Color.White.copy(alpha = 0.80f), Color.White.copy(alpha = 0.18f)),
-                startY = c.y - r * 0.74f,
-                endY = c.y - r * 0.46f,
-            ),
-            topLeft = Offset(c.x - r * 0.64f, c.y - r * 0.74f),
-            size = Size(r * 0.56f, r * 0.28f),
-        )
-        drawCircle(Color.White.copy(alpha = 0.70f), radius = r * 0.045f, center = Offset(c.x - r * 0.30f, c.y - r * 0.60f))
-        // The reflection of the room on the far side: a soft bright arc and a small window.
+        // The thin film: a band of pastel colour near the edge, turning slowly, kept subtle.
+        rotate(degrees = seconds * 9f + phase * 360f, pivot = c) {
+            drawCircle(
+                Brush.sweepGradient(FILM_COLOURS.map { it.copy(alpha = 0.30f) }, center = c),
+                radius = r * 0.94f,
+                center = c,
+                style = Stroke(r * 0.06f),
+            )
+        }
+        // A faint dark-blue line just outside the rim and a bright one on it: the edge of the glass.
+        drawCircle(Color(0xFF2A7FB5).copy(alpha = 0.16f), radius = r + 1.dp.toPx(), center = c, style = Stroke(1.dp.toPx()))
+        drawCircle(Color.White.copy(alpha = 0.50f), radius = r, center = c, style = Stroke(1.2.dp.toPx()))
+        // The reflection of the window: a long curved highlight at the top left with a thinner one beside it.
         drawArc(
-            Color.White.copy(alpha = 0.30f),
-            startAngle = 25f,
-            sweepAngle = 55f,
+            Color.White.copy(alpha = 0.88f),
+            startAngle = 196f,
+            sweepAngle = 58f,
             useCenter = false,
-            topLeft = Offset(c.x - r * 0.83f, c.y - r * 0.83f),
-            size = Size(r * 1.66f, r * 1.66f),
-            style = Stroke(r * 0.03f + 1.dp.toPx()),
+            topLeft = Offset(c.x - r * 0.72f, c.y - r * 0.72f),
+            size = Size(r * 1.44f, r * 1.44f),
+            style = Stroke(r * 0.075f, cap = StrokeCap.Round),
         )
-        drawOval(
-            Color.White.copy(alpha = 0.26f),
-            topLeft = Offset(c.x + r * 0.34f, c.y + r * 0.50f),
-            size = Size(r * 0.26f, r * 0.12f),
+        drawArc(
+            Color.White.copy(alpha = 0.45f),
+            startAngle = 262f,
+            sweepAngle = 22f,
+            useCenter = false,
+            topLeft = Offset(c.x - r * 0.72f, c.y - r * 0.72f),
+            size = Size(r * 1.44f, r * 1.44f),
+            style = Stroke(r * 0.04f, cap = StrokeCap.Round),
+        )
+        drawCircle(Color.White.copy(alpha = 0.85f), radius = r * 0.035f, center = Offset(c.x - r * 0.40f, c.y - r * 0.50f))
+        // The reflection on the far side: a soft bright arc low on the right.
+        drawArc(
+            Color.White.copy(alpha = 0.40f),
+            startAngle = 20f,
+            sweepAngle = 48f,
+            useCenter = false,
+            topLeft = Offset(c.x - r * 0.84f, c.y - r * 0.84f),
+            size = Size(r * 1.68f, r * 1.68f),
+            style = Stroke(r * 0.05f, cap = StrokeCap.Round),
         )
     }
 }
 
-/** A bubble popping: the film tears into streaks and droplets that fly outwards while a ring spreads. [p] runs 0..1. */
 private fun DrawScope.drawPop(c: Offset, r: Float, p: Float) {
     val fade = 1f - p
     drawCircle(Color.White.copy(alpha = 0.45f * fade), radius = r * (1f + 0.30f * p), center = c, style = Stroke(3.dp.toPx() * fade + 0.5f))

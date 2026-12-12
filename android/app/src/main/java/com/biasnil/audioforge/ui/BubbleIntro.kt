@@ -16,24 +16,32 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlin.math.PI
+import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.random.Random
 
 /** How long the bubble transition runs: the length of the intro sound. */
 private const val INTRO_MS = 3000L
 
-private class WipeBubble(val x: Float, val size: Float, val delay: Float, val sway: Int, val phase: Float)
+/**
+ * One bubble of the transition: where it ends up on the screen ([tx], [ty], as fractions), how big
+ * it is (dp across), when in the run it appears ([born], 0..1), how fast it floats off the top
+ * afterwards ([lift], in screens) and how it sways.
+ */
+private class WipeBubble(val tx: Float, val ty: Float, val size: Float, val born: Float, val lift: Float, val sway: Float, val phase: Float)
 
 /**
- * The bubble transition that goes with the intro sound, like the scene changes of a certain
- * pineapple-dwelling cartoon: the screen floods with sea-blue water and a stream of bubbles of every
- * size rushes up from the bottom, and as the last ones float off the top the water clears and the
- * app is there. It starts the moment the sound does (so it only shows when the sound plays), runs
- * once per launch, and takes no touches.
+ * The bubble transition that goes with the intro sound, like the scene change of a certain
+ * pineapple-dwelling cartoon: a burst of outlined bubbles of every size shoots out from the bottom of the
+ * screen, fills it completely (the water behind them hides the app for a moment), and then the
+ * bubbles float up and off the top and the app is there. It starts the moment the sound does (so it
+ * only shows when the sound plays), runs once per launch, and takes no touches.
  */
 @Composable
 fun BubbleIntroOverlay() {
@@ -41,7 +49,19 @@ fun BubbleIntroOverlay() {
     var progress by remember { mutableFloatStateOf(0f) }
     val bubbles = remember {
         val random = Random(64)
-        List(64) { WipeBubble(random.nextFloat(), 20f + random.nextFloat() * 130f, random.nextFloat() * 0.42f, 1 + random.nextInt(3), random.nextFloat()) }
+        // Big ones first, so the small ones are drawn on top of them.
+        List(150) {
+            val big = random.nextFloat()
+            WipeBubble(
+                tx = random.nextFloat() * 1.1f - 0.05f,
+                ty = random.nextFloat() * 1.05f,
+                size = 22f + big * big * 150f,
+                born = 0.05f + random.nextFloat() * 0.22f,
+                lift = 0.9f + random.nextFloat() * 1.4f,
+                sway = 4f + random.nextFloat() * 10f,
+                phase = random.nextFloat(),
+            )
+        }.sortedByDescending { it.size }
     }
     LaunchedEffect(Unit) {
         var waited = 0
@@ -66,41 +86,60 @@ fun BubbleIntroOverlay() {
         if (p <= 0f) return@Canvas
         val w = size.width
         val h = size.height
-        // The water: floods in, holds while the bubbles rush by, then clears.
         fun smooth(x: Float): Float = x * x * (3f - 2f * x)
+        // The water behind the bubbles: it comes up as they burst out, holds while they fill the screen, then clears.
         val water = when {
-            p < 0.30f -> smooth(p / 0.30f) * 0.88f
-            p < 0.60f -> 0.88f
-            else -> 0.88f * (1f - smooth(((p - 0.60f) / 0.40f).coerceIn(0f, 1f)))
+            p < 0.22f -> smooth((p / 0.22f).coerceIn(0f, 1f)) * 0.90f
+            p < 0.52f -> 0.90f
+            else -> 0.90f * (1f - smooth(((p - 0.52f) / 0.30f).coerceIn(0f, 1f)))
         }
-        drawRect(
-            Brush.verticalGradient(
-                listOf(Color(0xFF7ADAF8).copy(alpha = water), Color(0xFF1B8FDB).copy(alpha = water)),
+        if (water > 0f) {
+            drawRect(
+                Brush.verticalGradient(
+                    listOf(Color(0xFF8FE3FF).copy(alpha = water), Color(0xFF1E9BE6).copy(alpha = water), Color(0xFF0B63B8).copy(alpha = water)),
+                )
             )
-        )
+        }
+        val origin = Offset(w * 0.5f, h * 0.92f)
         bubbles.forEach { b ->
-            val travel = ((p - b.delay) / 0.55f)
-            if (travel <= 0f || travel >= 1f) return@forEach
-            val r = b.size.dp.toPx() / 2f
-            val y = h + r - travel * (h + 2f * r)
-            val x = b.x * w + sin(2.0 * PI * (travel * b.sway + b.phase)).toFloat() * 14.dp.toPx()
-            val c = Offset(x, y)
-            val edge = (minOf(travel, 1f - travel) / 0.08f).coerceIn(0f, 1f)
-            drawCircle(
-                Brush.radialGradient(
-                    listOf(Color.White.copy(alpha = 0.06f * edge), Color.White.copy(alpha = 0.30f * edge)),
-                    center = c,
-                    radius = r,
-                ),
-                radius = r,
-                center = c,
-            )
-            drawCircle(Color.White.copy(alpha = 0.70f * edge), radius = r, center = c, style = Stroke(2.dp.toPx()))
-            drawOval(
-                Color.White.copy(alpha = 0.80f * edge),
-                topLeft = Offset(c.x - r * 0.6f, c.y - r * 0.72f),
-                size = Size(r * 0.55f, r * 0.3f),
-            )
+            // The burst: out of the bottom of the screen to its place, fast at first and then settling.
+            val burst = ((p - b.born) / 0.20f).coerceIn(0f, 1f)
+            if (burst <= 0f) return@forEach
+            val ease = 1f - (1f - burst).pow(3)
+            // Then it floats up and away, the faster ones first.
+            val rise = (((p - 0.40f) / 0.60f).coerceIn(0f, 1f)).pow(1.6f) * b.lift * h * 1.1f
+            val r = b.size.dp.toPx() / 2f * (0.35f + 0.65f * ease)
+            val x = origin.x + (b.tx * w - origin.x) * ease + sin(2.0 * PI * (p * 2f + b.phase)).toFloat() * b.sway.dp.toPx() * ease
+            val y = origin.y + (b.ty * h - origin.y) * ease - rise
+            if (y + r < 0f) return@forEach
+            drawCartoonBubble(Offset(x, y), r)
         }
     }
+}
+
+/** A bubble drawn the way the cartoon does: an almost clear ball, a thin white outline, a big curved shine and a small glint. */
+private fun DrawScope.drawCartoonBubble(c: Offset, r: Float) {
+    if (r < 1f) return
+    drawCircle(Color.White.copy(alpha = 0.07f), radius = r, center = c)
+    drawCircle(Color.White.copy(alpha = 0.92f), radius = r, center = c, style = Stroke((r * 0.045f).coerceAtLeast(1.5.dp.toPx())))
+    // The big curved shine along the upper left.
+    drawArc(
+        Color.White.copy(alpha = 0.95f),
+        startAngle = 198f,
+        sweepAngle = 66f,
+        useCenter = false,
+        topLeft = Offset(c.x - r * 0.70f, c.y - r * 0.70f),
+        size = Size(r * 1.40f, r * 1.40f),
+        style = Stroke(r * 0.17f, cap = StrokeCap.Round),
+    )
+    // The small glint on the other side.
+    drawArc(
+        Color.White.copy(alpha = 0.85f),
+        startAngle = 18f,
+        sweepAngle = 26f,
+        useCenter = false,
+        topLeft = Offset(c.x - r * 0.72f, c.y - r * 0.72f),
+        size = Size(r * 1.44f, r * 1.44f),
+        style = Stroke(r * 0.07f, cap = StrokeCap.Round),
+    )
 }
