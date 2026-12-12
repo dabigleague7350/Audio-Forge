@@ -15,7 +15,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.RadioButton
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -38,7 +37,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -54,7 +52,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.biasnil.audioforge.R
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import com.biasnil.audioforge.data.AppSettings
@@ -230,14 +227,12 @@ private fun SettingsCategoryRow(icon: ImageVector, title: String, summary: Strin
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // No coloured disc behind the icon: the artwork stands on the glass by itself.
         Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primaryContainer),
+            modifier = Modifier.size(40.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(32.dp))
         }
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
@@ -401,8 +396,15 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
     SettingsSwitchRow(
         label = "Interface sounds",
         checked = settings.uiSounds,
-        info = "Soft glassy chimes when pages, albums and Now Playing open and close and when you change tab, and the pop of a bubble. They play on the media volume. While a song is playing everything is silent except the bubble pop.",
+        info = "Soft glassy chimes when pages, albums and Now Playing open and close, a click on the navigation bar, a bubble intro when the app starts and the pop of a bubble (now and then with a little fanfare). They play on the media volume.",
         onCheckedChange = { on -> store.update { it.copy(uiSounds = on) } },
+    )
+    SettingsSwitchRow(
+        label = "Silent while music plays",
+        checked = settings.uiSoundsMuteWhilePlaying,
+        enabled = settings.uiSounds,
+        info = "Keeps every interface sound quiet while a song is playing, so they never talk over the music. Turn it off to hear them on top of the song.",
+        onCheckedChange = { on -> store.update { it.copy(uiSoundsMuteWhilePlaying = on) } },
     )
     SettingsSwitchRow(
         label = "Colours follow the cover",
@@ -410,11 +412,19 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
         info = "Buttons, highlights and tiles take the main colour of the cover of the song that is playing, in every look. Only with the app's own colours (not Material You or a custom accent).",
         onCheckedChange = { on -> store.update { it.copy(coverColours = on) } },
     )
+    if (lookIndex != 0) {
+        SettingsSwitchRow(
+            label = "Tint the sky with the colours",
+            checked = settings.skyTint,
+            info = "The sky or desktop of the glass looks takes on part of your accent: the custom colour you picked, Material You, or the cover of the song that is playing (with \"Colours follow the cover\"). Off keeps the plain blue sky.",
+            onCheckedChange = { on -> store.update { it.copy(skyTint = on) } },
+        )
+    }
     SettingsSwitchRow(
         label = "Colourful background",
         checked = settings.colourfulBackground,
         enabled = settings.coverColours && lookIndex == 0,
-        info = "A glow in the cover's colour behind the library screens, so the background stands apart from the rows and bars. Classic look only: the glass looks have their own sky.",
+        info = "A glow in the cover's colour behind the library screens, so the background stands apart from the rows and bars. Classic look only: the glass looks have their own sky (see \"Tint the sky with the colours\").",
         onCheckedChange = { on -> store.update { it.copy(colourfulBackground = on) } },
     )
     SettingsGroupLabel("Text")

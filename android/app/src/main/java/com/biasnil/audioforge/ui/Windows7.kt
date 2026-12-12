@@ -66,6 +66,8 @@ fun Windows7Background(
     /** The bright daytime desktop instead of the night one (Settings -> Appearance -> Light). */
     light: Boolean = false,
     veil: Color = Color.Black.copy(alpha = 0.10f),
+    /** The accent chosen in Settings > Appearance; the desktop takes some of it. */
+    tint: Color? = null,
 ) {
     val streaks = remember {
         listOf(
@@ -100,7 +102,7 @@ fun Windows7Background(
             arrayOf(0f to Color(0xFF031636), 0.55f to Color(0xFF0A4492), 1f to Color(0xFF1B7FD0))
         }
         drawRect(
-            Brush.verticalGradient(*sky)
+            Brush.verticalGradient(*sky.map { it.first to (if (tint == null) it.second else androidx.compose.ui.graphics.lerp(it.second, tint, 0.42f)) }.toTypedArray())
         )
         val origin = Offset(w * 0.22f, h * 1.04f)
         drawRect(

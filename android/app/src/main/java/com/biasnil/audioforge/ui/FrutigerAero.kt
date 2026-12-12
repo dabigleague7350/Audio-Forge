@@ -9,6 +9,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.runtime.setValue
@@ -83,7 +85,7 @@ fun Modifier.aeroGloss(corner: Dp, strength: Float = 1f): Modifier {
     }
 }
 
-private class Bubble(val size: Float, val xPhase: Float, val yPhase: Float, val xCycles: Int, val yCycles: Int)
+private class Bubble(val size: Float, val xPhase: Float, val yPhase: Float, val xCycles: Int, val yCycles: Int, val wobble: Float)
 private class Bokeh(val x: Float, val y: Float, val size: Float, val cycles: Int, val phase: Float)
 private class Spark(val x: Float, val y: Float, val size: Float, val cycles: Int, val phase: Float)
 private class Ribbon(val y: Float, val thick: Float, val waves: Float, val speed: Int, val phase: Float, val slope: Float, val alpha: Float)
@@ -106,14 +108,18 @@ fun FrutigerAeroBackground(
     light: Boolean = false,
     /** Laid over everything so text stays readable; see [glassVeil]. */
     veil: Color = Color.Black.copy(alpha = 0.12f),
+    /** The accent chosen in Settings > Appearance (a custom colour, or the playing cover's); the sky takes some of it. */
+    tint: Color? = null,
 ) {
     // A few huge bubbles, each with its own size, start point and drift. Sizes are in dp (diameter).
     val bubbles = remember {
         listOf(
-            Bubble(250f, 0.10f, 0.00f, 1, 1),
-            Bubble(190f, 0.55f, 0.35f, 1, 1),
-            Bubble(150f, 0.80f, 0.65f, 1, 1),
-            Bubble(220f, 0.30f, 0.85f, 1, 1),
+            Bubble(250f, 0.10f, 0.00f, 1, 1, 0.00f),
+            Bubble(190f, 0.55f, 0.35f, 1, 1, 0.30f),
+            Bubble(150f, 0.80f, 0.65f, 1, 1, 0.60f),
+            Bubble(220f, 0.30f, 0.85f, 1, 1, 0.90f),
+            Bubble(120f, 0.65f, 0.20f, 1, 1, 0.15f),
+            Bubble(170f, 0.90f, 0.50f, 1, 1, 0.45f),
         )
     }
     val sparks = remember {
@@ -156,11 +162,13 @@ fun FrutigerAeroBackground(
     Canvas(modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
+        // The sky takes on part of the chosen colour, so the Colours settings are visible in the glass looks too.
+        fun tinted(c: Color): Color = if (tint == null) c else androidx.compose.ui.graphics.lerp(c, tint, 0.42f)
         if (win7Mix) {
             drawRect(
                 Brush.verticalGradient(
-                    if (light) listOf(Color(0xFF2F7FD8), Color(0xFF5FB3F0), Color(0xFFB4EBFA))
-                    else listOf(Color(0xFF031636), Color(0xFF0A4492), Color(0xFF1580B8))
+                    (if (light) listOf(Color(0xFF2F7FD8), Color(0xFF5FB3F0), Color(0xFFB4EBFA))
+                    else listOf(Color(0xFF031636), Color(0xFF0A4492), Color(0xFF1580B8))).map { tinted(it) }
                 )
             )
             val origin = Offset(w * 0.22f, h * 1.04f)
@@ -201,7 +209,7 @@ fun FrutigerAeroBackground(
         } else {
             arrayOf(0f to Color(0xFF071F45), 0.4f to Color(0xFF0B4778), 0.75f to Color(0xFF0B6E80), 1f to Color(0xFF127A78))
         }
-        drawRect(Brush.verticalGradient(*sky))
+        drawRect(Brush.verticalGradient(*sky.map { it.first to tinted(it.second) }.toTypedArray()))
         // Sun glow.
         val sun = Offset(w * 0.2f, h * 0.05f)
         drawRect(
@@ -315,10 +323,11 @@ fun FrutigerAeroBackground(
         }
         // A veil so the text on top stays readable.
         drawRect(veil)
-        // Huge glass bubbles. Each slides in a straight line and turns around at the screen edges.
-        // Tap one on the background and it pops; a few seconds later a new one grows back.
+        // Glass bubbles. Each slides in a straight line and turns around at the screen edges.
+        // Tap one and it pops; a few seconds later a new one grows back.
         val now = SystemClock.uptimeMillis()
         AeroBubbles.version // read so a pop redraws even when the clocks are standing still
+        val seconds = tb * 240f
         bubbles.forEachIndexed { index, b ->
             val r = b.size.dp.toPx() / 2f
             val x = r + bounce(b.xPhase + tb * b.xCycles) * (w - 2f * r).coerceAtLeast(0f)
@@ -336,7 +345,7 @@ fun FrutigerAeroBackground(
             when {
                 !popped || age >= AeroBubbles.POP_MS + AeroBubbles.GONE_MS + AeroBubbles.GROW_MS -> {
                     AeroBubbles.alive[index] = true
-                    drawGlassBubble(c, r)
+                    drawGlassBubble(c, r, seconds, b.wobble)
                 }
                 age < AeroBubbles.POP_MS -> {
                     AeroBubbles.alive[index] = false
@@ -344,13 +353,18 @@ fun FrutigerAeroBackground(
                 }
                 age < AeroBubbles.POP_MS + AeroBubbles.GONE_MS -> AeroBubbles.alive[index] = false
                 else -> {
-                    // Growing back: starts small and settles with a gentle overshoot.
+                    // Growing back: starts small and settles.
                     val g = (age - AeroBubbles.POP_MS - AeroBubbles.GONE_MS).toFloat() / AeroBubbles.GROW_MS
                     val eased = 1f - (1f - g) * (1f - g)
                     AeroBubbles.alive[index] = g > 0.7f
-                    drawGlassBubble(c, r * (0.15f + 0.85f * eased))
+                    drawGlassBubble(c, r * (0.15f + 0.85f * eased), seconds, b.wobble)
                 }
             }
+        }
+        // The rare pop comes with a little fanfare: a golden ring, confetti and twinkling stars.
+        val fanfareAge = now - AeroBubbles.fanfareAt
+        if (AeroBubbles.fanfareAt != 0L && fanfareAge < AeroBubbles.FANFARE_MS) {
+            drawFanfare(Offset(AeroBubbles.fanfareX, AeroBubbles.fanfareY), fanfareAge.toFloat() / AeroBubbles.FANFARE_MS)
         }
         // Twinkling sparkles.
         sparks.forEach { s ->
@@ -368,45 +382,104 @@ fun FrutigerAeroBackground(
 /** 0..1..0 as [u] grows: a straight run to one edge, a sharp turn, and a straight run back. */
 private fun bounce(u: Float): Float = 1f - abs(2f * (u - floor(u)) - 1f)
 
-/** One glass bubble: a faint body, a bright rim, a window shine, a rim light and light pooling at the bottom. */
-private fun DrawScope.drawGlassBubble(c: Offset, r: Float) {
-    drawCircle(
-        Brush.radialGradient(
-            0f to Color.White.copy(alpha = 0.02f),
-            0.7f to Color.White.copy(alpha = 0.07f),
-            1f to Color.White.copy(alpha = 0.22f),
-            center = c,
+private val FILM_COLOURS = listOf(
+    Color(0xFF66E5FF), Color(0xFFB59BFF), Color(0xFFFF8AE8), Color(0xFFFFF08A), Color(0xFF8CFFB8), Color(0xFF66E5FF),
+)
+
+/**
+ * One soap bubble, drawn the way a real one looks: almost clear in the middle and brighter towards
+ * the edge, a thin film of shifting rainbow colour that slowly turns, a big window reflection and a
+ * small one on the far side, and a body that wobbles a little as it floats. [seconds] drives the
+ * film and the wobble, [phase] makes each bubble's wobble different.
+ */
+private fun DrawScope.drawGlassBubble(c: Offset, r: Float, seconds: Float, phase: Float) {
+    val wobble = 0.03f * sin(2.0 * PI * (seconds / 7f + phase)).toFloat()
+    scale(1f + wobble, 1f - wobble, pivot = c) {
+        // The body: clear in the middle, more and more white towards the rim.
+        drawCircle(
+            Brush.radialGradient(
+                0f to Color.White.copy(alpha = 0.0f),
+                0.72f to Color.White.copy(alpha = 0.03f),
+                0.92f to Color.White.copy(alpha = 0.13f),
+                1f to Color.White.copy(alpha = 0.30f),
+                center = c,
+                radius = r,
+            ),
             radius = r,
-        ),
-        radius = r,
-        center = c,
-    )
-    drawCircle(Color.White.copy(alpha = 0.40f), radius = r, center = c, style = Stroke(2.dp.toPx()))
-    // The window-shaped shine at the top left and a soft rim light at the bottom right.
-    drawOval(Color.White.copy(alpha = 0.55f), topLeft = Offset(c.x - r * 0.62f, c.y - r * 0.74f), size = Size(r * 0.55f, r * 0.28f))
-    drawArc(
-        Color.White.copy(alpha = 0.30f),
-        startAngle = 20f,
-        sweepAngle = 60f,
-        useCenter = false,
-        topLeft = Offset(c.x - r * 0.84f, c.y - r * 0.84f),
-        size = Size(r * 1.68f, r * 1.68f),
-        style = Stroke(4.dp.toPx()),
-    )
-    // Light bent through the glass: an aqua glow pooling in the lower half.
-    val glow = Offset(c.x + r * 0.15f, c.y + r * 0.55f)
-    drawCircle(
-        Brush.radialGradient(listOf(Color(0xFF7FE8FF).copy(alpha = 0.16f), Color.Transparent), center = glow, radius = r * 0.7f),
-        radius = r * 0.7f,
-        center = glow,
-    )
+            center = c,
+        )
+        // The thin film: a band of pastel rainbow colour around the edge, turning slowly.
+        rotate(degrees = seconds * 9f + phase * 360f, pivot = c) {
+            drawCircle(
+                Brush.sweepGradient(FILM_COLOURS.map { it.copy(alpha = 0.42f) }, center = c),
+                radius = r * 0.93f,
+                center = c,
+                style = Stroke(r * 0.085f),
+            )
+        }
+        // A faint wash of the same colours inside, strongest on the shadow side.
+        val wash = Offset(c.x + r * 0.30f, c.y + r * 0.42f)
+        drawCircle(
+            Brush.radialGradient(
+                listOf(Color(0xFFFF9AE8).copy(alpha = 0.16f), Color(0xFF66E5FF).copy(alpha = 0.12f), Color.Transparent),
+                center = wash,
+                radius = r * 0.75f,
+            ),
+            radius = r * 0.75f,
+            center = wash,
+        )
+        // The very thin outline.
+        drawCircle(Color.White.copy(alpha = 0.34f), radius = r, center = c, style = Stroke(1.5.dp.toPx()))
+        // The big window reflection at the top left, brighter in its middle, and a small round one beside it.
+        drawOval(
+            Brush.verticalGradient(
+                listOf(Color.White.copy(alpha = 0.80f), Color.White.copy(alpha = 0.18f)),
+                startY = c.y - r * 0.74f,
+                endY = c.y - r * 0.46f,
+            ),
+            topLeft = Offset(c.x - r * 0.64f, c.y - r * 0.74f),
+            size = Size(r * 0.56f, r * 0.28f),
+        )
+        drawCircle(Color.White.copy(alpha = 0.70f), radius = r * 0.045f, center = Offset(c.x - r * 0.30f, c.y - r * 0.60f))
+        // The reflection of the room on the far side: a soft bright arc and a small window.
+        drawArc(
+            Color.White.copy(alpha = 0.30f),
+            startAngle = 25f,
+            sweepAngle = 55f,
+            useCenter = false,
+            topLeft = Offset(c.x - r * 0.83f, c.y - r * 0.83f),
+            size = Size(r * 1.66f, r * 1.66f),
+            style = Stroke(r * 0.03f + 1.dp.toPx()),
+        )
+        drawOval(
+            Color.White.copy(alpha = 0.26f),
+            topLeft = Offset(c.x + r * 0.34f, c.y + r * 0.50f),
+            size = Size(r * 0.26f, r * 0.12f),
+        )
+    }
 }
 
-/** A bubble popping: its rim stretches and fades while a ring of droplets flies outwards. [p] runs 0..1. */
+/** A bubble popping: the film tears into streaks and droplets that fly outwards while a ring spreads. [p] runs 0..1. */
 private fun DrawScope.drawPop(c: Offset, r: Float, p: Float) {
     val fade = 1f - p
     drawCircle(Color.White.copy(alpha = 0.45f * fade), radius = r * (1f + 0.30f * p), center = c, style = Stroke(3.dp.toPx() * fade + 0.5f))
+    drawCircle(Color.White.copy(alpha = 0.28f * fade), radius = r * (0.7f + 0.9f * p), center = c, style = Stroke(2.dp.toPx() * fade + 0.5f))
     drawCircle(Color(0xFF9FE8FF).copy(alpha = 0.18f * fade), radius = r * (1f + 0.15f * p), center = c)
+    // The torn film: short streaks racing away from where the rim was.
+    for (k in 0 until 22) {
+        val angle = 2.0 * PI * k / 22 + (k % 3) * 0.07
+        val from = r * (0.95f + 0.25f * p)
+        val to = r * (1.02f + 0.55f * p + (k % 4) * 0.05f)
+        val dx = cos(angle).toFloat()
+        val dy = sin(angle).toFloat()
+        drawLine(
+            FILM_COLOURS[k % 5].copy(alpha = 0.75f * fade),
+            Offset(c.x + dx * from, c.y + dy * from),
+            Offset(c.x + dx * to, c.y + dy * to),
+            strokeWidth = 2.dp.toPx() * fade + 0.5f,
+        )
+    }
+    // Droplets.
     for (k in 0 until 14) {
         val angle = 2.0 * PI * k / 14 + (k % 2) * 0.12
         val dist = r * (0.85f + 0.75f * p)
@@ -415,21 +488,53 @@ private fun DrawScope.drawPop(c: Offset, r: Float, p: Float) {
     }
 }
 
+/** The fanfare of the rare pop: a golden ring, confetti thrown up that falls back, and twinkling stars. [p] runs 0..1. */
+private fun DrawScope.drawFanfare(c: Offset, p: Float) {
+    val fade = if (p > 0.7f) (1f - p) / 0.3f else 1f
+    drawCircle(Color(0xFFFFE27A).copy(alpha = 0.7f * fade), radius = 40.dp.toPx() + 220.dp.toPx() * p, center = c, style = Stroke(4.dp.toPx() * (1f - p) + 1f))
+    val colours = listOf(Color(0xFFFF6B8B), Color(0xFFFFD54F), Color(0xFF6BE4FF), Color(0xFF9CFF8A), Color(0xFFC49BFF))
+    for (k in 0 until 36) {
+        val angle = 2.0 * PI * k / 36 + (k % 5) * 0.09
+        val speed = (110f + (k % 6) * 40f).dp.toPx()
+        val x = c.x + cos(angle).toFloat() * speed * p
+        val y = c.y + sin(angle).toFloat() * speed * p + 260.dp.toPx() * p * p - 70.dp.toPx() * p
+        drawRect(
+            colours[k % colours.size].copy(alpha = fade),
+            topLeft = Offset(x, y),
+            size = Size(5.dp.toPx(), 9.dp.toPx()),
+        )
+    }
+    for (k in 0 until 5) {
+        val star = Offset(c.x + (k - 2) * 46.dp.toPx(), c.y - (50f + (k % 2) * 30f).dp.toPx() - 40.dp.toPx() * p)
+        val s = (6f + 10f * kotlin.math.abs(sin(2.0 * PI * (p * 3 + k * 0.2)).toFloat())).dp.toPx()
+        drawLine(Color(0xFFFFF3B0).copy(alpha = fade), Offset(star.x - s, star.y), Offset(star.x + s, star.y), strokeWidth = 2.dp.toPx())
+        drawLine(Color(0xFFFFF3B0).copy(alpha = fade), Offset(star.x, star.y - s), Offset(star.x, star.y + s), strokeWidth = 2.dp.toPx())
+        drawCircle(Color.White.copy(alpha = fade), radius = s * 0.3f, center = star)
+    }
+}
+
 /**
- * Where the huge bubbles are right now and which are popped, so a tap on the background can
- * pop one. The drawing fills in the positions every frame; [tap] reads them.
+ * Where the bubbles are right now and which are popped, so a tap on the background can pop one.
+ * The drawing fills in the positions every frame; [tap] reads them.
  */
 object AeroBubbles {
-    const val COUNT = 4
-    const val POP_MS = 420L
+    const val COUNT = 6
+    const val POP_MS = 460L
     const val GONE_MS = 4500L
     const val GROW_MS = 900L
+    const val FANFARE_MS = 1600L
 
     internal val xs = FloatArray(COUNT)
     internal val ys = FloatArray(COUNT)
     internal val rs = FloatArray(COUNT)
     internal val alive = BooleanArray(COUNT)
     internal val poppedAt = LongArray(COUNT)
+
+    internal var fanfareAt = 0L
+    internal var fanfareX = 0f
+    internal var fanfareY = 0f
+    private var lastX = 0f
+    private var lastY = 0f
 
     /** When the visible, moving background last drew; taps only count while this is recent. */
     @Volatile
@@ -449,18 +554,28 @@ object AeroBubbles {
             if (dx * dx + dy * dy <= rs[i] * rs[i]) {
                 poppedAt[i] = SystemClock.uptimeMillis()
                 alive[i] = false
+                lastX = xs[i]
+                lastY = ys[i]
                 version++
                 return true
             }
         }
         return false
     }
+
+    /** Starts the fanfare where the last bubble popped. */
+    fun startFanfare() {
+        fanfareAt = SystemClock.uptimeMillis()
+        fanfareX = lastX
+        fanfareY = lastY
+        version++
+    }
 }
 
 /**
- * Taps on the background pop the bubbles. The touch is only watched (after the screen's own
- * buttons and lists have had it), never taken: it counts only if nothing else used it, so
- * pressing a button or scrolling a list over a bubble leaves the bubble alone.
+ * Tapping a bubble pops it, wherever it is on the screen, even behind a tile or a list row: the
+ * touch is only watched (after the screen's own buttons and lists have had it), never taken, so
+ * the button still works too. A touch that moves (scrolling, dragging a slider) pops nothing.
  */
 fun Modifier.bubbleTaps(): Modifier = pointerInput(Unit) {
     awaitPointerEventScope {
@@ -482,8 +597,10 @@ fun Modifier.bubbleTaps(): Modifier = pointerInput(Unit) {
             } else if (change.previousPressed) {
                 val start = downAt
                 downAt = null
-                if (start != null && !change.isConsumed && change.uptimeMillis - downTime < 350L) {
-                    if (AeroBubbles.tap(start.x, start.y)) AeroSounds.play(AeroSounds.Kind.Pop)
+                if (start != null && change.uptimeMillis - downTime < 350L) {
+                    if (AeroBubbles.tap(start.x, start.y)) {
+                        if (AeroSounds.playPop()) AeroBubbles.startFanfare()
+                    }
                 }
             }
         }

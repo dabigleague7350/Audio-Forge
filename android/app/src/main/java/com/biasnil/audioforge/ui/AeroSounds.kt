@@ -3,6 +3,7 @@ package com.biasnil.audioforge.ui
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.SoundPool
+import com.biasnil.audioforge.R
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -12,27 +13,47 @@ import kotlin.math.exp
 import kotlin.math.sin
 
 /**
- * Soft, glassy interface sounds in the spirit of the Frutiger Aero era: little water-drop
- * bells, airy chimes and bubble "bloops". Nothing is bundled: each sound is synthesised
- * once on a background thread, kept as a tiny WAV in the cache folder and played through
- * a SoundPool, so they cost no download size, play instantly and never take audio focus
- * away from the music. They play on the media volume (the same slider as the music, not the
- * notification one), also while a song is playing, and Settings can switch them all off.
+ * The interface sounds. Pages, albums and Now Playing open and close with soft glassy chimes
+ * that are synthesised once (nothing bundled for those); the navigation bar and taps use the
+ * keypad click, bubbles pop with one of three pop recordings (and, rarely, a little fanfare),
+ * and the app greets you with the bubbles intro. All of them play through a SoundPool on the
+ * media volume without taking audio focus, so the music is never interrupted. Settings can
+ * switch them off, and by default they stay silent while a song is playing.
  */
 object AeroSounds {
-    enum class Kind { PageOpen, PageClose, AlbumOpen, AlbumClose, SheetOpen, SheetClose, Tab, Pop, Tap }
+    enum class Kind { PageOpen, PageClose, AlbumOpen, AlbumClose, SheetOpen, SheetClose, Tab, Tap, Dock }
 
     @Volatile
     var enabled: Boolean = true
 
+    /** Stay silent while a song is playing (Settings > Appearance). */
+    @Volatile
+    var muteWhilePlaying: Boolean = true
+
+    /** Kept up to date by the app: true while a song is playing. */
+    @Volatile
+    var musicPlaying: Boolean = false
+
     private var pool: SoundPool? = null
     private val ids = ConcurrentHashMap<Kind, Int>()
+    private val popIds = ConcurrentHashMap<Int, Int>()
+    @Volatile
+    private var rareId = -1
+    @Volatile
+    private var introId = -1
+    @Volatile
+    private var keypadId = -1
     private val loaded = ConcurrentHashMap.newKeySet<Int>()
+    @Volatile
+    private var introPending = true
+
+    private fun allowed(): Boolean = enabled && !(muteWhilePlaying && musicPlaying)
 
     /** Starts building and loading the sounds (once). Cheap to call again. */
     fun init(context: Context) {
         if (pool != null) return
-        val cacheDir = context.applicationContext.cacheDir
+        val app = context.applicationContext
+        val cacheDir = app.cacheDir
         val p = SoundPool.Builder()
             .setMaxStreams(4)
             .setAudioAttributes(
@@ -47,23 +68,65 @@ object AeroSounds {
         pool = p
         p.setOnLoadCompleteListener { _, id, status -> if (status == 0) loaded.add(id) }
         Thread {
-            for (kind in Kind.entries) {
+            // The recordings first, so the intro and the first bubble are ready quickly.
+            introId = p.load(app, R.raw.bubble_intro, 1)
+            keypadId = p.load(app, R.raw.ui_keypad, 1)
+            popIds[0] = p.load(app, R.raw.bubble_pop_1, 1)
+            popIds[1] = p.load(app, R.raw.bubble_pop_2, 1)
+            popIds[2] = p.load(app, R.raw.bubble_pop_3, 1)
+            rareId = p.load(app, R.raw.bubble_rare, 1)
+            for (kind in listOf(Kind.PageOpen, Kind.PageClose, Kind.AlbumOpen, Kind.AlbumClose, Kind.SheetOpen, Kind.SheetClose)) {
                 try {
-                    val file = File(cacheDir, "aero_${kind.name}_${when (kind) { Kind.Pop -> "v3"; Kind.Tab -> "v2"; else -> "v1" }}.wav")
+                    val file = File(cacheDir, "aero_${kind.name}_v1.wav")
                     if (!file.exists()) file.writeBytes(wav(synth(kind)))
                     ids[kind] = p.load(file.absolutePath, 1)
                 } catch (_: Exception) {
                     // A sound that can't be built is simply silent.
                 }
             }
+            // The intro plays as soon as it has loaded (once per launch).
+            repeat(25) {
+                if (!introPending) return@Thread
+                if (introId > 0 && introId in loaded) {
+                    introPending = false
+                    if (allowed()) p.play(introId, 0.9f, 0.9f, 1, 0, 1f)
+                    return@Thread
+                }
+                Thread.sleep(150)
+            }
         }.start()
     }
 
-    fun play(kind: Kind) {
-        if (!enabled) return
-        val id = ids[kind] ?: return
-        if (id !in loaded) return
-        pool?.play(id, 1f, 1f, 1, 0, 1f)
+    /** [rate] 0.5..2 changes the pitch (and length) a little, so the same sound can play as a short scale. */
+    fun play(kind: Kind, rate: Float = 1f) {
+        if (!allowed()) return
+        when (kind) {
+            // The navigation bar and taps: the keypad click, higher for the taps.
+            Kind.Dock, Kind.Tab -> playId(keypadId, 0.9f, rate)
+            Kind.Tap -> playId(keypadId, 0.6f, rate * 1.25f)
+            else -> playId(ids[kind] ?: return, 1f, rate)
+        }
+    }
+
+    /**
+     * A bubble pops: one of the three pop recordings at a slightly different pitch each time and,
+     * rarely, the fanfare one. Returns true when it was the rare one, so the screen can celebrate too.
+     */
+    fun playPop(): Boolean {
+        val rare = kotlin.random.Random.nextInt(12) == 0
+        if (!allowed()) return rare
+        if (rare && rareId > 0) {
+            playId(rareId, 1f, 1f)
+        } else {
+            val id = popIds[kotlin.random.Random.nextInt(3)] ?: return rare
+            playId(id, 1f, 0.92f + kotlin.random.Random.nextFloat() * 0.26f)
+        }
+        return rare
+    }
+
+    private fun playId(id: Int, volume: Float, rate: Float) {
+        if (id <= 0 || id !in loaded) return
+        pool?.play(id, volume, volume, 1, 0, rate.coerceIn(0.5f, 2f))
     }
 
     private const val RATE = 22050
@@ -77,10 +140,7 @@ object AeroSounds {
         Kind.AlbumClose -> chime(listOf(784.0, 587.3, 440.0), step = 0.06, tail = 0.32, gain = 0.32)
         // Now Playing is the big one: a sparkling run up, and a soft fall back down.
         Kind.SheetOpen -> chime(listOf(523.3, 659.3, 784.0, 1046.5), step = 0.07, tail = 0.55, gain = 0.42)
-        Kind.SheetClose -> chime(listOf(1046.5, 784.0, 523.3), step = 0.06, tail = 0.40, gain = 0.32)
-        Kind.Tab -> swish()
-        Kind.Tap -> tick(1500.0, 0.26)
-        Kind.Pop -> bloop()
+        else -> chime(listOf(1046.5, 784.0, 523.3), step = 0.06, tail = 0.40, gain = 0.32)
     }
 
     /** Bell-like notes: a sine plus two inharmonic partials, a fast attack, an exponential decay and a soft echo. */
@@ -103,64 +163,6 @@ object AeroSounds {
             }
         }
         return finish(withEcho(out), gain)
-    }
-
-    /** A tiny glass "tick". */
-    private fun tick(freq: Double, gain: Double): ShortArray {
-        val out = DoubleArray((0.07 * RATE).toInt())
-        for (i in out.indices) {
-            val t = i.toDouble() / RATE
-            out[i] = (sin(2 * PI * freq * t) + 0.5 * sin(2 * PI * freq * 1.5 * t)) * exp(-t * 90.0)
-        }
-        return finish(out, gain)
-    }
-
-    /**
-     * The tab sound: a soft glassy "swish" (air sliding past, a band that sweeps upward) that
-     * lands on one warm bell note.
-     */
-    private fun swish(): ShortArray {
-        val out = DoubleArray((0.26 * RATE).toInt())
-        val random = java.util.Random(5)
-        var low = 0.0
-        var band = 0.0
-        for (i in out.indices) {
-            val t = i.toDouble() / RATE
-            val sweep = (t / 0.10).coerceAtMost(1.0)
-            // Noise through a low-pass whose cut-off rises with the sweep, minus a slower copy of itself.
-            val a = 0.05 + 0.30 * sweep
-            low += a * (random.nextGaussian() - low)
-            band += 0.04 * (low - band)
-            val air = (low - band) * sin(PI * sweep.coerceAtMost(1.0)) * exp(-t * 14.0)
-            val bell = if (t >= 0.07) {
-                val u = t - 0.07
-                (sin(2 * PI * 1318.5 * u) + 0.30 * sin(2 * PI * 1318.5 * 2.76 * u) * exp(-u * 10.0)) * exp(-u * 16.0)
-            } else 0.0
-            out[i] = 1.6 * air + 0.9 * bell
-        }
-        return finish(withEcho(out), 0.34)
-    }
-
-    /**
-     * A bubble popping: a dry, soft "pop" (a very short low-passed burst of air), the water
-     * snapping shut under it as one quick falling thump, and a tiny wet tick after.
-     */
-    private fun bloop(): ShortArray {
-        val out = DoubleArray((0.14 * RATE).toInt())
-        val random = java.util.Random(23)
-        var phase = 0.0
-        var low = 0.0
-        for (i in out.indices) {
-            val t = i.toDouble() / RATE
-            low += (0.55 * exp(-t * 55.0) + 0.04) * (random.nextGaussian() - low)
-            val burst = low * exp(-t * 150.0)
-            val freq = 140.0 + 520.0 * exp(-t * 70.0)
-            phase += 2 * PI * freq / RATE
-            val thump = sin(phase) * exp(-t * 38.0)
-            val tick = if (t > 0.045) 0.22 * sin(2 * PI * 1900.0 * (t - 0.045)) * exp(-(t - 0.045) * 160.0) else 0.0
-            out[i] = 1.3 * burst + thump + tick
-        }
-        return finish(out, 0.6)
     }
 
     private fun withEcho(dry: DoubleArray): DoubleArray {

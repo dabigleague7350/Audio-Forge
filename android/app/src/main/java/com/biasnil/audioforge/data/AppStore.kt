@@ -124,6 +124,10 @@ data class AppSettings(
     val aeroSeven: Boolean = false,
     /** Soft glassy sound effects: pages opening and closing, tabs, popping bubbles. */
     val uiSounds: Boolean = true,
+    /** Keep the interface sounds silent while a song is playing. */
+    val uiSoundsMuteWhilePlaying: Boolean = true,
+    /** The glass looks' sky takes on the chosen accent (a custom colour, Material You or the playing cover's). */
+    val skyTint: Boolean = false,
     /** Below 1x: tape-style slow-down (the pitch drops too) and a reverb that grows the slower it gets. */
     val slowedReverb: Boolean = true,
     /** A cover-coloured glow behind the library screens. */
@@ -348,6 +352,8 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 windows7Look = root.optBoolean("windows7Look", false),
                 aeroSeven = root.optBoolean("aeroSeven", false),
                 uiSounds = root.optBoolean("uiSounds", true),
+                uiSoundsMuteWhilePlaying = root.optBoolean("uiSoundsMuteWhilePlaying", true),
+                skyTint = root.optBoolean("skyTint", false),
                 slowedReverb = root.optBoolean("slowedReverb", true),
                 colourfulBackground = root.optBoolean("colourfulBackground", true),
                 usePapyrus = root.optBoolean("usePapyrus", true),
@@ -459,6 +465,8 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
             .put("windows7Look", settings.windows7Look)
             .put("aeroSeven", settings.aeroSeven)
             .put("uiSounds", settings.uiSounds)
+            .put("uiSoundsMuteWhilePlaying", settings.uiSoundsMuteWhilePlaying)
+            .put("skyTint", settings.skyTint)
             .put("slowedReverb", settings.slowedReverb)
             .put("colourfulBackground", settings.colourfulBackground)
             .put("usePapyrus", settings.usePapyrus)

@@ -497,7 +497,8 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             frames = backdropFrames,
                             onFailed = { failed -> failedVideos = failedVideos + failed },
                             onShowing = { videoShowing = it },
-                            modifier = Modifier.fillMaxSize(),
+                            // The wallpaper opacity setting: 100% is the video as it is, lower lets the cover show through.
+                            modifier = Modifier.fillMaxSize().alpha(settings.videoWallpaperOpacityPercent / 100f),
                         )
                     }
                         }

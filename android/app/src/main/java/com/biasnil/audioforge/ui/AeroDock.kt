@@ -59,12 +59,8 @@ fun AeroDock(
 
     val taskbar = win7 && !mix
     val shape = if (taskbar) RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp) else RoundedCornerShape(30.dp)
-    val glass: Brush = when {
-        mix -> Brush.verticalGradient(listOf(Color(0xE67FDDF2), Color(0xE62B7FD0), Color(0xE60E3A7C)))
-        taskbar -> Brush.verticalGradient(listOf(Color(0xE64A74A6), Color(0xE61C4373), Color(0xE60B2142)))
-        aero -> Brush.verticalGradient(listOf(Color(0xD98FE6F7), Color(0xD93BB4E0), Color(0xD91C78B8)))
-        else -> Brush.verticalGradient(listOf(scheme.surfaceContainerHigh.copy(alpha = 0.96f), scheme.surfaceContainer.copy(alpha = 0.96f)))
-    }
+    // The bar has no background of its own: the sky, hills or cover show straight through it.
+    val glass: Brush = Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
     val glassy = aero || win7 || mix
     val onBar = if (glassy) Color.White else scheme.onSurface
     val accent = if (glassy) Color.White else scheme.primary
@@ -76,18 +72,16 @@ fun AeroDock(
             .navigationBarsPadding()
             .fillMaxWidth()
             .padding(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 8.dp)
-            .shadow(14.dp, shape, clip = false, ambientColor = Color(0xFF0A3A6A), spotColor = Color(0xFF0A3A6A))
     }
 
     Box(
         barModifier
             .clip(shape)
             .background(glass)
-            .aeroGloss(if (taskbar) 16.dp else 30.dp, strength = if (glassy) 1f else 0f)
             .border(
                 width = 1.dp,
                 brush = Brush.verticalGradient(
-                    listOf(Color.White.copy(alpha = if (glassy) 0.75f else 0.12f), Color.White.copy(alpha = if (glassy) 0.12f else 0.04f))
+                    listOf(Color.White.copy(alpha = if (glassy) 0.45f else 0.14f), Color.White.copy(alpha = if (glassy) 0.08f else 0.05f))
                 ),
                 shape = shape,
             )
@@ -133,12 +127,13 @@ fun AeroDock(
                                 Modifier
                                     .background(
                                         if (glassy) {
-                                            Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.50f), Color.White.copy(alpha = 0.12f)))
+                                            // A glowing glass capsule: bright at the top, melting into the bar below.
+                                            Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.30f), Color(0xFFA8EBFF).copy(alpha = 0.08f)))
                                         } else {
                                             Brush.verticalGradient(listOf(scheme.primary.copy(alpha = 0.30f), scheme.primary.copy(alpha = 0.12f)))
                                         }
                                     )
-                                    .border(1.dp, Color.White.copy(alpha = if (glassy) 0.65f else 0.0f), pill)
+                                    .border(1.dp, Color.White.copy(alpha = if (glassy) 0.70f else 0.0f), pill)
                             } else {
                                 Modifier
                             }
@@ -147,7 +142,12 @@ fun AeroDock(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                         ) {
-                            if (!isSelected) AeroSounds.play(AeroSounds.Kind.Tab)
+                            // Every tab plays the same glass blip a little higher than the one before, so
+                            // sliding along the bar plays a tiny rising scale.
+                            if (!isSelected) {
+                                val position = items.indexOfFirst { it.first == key }.coerceAtLeast(0)
+                                AeroSounds.play(AeroSounds.Kind.Dock, 0.88f + 0.08f * position)
+                            }
                             onSelect(key)
                         }
                         .padding(top = 7.dp, bottom = 5.dp),
@@ -190,7 +190,9 @@ fun AeroDock(
                     }
                     Text(
                         text = label,
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.55f), Offset(0f, 1.5f), 4f),
+                        ),
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                         color = if (isSelected) accent else onBar.copy(alpha = if (glassy) 0.80f else 0.70f),
                         maxLines = 1,

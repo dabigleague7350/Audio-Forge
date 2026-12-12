@@ -44,6 +44,23 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import com.biasnil.audioforge.R
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -127,7 +144,7 @@ fun HomeScreen(
                 }
             }
             item(key = "shortcuts") {
-                QuickPlays(tracks, groups.albums, data, onShuffleAll)
+                QuickPlays(tracks, groups.albums, data)
             }
             if (data.recentlyAdded.isNotEmpty()) {
                 item(key = "recent") {
@@ -438,50 +455,53 @@ private fun AlbumRow(albums: List<TrackGroup>, onOpenPage: (Page) -> Unit, withT
 private class QuickPlay(val icon: ImageVector, val label: String, val action: () -> Unit)
 
 /**
- * Big glass tiles, three across: one-tap ways to start music that the tab list doesn't have
- * (the tabs themselves are all in the bar and in More). Mixes only use real songs, so
- * audiobooks, long recordings and radio stay out.
+ * Glossy glass orbs, four across, one-tap ways to start music that the tab list doesn't have
+ * (the tabs themselves are all in the bar and in More). Mixes only use real songs, so audiobooks,
+ * long recordings and radio stay out. Decades and the sleep timer open a small glass picker.
  */
 @Composable
-private fun QuickPlays(tracks: List<Track>, albums: List<TrackGroup>, data: HomeSections, onShuffleAll: () -> Unit) {
+private fun QuickPlays(tracks: List<Track>, albums: List<TrackGroup>, data: HomeSections) {
     val playback = LocalAppContainer.current.playback
     val context = LocalContext.current
     val sleep by remember { playback.state.map { it.sleepTimer }.distinctUntilChanged() }
         .collectAsStateWithLifecycle(initialValue = SleepTimer.Off)
     val songs = remember(tracks) { tracks.filter { !it.isRadio && it.durationMs in 30_000L..20L * 60_000L } }
+    var dialog by remember { mutableStateOf<String?>(null) }
+
+    fun nothing() {
+        android.widget.Toast.makeText(context, "Nothing here yet", android.widget.Toast.LENGTH_SHORT).show()
+    }
 
     fun mix(list: List<Track>, from: String) {
         AeroSounds.play(AeroSounds.Kind.Tap)
-        if (list.isEmpty()) {
-            android.widget.Toast.makeText(context, "Nothing here yet", android.widget.Toast.LENGTH_SHORT).show()
-        } else {
-            playback.playQueue(list.shuffled().take(40), 0, from = from)
-        }
+        if (list.isEmpty()) nothing() else playback.playQueue(list.shuffled().take(40), 0, from = from)
     }
 
-    val tiles = listOf(
-        QuickPlay(AppIcons.Shuffle, "Shuffle all") {
-            AeroSounds.play(AeroSounds.Kind.Tap)
-            onShuffleAll()
-        },
-        QuickPlay(AppIcons.Album, "Surprise album") {
+    val orbs = listOf(
+        QuickPlay(AppIcons.Sparkle, "Quick mix") { mix(songs, "Quick mix") },
+        QuickPlay(AppIcons.Album, "Surprise me") {
             AeroSounds.play(AeroSounds.Kind.Tap)
             val pick = albums.filter { it.tracks.size >= 3 }.ifEmpty { albums }.randomOrNull()
+            if (pick == null) nothing() else playback.playQueue(pick.tracks, 0, from = pick.name)
+        },
+        QuickPlay(AppIcons.Heart, "Loved") { mix(data.lovedSongs, "Loved mix") },
+        QuickPlay(AppIcons.Flame, "Fresh finds") { mix(songs.sortedByDescending { it.dateAddedMs }.take(60), "Fresh finds") },
+        QuickPlay(AppIcons.History, "Hidden gems") { mix(data.neverPlayed, "Hidden gems") },
+        QuickPlay(AppIcons.Replay, "Decades") {
+            AeroSounds.play(AeroSounds.Kind.Tap)
+            dialog = "decades"
+        },
+        QuickPlay(AppIcons.MusicNote, "Genre roulette") {
+            AeroSounds.play(AeroSounds.Kind.Tap)
+            val genres = songs.filter { it.genre.isNotBlank() }.groupBy { it.genre }.filterValues { it.size >= 5 }
+            val pick = genres.entries.randomOrNull()
             if (pick == null) {
-                android.widget.Toast.makeText(context, "Nothing here yet", android.widget.Toast.LENGTH_SHORT).show()
+                nothing()
             } else {
-                playback.playQueue(pick.tracks, 0, from = pick.name)
+                android.widget.Toast.makeText(context, "Genre roulette: ${pick.key}", android.widget.Toast.LENGTH_SHORT).show()
+                playback.playQueue(pick.value.shuffled().take(40), 0, from = pick.key)
             }
         },
-        QuickPlay(AppIcons.Sparkle, "Quick mix") { mix(songs, "Quick mix") },
-        QuickPlay(AppIcons.Heart, "Loved mix") { mix(data.lovedSongs, "Loved mix") },
-        QuickPlay(AppIcons.Flame, "Fresh finds") { mix(songs.sortedByDescending { it.dateAddedMs }.take(60), "Fresh finds") },
-        QuickPlay(AppIcons.History, "Forgotten gems") { mix(data.neverPlayed, "Forgotten gems") },
-        QuickPlay(AppIcons.Replay, "Throwback") {
-            val dated = songs.filter { it.year > 0 }.sortedBy { it.year }
-            mix(dated.take(maxOf(20, dated.size / 3)), "Throwback")
-        },
-        QuickPlay(AppIcons.MusicNote, "Short & sweet") { mix(songs.filter { it.durationMs < 3 * 60_000L }, "Short & sweet") },
         QuickPlay(
             AppIcons.Moon,
             when (val timer = sleep) {
@@ -491,59 +511,198 @@ private fun QuickPlays(tracks: List<Track>, albums: List<TrackGroup>, data: Home
             },
         ) {
             AeroSounds.play(AeroSounds.Kind.Tap)
-            // Each tap moves on: off, 15, 30, 60 minutes, the end of the song, off again.
-            playback.setSleepTimer(
-                when (val timer = sleep) {
-                    SleepTimer.Off -> SleepTimer.Minutes(15)
-                    is SleepTimer.Minutes -> when (timer.minutes) {
-                        15 -> SleepTimer.Minutes(30)
-                        30 -> SleepTimer.Minutes(60)
-                        else -> SleepTimer.EndOfTrack
-                    }
-                    SleepTimer.EndOfTrack -> SleepTimer.Off
-                }
-            )
+            dialog = "sleep"
         },
     )
     Column(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        tiles.chunked(3).forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                row.forEach { tile ->
-                    ShortcutTile(tile.icon, tile.label, tile.action, Modifier.weight(1f))
+        orbs.chunked(4).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                row.forEach { orb -> OrbTile(orb.icon, orb.label, orb.action, Modifier.weight(1f)) }
+                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+
+    when (dialog) {
+        "decades" -> {
+            val decades = remember(songs) {
+                songs.filter { it.year in 1900..2100 }.groupBy { it.year / 10 * 10 }.filterValues { it.size >= 5 }.toSortedMap()
+            }
+            if (decades.isEmpty()) {
+                dialog = null
+                nothing()
+            } else {
+                PickerDialog(
+                    title = "Pick a decade",
+                    options = decades.map { (decade, list) ->
+                        "${decade}s  ·  ${list.size} songs" to {
+                            playback.playQueue(list.shuffled().take(40), 0, from = "${decade}s")
+                            Unit
+                        }
+                    },
+                    highlighted = null,
+                    onDismiss = { dialog = null },
+                )
+            }
+        }
+        "sleep" -> {
+            val choices = listOf(
+                "Off" to SleepTimer.Off,
+                "15 minutes" to SleepTimer.Minutes(15),
+                "30 minutes" to SleepTimer.Minutes(30),
+                "45 minutes" to SleepTimer.Minutes(45),
+                "60 minutes" to SleepTimer.Minutes(60),
+                "90 minutes" to SleepTimer.Minutes(90),
+                "End of this song" to SleepTimer.EndOfTrack,
+            )
+            PickerDialog(
+                title = "Sleep timer",
+                options = choices.map { (label, timer) -> label to { playback.setSleepTimer(timer); Unit } },
+                highlighted = choices.indexOfFirst { it.second == sleep }.takeIf { it >= 0 },
+                onDismiss = { dialog = null },
+            )
+        }
+    }
+}
+
+/** A glass picker: a few options in a glossy panel. Picking one runs it and closes the panel. */
+@Composable
+private fun PickerDialog(
+    title: String,
+    options: List<Pair<String, () -> Unit>>,
+    highlighted: Int?,
+    onDismiss: () -> Unit,
+) {
+    val accent = MaterialTheme.colorScheme.primary
+    val shape = RoundedCornerShape(28.dp)
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        Column(
+            Modifier
+                .clip(shape)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            androidx.compose.ui.graphics.lerp(accent, Color.Black, 0.30f).copy(alpha = 0.94f),
+                            androidx.compose.ui.graphics.lerp(accent, Color.Black, 0.62f).copy(alpha = 0.96f),
+                        )
+                    )
+                )
+                .aeroGloss(28.dp)
+                .border(1.dp, Color.White.copy(alpha = 0.55f), shape)
+                .padding(vertical = 18.dp),
+        ) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleLarge,
+                color = Color.White,
+                modifier = Modifier.padding(horizontal = 22.dp, vertical = 4.dp),
+            )
+            Spacer(Modifier.height(6.dp))
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                options.forEachIndexed { index, (label, action) ->
+                    val chosen = index == highlighted
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Color.White,
+                        fontWeight = if (chosen) FontWeight.Bold else FontWeight.Normal,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 2.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(if (chosen) Color.White.copy(alpha = 0.22f) else Color.Transparent)
+                            .clickable {
+                                AeroSounds.play(AeroSounds.Kind.Tap)
+                                action()
+                                onDismiss()
+                            }
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                    )
                 }
-                // Keeps the tiles of a short last row the same size as the others.
-                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
 }
 
+/** One glossy orb with its label underneath; it squishes a little when pressed. */
 @Composable
-private fun ShortcutTile(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun OrbTile(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val accent = MaterialTheme.colorScheme.primary
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.88f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "orbPress",
+    )
     Column(
         modifier = modifier
-            .height(108.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .background(glassColor())
-            .aeroGloss(24.dp)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 4.dp),
+            .clip(RoundedCornerShape(20.dp))
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
     ) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(40.dp))
-        Spacer(Modifier.height(8.dp))
+        Box(
+            Modifier
+                .size(72.dp)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .clip(CircleShape)
+                .drawBehind {
+                    // The orb: light at the top left, deeper accent at the bottom right.
+                    drawCircle(
+                        Brush.radialGradient(
+                            listOf(
+                                androidx.compose.ui.graphics.lerp(accent, Color.White, 0.55f).copy(alpha = 0.80f),
+                                accent.copy(alpha = 0.62f),
+                                androidx.compose.ui.graphics.lerp(accent, Color.Black, 0.40f).copy(alpha = 0.82f),
+                            ),
+                            center = Offset(size.width * 0.36f, size.height * 0.30f),
+                            radius = size.width * 0.95f,
+                        )
+                    )
+                    // The gloss: a bright oval across the top half and a soft glow along the bottom.
+                    drawOval(
+                        Brush.verticalGradient(
+                            listOf(Color.White.copy(alpha = 0.70f), Color.White.copy(alpha = 0.05f)),
+                            startY = size.height * 0.05f,
+                            endY = size.height * 0.50f,
+                        ),
+                        topLeft = Offset(size.width * 0.12f, size.height * 0.05f),
+                        size = Size(size.width * 0.76f, size.height * 0.46f),
+                    )
+                    drawOval(
+                        Brush.verticalGradient(
+                            listOf(Color.Transparent, Color.White.copy(alpha = 0.28f)),
+                            startY = size.height * 0.62f,
+                            endY = size.height * 0.98f,
+                        ),
+                        topLeft = Offset(size.width * 0.18f, size.height * 0.62f),
+                        size = Size(size.width * 0.64f, size.height * 0.34f),
+                    )
+                    drawCircle(Color.White.copy(alpha = 0.65f), style = Stroke(1.5.dp.toPx()))
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(36.dp))
+        }
+        Spacer(Modifier.height(6.dp))
         Text(
             text = label,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.labelLarge.copy(
+                shadow = Shadow(Color.Black.copy(alpha = 0.5f), Offset(0f, 1.5f), 4f),
+            ),
             color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            modifier = Modifier.padding(horizontal = 2.dp),
         )
     }
 }
