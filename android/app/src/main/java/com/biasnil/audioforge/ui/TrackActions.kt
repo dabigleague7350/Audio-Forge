@@ -22,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -181,6 +182,7 @@ fun rememberTrackActions(
     var pendingDelete by remember { mutableStateOf<List<Track>?>(null) }
     // Android 10 asks about one song at a time: after each OK, delete again until nothing is left to confirm.
     var deleteInProgress by remember { mutableStateOf<List<Track>>(emptyList()) }
+    var nextDeletePrompt by remember { mutableStateOf<android.content.IntentSender?>(null) }
     val systemDelete = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { answer ->
         val remaining = deleteInProgress
         deleteInProgress = emptyList()
@@ -189,12 +191,17 @@ fun rememberTrackActions(
                 val next = container.library.deleteTracks(remaining)
                 if (next != null) {
                     deleteInProgress = remaining
-                    systemDelete.launch(IntentSenderRequest.Builder(next).build())
+                    nextDeletePrompt = next
                 }
             }
         } else {
             container.library.refresh() // whatever the answer, rescan
         }
+    }
+    LaunchedEffect(nextDeletePrompt) {
+        val prompt = nextDeletePrompt ?: return@LaunchedEffect
+        nextDeletePrompt = null
+        systemDelete.launch(IntentSenderRequest.Builder(prompt).build())
     }
     pendingDelete?.let { tracks ->
         AlertDialog(

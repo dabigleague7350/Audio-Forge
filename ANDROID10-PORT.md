@@ -27,5 +27,6 @@ Licensed GPL-3.0 like upstream: keep the LICENSE, and share source if you distri
 ## Latest round
 
 - Crash fix: `MediaStore.createWriteRequest` / `createDeleteRequest` only exist on Android 11+. New `data/MediaWriteAccess.kt` uses them there and, on Android 10, uses the system's per-song `RecoverableSecurityException` prompt instead (tag editor, Clean up names, delete).
-- Beat Bubbles: preview album removed; the game section now fades in its own background (blurred, darkened cover of the playing song). Difficulty applies to every song and only sets bubble size (Easy small, Normal medium, Hard big). Bubbles follow the music's main notes, several can be on screen, and they drift along a gentle path instead of jumping around.
+- Beat Bubbles: difficulty applies to every song and only sets bubble size (Easy small, Normal medium, Hard big). Bubbles follow the music's main notes, several can be on screen, and they drift along a gentle path instead of jumping around. The preview album page and the game background are unchanged.
 - Renamed to Track Fusion in all user-visible text (package name, applicationId and the Music/AudioForge folder are unchanged so installs, data and files keep working).
+- Beat Bubbles section: its page now has its own background (the preview song's cover, blurred, like Colours follow the cover) and the game shows the playing song's blurred cover behind the bubbles. The Home card is off by default (turn it on in Settings); the preview song stays reachable from Settings > Extras > Beat Bubbles.

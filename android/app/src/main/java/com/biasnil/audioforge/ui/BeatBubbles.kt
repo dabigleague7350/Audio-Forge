@@ -91,7 +91,7 @@ object BeatBubbles {
     /** True while Beat Bubbles is on screen (Clean screen with a song playing): the ordinary bubbles step aside. */
     var gameMode by mutableStateOf(false)
 
-    /** True while the Beat Bubbles page is open: together with [gameMode] it brings in the game's own background. */
+    /** True while the Beat Bubbles page is open: the app background becomes the preview song's cover. */
     var inSection by mutableStateOf(false)
 
     internal val xs = FloatArray(MAX)

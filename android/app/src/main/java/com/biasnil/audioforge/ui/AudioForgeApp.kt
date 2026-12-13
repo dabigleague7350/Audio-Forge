@@ -450,29 +450,19 @@ private fun AppBackdrop(modifier: Modifier = Modifier) {
             settings.colourfulBackground -> CoverBackdrop(playback.current, Modifier.fillMaxSize())
             else -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
         }
-        // Entering Beat Bubbles (its page, or the game itself) fades in the game's own background: the playing
-        // song's cover, blurred and darkened, so the song feels special. It fades back out when you leave.
-        val stage = BeatBubbles.inSection || BeatBubbles.gameMode
+        // Beat Bubbles has its own look: on its page, the preview song's cover as a soft blur (like Colours
+        // follow the cover); while the game runs, the playing song's cover, blurred, behind the bubbles.
+        val gameCover = if (BeatBubbles.gameMode && current != null && !current.isRadio) current else null
+        val stageTrack = if (BeatBubbles.inSection) com.biasnil.audioforge.data.MinigamePreview.track else gameCover
+        val lastStage = remember { mutableStateOf<com.biasnil.audioforge.data.Track?>(null) }
+        if (stageTrack != null) lastStage.value = stageTrack
         val stageAlpha by animateFloatAsState(
-            targetValue = if (stage) 1f else 0f,
+            targetValue = if (stageTrack != null) 1f else 0f,
             animationSpec = tween(650, easing = FastOutSlowInEasing),
             label = "beatStage",
         )
         if (stageAlpha > 0.01f) {
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = stageAlpha }) {
-                CoverBackdrop(playback.current, Modifier.fillMaxSize())
-                Box(
-                    Modifier.fillMaxSize().background(
-                        androidx.compose.ui.graphics.Brush.verticalGradient(
-                            listOf(
-                                androidx.compose.ui.graphics.Color(0xCC061426),
-                                androidx.compose.ui.graphics.Color(0x66061426),
-                                androidx.compose.ui.graphics.Color(0xE6030A14),
-                            )
-                        )
-                    )
-                )
-            }
+            CoverBackdrop(lastStage.value, Modifier.fillMaxSize().graphicsLayer { alpha = stageAlpha })
         }
     }
 }
