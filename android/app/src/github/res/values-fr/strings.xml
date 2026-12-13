@@ -2,7 +2,7 @@
 <!-- GitHub version only: Download from link. -->
 <resources>
     <string name="link_title">Télécharger depuis un lien</string>
-    <string name="link_share_label">Télécharger avec AudioForge</string>
+    <string name="link_share_label">Télécharger avec Track Fusion</string>
     <string name="link_hint">Collez le lien d\'une vidéo, d\'un morceau ou d\'une playlist</string>
     <string name="link_paste">Coller</string>
     <string name="link_as_songs">Morceaux</string>

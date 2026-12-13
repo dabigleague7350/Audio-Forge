@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.biasnil.audioforge.R
+import com.biasnil.audioforge.data.MediaWriteAccess
 import com.biasnil.audioforge.data.Track
 import kotlinx.coroutines.launch
 
@@ -111,8 +112,11 @@ fun rememberTrackFileWriter(): (Track, suspend () -> Unit, (Throwable?) -> Unit)
             val folder = track.sourceFolder
             when {
                 folder == null -> {
-                    val request = MediaStore.createWriteRequest(context.contentResolver, listOf(Uri.parse(track.uri)))
-                    writeRequest.launch(IntentSenderRequest.Builder(request.intentSender).build())
+                    // Android 11+: one prompt. Android 10: the song's own prompt, only if it still needs one.
+                    val uri = Uri.parse(track.uri)
+                    val request = MediaWriteAccess.bulkWrite(context.contentResolver, listOf(uri))
+                        ?: MediaWriteAccess.promptFor(context.contentResolver, uri)
+                    if (request != null) writeRequest.launch(IntentSenderRequest.Builder(request).build()) else run(job)
                 }
                 !container.library.hasFolderWriteAccess(folder) -> askFolderAccess = true
                 else -> run(job)

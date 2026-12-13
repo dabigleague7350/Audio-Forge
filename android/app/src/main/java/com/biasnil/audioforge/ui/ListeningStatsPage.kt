@@ -72,7 +72,7 @@ private enum class PeriodKind { Month, Year, AllTime }
  * Settings -> Listening stats: top songs, artists, albums and genres, and
  * hours listened, per month, per year or for all time, from the listening log
  * (data/PlayLog.kt). Podcasts are counted separately. A year can be shared as
- * an image ("AudioForge Year in Review"). Everything stays on the phone.
+ * an image ("Track Fusion Year in Review"). Everything stays on the phone.
  */
 @Composable
 fun ListeningStatsPage(onBack: () -> Unit) {

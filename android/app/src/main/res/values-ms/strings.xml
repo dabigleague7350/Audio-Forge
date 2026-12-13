@@ -437,7 +437,7 @@
     <string name="widgets_background_translucent">Lut sinar</string>
     <string name="widgets_background_hint">Untuk widget yang anda tambah dari sini. Untuk menukar widget yang sudah ada pada skrin utama, tekan lama padanya dan buka tetapannya.</string>
     <string name="widgets_add">Tambah</string>
-    <string name="widgets_pin_unsupported">Skrin utama anda tidak membenarkan apl menambah widget. Tekan lama pada ruang kosong di skrin utama, pilih Widget, dan cari AudioForge.</string>
+    <string name="widgets_pin_unsupported">Skrin utama anda tidak membenarkan apl menambah widget. Tekan lama pada ruang kosong di skrin utama, pilih Widget, dan cari Track Fusion.</string>
     <string name="widgets_size">%1$d × %2$d</string>
     <string name="widgets_preview_of">Pratonton widget %1$s</string>
     <string name="widget_style_mini">Mini</string>

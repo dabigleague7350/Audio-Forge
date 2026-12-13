@@ -179,8 +179,22 @@ fun rememberTrackActions(
 
     // --- Delete ---------------------------------------------------------------------
     var pendingDelete by remember { mutableStateOf<List<Track>?>(null) }
-    val systemDelete = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
-        container.library.refresh() // whatever the answer, rescan
+    // Android 10 asks about one song at a time: after each OK, delete again until nothing is left to confirm.
+    var deleteInProgress by remember { mutableStateOf<List<Track>>(emptyList()) }
+    val systemDelete = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { answer ->
+        val remaining = deleteInProgress
+        deleteInProgress = emptyList()
+        if (answer.resultCode == android.app.Activity.RESULT_OK && remaining.isNotEmpty() && !com.biasnil.audioforge.data.MediaWriteAccess.hasBulkRequests) {
+            scope.launch {
+                val next = container.library.deleteTracks(remaining)
+                if (next != null) {
+                    deleteInProgress = remaining
+                    systemDelete.launch(IntentSenderRequest.Builder(next).build())
+                }
+            }
+        } else {
+            container.library.refresh() // whatever the answer, rescan
+        }
     }
     pendingDelete?.let { tracks ->
         AlertDialog(
@@ -199,7 +213,10 @@ fun rememberTrackActions(
                     if (tracks.any { it.uri == container.playback.state.value.current?.uri }) container.playback.next()
                     scope.launch {
                         val request = container.library.deleteTracks(tracks)
-                        if (request != null) systemDelete.launch(IntentSenderRequest.Builder(request).build())
+                        if (request != null) {
+                            deleteInProgress = tracks
+                            systemDelete.launch(IntentSenderRequest.Builder(request).build())
+                        }
                     }
                 }) { Text(stringResource(R.string.playlist_delete)) }
             },

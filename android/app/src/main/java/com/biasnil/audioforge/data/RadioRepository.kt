@@ -168,7 +168,7 @@ class RadioRepository(context: Context, private val scope: CoroutineScope) {
         const val TAG = "RadioRepository"
         const val FILE_NAME = "radio.json"
         /** Radio Browser asks apps to name themselves: "appname/appversion". */
-        const val USER_AGENT = "AudioForge/${BuildConfig.VERSION_NAME}"
+        const val USER_AGENT = "TrackFusion/${BuildConfig.VERSION_NAME}"
         const val TIMEOUT_MS = 8_000
         /** Big pages take longer (the desktop's page_timeout). */
         const val PAGE_TIMEOUT_MS = 20_000

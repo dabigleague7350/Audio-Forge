@@ -183,7 +183,7 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
-        <!-- Android Auto: AudioForge shows up as a media app in the car. -->
+        <!-- Android Auto: Track Fusion shows up as a media app in the car. -->
         <meta-data
             android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc" />

@@ -502,7 +502,18 @@ class LibraryRepository(
         }
         if (removedAny) refresh()
         if (phone.isEmpty()) return null
-        return MediaStore.createDeleteRequest(context.contentResolver, phone).intentSender
+        if (MediaWriteAccess.hasBulkRequests) return MediaWriteAccess.bulkDelete(context.contentResolver, phone)
+        // Android 10 has no bulk prompt: delete one by one, and hand back the first prompt the system wants answered.
+        // Call again after it is answered; songs already gone are skipped.
+        return withContext(Dispatchers.IO) {
+            var prompt: IntentSender? = null
+            for (uri in phone) {
+                prompt = MediaWriteAccess.deleteOrPrompt(context.contentResolver, uri)
+                if (prompt != null) break
+            }
+            if (prompt == null) refresh()
+            prompt
+        }
     }
 
     private fun updatePlaylist(id: String, transform: (Playlist) -> Playlist) =

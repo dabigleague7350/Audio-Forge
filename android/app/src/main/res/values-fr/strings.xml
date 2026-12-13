@@ -457,7 +457,7 @@
     <string name="widgets_background_translucent">Translucide</string>
     <string name="widgets_background_hint">Pour les widgets ajoutés depuis cette page. Pour modifier un widget déjà sur l\'écran d\'accueil, appuyez longuement dessus et ouvrez ses réglages.</string>
     <string name="widgets_add">Ajouter</string>
-    <string name="widgets_pin_unsupported">Votre écran d\'accueil ne permet pas aux applis d\'ajouter des widgets. Appuyez longuement sur un espace vide de l\'écran d\'accueil, choisissez Widgets et cherchez AudioForge.</string>
+    <string name="widgets_pin_unsupported">Votre écran d\'accueil ne permet pas aux applis d\'ajouter des widgets. Appuyez longuement sur un espace vide de l\'écran d\'accueil, choisissez Widgets et cherchez Track Fusion.</string>
     <string name="widgets_size">%1$d × %2$d</string>
     <string name="widgets_preview_of">Aperçu du widget %1$s</string>
     <string name="widget_style_mini">Mini</string>

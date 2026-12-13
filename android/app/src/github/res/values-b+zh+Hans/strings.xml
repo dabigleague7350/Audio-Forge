@@ -2,7 +2,7 @@
 <!-- GitHub version only: Download from link. -->
 <resources>
     <string name="link_title">从链接下载</string>
-    <string name="link_share_label">用 AudioForge 下载</string>
+    <string name="link_share_label">用 Track Fusion 下载</string>
     <string name="link_hint">粘贴视频、歌曲或播放列表的链接</string>
     <string name="link_paste">粘贴</string>
     <string name="link_as_songs">歌曲</string>

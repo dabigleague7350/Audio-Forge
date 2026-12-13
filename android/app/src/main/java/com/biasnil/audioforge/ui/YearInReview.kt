@@ -23,7 +23,7 @@ import java.io.File
 import java.util.Locale
 
 /**
- * Shares [year]'s stats as an image ("AudioForge Year in Review"): drawn
+ * Shares [year]'s stats as an image ("Track Fusion Year in Review"): drawn
  * here, saved in the cache and handed to the share sheet. Nothing is uploaded
  * by the app; the user picks where it goes.
  */

@@ -47,8 +47,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.biasnil.audioforge.R
+import com.biasnil.audioforge.data.MediaWriteAccess
 import com.biasnil.audioforge.data.Track
 import com.biasnil.audioforge.data.lookupNames
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 
 /** A song whose name looks like a video's, and what it would become. */
@@ -121,7 +123,14 @@ fun CleanUpNamesPage(onBack: () -> Unit) {
     }
 
     // One Android prompt for every phone-library song; added folders need their own write access.
+    // Android 10 can only ask about one song at a time: its answer wakes up the loop in start().
+    var legacyAnswer by remember { mutableStateOf<CompletableDeferred<Boolean>?>(null) }
     val writeRequest = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { answer ->
+        if (!MediaWriteAccess.hasBulkRequests) {
+            legacyAnswer?.complete(answer.resultCode == Activity.RESULT_OK)
+            legacyAnswer = null
+            return@rememberLauncherForActivityResult
+        }
         val chosen = waiting
         waiting = emptyList()
         val folders = chosen.filter { it.track.sourceFolder != null }
@@ -139,10 +148,34 @@ fun CleanUpNamesPage(onBack: () -> Unit) {
     fun start(chosen: List<NameFix>) {
         result = null
         val phone = chosen.filter { it.track.sourceFolder == null }
-        if (phone.isNotEmpty()) {
+        if (phone.isNotEmpty() && !MediaWriteAccess.hasBulkRequests) {
+            scope.launch {
+                val allowed = mutableListOf<NameFix>()
+                var declined = false
+                for (fix in phone) {
+                    val prompt = MediaWriteAccess.promptFor(context.contentResolver, Uri.parse(fix.track.uri))
+                    if (prompt == null) {
+                        allowed += fix
+                        continue
+                    }
+                    val answer = CompletableDeferred<Boolean>()
+                    legacyAnswer = answer
+                    writeRequest.launch(IntentSenderRequest.Builder(prompt).build())
+                    if (answer.await()) allowed += fix else { declined = true; break }
+                }
+                val writable = chosen.filter { it.track.sourceFolder != null }
+                    .filter { container.library.hasFolderWriteAccess(it.track.sourceFolder!!) }
+                val readOnly = chosen.count { it.track.sourceFolder != null } - writable.size
+                if (allowed.isEmpty() && writable.isEmpty() && declined) {
+                    result = CleanUpResult(0, 0, readOnly, cancelled = true)
+                } else {
+                    apply(allowed + writable, readOnly)
+                }
+            }
+        } else if (phone.isNotEmpty()) {
             waiting = chosen
-            val request = MediaStore.createWriteRequest(context.contentResolver, phone.map { Uri.parse(it.track.uri) })
-            writeRequest.launch(IntentSenderRequest.Builder(request.intentSender).build())
+            val request = MediaWriteAccess.bulkWrite(context.contentResolver, phone.map { Uri.parse(it.track.uri) })!!
+            writeRequest.launch(IntentSenderRequest.Builder(request).build())
         } else {
             val writable = chosen.filter { container.library.hasFolderWriteAccess(it.track.sourceFolder!!) }
             apply(writable, chosen.size - writable.size)

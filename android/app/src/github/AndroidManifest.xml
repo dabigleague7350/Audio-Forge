@@ -6,7 +6,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
     <application>
-        <!-- Share a link from YouTube (or any app) to AudioForge to download it. -->
+        <!-- Share a link from YouTube (or any app) to Track Fusion to download it. -->
         <activity
             android:name=".MainActivity"
             android:exported="true">

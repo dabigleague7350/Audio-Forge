@@ -450,6 +450,30 @@ private fun AppBackdrop(modifier: Modifier = Modifier) {
             settings.colourfulBackground -> CoverBackdrop(playback.current, Modifier.fillMaxSize())
             else -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
         }
+        // Entering Beat Bubbles (its page, or the game itself) fades in the game's own background: the playing
+        // song's cover, blurred and darkened, so the song feels special. It fades back out when you leave.
+        val stage = BeatBubbles.inSection || BeatBubbles.gameMode
+        val stageAlpha by animateFloatAsState(
+            targetValue = if (stage) 1f else 0f,
+            animationSpec = tween(650, easing = FastOutSlowInEasing),
+            label = "beatStage",
+        )
+        if (stageAlpha > 0.01f) {
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = stageAlpha }) {
+                CoverBackdrop(playback.current, Modifier.fillMaxSize())
+                Box(
+                    Modifier.fillMaxSize().background(
+                        androidx.compose.ui.graphics.Brush.verticalGradient(
+                            listOf(
+                                androidx.compose.ui.graphics.Color(0xCC061426),
+                                androidx.compose.ui.graphics.Color(0x66061426),
+                                androidx.compose.ui.graphics.Color(0xE6030A14),
+                            )
+                        )
+                    )
+                )
+            }
+        }
     }
 }
 

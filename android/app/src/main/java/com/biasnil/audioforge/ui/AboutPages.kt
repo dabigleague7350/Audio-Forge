@@ -191,7 +191,7 @@ private fun AboutDivider() {
 private fun reportProblem(context: Context, describeLine: String, copiedMessage: String) {
     val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")).apply {
         putExtra(Intent.EXTRA_EMAIL, arrayOf(AboutLinks.SUPPORT_EMAIL))
-        putExtra(Intent.EXTRA_SUBJECT, "AudioForge Android – problem report")
+        putExtra(Intent.EXTRA_SUBJECT, "Track Fusion Android – problem report")
         putExtra(
             Intent.EXTRA_TEXT,
             """

@@ -46,7 +46,7 @@ class LinkDownloadService : Service() {
         }
         if (wakeLock == null) {
             wakeLock = getSystemService(PowerManager::class.java)
-                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AudioForge:linkdownload")
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TrackFusion:linkdownload")
                 .apply { acquire(WAKE_LOCK_CAP_MS) }
         }
         scope.launch {

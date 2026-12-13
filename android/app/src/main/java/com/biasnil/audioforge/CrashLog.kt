@@ -23,7 +23,7 @@ object CrashLog {
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             runCatching {
                 val report = buildString {
-                    append("Audio Forge crash\n")
+                    append("Track Fusion crash\n")
                     append("Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), ${Build.MANUFACTURER} ${Build.MODEL}\n")
                     append("Thread: ${thread.name}\n\n")
                     append(Log.getStackTraceString(error))
@@ -41,7 +41,7 @@ object CrashLog {
         val file = file(activity)
         val report = runCatching { if (file.exists()) file.readText() else null }.getOrNull() ?: return
         AlertDialog.Builder(activity)
-            .setTitle("Audio Forge crashed last time")
+            .setTitle("Track Fusion crashed last time")
             .setMessage(report.take(3500))
             .setPositiveButton("Copy") { _, _ ->
                 val clipboard = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager

@@ -2,7 +2,7 @@
 <!-- GitHub version only: Download from link. -->
 <resources>
     <string name="link_title">Download from link</string>
-    <string name="link_share_label">Download with AudioForge</string>
+    <string name="link_share_label">Download with Track Fusion</string>
     <string name="link_hint">Paste a link to a video, song or playlist</string>
     <string name="link_paste">Paste</string>
     <string name="link_as_songs">Songs</string>

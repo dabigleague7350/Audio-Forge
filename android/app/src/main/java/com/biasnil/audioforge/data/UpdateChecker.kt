@@ -104,7 +104,7 @@ class UpdateChecker(private val store: AppStore) {
         private const val TIMEOUT_MS = 10_000
         const val AUTO_CHECK_INTERVAL_MS = 24L * 60 * 60 * 1000
         /** Also used for the lyrics services. */
-        const val USER_AGENT = "AudioForge-Android/${BuildConfig.VERSION_NAME} ( ${AboutLinks.REPO_URL} )"
+        const val USER_AGENT = "TrackFusion-Android/${BuildConfig.VERSION_NAME} ( ${AboutLinks.REPO_URL} )"
     }
 }
 

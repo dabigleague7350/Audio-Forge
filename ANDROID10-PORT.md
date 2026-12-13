@@ -23,3 +23,9 @@ Licensed GPL-3.0 like upstream: keep the LICENSE, and share source if you distri
 - Video wallpaper: one player above the sliding covers, so a song change no longer restarts it (the same wallpaper keeps playing and just nudges sideways with a spring). It pauses on its current frame when the song is paused.
 - Waveform + controls: with the waveform on, the transport buttons sit on top of it (the playhead is behind the play button), as in the reference screenshot.
 - Notification (`PlaybackService.kt`): an X button that pauses and removes it, so playing music can be closed without opening the app.
+
+## Latest round
+
+- Crash fix: `MediaStore.createWriteRequest` / `createDeleteRequest` only exist on Android 11+. New `data/MediaWriteAccess.kt` uses them there and, on Android 10, uses the system's per-song `RecoverableSecurityException` prompt instead (tag editor, Clean up names, delete).
+- Beat Bubbles: preview album removed; the game section now fades in its own background (blurred, darkened cover of the playing song). Difficulty applies to every song and only sets bubble size (Easy small, Normal medium, Hard big). Bubbles follow the music's main notes, several can be on screen, and they drift along a gentle path instead of jumping around.
+- Renamed to Track Fusion in all user-visible text (package name, applicationId and the Music/AudioForge folder are unchanged so installs, data and files keep working).
