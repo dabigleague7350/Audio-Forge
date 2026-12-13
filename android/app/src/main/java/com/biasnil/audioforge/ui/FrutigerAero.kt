@@ -18,6 +18,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import android.os.SystemClock
 import androidx.compose.ui.draw.drawWithContent
@@ -445,6 +446,17 @@ object AeroBubbles {
     var total by mutableIntStateOf(0)
     /** Set by the app: saves the two counters. */
     var onCountsChanged: ((total: Int, golden: Int) -> Unit)? = null
+    /** The rare character: about 1 golden bubble in [RARE_ONE_IN] brings her instead of the usual cast. */
+    const val RARE_ONE_IN = 30
+    /** How many rare finds so far (loaded by the app, saved through [onRareChanged]). */
+    var rareCount by mutableIntStateOf(0)
+    /** Whether the golden bubble that just popped brought the rare character (read by [GoldenFanfareOverlay]). */
+    var lastWasRare by mutableStateOf(false)
+        internal set
+    /** Set by the app from Settings: false keeps her away. */
+    var rareEnabled = true
+    /** Set by the app: saves the rare count. */
+    var onRareChanged: ((rare: Int) -> Unit)? = null
     /** The time of the last pop, for the counter's little toast. */
     var lastPopMs by androidx.compose.runtime.mutableLongStateOf(0L)
         private set
@@ -487,6 +499,13 @@ object AeroBubbles {
         lastPopMs = SystemClock.uptimeMillis()
         val golden = Random.nextInt(100) == 0
         if (golden) {
+            // One golden bubble in 30 is the rare find.
+            val rare = rareEnabled && Random.nextInt(RARE_ONE_IN) == 0
+            lastWasRare = rare
+            if (rare) {
+                rareCount++
+                onRareChanged?.invoke(rareCount)
+            }
             goldenCount++
             goldenX = atX
             goldenY = atY

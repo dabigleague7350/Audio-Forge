@@ -75,6 +75,8 @@ enum class SettingsSection(val key: String, @StringRes val title: Int, val icon:
     /** Download from link's smart title detection (the GitHub version only). */
     Downloads("downloads", R.string.settings_downloads, AppIcons.Download),
     Tabs("tabs", R.string.tabbar_section, AppIcons.Tab),
+    /** Near the bottom of the list on purpose: the rare anime girl, Beat Bubbles and the Home layout. */
+    Extras("extras", R.string.settings_extras, AppIcons.Sparkle),
     About("about", R.string.settings_about, AppIcons.Info),
     ;
 
@@ -149,6 +151,7 @@ private fun sectionSummary(section: SettingsSection, songs: Int): String = when 
         pluralStringResource(R.plurals.track_count, songs, songs) + " · " + stringResource(R.string.settings_library_summary)
     SettingsSection.Downloads -> stringResource(R.string.settings_downloads_summary)
     SettingsSection.Tabs -> stringResource(R.string.settings_tabs_summary)
+    SettingsSection.Extras -> stringResource(R.string.settings_extras_summary)
     SettingsSection.About -> stringResource(R.string.settings_about_summary)
 }
 
@@ -190,9 +193,86 @@ private fun SettingsSectionContent(section: SettingsSection, onBack: () -> Unit,
                 SettingsSection.Library -> LibrarySettings(onOpenPage)
                 SettingsSection.Downloads -> DownloadSettings()
                 SettingsSection.Tabs -> Unit // above
+                SettingsSection.Extras -> ExtrasSettings(onOpenPage)
                 SettingsSection.About -> AboutSection(onOpenPage)
             }
         }
+    }
+}
+
+/** Games & extras: the rare anime girl, Beat Bubbles (the osu!-style minigame) and what Home shows. */
+@Composable
+private fun ExtrasSettings(onOpenPage: (Page) -> Unit) {
+    val store = LocalAppContainer.current.store
+    val settings by store.settings.collectAsStateWithLifecycle()
+
+    SettingsGroupLabel("Golden bubbles")
+    SettingAnchor("extras.rare_girl") {
+        SettingsSwitchRow(
+            label = stringResource(R.string.extras_rare_girl),
+            info = "About 1 golden bubble in ${AeroBubbles.RARE_ONE_IN} brings a rare anime girl instead of the usual six. You have found ${settings.rareFinds} so far.",
+            checked = settings.rareGirlEnabled,
+            onCheckedChange = { on -> store.update { it.copy(rareGirlEnabled = on) } },
+        )
+    }
+
+    SettingsGroupLabel("Beat Bubbles")
+    SettingsLinkRow(stringResource(R.string.extras_beat_open)) { onOpenPage(Page.BeatGame) }
+    SettingAnchor("extras.beat_hud") {
+        SettingsSwitchRow(
+            label = stringResource(R.string.extras_beat_hud),
+            info = "Your score, combo and accuracy at the top of Clean screen while a song plays.",
+            checked = settings.beatShowHud,
+            onCheckedChange = { on -> store.update { it.copy(beatShowHud = on) } },
+        )
+    }
+    SettingAnchor("extras.beat_judgement") {
+        SettingsSwitchRow(
+            label = stringResource(R.string.extras_beat_judgement),
+            info = "A 300, 100, 50 or Miss floats up where a bubble was hit or missed.",
+            checked = settings.beatShowJudgement,
+            onCheckedChange = { on -> store.update { it.copy(beatShowJudgement = on) } },
+        )
+    }
+    SettingAnchor("extras.beat_result") {
+        SettingsSwitchRow(
+            label = stringResource(R.string.extras_beat_result),
+            info = "When a song ends (or you leave Clean screen), a card shows your rank, score and accuracy.",
+            checked = settings.beatResultCard,
+            onCheckedChange = { on -> store.update { it.copy(beatResultCard = on) } },
+        )
+    }
+    Text(
+        text = if (settings.beatBestScore > 0) {
+            "Best: %,d \u00B7 %dx combo \u00B7 rank %s".format(settings.beatBestScore, settings.beatBestCombo, settings.beatBestRank.ifEmpty { "-" })
+        } else {
+            "No score yet. Play the preview from Home."
+        },
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+    )
+    if (settings.beatBestScore > 0) {
+        TextButton(
+            onClick = { store.update { it.copy(beatBestScore = 0, beatBestCombo = 0, beatBestRank = "") } },
+            modifier = Modifier.padding(horizontal = 8.dp),
+        ) { Text("Reset best score") }
+    }
+
+    SettingsGroupLabel("Home")
+    SettingAnchor("extras.home_beat") {
+        SettingsSwitchRow(
+            label = stringResource(R.string.extras_home_beat),
+            checked = settings.homeBeatCard,
+            onCheckedChange = { on -> store.update { it.copy(homeBeatCard = on) } },
+        )
+    }
+    SettingAnchor("extras.home_browse") {
+        SettingsSwitchRow(
+            label = stringResource(R.string.extras_home_browse),
+            checked = settings.homeBrowseChips,
+            onCheckedChange = { on -> store.update { it.copy(homeBrowseChips = on) } },
+        )
     }
 }
 

@@ -2,7 +2,11 @@ package com.biasnil.audioforge.ui
 
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -97,6 +101,7 @@ fun HomeScreen(
     val cleanScreenButton by remember { container.store.settings.map { it.cleanScreenButton }.distinctUntilChanged() }
         .collectAsStateWithLifecycle(initialValue = true)
     val glassLook = LocalAeroStyle.current
+    val settings by container.store.settings.collectAsStateWithLifecycle()
     // Changes only when the shuffle button is tapped, so the random lists stay put while you scroll.
     var seed by rememberSaveable { mutableStateOf(System.nanoTime()) }
 
@@ -140,6 +145,23 @@ fun HomeScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item(key = "greeting") { Greeting(songs = tracks.size, albums = groups.albums.size) }
+            // 1. Start something right away: shuffle everything, or one of the quick orbs (mixes, decades, sleep timer).
+            item(key = "hero") { ShuffleHero(tracks.size, onShuffleAll) }
+            item(key = "shortcuts") {
+                QuickPlays(tracks, groups.albums, data)
+            }
+            // 2. Go somewhere: the library's tabs as chips, and the minigame with its preview song.
+            if (settings.homeBrowseChips) {
+                item(key = "browse") {
+                    BrowseChips(tabs.filter { it != LibraryTab.Settings }, onOpen)
+                }
+            }
+            if (settings.homeBeatCard) {
+                item(key = "beat") {
+                    BeatGameCard(settings.beatBestScore, settings.beatBestRank) { onOpenPage(Page.BeatGame) }
+                }
+            }
+            // 3. Pick up where you left off.
             if (data.lastPlayed.isNotEmpty()) {
                 item(key = "lastPlayed") {
                     Column {
@@ -155,9 +177,6 @@ fun HomeScreen(
                         AlbumRow(data.continueListening, onOpenPage, withText = false)
                     }
                 }
-            }
-            item(key = "shortcuts") {
-                QuickPlays(tracks, groups.albums, data)
             }
             if (data.recentlyAdded.isNotEmpty()) {
                 item(key = "recent") {
@@ -465,6 +484,110 @@ private fun AlbumRow(albums: List<TrackGroup>, onOpenPage: (Page) -> Unit, withT
     }
 }
 
+/** The big way in: one glass card that shuffles the whole library. */
+@Composable
+private fun ShuffleHero(songs: Int, onShuffleAll: () -> Unit) {
+    val accent = MaterialTheme.colorScheme.primary
+    val shape = RoundedCornerShape(28.dp)
+    Row(
+        modifier = Modifier
+            .padding(horizontal = 16.dp)
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.90f), accent.copy(alpha = 0.40f))))
+            .aeroGloss(28.dp)
+            .border(1.dp, Color.White.copy(alpha = 0.40f), shape)
+            .clickable {
+                AeroSounds.play(AeroSounds.Kind.Tap)
+                onShuffleAll()
+            }
+            .padding(horizontal = 22.dp, vertical = 20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(AppIcons.Shuffle, contentDescription = null, tint = Color.White, modifier = Modifier.size(36.dp))
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text("Shuffle all", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White)
+            Text(
+                if (songs == 1) "1 song" else "$songs songs",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color.White.copy(alpha = 0.85f),
+            )
+        }
+        Icon(AppIcons.Play, contentDescription = null, tint = Color.White, modifier = Modifier.size(34.dp))
+    }
+}
+
+/** The library's tabs as a scrolling row of glass chips (Albums, Artists, Genres, Folders, ...). */
+@Composable
+private fun BrowseChips(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit) {
+    val accent = MaterialTheme.colorScheme.primary
+    val shape = RoundedCornerShape(50)
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(tabs, key = { it.name }) { tab ->
+            Row(
+                Modifier
+                    .clip(shape)
+                    .background(glassColor(0.10f))
+                    .border(1.dp, Color.White.copy(alpha = 0.18f), shape)
+                    .clickable {
+                        AeroSounds.play(AeroSounds.Kind.Tap)
+                        onOpen(tab)
+                    }
+                    .padding(horizontal = 14.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(tab.icon, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(tab.title), style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            }
+        }
+    }
+}
+
+/** The Beat Bubbles minigame: its cover, the preview song's name and the best score; tapping opens its page. */
+@Composable
+private fun BeatGameCard(bestScore: Int, bestRank: String, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(24.dp)
+    Row(
+        modifier = Modifier
+            .padding(horizontal = 16.dp)
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Brush.horizontalGradient(listOf(Color(0xFF0B2A44), Color(0xFF14456E))))
+            .aeroGloss(24.dp, strength = 0.6f)
+            .border(1.dp, Color.White.copy(alpha = 0.28f), shape)
+            .clickable {
+                AeroSounds.play(AeroSounds.Kind.Tap)
+                onClick()
+            }
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Image(
+            painter = painterResource(R.drawable.minigame_cover),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.size(84.dp).clip(RoundedCornerShape(16.dp)),
+        )
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text("BEAT BUBBLES", color = Color(0xFF6BE4FF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text("Audacity", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White)
+            Text(
+                if (bestScore > 0) "Best %,d \u00B7 rank %s".format(bestScore, bestRank.ifEmpty { "-" }) else "Pop bubbles to the beat, like osu!",
+                style = MaterialTheme.typography.bodySmall,
+                color = Color.White.copy(alpha = 0.78f),
+                maxLines = 2,
+            )
+        }
+        Icon(AppIcons.Play, contentDescription = null, tint = Color.White, modifier = Modifier.size(32.dp))
+    }
+}
+
 private class QuickPlay(val icon: ImageVector, val label: String, val action: () -> Unit)
 
 /** A mix waiting to be looked over before it plays: where it comes from, all its songs, and the 40 picked. */
@@ -483,6 +606,8 @@ private fun QuickPlays(tracks: List<Track>, albums: List<TrackGroup>, data: Home
         .collectAsStateWithLifecycle(initialValue = SleepTimer.Off)
     val songs = remember(tracks) { tracks.filter { !it.isRadio && it.durationMs in 30_000L..20L * 60_000L } }
     var preview by remember { mutableStateOf<MixPreview?>(null) }
+    /** "decades" or "sleep": the small glass pickers that are also on Now Playing. */
+    var picker by remember { mutableStateOf<String?>(null) }
 
     fun nothing() {
         android.widget.Toast.makeText(context, "Nothing here yet", android.widget.Toast.LENGTH_SHORT).show()
@@ -504,6 +629,21 @@ private fun QuickPlays(tracks: List<Track>, albums: List<TrackGroup>, data: Home
         QuickPlay(AppIcons.Heart, "Loved") { mix(data.lovedSongs, "Loved mix") },
         QuickPlay(AppIcons.Flame, "Fresh finds") { mix(songs.sortedByDescending { it.dateAddedMs }.take(60), "Fresh finds") },
         QuickPlay(AppIcons.History, "Hidden gems") { mix(data.neverPlayed, "Hidden gems") },
+        QuickPlay(AppIcons.Replay, "Decades") {
+            AeroSounds.play(AeroSounds.Kind.Tap)
+            picker = "decades"
+        },
+        QuickPlay(
+            AppIcons.Moon,
+            when (val timer = sleep) {
+                SleepTimer.Off -> "Sleep timer"
+                is SleepTimer.Minutes -> "Sleep \u00B7 ${timer.minutes} min"
+                SleepTimer.EndOfTrack -> "Sleep \u00B7 song end"
+            },
+        ) {
+            AeroSounds.play(AeroSounds.Kind.Tap)
+            picker = "sleep"
+        },
         QuickPlay(AppIcons.MusicNote, "Genre roulette") {
             AeroSounds.play(AeroSounds.Kind.Tap)
             val genres = songs.filter { it.genre.isNotBlank() }.groupBy { it.genre }.filterValues { it.size >= 5 }
@@ -527,6 +667,11 @@ private fun QuickPlays(tracks: List<Track>, albums: List<TrackGroup>, data: Home
                 repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
+    }
+
+    when (picker) {
+        "decades" -> DecadesDialog { picker = null }
+        "sleep" -> SleepTimerDialog { picker = null }
     }
 
     preview?.let { current ->

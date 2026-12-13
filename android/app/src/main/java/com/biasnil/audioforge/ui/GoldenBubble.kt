@@ -50,6 +50,8 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 private const val FANFARE_MS = 2000
+/** The rare find plays longer: she has more to show. */
+private const val RARE_FANFARE_MS = 3400
 
 /**
  * The fanfare of a golden bubble (1 in 100): a golden ring, confetti, twinkling stars, one of six
@@ -66,7 +68,8 @@ fun GoldenFanfareOverlay() {
     LaunchedEffect(version) {
         if (version > 0) {
             progress.snapTo(0f)
-            progress.animateTo(1f, tween(FANFARE_MS, easing = LinearEasing))
+            val rare = AeroBubbles.lastWasRare
+            progress.animateTo(1f, tween(if (rare) RARE_FANFARE_MS else FANFARE_MS, easing = LinearEasing))
         }
     }
     val p = progress.value
@@ -76,7 +79,9 @@ fun GoldenFanfareOverlay() {
             AeroBubbles.goldenX.coerceIn(size.width * 0.18f, size.width * 0.82f),
             AeroBubbles.goldenY.coerceIn(size.height * 0.25f, size.height * 0.80f),
         )
+        val rare = AeroBubbles.lastWasRare
         drawFanfare(centre, p)
+        if (rare) drawRareBurst(centre, p)
         // The mascot pops up with a little overshoot, stays, and shrinks away at the end.
         val pop = (p / 0.18f).coerceIn(0f, 1f)
         val overshoot = 1f + 0.25f * sin(PI * pop).toFloat()
@@ -84,7 +89,7 @@ fun GoldenFanfareOverlay() {
         val scale = pop * overshoot * leave
         val number = AeroBubbles.goldenCount
         val girl = 62.dp.toPx() * scale
-        val who = CAST[(number - 1).coerceAtLeast(0) % CAST.size]
+        val who = if (rare) RARE_CHARACTER else CAST[(number - 1).coerceAtLeast(0) % CAST.size]
         val hop = 14.dp.toPx() * sin(PI * p * 3).toFloat().coerceAtLeast(0f)
         val headY = centre.y - 30.dp.toPx() - hop
         // A bust: cut off at the chest, just above the counter.
@@ -94,23 +99,25 @@ fun GoldenFanfareOverlay() {
         // The catchphrase, in a speech bubble above the head.
         if (scale > 0.6f) {
             val said = measurer.measure(who.line, TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFF3A2A4A)))
-            drawSpeech(Offset(centre.x + girl * 0.15f, centre.y - 30.dp.toPx() - hop - girl * (if (who.gear == Gear.WitchHat) 1.30f else 0.95f)), said, pop * leave)
+            drawSpeech(Offset(centre.x + girl * 0.15f, centre.y - 30.dp.toPx() - hop - girl * (if (who.gear == Gear.WitchHat) 1.30f else if (who.gear == Gear.Halo) 1.25f else 0.95f)), said, pop * leave)
         }
         // The counter.
         val label = measurer.measure(
-            "Golden bubble #$number!",
+            if (rare) "Rare find #${AeroBubbles.rareCount}!" else "Golden bubble #$number!",
             TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold),
         )
         val textAlpha = (leave * (p / 0.1f).coerceIn(0f, 1f))
+        // The rare find's counter changes colour as it plays.
+        val labelColour = if (rare) Color.hsv((p * 720f) % 360f, 0.45f, 1f) else Color(0xFFFFE27A)
         drawText(
             label,
-            color = Color(0xFFFFE27A).copy(alpha = textAlpha),
+            color = labelColour.copy(alpha = textAlpha),
             topLeft = Offset(centre.x - label.size.width / 2f, centre.y + 62.dp.toPx()),
             shadow = Shadow(Color.Black.copy(alpha = 0.6f * textAlpha), Offset(0f, 3f), 8f),
         )
         // Who it is, and how many bubbles it took.
         val sub = measurer.measure(
-            "${who.name} \u00B7 ${AeroBubbles.total} pops in all",
+            if (rare) "${who.name} \u00B7 about 1 in ${AeroBubbles.RARE_ONE_IN} golden bubbles" else "${who.name} \u00B7 ${AeroBubbles.total} pops in all",
             TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
         )
         drawText(
@@ -155,6 +162,44 @@ private fun DrawScope.drawCircleRing(c: Offset, radius: Float, colour: Color, wi
     drawCircle(colour, radius = radius, center = c, style = Stroke(width))
 }
 
+/**
+ * What only the rare find has: a rainbow of rings that spreads out, a slow spinning sunburst behind her,
+ * and falling stars in every colour. [p] runs 0..1 over the fanfare.
+ */
+private fun DrawScope.drawRareBurst(c: Offset, p: Float) {
+    val fade = if (p > 0.8f) (1f - p) / 0.2f else 1f
+    val grow = 1f - (1f - (p / 0.7f).coerceIn(0f, 1f)).let { it * it }
+    // The rainbow rings.
+    for (k in 0 until 6) {
+        val hue = (k * 60f + p * 360f) % 360f
+        drawCircleRing(c, 40.dp.toPx() + (70f + k * 26f).dp.toPx() * grow, Color.hsv(hue, 0.55f, 1f).copy(alpha = 0.55f * fade), 3.dp.toPx())
+    }
+    // The sunburst: wedges of light turning slowly behind the character.
+    rotate(degrees = p * 120f, pivot = c) {
+        for (k in 0 until 12) {
+            val a0 = (k * 30f) * (PI / 180f).toFloat()
+            val a1 = (k * 30f + 12f) * (PI / 180f).toFloat()
+            val reach = (150f + 90f * grow).dp.toPx()
+            val ray = Path().apply {
+                moveTo(c.x, c.y)
+                lineTo(c.x + cos(a0) * reach, c.y + sin(a0) * reach)
+                lineTo(c.x + cos(a1) * reach, c.y + sin(a1) * reach)
+                close()
+            }
+            drawPath(ray, Color.hsv((k * 30f + p * 200f) % 360f, 0.35f, 1f).copy(alpha = 0.16f * fade))
+        }
+    }
+    // Stars drifting down in every colour.
+    for (k in 0 until 24) {
+        val x = c.x + ((k * 53) % 320 - 160).dp.toPx() * (0.5f + grow * 0.5f)
+        val y = c.y - 180.dp.toPx() + ((k * 37) % 120).dp.toPx() + 380.dp.toPx() * ((p * (0.6f + (k % 5) * 0.12f) + k * 0.07f) % 1f)
+        val size = (4f + (k % 4) * 2f).dp.toPx()
+        val col = Color.hsv((k * 47f + p * 300f) % 360f, 0.4f, 1f).copy(alpha = 0.9f * fade)
+        drawLine(col, Offset(x - size, y), Offset(x + size, y), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
+        drawLine(col, Offset(x, y - size), Offset(x, y + size), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
+    }
+}
+
 
 // ---------------------------------------------------------------------------------------------
 // The cast: six original characters in a clean, modern anime style (proper proportions, big shaded
@@ -163,7 +208,7 @@ private fun DrawScope.drawCircleRing(c: Offset, radius: Float, colour: Color, wi
 // ---------------------------------------------------------------------------------------------
 
 private enum class Hair { Long, TwinTails, Ponytail, Bob }
-private enum class Gear { Bow, Headphones, WitchHat, Hairpin, CatEars, Beret }
+private enum class Gear { Bow, Headphones, WitchHat, Hairpin, CatEars, Beret, Halo }
 
 private class Character(
     val name: String,
@@ -176,6 +221,8 @@ private class Character(
     val ribbon: Color,
     val style: Hair,
     val gear: Gear,
+    /** Hair in rainbow-pastel holographic colours instead of one colour (the rare character). */
+    val holo: Boolean = false,
 )
 
 private val CAST = listOf(
@@ -185,6 +232,13 @@ private val CAST = listOf(
     Character("Mizuki", "Magic!", Color(0xFF7A4BC8), Color(0xFFFFC857), Color(0xFF2B2253), Color(0xFFFFD36B), Color(0xFFFFD36B), Hair.Long, Gear.WitchHat),
     Character("Rin", "Nyaa~!", Color(0xFF3B2A3A), Color(0xFF58C79A), Color(0xFFF3E4EE), Color(0xFFE15C8E), Color(0xFFE15C8E), Hair.Ponytail, Gear.CatEars),
     Character("Akari", "Kon kon!", Color(0xFFE2506B), Color(0xFFF2B33D), Color(0xFFFFFFFF), Color(0xFF2F3E6B), Color(0xFFFFD36B), Hair.Bob, Gear.Beret),
+)
+
+/** The rare find: one golden bubble in [AeroBubbles.RARE_ONE_IN] brings her instead of the six above. */
+private val RARE_CHARACTER = Character(
+    "Hoshi", "You found me~!",
+    Color(0xFFB69CFF), Color(0xFFFFD54F), Color(0xFF1B1F4B), Color(0xFFFFE27A), Color(0xFFFF7BD5),
+    Hair.Long, Gear.Halo, holo = true,
 )
 
 private fun darker(c: Color, k: Float) = Color(c.red * k, c.green * k, c.blue * k, 1f)
@@ -231,7 +285,15 @@ private fun DrawScope.drawCharacter(c: Offset, s: Float, ch: Character, t: Float
     val sway = sin(t * 2.0 * PI * 3.0).toFloat()
     val blink = ((t * 9f) % 1f) > 0.94f
     fun p(x: Float, y: Float) = Offset(c.x + x * s, c.y + y * s)
-    val hairBrush = Brush.verticalGradient(listOf(ch.hair, hairDark), startY = c.y - 0.5f * s, endY = c.y + 1.7f * s)
+    val hairBrush = if (ch.holo) {
+        Brush.verticalGradient(
+            listOf(Color(0xFFFF9BD8), Color(0xFFB69CFF), Color(0xFF7FE7FF)),
+            startY = c.y - 0.5f * s,
+            endY = c.y + 1.7f * s,
+        )
+    } else {
+        Brush.verticalGradient(listOf(ch.hair, hairDark), startY = c.y - 0.5f * s, endY = c.y + 1.7f * s)
+    }
 
     rotate(degrees = 2.5f * sway, pivot = p(0f, 1.5f)) {
         // The hair behind.
@@ -380,6 +442,21 @@ private fun DrawScope.drawCharacter(c: Offset, s: Float, ch: Character, t: Float
                 scratch.reset()
                 scratch.m(p(side * 0.40f, -0.38f)); scratch.l(p(side * 0.37f, -0.68f)); scratch.l(p(side * 0.19f, -0.50f)); scratch.close()
                 drawPath(scratch, Color(0xFFFFB3C8))
+            }
+            Gear.Halo -> {
+                // A glowing halo floating over her head and a gold star pin on each side.
+                val glow = 0.6f + 0.4f * sin(t * 2.0 * PI * 5.0).toFloat()
+                drawOval(Color(0xFFFFE27A).copy(alpha = 0.30f * glow), topLeft = p(-0.36f, -0.90f), size = Size(0.72f * s, 0.24f * s), style = Stroke(0.12f * s))
+                drawOval(Color(0xFFFFF3B0), topLeft = p(-0.32f, -0.86f), size = Size(0.64f * s, 0.16f * s), style = Stroke(0.035f * s))
+                for (side in listOf(-1f, 1f)) {
+                    val star = p(side * 0.38f, -0.20f)
+                    scratch.reset()
+                    scratch.m(Offset(star.x, star.y - 0.11f * s)); scratch.l(Offset(star.x + 0.03f * s, star.y - 0.03f * s))
+                    scratch.l(Offset(star.x + 0.11f * s, star.y)); scratch.l(Offset(star.x + 0.03f * s, star.y + 0.03f * s))
+                    scratch.l(Offset(star.x, star.y + 0.11f * s)); scratch.l(Offset(star.x - 0.03f * s, star.y + 0.03f * s))
+                    scratch.l(Offset(star.x - 0.11f * s, star.y)); scratch.l(Offset(star.x - 0.03f * s, star.y - 0.03f * s)); scratch.close()
+                    drawPath(scratch, ch.trim)
+                }
             }
             Gear.Beret -> {
                 rotate(degrees = -8f, pivot = p(0f, -0.50f)) {

@@ -130,6 +130,24 @@ data class AppSettings(
     val bubblesPopped: Int = 0,
     /** How many golden bubbles (1 pop in 100) have been popped. */
     val goldenBubbles: Int = 0,
+    /** Golden bubbles that turned out to be the rare character (about 1 in 30). */
+    val rareFinds: Int = 0,
+    /** Lets the rare anime girl show up in the golden fanfare (1 in 30). */
+    val rareGirlEnabled: Boolean = true,
+    /** Beat Bubbles (the osu!-style minigame): the best score, the longest combo and the best rank so far. */
+    val beatBestScore: Int = 0,
+    val beatBestCombo: Int = 0,
+    val beatBestRank: String = "",
+    /** Beat Bubbles: the score, combo and accuracy bar at the top of Clean screen. */
+    val beatShowHud: Boolean = true,
+    /** Beat Bubbles: 300 / 100 / 50 / Miss flashing where a bubble was hit. */
+    val beatShowJudgement: Boolean = true,
+    /** Beat Bubbles: the results card at the end of a song. */
+    val beatResultCard: Boolean = true,
+    /** Home: the Beat Bubbles card with the preview song. */
+    val homeBeatCard: Boolean = true,
+    /** Home: the row of shortcuts to the library tabs. */
+    val homeBrowseChips: Boolean = true,
     /** Frutiger looks: a "Clean screen" button on Home hides every button so only the bubbles are left to pop. */
     val cleanScreenButton: Boolean = true,
     /** Soft glassy sound effects: pages opening and closing, tabs, popping bubbles. */
@@ -367,6 +385,16 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 ecoLook = root.optBoolean("ecoLook", false),
                 bubblesPopped = root.optInt("bubblesPopped", 0).coerceAtLeast(0),
                 goldenBubbles = root.optInt("goldenBubbles", 0).coerceAtLeast(0),
+                rareFinds = root.optInt("rareFinds", 0).coerceAtLeast(0),
+                rareGirlEnabled = root.optBoolean("rareGirlEnabled", true),
+                beatBestScore = root.optInt("beatBestScore", 0).coerceAtLeast(0),
+                beatBestCombo = root.optInt("beatBestCombo", 0).coerceAtLeast(0),
+                beatBestRank = root.optString("beatBestRank", ""),
+                beatShowHud = root.optBoolean("beatShowHud", true),
+                beatShowJudgement = root.optBoolean("beatShowJudgement", true),
+                beatResultCard = root.optBoolean("beatResultCard", true),
+                homeBeatCard = root.optBoolean("homeBeatCard", true),
+                homeBrowseChips = root.optBoolean("homeBrowseChips", true),
                 cleanScreenButton = root.optBoolean("cleanScreenButton", true),
                 uiSounds = root.optBoolean("uiSounds", true),
                 uiSoundsMuteWhilePlaying = root.optBoolean("uiSoundsMuteWhilePlaying", true),
@@ -485,6 +513,16 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
             .put("ecoLook", settings.ecoLook)
             .put("bubblesPopped", settings.bubblesPopped)
             .put("goldenBubbles", settings.goldenBubbles)
+            .put("rareFinds", settings.rareFinds)
+            .put("rareGirlEnabled", settings.rareGirlEnabled)
+            .put("beatBestScore", settings.beatBestScore)
+            .put("beatBestCombo", settings.beatBestCombo)
+            .put("beatBestRank", settings.beatBestRank)
+            .put("beatShowHud", settings.beatShowHud)
+            .put("beatShowJudgement", settings.beatShowJudgement)
+            .put("beatResultCard", settings.beatResultCard)
+            .put("homeBeatCard", settings.homeBeatCard)
+            .put("homeBrowseChips", settings.homeBrowseChips)
             .put("cleanScreenButton", settings.cleanScreenButton)
             .put("uiSounds", settings.uiSounds)
             .put("uiSoundsMuteWhilePlaying", settings.uiSoundsMuteWhilePlaying)

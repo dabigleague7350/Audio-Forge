@@ -107,6 +107,13 @@ private val SETTINGS_CATALOG: List<SettingEntry> = listOf(
     // Tabs
     SettingEntry("tabs.bar", SettingsSection.Tabs, R.string.tabbar_section, R.string.settings_tabs_summary, listOf("tabs", "tab bar", "more", "hide", "reorder", "menu")),
     // About
+    SettingEntry("extras.rare_girl", SettingsSection.Extras, R.string.extras_rare_girl, aliases = listOf("anime", "girl", "golden bubble", "rare", "character")),
+    SettingEntry("extras.beat_hud", SettingsSection.Extras, R.string.extras_beat_hud, aliases = listOf("osu", "score", "combo", "minigame", "beat bubbles", "game")),
+    SettingEntry("extras.beat_judgement", SettingsSection.Extras, R.string.extras_beat_judgement, aliases = listOf("osu", "300", "miss", "minigame", "beat bubbles", "hit")),
+    SettingEntry("extras.beat_result", SettingsSection.Extras, R.string.extras_beat_result, aliases = listOf("osu", "rank", "results", "minigame", "beat bubbles")),
+    SettingEntry("extras.home_beat", SettingsSection.Extras, R.string.extras_home_beat, aliases = listOf("home", "minigame", "preview", "osu")),
+    SettingEntry("extras.home_browse", SettingsSection.Extras, R.string.extras_home_browse, aliases = listOf("home", "chips", "tabs", "shortcuts", "menu")),
+
     SettingEntry("about.version", SettingsSection.About, R.string.about_version, aliases = listOf("version", "update")),
     SettingEntry("about.auto_update", SettingsSection.About, R.string.update_auto, aliases = listOf("update", "new version"), available = BuildConfig.UPDATE_CHECK_ENABLED),
     SettingEntry("about.report", SettingsSection.About, R.string.about_report, aliases = listOf("bug", "feedback", "problem", "contact", "email")),

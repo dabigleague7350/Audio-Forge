@@ -2,7 +2,31 @@ package com.biasnil.audioforge.ui
 
 import android.os.SystemClock
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,6 +59,12 @@ import kotlin.random.Random
  */
 object BeatBubbles {
     private const val MAX = 12
+    private const val FX = 10
+    /** A run needs at least this many bubbles (popped or missed) to count for a result and the best score. */
+    const val MIN_NOTES = 10
+    /** Hit windows, measured from the moment the ring closes on the bubble. */
+    private const val PERFECT_MS = 140L
+    private const val GOOD_MS = 280L
     internal const val LIFE_MS = 1900L
     internal const val IN_MS = 170L
     internal const val POP_MS = 420L
@@ -54,6 +84,110 @@ object BeatBubbles {
     /** Bumped when something changes, so the overlay redraws. */
     var version by mutableIntStateOf(0)
         private set
+
+    // --- The score (osu!-style): 300 / 100 / 50 for how close to the ring's closing a bubble is hit, a miss when it fades. ---
+
+    var score by mutableIntStateOf(0)
+        private set
+    var combo by mutableIntStateOf(0)
+        private set
+    var maxCombo by mutableIntStateOf(0)
+        private set
+    var n300 by mutableIntStateOf(0)
+        private set
+    var n100 by mutableIntStateOf(0)
+        private set
+    var n50 by mutableIntStateOf(0)
+        private set
+    var misses by mutableIntStateOf(0)
+        private set
+    /** Whether a run is going (Clean screen is on); the score bar shows while it is. */
+    var sessionActive by mutableStateOf(false)
+        private set
+    private var sessionTitle = ""
+    /** The finished run's card, until it is dismissed. */
+    var result by mutableStateOf<BeatResult?>(null)
+
+    /** Set by the app from Settings. */
+    var showJudgement = true
+    var showResultCard = true
+    var showHud = true
+    /** The best score so far (from Settings), to tell a new best. */
+    var bestScore = 0
+    /** Set by the app: keeps the best score, combo and rank. */
+    var onSessionEnded: ((BeatResult) -> Unit)? = null
+
+    val judged: Int get() = n300 + n100 + n50 + misses
+
+    /** 0..1: how well the bubbles were hit (300 = full, 100 = a third, 50 = a sixth, a miss = none). */
+    val accuracy: Float
+        get() = if (judged == 0) 1f else (300f * n300 + 100f * n100 + 50f * n50) / (300f * judged)
+
+    // The little 300 / 100 / 50 / Miss labels that float up where a bubble was hit or missed.
+    internal val fxX = FloatArray(FX)
+    internal val fxY = FloatArray(FX)
+    internal val fxBorn = LongArray(FX)
+    internal val fxKind = IntArray(FX) // 0 miss, 1 = 50, 2 = 100, 3 = 300
+    internal val fxSlots get() = FX
+    internal const val FX_MS = 750L
+    private var fxNext = 0
+
+    private fun flash(x: Float, y: Float, kind: Int, now: Long) {
+        val i = fxNext
+        fxNext = (fxNext + 1) % FX
+        fxX[i] = x
+        fxY[i] = y
+        fxKind[i] = kind
+        fxBorn[i] = now
+    }
+
+    fun startSession(title: String) {
+        score = 0
+        combo = 0
+        maxCombo = 0
+        n300 = 0
+        n100 = 0
+        n50 = 0
+        misses = 0
+        sessionTitle = title
+        sessionActive = true
+        for (i in 0 until FX) fxBorn[i] = 0L
+    }
+
+    /** Ends the run: a long enough one is kept (best score) and, if [showCard], shown as a card. */
+    fun endSession(showCard: Boolean) {
+        if (!sessionActive) return
+        sessionActive = false
+        if (judged < MIN_NOTES) return
+        val finished = BeatResult(
+            title = sessionTitle,
+            score = score,
+            maxCombo = maxCombo,
+            accuracy = accuracy,
+            rank = rankFor(accuracy, misses),
+            n300 = n300,
+            n100 = n100,
+            n50 = n50,
+            misses = misses,
+            newBest = score > bestScore,
+        )
+        onSessionEnded?.invoke(finished)
+        if (showCard) result = finished
+    }
+
+    /** Bubbles that faded before anybody hit them are misses. Called every frame while the game runs. */
+    fun sweepExpired(now: Long) {
+        for (i in 0 until MAX) {
+            if (alive[i] && born[i] != 0L && now - born[i] > LIFE_MS) {
+                alive[i] = false
+                born[i] = 0L
+                combo = 0
+                misses++
+                flash(xs[i], ys[i], 0, now)
+                version++
+            }
+        }
+    }
 
     /** Puts a bubble on screen: [strength] 0..1 (how hard the beat hit) makes it a little bigger. */
     fun spawn(width: Float, height: Float, radiusPx: Float) {
@@ -95,6 +229,15 @@ object BeatBubbles {
             val dx = x - xs[i]
             val dy = y - ys[i]
             if (dx * dx + dy * dy <= reach * reach) {
+                // The ring is on the bubble at RING_MS: the closer to that, the better the hit.
+                val off = kotlin.math.abs((now - born[i]) - RING_MS)
+                val kind = if (off <= PERFECT_MS) 3 else if (off <= GOOD_MS) 2 else 1
+                val base = when (kind) { 3 -> 300; 2 -> 100; else -> 50 }
+                score += base + base * minOf(combo, 100) / 25
+                combo++
+                if (combo > maxCombo) maxCombo = combo
+                when (kind) { 3 -> n300++; 2 -> n100++; else -> n50++ }
+                flash(xs[i], ys[i] - rs[i] * 0.4f, kind, now)
                 alive[i] = false
                 poppedAt[i] = now
                 version++
@@ -116,6 +259,50 @@ object BeatBubbles {
         }
         version++
     }
+}
+
+/** One finished run of Beat Bubbles. [accuracy] is 0..1. */
+data class BeatResult(
+    val title: String,
+    val score: Int,
+    val maxCombo: Int,
+    val accuracy: Float,
+    val rank: String,
+    val n300: Int,
+    val n100: Int,
+    val n50: Int,
+    val misses: Int,
+    val newBest: Boolean,
+)
+
+/** SS = everything perfect; then S, A, B, C and D by accuracy (a miss keeps it from SS). */
+fun rankFor(accuracy: Float, misses: Int): String = when {
+    accuracy >= 0.999f && misses == 0 -> "SS"
+    accuracy >= 0.93f -> "S"
+    accuracy >= 0.85f -> "A"
+    accuracy >= 0.75f -> "B"
+    accuracy >= 0.60f -> "C"
+    else -> "D"
+}
+
+/** For comparing ranks: SS is the highest, "" (no run yet) the lowest. */
+fun rankValue(rank: String): Int = when (rank) {
+    "SS" -> 6
+    "S" -> 5
+    "A" -> 4
+    "B" -> 3
+    "C" -> 2
+    "D" -> 1
+    else -> 0
+}
+
+internal fun rankColour(rank: String): Color = when (rank) {
+    "SS" -> Color(0xFFFFE27A)
+    "S" -> Color(0xFFFFC857)
+    "A" -> Color(0xFF9CFF8A)
+    "B" -> Color(0xFF6BE4FF)
+    "C" -> Color(0xFFC49BFF)
+    else -> Color(0xFFFF8FA8)
 }
 
 /** Finds the beats in the live sound: a jump in the spectrum well above the recent average. */
@@ -161,21 +348,61 @@ private class OnsetDetector {
     }
 }
 
+/** The beat bubbles, the 300 / 100 / 50 labels and, at the end of a song, the results card. */
 @Composable
 fun BeatBubbleOverlay() {
+    BeatBubbleLayer()
+    BeatResultCard()
+}
+
+@Composable
+private fun BeatBubbleLayer() {
     val playback = LocalAppContainer.current.playback
     val playing by remember { playback.state.map { it.isPlaying }.distinctUntilChanged() }
         .collectAsStateWithLifecycle(initialValue = false)
+    val currentUri by remember { playback.state.map { it.current?.uri }.distinctUntilChanged() }
+        .collectAsStateWithLifecycle(initialValue = null)
     val active = UiReveal.cleanScreen && playing
     var areaSize by remember { mutableStateOf(IntSize.Zero) }
     var tick by remember { mutableIntStateOf(0) }
     val density = androidx.compose.ui.platform.LocalDensity.current
+    val measurer = rememberTextMeasurer()
+    val judgeLabels = remember(measurer) {
+        listOf(
+            "Miss" to Color(0xFFFF6B8B),
+            "50" to Color(0xFFFFD54F),
+            "100" to Color(0xFF9CFF8A),
+            "300" to Color(0xFF6BE4FF),
+        ).map { (text, colour) ->
+            measurer.measure(text, TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Black, color = colour))
+        }
+    }
+
+    // A run lasts as long as Clean screen stays on for the same song: a new song or leaving Clean screen
+    // ends it (and its score is kept if it was long enough).
+    DisposableEffect(UiReveal.cleanScreen, currentUri) {
+        if (UiReveal.cleanScreen) {
+            BeatBubbles.startSession(playback.state.value.current?.title.orEmpty())
+        }
+        onDispose { BeatBubbles.endSession(showCard = BeatBubbles.showResultCard) }
+    }
+
+    // The song ran out (it stopped near its end and stayed stopped): the run is over, and the next play starts a new one.
+    LaunchedEffect(playing, currentUri, UiReveal.cleanScreen) {
+        if (playing || !UiReveal.cleanScreen || !BeatBubbles.sessionActive) return@LaunchedEffect
+        delay(2200)
+        val duration = playback.state.value.durationMs
+        if (!playing && duration > 0 && playback.positionMs() >= duration - 1500L) {
+            BeatBubbles.endSession(showCard = BeatBubbles.showResultCard)
+        }
+    }
 
     LaunchedEffect(active) {
         if (!active) {
             BeatBubbles.clear()
             return@LaunchedEffect
         }
+        if (!BeatBubbles.sessionActive) BeatBubbles.startSession(playback.state.value.current?.title.orEmpty())
         playback.acquireVisualizer()
         val detector = OnsetDetector()
         try {
@@ -186,6 +413,7 @@ fun BeatBubbleOverlay() {
                 withFrameNanos { }
                 tick++
                 val now = SystemClock.uptimeMillis()
+                BeatBubbles.sweepExpired(now)
                 val strength = detector.feed(playback.visualizer.levels(), now)
                 if (strength > 0f) pending.addLast((now + outputDelayMs) to strength)
                 while (pending.isNotEmpty() && pending.first().first <= now) {
@@ -212,11 +440,8 @@ fun BeatBubbleOverlay() {
             val r = BeatBubbles.rs[i]
             if (BeatBubbles.alive[i]) {
                 val age = now - born
-                if (age > BeatBubbles.LIFE_MS) {
-                    BeatBubbles.alive[i] = false
-                    BeatBubbles.born[i] = 0L
-                    continue
-                }
+                // Past its life: counted as a miss by sweepExpired, which also takes it off the screen.
+                if (age > BeatBubbles.LIFE_MS) continue
                 // Pops in with a little overshoot, then shrinks away at the end if nobody hit it.
                 val grow = (age / BeatBubbles.IN_MS.toFloat()).coerceIn(0f, 1f)
                 val pop = grow * (1f + 0.18f * kotlin.math.sin(Math.PI * grow).toFloat())
@@ -238,5 +463,77 @@ fun BeatBubbleOverlay() {
                 }
             }
         }
+        // 300 / 100 / 50 / Miss where bubbles were hit, floating up and fading.
+        if (BeatBubbles.showJudgement) {
+            for (k in 0 until BeatBubbles.fxSlots) {
+                val born = BeatBubbles.fxBorn[k]
+                if (born == 0L) continue
+                val age = (now - born) / BeatBubbles.FX_MS.toFloat()
+                if (age >= 1f) continue
+                val label = judgeLabels[BeatBubbles.fxKind[k].coerceIn(0, 3)]
+                drawText(
+                    label,
+                    topLeft = Offset(BeatBubbles.fxX[k] - label.size.width / 2f, BeatBubbles.fxY[k] - 40.dp.toPx() * age - label.size.height / 2f),
+                    alpha = 1f - age * age,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The card at the end of a run: the rank letter, the score and what it was made of. It takes touches only
+ * where it is drawn; tap it to put it away (it also goes by itself after a few seconds).
+ */
+@Composable
+private fun BeatResultCard() {
+    val shown = BeatBubbles.result ?: return
+    LaunchedEffect(shown) {
+        delay(9000)
+        if (BeatBubbles.result === shown) BeatBubbles.result = null
+    }
+    val shape = RoundedCornerShape(28.dp)
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier
+                .padding(horizontal = 28.dp)
+                .clip(shape)
+                .background(Brush.verticalGradient(listOf(Color(0xE60B2A44), Color(0xF0061426))))
+                .border(1.dp, Color.White.copy(alpha = 0.45f), shape)
+                .clickable { BeatBubbles.result = null }
+                .padding(horizontal = 26.dp, vertical = 22.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (shown.title.isNotEmpty()) {
+                Text(shown.title, color = Color.White.copy(alpha = 0.75f), fontSize = 14.sp, maxLines = 1)
+            }
+            Text(shown.rank, color = rankColour(shown.rank), fontSize = 72.sp, fontWeight = FontWeight.Black)
+            Text("%,d".format(shown.score), color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+            if (shown.newBest) {
+                Text("\u2605 New best!", color = Color(0xFFFFE27A), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+                ResultStat("Accuracy", "%.1f%%".format(shown.accuracy * 100f))
+                ResultStat("Max combo", "${shown.maxCombo}x")
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                ResultStat("300", shown.n300.toString(), Color(0xFF6BE4FF))
+                ResultStat("100", shown.n100.toString(), Color(0xFF9CFF8A))
+                ResultStat("50", shown.n50.toString(), Color(0xFFFFD54F))
+                ResultStat("Miss", shown.misses.toString(), Color(0xFFFF6B8B))
+            }
+            Spacer(Modifier.height(10.dp))
+            Text("Tap to close", color = Color.White.copy(alpha = 0.5f), fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+private fun ResultStat(label: String, value: String, colour: Color = Color.White) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, color = colour, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
     }
 }

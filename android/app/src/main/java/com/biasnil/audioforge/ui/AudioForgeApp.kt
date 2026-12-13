@@ -128,6 +128,11 @@ fun AudioForgeApp(container: AppContainer) {
             AeroSounds.enabled = uiSounds
             AeroSounds.muteWhilePlaying = muteWhilePlaying
             AeroSounds.musicPlaying = musicPlaying
+            AeroBubbles.rareEnabled = prefs.rareGirlEnabled
+            BeatBubbles.showJudgement = prefs.beatShowJudgement
+            BeatBubbles.showResultCard = prefs.beatResultCard
+            BeatBubbles.showHud = prefs.beatShowHud
+            BeatBubbles.bestScore = prefs.beatBestScore
         }
         val soundContext = LocalContext.current
         LaunchedEffect(Unit) { AeroSounds.init(soundContext) }
@@ -136,6 +141,18 @@ fun AudioForgeApp(container: AppContainer) {
             val saved = container.store.settings.value
             AeroBubbles.total = saved.bubblesPopped
             AeroBubbles.goldenCount = saved.goldenBubbles
+            AeroBubbles.rareCount = saved.rareFinds
+            AeroBubbles.onRareChanged = { rare -> container.store.update { it.copy(rareFinds = rare) } }
+            BeatBubbles.onSessionEnded = { result ->
+                // Keeps the best score, the longest combo and the best rank over all the songs.
+                container.store.update {
+                    it.copy(
+                        beatBestScore = maxOf(it.beatBestScore, result.score),
+                        beatBestCombo = maxOf(it.beatBestCombo, result.maxCombo),
+                        beatBestRank = if (rankValue(result.rank) > rankValue(it.beatBestRank)) result.rank else it.beatBestRank,
+                    )
+                }
+            }
             AeroBubbles.onCountsChanged = { total, golden ->
                 container.store.update { it.copy(bubblesPopped = total, goldenBubbles = golden) }
             }
@@ -495,6 +512,7 @@ private fun PageContent(page: Page, onOpenPage: (Page) -> Unit, onBack: () -> Un
         is Page.MediaTracks -> MediaTracksPage(page.entryId, page.newUri, onBack = onBack)
         is Page.PodcastShow -> PodcastShowPage(page.name, onBack = onBack)
         Page.Widgets -> WidgetsPage(onBack = onBack)
+        Page.BeatGame -> BeatGamePage(onBack = onBack)
         Page.ListeningStats -> ListeningStatsPage(onBack = onBack)
         Page.CleanUpNames -> CleanUpNamesPage(onBack = onBack)
         Page.LeftOutByLength -> LeftOutByLengthPage(onBack = onBack)

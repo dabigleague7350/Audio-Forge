@@ -99,7 +99,16 @@ class CoverArtLoader(private val context: Context) {
         }
     }
 
+    /** The Beat Bubbles preview song has no tags: its cover is the picture that ships in the app. */
+    private fun decodeBundledCover(sizePx: Int): Bitmap? = try {
+        context.resources.openRawResource(com.biasnil.audioforge.R.drawable.minigame_cover).use { it.readBytes() }
+            .let { decodeSampled(it, sizePx) }
+    } catch (e: Exception) {
+        null
+    }
+
     private fun decode(track: Track, sizePx: Int): Bitmap? {
+        if (MinigamePreview.isPreview(track.uri)) return decodeBundledCover(sizePx)
         val disk = File(diskDir, diskName(coverKey(track)) + "_$sizePx.jpg")
         val none = File(diskDir, diskName(coverKey(track)) + "_$sizePx.none")
         if (disk.exists()) decodeSampled(disk.readBytes(), sizePx)?.let { return it }

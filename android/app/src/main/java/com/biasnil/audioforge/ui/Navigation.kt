@@ -41,6 +41,8 @@ sealed interface Page {
     /** One podcast show's episodes. */
     data class PodcastShow(val name: String) : Page
     data object Widgets : Page
+    /** The Beat Bubbles minigame (osu!-style, in Clean screen): its preview song, scoring and best score. */
+    data object BeatGame : Page
     data object ListeningStats : Page
     /** Settings -> Library -> Clean up song names. */
     data object CleanUpNames : Page
@@ -89,6 +91,7 @@ sealed interface Page {
         is MediaTracks -> if (entryId != null) "media:$entryId" else "medianew:${newUri.orEmpty()}"
         is PodcastShow -> "show:$name"
         Widgets -> "widgets"
+        BeatGame -> "beatgame"
         ListeningStats -> "stats"
         CleanUpNames -> "cleanup"
         LeftOutByLength -> "leftout"
@@ -130,6 +133,7 @@ sealed interface Page {
             value.startsWith("media:") -> MediaTracks(entryId = value.removePrefix("media:"), newUri = null)
             value.startsWith("show:") -> PodcastShow(value.removePrefix("show:"))
             value == "widgets" -> Widgets
+            value == "beatgame" -> BeatGame
             value == "stats" -> ListeningStats
             value == "cleanup" -> CleanUpNames
             value == "leftout" -> LeftOutByLength
