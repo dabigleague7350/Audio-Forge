@@ -73,6 +73,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.biasnil.audioforge.data.MetadataRepository
 import com.biasnil.audioforge.AppContainer
 import com.biasnil.audioforge.R
 import com.biasnil.audioforge.data.ColourStyle
@@ -136,6 +137,9 @@ fun AudioForgeApp(container: AppContainer) {
             BeatBubbles.difficulty = prefs.beatDifficulty
             BeatBubbles.musicOnBeat = prefs.beatMusicGate
             BeatBubbles.syncMs = prefs.beatSyncMs
+            MetadataRepository.useApple = prefs.lookupApple
+            MetadataRepository.useDeezer = prefs.lookupDeezer
+            MetadataRepository.useMusicBrainz = prefs.lookupMusicBrainz
         }
         val soundContext = LocalContext.current
         LaunchedEffect(Unit) { AeroSounds.init(soundContext) }

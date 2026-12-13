@@ -200,17 +200,18 @@ private fun SettingsSectionContent(section: SettingsSection, onBack: () -> Unit,
     }
 }
 
-/** Games & extras: the Anime Characters, Beat Bubbles (the osu!-style minigame) and what Home shows. */
+/** Games & extras: Beat Bubbles (the osu!-style minigame) with its Anime Characters, and what Home shows. */
 @Composable
 private fun ExtrasSettings(onOpenPage: (Page) -> Unit) {
     val store = LocalAppContainer.current.store
     val settings by store.settings.collectAsStateWithLifecycle()
 
-    SettingsGroupLabel("Anime Characters")
+    SettingsGroupLabel("Beat Bubbles")
+    SettingsLinkRow(stringResource(R.string.extras_beat_open)) { onOpenPage(Page.BeatGame) }
     SettingAnchor("extras.anime_era") {
         SettingsSwitchRow(
             label = "Art style follows the song's year",
-            info = "Each golden bubble brings an Anime Character, drawn in the style of the year of the song that is playing: the 80s (thick lines, tanned skin, round eyes), the 90s (sharp hair, cream streaks, tall eyes), the 2000s (big glossy eyes, spiky hair) or the 2010s (soft pastel shading, no hard outlines). Songs without a year, and the 2020s, use the 2010s style.",
+            info = "Each golden bubble brings an Anime Character, drawn in the style of the year of the song that is playing: the 70s (soft faces, sparkling eyes), the 80s (bold lines, winks), the 90s (sharp hair, big grins), the 2000s (big glossy eyes), the 2010s (clean cel shading) or the 2020s (fine lines, bright eyes). Songs without a year use the 2020s style. Off: each character keeps her own decade.",
             checked = settings.animeEraStyle,
             onCheckedChange = { on -> store.update { it.copy(animeEraStyle = on) } },
         )
@@ -224,8 +225,6 @@ private fun ExtrasSettings(onOpenPage: (Page) -> Unit) {
         )
     }
 
-    SettingsGroupLabel("Beat Bubbles")
-    SettingsLinkRow(stringResource(R.string.extras_beat_open)) { onOpenPage(Page.BeatGame) }
     SettingAnchor("extras.beat_hud") {
         SettingsSwitchRow(
             label = stringResource(R.string.extras_beat_hud),
@@ -397,6 +396,7 @@ private fun LibrarySettings(onOpenPage: (Page) -> Unit) {
         SettingsLinkRow(stringResource(R.string.cleanup_title)) { onOpenPage(Page.CleanUpNames) }
     }
     SettingAnchor("library.covers") { FindMissingCoversRow() }
+    SettingAnchor("library.services") { MusicServicesSection() }
 }
 
 /** Light / dark, and the home-screen widgets. */

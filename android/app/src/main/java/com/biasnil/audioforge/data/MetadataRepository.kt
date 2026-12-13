@@ -44,10 +44,16 @@ class MetadataRepository(
      */
     suspend fun findSong(title: String, artist: String): FoundInfo? = withContext(Dispatchers.IO) {
         var reached = false
-        for (search in listOf(
-            { bestSongMatch(parseItunesResults(fetch(itunesSongSearchUrl(title, artist))), title, artist) },
-            { bestSongMatch(parseDeezerResults(fetch(deezerSongSearchUrl(title, artist))), title, artist) },
-        )) {
+        val searches = ArrayList<() -> FoundInfo?>()
+        if (useApple) {
+            searches += { bestSongMatch(parseItunesResults(fetch(itunesSongSearchUrl(title, artist))), title, artist) }
+            // The artist tag may be spelled differently there: try the title alone, the artist still has to match.
+            if (artist.isNotBlank()) searches += { bestSongMatch(parseItunesResults(fetch(itunesSongSearchUrl(title, ""))), title, artist) }
+        }
+        if (useDeezer) searches += { bestSongMatch(parseDeezerResults(fetch(deezerSongSearchUrl(title, artist))), title, artist) }
+        if (useMusicBrainz) searches += { bestSongMatch(parseMusicBrainzResults(fetch(musicBrainzSongSearchUrl(title, artist))), title, artist) }
+        if (searches.isEmpty()) return@withContext null
+        for (search in searches) {
             try {
                 val found = search()
                 reached = true
@@ -60,22 +66,43 @@ class MetadataRepository(
         null
     }
 
+    /** Whether each music service answers right now, as (name, reachable) in the order they are asked. */
+    suspend fun pingServices(): List<Pair<String, Boolean>> = withContext(Dispatchers.IO) {
+        listOf(
+            "Apple Music" to runCatching { fetch(itunesSongSearchUrl("Yesterday", "The Beatles")) }.isSuccess,
+            "Deezer" to runCatching { fetch(deezerSongSearchUrl("Yesterday", "The Beatles")) }.isSuccess,
+            "MusicBrainz" to runCatching { fetch(musicBrainzSongSearchUrl("Yesterday", "The Beatles")) }.isSuccess,
+        )
+    }
+
     /** A song's cover from Apple, else Deezer (title and artist are sent). */
     private fun findSongCover(title: String, artist: String): String? {
         val search = songSearchTitle(title, artist)
-        val apple = runCatching { bestSongMatch(parseItunesResults(fetch(itunesSongSearchUrl(search, artist))), search, artist) }
-        apple.getOrNull()?.coverUrl?.let { return it }
+        if (useApple) {
+            val apple = runCatching { bestSongMatch(parseItunesResults(fetch(itunesSongSearchUrl(search, artist))), search, artist) }
+            apple.getOrNull()?.coverUrl?.let { return it }
+        }
+        if (!useDeezer) return if (useMusicBrainz) findBrainzCover(search, artist) else null
         val deezer = runCatching { bestSongMatch(parseDeezerResults(fetch(deezerSongSearchUrl(search, artist))), search, artist) }
-        return deezer.getOrNull()?.coverUrl
+        deezer.getOrNull()?.coverUrl?.let { return it }
+        if (!useMusicBrainz) return null
+        val brainz = runCatching { bestSongMatch(parseMusicBrainzResults(fetch(musicBrainzSongSearchUrl(search, artist))), search, artist) }
+        return brainz.getOrNull()?.coverUrl
     }
 
     /** An album's cover from Apple, else Deezer (album name and artist are sent). */
     private fun findAlbumCover(album: String, artist: String): String? {
-        val apple = runCatching { bestAlbumMatch(parseItunesResults(fetch(itunesAlbumSearchUrl(album, artist))), album, artist) }
-        apple.getOrNull()?.coverUrl?.let { return it }
+        if (useApple) {
+            val apple = runCatching { bestAlbumMatch(parseItunesResults(fetch(itunesAlbumSearchUrl(album, artist))), album, artist) }
+            apple.getOrNull()?.coverUrl?.let { return it }
+        }
+        if (!useDeezer) return null
         val deezer = runCatching { bestAlbumMatch(parseDeezerResults(fetch(deezerAlbumSearchUrl(album, artist))), album, artist) }
         return deezer.getOrNull()?.coverUrl
     }
+
+    private fun findBrainzCover(title: String, artist: String): String? =
+        runCatching { bestSongMatch(parseMusicBrainzResults(fetch(musicBrainzSongSearchUrl(title, artist))), title, artist) }.getOrNull()?.coverUrl
 
     suspend fun downloadImage(url: String): ByteArray = withContext(Dispatchers.IO) { PodcastRepository.get(url) { it.readBytes() } }
 
@@ -134,6 +161,10 @@ class MetadataRepository(
 
     companion object {
         private const val TAG = "MetadataRepository"
+        /** Settings -> Library -> Music services: which services are asked (set from the saved settings). */
+        @Volatile var useApple: Boolean = true
+        @Volatile var useDeezer: Boolean = true
+        @Volatile var useMusicBrainz: Boolean = true
         const val COVERS_DIR = "covers"
         /** Apple asks for about 20 searches a minute at most. */
         private const val REQUEST_SPACING_MS = 3_000L

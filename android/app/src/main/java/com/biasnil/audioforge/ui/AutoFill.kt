@@ -14,6 +14,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -29,6 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.biasnil.audioforge.R
@@ -200,5 +202,69 @@ fun FindMissingCoversRow() {
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+    }
+}
+
+/**
+ * Settings -> Library -> Music services: the three free services behind Find missing info and Find missing
+ * covers, each with a switch. There is nothing to sign in to or paste in: one button turns them all on and
+ * checks that each answers. Only the song's title and artist (or the album's name and artist) are sent.
+ */
+@Composable
+fun MusicServicesSection() {
+    val container = LocalAppContainer.current
+    val settings by container.store.settings.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    var testing by remember { mutableStateOf(false) }
+    var results by remember { mutableStateOf<List<Pair<String, Boolean>>?>(null) }
+
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Text("Music services", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        Text(
+            "Find missing info and covers ask these, in this order. No account, no key: they just work.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        ServiceSwitchRow("Apple Music", "Best for popular songs and covers", settings.lookupApple) { on ->
+            container.store.update { it.copy(lookupApple = on) }
+        }
+        ServiceSwitchRow("Deezer", "A second opinion, with big covers", settings.lookupDeezer) { on ->
+            container.store.update { it.copy(lookupDeezer = on) }
+        }
+        ServiceSwitchRow("MusicBrainz", "Open music database: indie, older and rare songs", settings.lookupMusicBrainz) { on ->
+            container.store.update { it.copy(lookupMusicBrainz = on) }
+        }
+        FilledTonalButton(
+            onClick = {
+                testing = true
+                results = null
+                container.store.update { it.copy(lookupApple = true, lookupDeezer = true, lookupMusicBrainz = true) }
+                scope.launch {
+                    results = container.metadata.pingServices()
+                    testing = false
+                }
+            },
+            enabled = !testing,
+            modifier = Modifier.padding(top = 6.dp),
+        ) { Text(if (testing) "Connecting\u2026" else "Connect and test all") }
+        if (testing) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
+        results?.forEach { (name, ok) ->
+            Text(
+                if (ok) "\u2713 $name is connected" else "\u2717 $name could not be reached. Check your internet connection and try again.",
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ServiceSwitchRow(name: String, note: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(name, style = MaterialTheme.typography.bodyLarge)
+            Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = checked, onCheckedChange = onChange)
     }
 }

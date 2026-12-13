@@ -152,6 +152,10 @@ data class AppSettings(
     val beatMusicGate: Boolean = true,
     /** Beat Bubbles: nudges the music against the ring, in ms (+ = later), for phones and headphones with a lag of their own. */
     val beatSyncMs: Int = 0,
+    /** Music services behind Find missing info / covers: Apple (iTunes), Deezer and MusicBrainz, each on or off. */
+    val lookupApple: Boolean = true,
+    val lookupDeezer: Boolean = true,
+    val lookupMusicBrainz: Boolean = true,
     /** Home: the Beat Bubbles card with the preview song. */
     val homeBeatCard: Boolean = false,
     /** Home: the row of shortcuts to the library tabs. */
@@ -405,6 +409,9 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 beatDifficulty = root.optInt("beatDifficulty", 0).coerceIn(0, 2),
                 beatMusicGate = root.optBoolean("beatMusicGate", true),
                 beatSyncMs = root.optInt("beatSyncMs", 0).coerceIn(-300, 300),
+                lookupApple = root.optBoolean("lookupApple", true),
+                lookupDeezer = root.optBoolean("lookupDeezer", true),
+                lookupMusicBrainz = root.optBoolean("lookupMusicBrainz", true),
                 homeBeatCard = root.optBoolean("homeBeatCardOptIn", false),
                 homeBrowseChips = root.optBoolean("homeBrowseChips", true),
                 cleanScreenButton = root.optBoolean("cleanScreenButton", true),
@@ -537,6 +544,9 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
             .put("beatDifficulty", settings.beatDifficulty)
             .put("beatMusicGate", settings.beatMusicGate)
             .put("beatSyncMs", settings.beatSyncMs)
+            .put("lookupApple", settings.lookupApple)
+            .put("lookupDeezer", settings.lookupDeezer)
+            .put("lookupMusicBrainz", settings.lookupMusicBrainz)
             .put("homeBeatCardOptIn", settings.homeBeatCard)
             .put("homeBrowseChips", settings.homeBrowseChips)
             .put("cleanScreenButton", settings.cleanScreenButton)

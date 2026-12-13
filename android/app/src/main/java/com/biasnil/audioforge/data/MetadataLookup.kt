@@ -6,7 +6,7 @@ import java.text.Normalizer
 import java.util.Locale
 
 // Missing tags and covers from two free services that need no account or key:
-// Apple's iTunes Search API first, Deezer's public API if Apple has nothing.
+// Apple's iTunes Search API first, Deezer's public API, then MusicBrainz (with the Cover Art Archive).
 // What's sent: the song's title and artist, or the album's name and artist.
 // Plain Kotlin, tested on the JVM; MetadataRepository does the requests.
 
@@ -21,7 +21,7 @@ data class FoundInfo(
     val trackNumber: Int = 0,
     /** A large version of the cover (600 px or more), if there is one. */
     val coverUrl: String? = null,
-    /** "Apple" or "Deezer", shown next to what was found. */
+    /** "Apple", "Deezer" or "MusicBrainz", shown next to what was found. */
     val source: String = "",
 )
 
@@ -36,6 +36,35 @@ fun deezerSongSearchUrl(title: String, artist: String): String =
 
 fun deezerAlbumSearchUrl(album: String, artist: String): String =
     "https://api.deezer.com/search/album?limit=15&q=" + encode(if (artist.isBlank()) album else "artist:\"$artist\" album:\"$album\"")
+
+/** MusicBrainz asks for a real User-Agent (the app sends its own) and no more than about one search a second. */
+fun musicBrainzSongSearchUrl(title: String, artist: String): String {
+    val t = title.replace("\"", " ").trim()
+    val a = artist.replace("\"", " ").trim()
+    val query = if (a.isBlank()) "recording:\"$t\"" else "recording:\"$t\" AND artist:\"$a\""
+    return "https://musicbrainz.org/ws/2/recording?fmt=json&limit=10&query=" + encode(query)
+}
+
+/** MusicBrainz recordings: title, artist, the first release (album, year) and its cover from the Cover Art Archive. */
+fun parseMusicBrainzResults(json: String): List<FoundInfo> {
+    val recordings = JSONObject(json).optJSONArray("recordings") ?: return emptyList()
+    return (0 until recordings.length()).mapNotNull { i ->
+        val obj = recordings.optJSONObject(i) ?: return@mapNotNull null
+        val credit = obj.optJSONArray("artist-credit")
+        val artist = if (credit != null && credit.length() > 0) credit.optJSONObject(0)?.optString("name").orEmpty() else ""
+        val release = obj.optJSONArray("releases")?.optJSONObject(0)
+        val date = release?.optString("date").orEmpty().ifEmpty { obj.optString("first-release-date") }
+        val releaseId = release?.optString("id").orEmpty()
+        FoundInfo(
+            title = obj.optString("title"),
+            artist = artist,
+            album = release?.optString("title").orEmpty(),
+            year = date.take(4).toIntOrNull() ?: 0,
+            coverUrl = if (releaseId.isNotEmpty()) "https://coverartarchive.org/release/$releaseId/front-500" else null,
+            source = "MusicBrainz",
+        )
+    }
+}
 
 private fun encode(text: String) = URLEncoder.encode(text.trim(), "UTF-8")
 
@@ -110,8 +139,17 @@ private fun nameScore(found: String, wanted: String): Int {
         a == b -> 3
         a.startsWith(b) || b.startsWith(a) -> 2
         a.contains(b) || b.contains(a) -> 1
-        else -> 0
+        else -> if (sharedWords(a, b)) 1 else 0
     }
+}
+
+/** Mostly the same words in another order or with one extra: "love me tender elvis" / "elvis love me tender". */
+private fun sharedWords(a: String, b: String): Boolean {
+    val x = a.split(' ').filter { it.isNotEmpty() }.toSet()
+    val y = b.split(' ').filter { it.isNotEmpty() }.toSet()
+    if (x.isEmpty() || y.isEmpty()) return false
+    val common = x.intersect(y).size
+    return common >= 2 && common.toFloat() / minOf(x.size, y.size) >= 0.6f
 }
 
 /**

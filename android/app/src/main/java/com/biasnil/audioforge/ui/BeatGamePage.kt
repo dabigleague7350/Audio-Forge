@@ -215,6 +215,54 @@ fun BeatGamePage(onBack: () -> Unit) {
             BigButton("Play the game", filled = true, accent = accent) { startRun(useOwnMusic = false) }
             BigButton("Play with my music", filled = false, accent = accent) { startRun(useOwnMusic = true) }
 
+            // The anime list: the characters of the golden bubbles, right here in the game.
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(glassColor())
+                    .padding(vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Column(Modifier.padding(horizontal = 16.dp)) {
+                    Text("Anime characters", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Every golden bubble you pop brings one of them. Six decades of anime style, from the 70s to the 2020s.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Box(Modifier.padding(horizontal = 16.dp)) { AnimeRoster() }
+                Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Art style follows the song's year", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "A 1985 song brings her in the 80s style, a 2008 song in the 2000s style. Off: each one keeps her own decade.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = settings.animeEraStyle,
+                        onCheckedChange = { on -> container.store.update { it.copy(animeEraStyle = on) } },
+                    )
+                }
+                Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Rare character", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "About 1 golden bubble in ${AeroBubbles.RARE_ONE_IN} brings a rare one. Found so far: ${settings.rareFinds}.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = settings.rareGirlEnabled,
+                        onCheckedChange = { on -> container.store.update { it.copy(rareGirlEnabled = on) } },
+                    )
+                }
+            }
+
             // 5. The preview song, like an album's track list: tap to just listen.
             Column(
                 Modifier
