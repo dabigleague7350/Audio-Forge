@@ -548,36 +548,63 @@ private fun BrowseChips(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit) {
     }
 }
 
-/** The Beat Bubbles minigame: a short card with the best score; tapping opens its page. */
+/** The Beat Bubbles minigame: the cover, a pitch, your best rank and a Play button; tapping opens its page. */
 @Composable
 private fun BeatGameCard(bestScore: Int, bestRank: String, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(24.dp)
+    val shape = RoundedCornerShape(26.dp)
+    val accent = MaterialTheme.colorScheme.primary
     Row(
         modifier = Modifier
             .padding(horizontal = 16.dp)
             .fillMaxWidth()
             .clip(shape)
-            .background(Brush.horizontalGradient(listOf(Color(0xFF0B2A44), Color(0xFF14456E))))
-            .aeroGloss(24.dp, strength = 0.6f)
-            .border(1.dp, Color.White.copy(alpha = 0.28f), shape)
+            .background(Brush.linearGradient(listOf(Color(0xFF0B2A44), Color(0xFF1B5E8C), Color(0xFF0B2A44))))
+            .aeroGloss(26.dp, strength = 0.6f)
+            .border(1.dp, Color.White.copy(alpha = 0.30f), shape)
             .clickable {
                 AeroSounds.play(AeroSounds.Kind.Tap)
                 onClick()
             }
-            .padding(horizontal = 18.dp, vertical = 16.dp),
+            .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        androidx.compose.foundation.Image(
+            painter = androidx.compose.ui.res.painterResource(R.drawable.minigame_cover),
+            contentDescription = null,
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            modifier = Modifier
+                .size(72.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .border(1.5.dp, Color.White.copy(alpha = 0.6f), RoundedCornerShape(18.dp)),
+        )
+        Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text("MINIGAME", color = Color(0xFF6BE4FF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            Text("Beat Bubbles", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White)
-            Text(
-                if (bestScore > 0) "Best %,d \u00B7 rank %s".format(bestScore, bestRank.ifEmpty { "-" }) else "Pop bubbles in time with your music",
-                style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.78f),
-                maxLines = 2,
-            )
+            Text("Beat Bubbles", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (bestScore > 0) {
+                    Text(
+                        bestRank.ifEmpty { "-" },
+                        color = rankColour(bestRank),
+                        fontWeight = FontWeight.Black,
+                        fontSize = 18.sp,
+                        modifier = Modifier.padding(end = 8.dp),
+                    )
+                    Text("Best %,d".format(bestScore), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.85f))
+                } else {
+                    Text("A bubble on every beat of your music", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.8f), maxLines = 2)
+                }
+            }
         }
-        Icon(AppIcons.Play, contentDescription = null, tint = Color.White, modifier = Modifier.size(32.dp))
+        Box(
+            Modifier
+                .size(48.dp)
+                .clip(androidx.compose.foundation.shape.CircleShape)
+                .background(accent.copy(alpha = 0.9f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(AppIcons.Play, contentDescription = "Play", tint = Color.White, modifier = Modifier.size(26.dp))
+        }
     }
 }
 

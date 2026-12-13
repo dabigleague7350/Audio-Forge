@@ -59,34 +59,45 @@ import kotlin.random.Random
  * (it counts like any other pop, golden chance included). Nothing is drawn while the song is paused.
  */
 object BeatBubbles {
-    private const val MAX = 12
+    private const val MAX = 48
     private const val FX = 10
     /** A run needs at least this many bubbles (popped or missed) to count for a result and the best score. */
     const val MIN_NOTES = 10
 
     /**
-     * 0 Easy, 1 Normal, 2 Hard: it only changes how big the bubbles are (Easy smallest, Hard biggest) and
-     * it applies to every song. The timing, the ring and which notes get a bubble are the same for all.
+     * 0 Easy, 1 Normal, 2 Hard. Easy: only the main tune gets bubbles, they are big, the ring closes slowly
+     * and the timing is forgiving. Hard: nearly every note and kick gets a bubble, they are small, the ring
+     * is quick and the timing is tight. The same on every song. There is no cap on how many bubbles can be
+     * on screen at once, on any level: every note found gets one.
      */
     @Volatile
     var difficulty = 0
 
+    private val level get() = difficulty.coerceIn(0, 2)
+
     /** Hit windows, measured from the moment the ring closes on the bubble. */
-    private const val PERFECT_MS = 170L
-    private const val GOOD_MS = 340L
-    internal const val LIFE_MS = 2200L
+    private val PERFECT_MS get() = when (level) { 0 -> 230L; 1 -> 170L; else -> 115L }
+    private val GOOD_MS get() = when (level) { 0 -> 450L; 1 -> 340L; else -> 230L }
+    /** How long the approach ring takes to close. */
+    internal val RING_MS get() = when (level) { 0 -> 900L; 1 -> 700L; else -> 520L }
+    /** How long a bubble stays: the ring's time plus a little after it. */
+    internal val LIFE_MS get() = RING_MS + 1500L
     internal const val IN_MS = 170L
     internal const val POP_MS = 420L
-    /** How long the approach ring takes to close. */
-    internal const val RING_MS = 700L
-    /** Fewest ms between two bubbles: they follow the music, and several can be on screen together. */
-    internal const val MIN_GAP_MS = 380L
-    /** Most bubbles on screen at once. */
-    private const val MAX_ALIVE = 6
-    /** Bubble size by difficulty: Easy is small, Hard is big. (Swap the numbers to flip it.) */
-    internal val SIZE_SCALE get() = when (difficulty) { 0 -> 0.8f; 1 -> 1.15f; else -> 1.55f }
-    /** How far from a bubble's edge a tap still counts. */
-    private const val REACH = 1.45f
+    /** Only a guard against one note being found twice: bubbles otherwise follow the music freely. */
+    internal const val MIN_GAP_MS = 110L
+    /** Bubble size by difficulty: Easy is big (easy to hit), Hard is small. */
+    internal val SIZE_SCALE get() = when (level) { 0 -> 1.55f; 1 -> 1.15f; else -> 0.8f }
+    /** How far from a bubble's edge a tap still counts (more on Easy). */
+    private val REACH get() = when (level) { 0 -> 1.6f; 1 -> 1.45f; else -> 1.3f }
+
+    /** What the detector listens for, by level (read by the detector below). */
+    internal val mainOnly get() = level == 0
+    internal val bassWeight get() = when (level) { 0 -> 0.15f; 1 -> 0.6f; else -> 1.2f }
+    internal val midWeight get() = when (level) { 0 -> 1.5f; 1 -> 1.25f; else -> 1.0f }
+    internal val strictness get() = when (level) { 0 -> 1.9f; 1 -> 1.6f; else -> 1.2f }
+    /** How loud a note must be next to the loudest recent one to get a bubble (Hard takes every note). */
+    internal val mainShare get() = when (level) { 0 -> 0.5f; 1 -> 0.4f; else -> 0.0f }
 
     /** True while Beat Bubbles is on screen (Clean screen with a song playing): the ordinary bubbles step aside. */
     var gameMode by mutableStateOf(false)
@@ -221,7 +232,6 @@ object BeatBubbles {
     fun spawn(width: Float, height: Float, radiusPx: Float) {
         if (width <= 0f || height <= 0f) return
         val now = SystemClock.uptimeMillis()
-        if ((0 until MAX).count { alive[it] && born[it] != 0L } >= MAX_ALIVE) return
         var slot = (0 until MAX).firstOrNull { born[it] == 0L }
         if (slot == null) slot = (0 until MAX).minByOrNull { born[it] } ?: return
         // A gentle path instead of random jumps: each bubble is a short step from the last one, the path
@@ -366,7 +376,7 @@ private class OnsetDetector {
 
     /** Returns the strength (0..1) of a main-tune note that just happened, or 0 when there is none. */
     fun feed(levels: FloatArray, nowMs: Long): Float {
-        val mainOnly = true
+        val mainOnly = BeatBubbles.mainOnly
         var flux = 0f
         var bassFlux = 0f
         for (b in 0 until minOf(VisualizerTap.BANDS, levels.size)) {
@@ -374,12 +384,12 @@ private class OnsetDetector {
             previous[b] = levels[b]
             if (rise <= 0f) continue
             when {
-                b in 7..18 -> flux += rise * (if (mainOnly) 1.5f else 1f)
+                b in 7..18 -> flux += rise * BeatBubbles.midWeight
                 b < 7 -> bassFlux += rise
             }
         }
-        // Hard also listens to the bass (kicks); Easy and Normal leave it out unless it is huge.
-        flux += bassFlux * (if (mainOnly) 0.25f else 1.2f)
+        // Hard also listens to the bass (kicks), Normal a little; Easy leaves it out unless it is huge.
+        flux += bassFlux * BeatBubbles.bassWeight
         history[head] = flux
         head = (head + 1) % history.size
         if (filled < history.size) filled++
@@ -389,10 +399,10 @@ private class OnsetDetector {
         var variance = 0f
         for (i in 0 until filled) variance += (history[i] - mean) * (history[i] - mean)
         val deviation = sqrt(variance / filled)
-        val k = 1.8f
+        val k = BeatBubbles.strictness
         val threshold = mean + k * deviation + 0.35f
         recentPeak = max(flux, recentPeak * 0.995f)
-        val mainShare = 0.4f
+        val mainShare = BeatBubbles.mainShare
         val onset = filled >= 12 && flux > threshold && flux >= lastFlux &&
             flux >= recentPeak * mainShare && nowMs - lastOnsetMs > BeatBubbles.MIN_GAP_MS
         lastFlux = flux

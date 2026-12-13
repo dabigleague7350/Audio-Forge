@@ -132,7 +132,9 @@ data class AppSettings(
     val goldenBubbles: Int = 0,
     /** Golden bubbles that turned out to be the rare character (about 1 in 30). */
     val rareFinds: Int = 0,
-    /** Lets the rare anime girl show up in the golden fanfare (1 in 30). */
+    /** The Anime Characters are drawn in the art style of the song's year (80s, 90s, 2000s, 2010s). */
+    val animeEraStyle: Boolean = true,
+    /** Lets the rare Anime Character show up in the golden fanfare (1 in 30). */
     val rareGirlEnabled: Boolean = true,
     /** Beat Bubbles (the osu!-style minigame): the best score, the longest combo and the best rank so far. */
     val beatBestScore: Int = 0,
@@ -388,6 +390,7 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 bubblesPopped = root.optInt("bubblesPopped", 0).coerceAtLeast(0),
                 goldenBubbles = root.optInt("goldenBubbles", 0).coerceAtLeast(0),
                 rareFinds = root.optInt("rareFinds", 0).coerceAtLeast(0),
+                animeEraStyle = root.optBoolean("animeEraStyle", true),
                 rareGirlEnabled = root.optBoolean("rareGirlEnabled", true),
                 beatBestScore = root.optInt("beatBestScore", 0).coerceAtLeast(0),
                 beatBestCombo = root.optInt("beatBestCombo", 0).coerceAtLeast(0),
@@ -517,6 +520,7 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
             .put("bubblesPopped", settings.bubblesPopped)
             .put("goldenBubbles", settings.goldenBubbles)
             .put("rareFinds", settings.rareFinds)
+            .put("animeEraStyle", settings.animeEraStyle)
             .put("rareGirlEnabled", settings.rareGirlEnabled)
             .put("beatBestScore", settings.beatBestScore)
             .put("beatBestCombo", settings.beatBestCombo)

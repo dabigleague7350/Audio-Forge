@@ -65,6 +65,11 @@ fun GoldenFanfareOverlay() {
     val progress = remember { Animatable(1f) }
     val measurer = rememberTextMeasurer()
     val hairPath = remember { Path() }
+    val container = LocalAppContainer.current
+    // The style of the song's year, fixed for this pop (the song may change while she is on screen).
+    val era = remember(version) {
+        if (container.store.settings.value.animeEraStyle) eraOf(container.playback.state.value.current?.year ?: 0) else Era.E10
+    }
     LaunchedEffect(version) {
         if (version > 0) {
             progress.snapTo(0f)
@@ -94,7 +99,7 @@ fun GoldenFanfareOverlay() {
         val headY = centre.y - 30.dp.toPx() - hop
         // A bust: cut off at the chest, just above the counter.
         clipRect(top = 0f, bottom = headY + girl * 1.5f) {
-            drawCharacter(Offset(centre.x, headY), girl, who, p, hairPath)
+            drawCharacter(Offset(centre.x, headY), girl, who, p, hairPath, era)
         }
         // The catchphrase, in a speech bubble above the head.
         if (scale > 0.6f) {
@@ -117,7 +122,7 @@ fun GoldenFanfareOverlay() {
         )
         // Who it is, and how many bubbles it took.
         val sub = measurer.measure(
-            if (rare) "${who.name} \u00B7 about 1 in ${AeroBubbles.RARE_ONE_IN} golden bubbles" else "${who.name} \u00B7 ${AeroBubbles.total} pops in all",
+            if (rare) "${who.name} \u00B7 ${era.label} \u00B7 about 1 in ${AeroBubbles.RARE_ONE_IN} golden bubbles" else "${who.name} \u00B7 ${era.label} \u00B7 ${AeroBubbles.total} pops in all",
             TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
         )
         drawText(
@@ -263,6 +268,46 @@ private fun DrawScope.drawSpeech(tip: Offset, text: androidx.compose.ui.text.Tex
     if (size > 0.85f) drawText(text, topLeft = Offset(left + padX, top + padY))
 }
 
+/** The art style of a decade of anime, taken from the year of the song that is playing. */
+private enum class Era(val label: String) { E80("80s style"), E90("90s style"), E00("2000s style"), E10("2010s style") }
+
+/** Unknown years and anything from 2010 on use the newest style. */
+private fun eraOf(year: Int): Era = when {
+    year in 1..1989 -> Era.E80
+    year in 1990..1999 -> Era.E90
+    year in 2000..2009 -> Era.E00
+    else -> Era.E10
+}
+
+/**
+ * What changes with the decade: the 80s have thick dark outlines, tanned skin, small round eyes and bold
+ * cream streaks in puffy hair; the 90s sharper hair with cream streaks, tall eyes and freckle lines; the
+ * 2000s big glossy eyes with a bright lower half, pale skin, blush and white shards in the hair; the
+ * 2010s soft pastel shading, outlines of the skin's own colour and a wide gentle sheen on the hair.
+ */
+private class EraStyle(
+    val skin: Color,
+    val skinShade: Color,
+    val outline: Float,
+    val outlineColour: Color,
+    val eyeW: Float,
+    val eyeH: Float,
+    val lash: Float,
+    val brow: Float,
+    val blush: Float,
+    val freckles: Boolean,
+    val glossyEyes: Boolean,
+    val darkEyes: Boolean,
+    val doubleHighlight: Boolean,
+)
+
+private fun styleOf(era: Era) = when (era) {
+    Era.E80 -> EraStyle(Color(0xFFF2CFA8), Color(0xFFD9A06E), 0.034f, Color(0xFF3A2418), 0.85f, 0.85f, 0.030f, 0.032f, 0f, false, false, true, false)
+    Era.E90 -> EraStyle(Color(0xFFFBDDBF), Color(0xFFE8B896), 0.024f, Color(0xFF3A2A33), 0.95f, 1.12f, 0.034f, 0.022f, 0.14f, true, false, false, true)
+    Era.E00 -> EraStyle(Color(0xFFFFEBE0), Color(0xFFF3C9B8), 0.016f, Color(0xFF4A2F3A), 1.05f, 1.18f, 0.045f, 0.018f, 0.45f, false, true, false, true)
+    Era.E10 -> EraStyle(Color(0xFFFFF0E8), Color(0xFFF6D3C4), 0.008f, Color(0xFFB88477), 1.10f, 1.10f, 0.026f, 0.016f, 0.32f, false, false, false, false)
+}
+
 private fun lighter(c: Color, k: Float = 0.45f) = Color(c.red + (1f - c.red) * k, c.green + (1f - c.green) * k, c.blue + (1f - c.blue) * k, 1f)
 
 private fun Path.m(o: Offset) = moveTo(o.x, o.y)
@@ -275,10 +320,11 @@ private fun Path.cu(a: Offset, b: Offset, d: Offset) = cubicTo(a.x, a.y, b.x, b.
  * shoulders and uniform, the head, the face, the fringe and side locks, the accessory. [t] (0..1, the
  * fanfare's progress) drives the sway of the hair and the blinking.
  */
-private fun DrawScope.drawCharacter(c: Offset, s: Float, ch: Character, t: Float, scratch: Path) {
+private fun DrawScope.drawCharacter(c: Offset, s: Float, ch: Character, t: Float, scratch: Path, era: Era = Era.E10) {
     if (s < 2f) return
-    val skin = Color(0xFFFFE6D6)
-    val skinShade = Color(0xFFF1C3AB)
+    val st = styleOf(era)
+    val skin = st.skin
+    val skinShade = st.skinShade
     val ink = Color(0xFF2B2240)
     val hairDark = darker(ch.hair, 0.72f)
     val hairLight = lighter(ch.hair)
@@ -295,6 +341,11 @@ private fun DrawScope.drawCharacter(c: Offset, s: Float, ch: Character, t: Float
         Brush.verticalGradient(listOf(ch.hair, hairDark), startY = c.y - 0.5f * s, endY = c.y + 1.7f * s)
     }
 
+    /** The decade's line art around whatever was just drawn into [scratch]. */
+    fun outline() {
+        if (st.outline > 0.005f) drawPath(scratch, st.outlineColour, style = Stroke(st.outline * s, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+    }
+
     rotate(degrees = 2.5f * sway, pivot = p(0f, 1.5f)) {
         // The hair behind.
         when (ch.style) {
@@ -303,12 +354,14 @@ private fun DrawScope.drawCharacter(c: Offset, s: Float, ch: Character, t: Float
                 scratch.m(p(-0.50f, -0.20f)); scratch.cu(p(-0.72f, 0.50f), p(-0.62f, 1.30f), p(-0.42f, 1.75f))
                 scratch.l(p(0.42f, 1.75f)); scratch.cu(p(0.62f, 1.30f), p(0.72f, 0.50f), p(0.50f, -0.20f)); scratch.close()
                 drawPath(scratch, hairBrush)
+                outline()
             }
             Hair.Bob -> {
                 scratch.reset()
                 scratch.m(p(-0.50f, -0.10f)); scratch.cu(p(-0.62f, 0.55f), p(-0.52f, 0.80f), p(-0.36f, 0.84f))
                 scratch.l(p(0.36f, 0.84f)); scratch.cu(p(0.52f, 0.80f), p(0.62f, 0.55f), p(0.50f, -0.10f)); scratch.close()
                 drawPath(scratch, hairBrush)
+                outline()
             }
             Hair.TwinTails -> {
                 drawCircle(hairDark, radius = 0.50f * s, center = p(0f, -0.02f))
@@ -318,6 +371,7 @@ private fun DrawScope.drawCharacter(c: Offset, s: Float, ch: Character, t: Float
                     scratch.m(p(side * 0.40f, -0.20f)); scratch.cu(p(side * 1.00f + sw, 0.10f), p(side * 1.05f + sw, 1.00f), p(side * 0.85f + sw, 1.80f))
                     scratch.cu(p(side * 0.60f + sw, 1.10f), p(side * 0.58f, 0.50f), p(side * 0.36f, 0.15f)); scratch.close()
                     drawPath(scratch, hairBrush)
+                outline()
                 }
             }
             Hair.Ponytail -> {
@@ -326,6 +380,7 @@ private fun DrawScope.drawCharacter(c: Offset, s: Float, ch: Character, t: Float
                 scratch.m(p(0.30f, -0.45f)); scratch.cu(p(1.05f + 0.05f * sway, -0.50f), p(1.00f, 0.60f), p(0.70f, 1.55f))
                 scratch.cu(p(0.62f, 0.90f), p(0.50f, 0.10f), p(0.30f, -0.10f)); scratch.close()
                 drawPath(scratch, hairBrush)
+                outline()
             }
         }
 
@@ -337,6 +392,7 @@ private fun DrawScope.drawCharacter(c: Offset, s: Float, ch: Character, t: Float
         scratch.m(p(-1.05f, 1.62f)); scratch.cu(p(-1.00f, 1.05f), p(-0.55f, 0.86f), p(-0.14f, 0.80f))
         scratch.l(p(0.14f, 0.80f)); scratch.cu(p(0.55f, 0.86f), p(1.00f, 1.05f), p(1.05f, 1.62f)); scratch.close()
         drawPath(scratch, ch.outfit)
+        outline()
         scratch.reset()
         scratch.m(p(-0.16f, 0.80f)); scratch.l(p(0.16f, 0.80f)); scratch.l(p(0f, 1.08f)); scratch.close()
         drawPath(scratch, skin)
@@ -360,32 +416,53 @@ private fun DrawScope.drawCharacter(c: Offset, s: Float, ch: Character, t: Float
         scratch.cu(p(0.18f, 0.62f), p(0.40f, 0.45f), p(0.40f, -0.05f)); scratch.cu(p(0.40f, -0.40f), p(0.20f, -0.52f), p(0f, -0.52f))
         scratch.cu(p(-0.20f, -0.52f), p(-0.40f, -0.40f), p(-0.40f, -0.05f)); scratch.close()
         drawPath(scratch, Brush.verticalGradient(listOf(skin, skin, skinShade), startY = c.y - 0.3f * s, endY = c.y + 0.7f * s))
+        outline()
 
-        // The face: big shaded eyes with lashes and two highlights, brows, a small nose and mouth, blush.
+        // The face, in the decade's style: eye size and shape, lashes, brows, blush, freckles.
+        val ew = st.eyeW
+        val eh = st.eyeH
         for (side in listOf(-1f, 1f)) {
             val ex = side * 0.19f
             val ey = 0.16f
+            val iris = if (side > 0f) (ch.eyes2 ?: ch.eyes) else ch.eyes
             if (blink) {
-                drawArc(ink, startAngle = 20f, sweepAngle = 140f, useCenter = false, topLeft = p(ex - 0.12f, ey - 0.06f), size = Size(0.24f * s, 0.12f * s), style = Stroke(0.03f * s, cap = StrokeCap.Round))
+                drawArc(ink, startAngle = 20f, sweepAngle = 140f, useCenter = false, topLeft = p(ex - 0.12f * ew, ey - 0.06f), size = Size(0.24f * ew * s, 0.12f * s), style = Stroke(0.03f * s, cap = StrokeCap.Round))
             } else {
-                drawOval(Color.White, topLeft = p(ex - 0.115f, ey - 0.15f), size = Size(0.23f * s, 0.30f * s))
+                drawOval(Color.White, topLeft = p(ex - 0.115f * ew, ey - 0.15f * eh), size = Size(0.23f * ew * s, 0.30f * eh * s))
+                val irisColours = if (st.darkEyes) {
+                    listOf(Color(0xFF2B1A12), Color(0xFF4A2C1B), Color(0xFF6B4A33))
+                } else {
+                    listOf(darker(iris, 0.55f), iris, lighter(iris))
+                }
                 drawOval(
-                    Brush.verticalGradient(listOf(darker(ch.eyes, 0.55f), ch.eyes, lighter(ch.eyes)), startY = c.y + (ey - 0.13f) * s, endY = c.y + (ey + 0.13f) * s),
-                    topLeft = p(ex - 0.085f, ey - 0.13f),
-                    size = Size(0.17f * s, 0.27f * s),
+                    Brush.verticalGradient(irisColours, startY = c.y + (ey - 0.13f * eh) * s, endY = c.y + (ey + 0.13f * eh) * s),
+                    topLeft = p(ex - 0.085f * ew, ey - 0.13f * eh),
+                    size = Size(0.17f * ew * s, 0.27f * eh * s),
                 )
-                drawOval(ink, topLeft = p(ex - 0.04f, ey - 0.06f), size = Size(0.08f * s, 0.14f * s))
-                drawCircle(Color.White, radius = 0.03f * s, center = p(ex - 0.03f, ey - 0.08f))
-                drawCircle(Color.White.copy(alpha = 0.8f), radius = 0.014f * s, center = p(ex + 0.035f, ey + 0.07f))
-                drawArc(ink, startAngle = 195f, sweepAngle = 150f, useCenter = false, topLeft = p(ex - 0.125f, ey - 0.17f), size = Size(0.25f * s, 0.30f * s), style = Stroke(0.035f * s, cap = StrokeCap.Round))
-                drawLine(ink, p(ex + side * 0.12f, ey - 0.06f), p(ex + side * 0.165f, ey - 0.10f), strokeWidth = 0.03f * s, cap = StrokeCap.Round)
+                drawOval(ink, topLeft = p(ex - 0.04f * ew, ey - 0.06f * eh), size = Size(0.08f * ew * s, 0.14f * eh * s))
+                if (st.glossyEyes) {
+                    // The 2000s eye: a bright crescent across the lower half of the iris.
+                    drawOval(lighter(iris, 0.6f).copy(alpha = 0.6f), topLeft = p(ex - 0.07f * ew, ey + 0.01f * eh), size = Size(0.14f * ew * s, 0.10f * eh * s))
+                }
+                drawCircle(Color.White, radius = (if (era == Era.E10) 0.036f else 0.03f) * s, center = p(ex - 0.03f * ew, ey - 0.08f * eh))
+                if (st.doubleHighlight) drawCircle(Color.White.copy(alpha = 0.8f), radius = 0.014f * s, center = p(ex + 0.035f * ew, ey + 0.07f * eh))
+                drawArc(ink, startAngle = 195f, sweepAngle = 150f, useCenter = false, topLeft = p(ex - 0.125f * ew, ey - 0.17f * eh), size = Size(0.25f * ew * s, 0.30f * eh * s), style = Stroke(st.lash * s, cap = StrokeCap.Round))
+                drawLine(ink, p(ex + side * 0.12f * ew, ey - 0.06f * eh), p(ex + side * 0.165f * ew, ey - 0.10f * eh), strokeWidth = st.lash * 0.9f * s, cap = StrokeCap.Round)
             }
-            drawArc(hairDark, startAngle = 200f, sweepAngle = 110f, useCenter = false, topLeft = p(ex - 0.11f, ey - 0.30f), size = Size(0.22f * s, 0.16f * s), style = Stroke(0.02f * s, cap = StrokeCap.Round))
-            drawCircle(
-                Brush.radialGradient(listOf(Color(0xFFFF8FA8).copy(alpha = 0.40f), Color.Transparent), center = p(side * 0.28f, 0.34f), radius = 0.11f * s),
-                radius = 0.11f * s,
-                center = p(side * 0.28f, 0.34f),
-            )
+            drawArc(hairDark, startAngle = 200f, sweepAngle = 110f, useCenter = false, topLeft = p(ex - 0.11f, ey - 0.30f * eh), size = Size(0.22f * s, 0.16f * s), style = Stroke(st.brow * s, cap = StrokeCap.Round))
+            if (st.blush > 0f) {
+                val cheek = if (era == Era.E10) 0.13f else 0.11f
+                drawCircle(
+                    Brush.radialGradient(listOf(Color(0xFFFF8FA8).copy(alpha = st.blush), Color.Transparent), center = p(side * 0.28f, 0.34f), radius = cheek * s),
+                    radius = cheek * s,
+                    center = p(side * 0.28f, 0.34f),
+                )
+            }
+            if (st.freckles) {
+                for (k in 0..2) {
+                    drawLine(skinShade, p(side * (0.22f + k * 0.045f), 0.31f), p(side * (0.235f + k * 0.045f), 0.34f), strokeWidth = 0.012f * s, cap = StrokeCap.Round)
+                }
+            }
         }
         drawLine(skinShade, p(0f, 0.31f), p(0.018f, 0.35f), strokeWidth = 0.016f * s, cap = StrokeCap.Round)
         drawArc(Color(0xFFD1485F), startAngle = 10f, sweepAngle = 160f, useCenter = true, topLeft = p(-0.07f, 0.41f), size = Size(0.14f * s, 0.10f * s))
@@ -396,12 +473,41 @@ private fun DrawScope.drawCharacter(c: Offset, s: Float, ch: Character, t: Float
         scratch.l(p(0.36f, 0.00f)); scratch.l(p(0.30f, 0.14f)); scratch.l(p(0.16f, -0.06f)); scratch.l(p(0.04f, 0.18f))
         scratch.l(p(-0.10f, -0.06f)); scratch.l(p(-0.24f, 0.12f)); scratch.l(p(-0.36f, -0.02f)); scratch.close()
         drawPath(scratch, hairBrush)
-        drawArc(hairLight.copy(alpha = 0.55f), startAngle = 205f, sweepAngle = 50f, useCenter = false, topLeft = p(-0.40f, -0.54f), size = Size(0.80f * s, 0.74f * s), style = Stroke(0.05f * s, cap = StrokeCap.Round))
+                outline()
+        val cream = Color(0xFFFFE7B5)
+        when (era) {
+            Era.E80 -> for (k in 0..2) {
+                // Bold cream streaks in puffy hair.
+                drawArc(cream.copy(alpha = 0.9f), startAngle = 200f + k * 28f, sweepAngle = 18f, useCenter = false, topLeft = p(-0.40f + k * 0.02f, -0.54f + k * 0.03f), size = Size((0.80f - k * 0.04f) * s, (0.74f - k * 0.06f) * s), style = Stroke(0.045f * s, cap = StrokeCap.Round))
+            }
+            Era.E90 -> {
+                for (k in 0..1) {
+                    drawArc(cream.copy(alpha = 0.85f), startAngle = 205f + k * 40f, sweepAngle = 22f, useCenter = false, topLeft = p(-0.40f, -0.54f), size = Size(0.80f * s, 0.74f * s), style = Stroke(0.03f * s, cap = StrokeCap.Round))
+                }
+                for (k in 0..3) {
+                    // Short sharp strokes through the fringe.
+                    drawLine(cream.copy(alpha = 0.8f), p(-0.30f + 0.17f * k, -0.40f + (k % 2) * 0.05f), p(-0.24f + 0.17f * k, -0.28f + (k % 2) * 0.05f), strokeWidth = 0.022f * s, cap = StrokeCap.Round)
+                }
+            }
+            Era.E00 -> for (k in 0..4) {
+                // White shards: thin spikes of light in the fringe.
+                val x = -0.30f + 0.15f * k
+                scratch.reset()
+                scratch.m(p(x, -0.48f)); scratch.l(p(x + 0.035f, -0.28f)); scratch.l(p(x - 0.035f, -0.28f)); scratch.close()
+                drawPath(scratch, Color.White.copy(alpha = 0.75f))
+            }
+            Era.E10 -> {
+                // A wide soft sheen and one round glint.
+                drawArc(hairLight.copy(alpha = 0.55f), startAngle = 205f, sweepAngle = 50f, useCenter = false, topLeft = p(-0.40f, -0.54f), size = Size(0.80f * s, 0.74f * s), style = Stroke(0.05f * s, cap = StrokeCap.Round))
+                drawCircle(Color.White.copy(alpha = 0.7f), radius = 0.022f * s, center = p(-0.22f, -0.40f))
+            }
+        }
         for (side in listOf(-1f, 1f)) {
             scratch.reset()
             scratch.m(p(side * 0.44f, -0.05f)); scratch.cu(p(side * 0.52f, 0.30f), p(side * 0.50f, 0.70f), p(side * 0.40f, 1.05f))
             scratch.cu(p(side * 0.36f, 0.70f), p(side * 0.34f, 0.35f), p(side * 0.30f, 0.05f)); scratch.close()
             drawPath(scratch, hairBrush)
+                outline()
         }
 
         // The accessory.

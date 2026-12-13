@@ -853,8 +853,8 @@
         <item quantity="other">Add all %d</item>
     </plurals>
     <string name="settings_extras">Games &amp; extras</string>
-    <string name="settings_extras_summary">Rare anime girl, Beat Bubbles, Home layout</string>
-    <string name="extras_rare_girl">Rare anime girl</string>
+    <string name="settings_extras_summary">Anime Characters, Beat Bubbles, Home layout</string>
+    <string name="extras_rare_girl">Rare anime character</string>
     <string name="extras_beat_hud">Score bar</string>
     <string name="extras_beat_judgement">Hit labels (300, 100, 50, Miss)</string>
     <string name="extras_beat_result">Results card after a song</string>

@@ -75,7 +75,7 @@ enum class SettingsSection(val key: String, @StringRes val title: Int, val icon:
     /** Download from link's smart title detection (the GitHub version only). */
     Downloads("downloads", R.string.settings_downloads, AppIcons.Download),
     Tabs("tabs", R.string.tabbar_section, AppIcons.Tab),
-    /** Near the bottom of the list on purpose: the rare anime girl, Beat Bubbles and the Home layout. */
+    /** Near the bottom of the list on purpose: the Anime Characters, Beat Bubbles and the Home layout. */
     Extras("extras", R.string.settings_extras, AppIcons.Sparkle),
     About("about", R.string.settings_about, AppIcons.Info),
     ;
@@ -200,17 +200,25 @@ private fun SettingsSectionContent(section: SettingsSection, onBack: () -> Unit,
     }
 }
 
-/** Games & extras: the rare anime girl, Beat Bubbles (the osu!-style minigame) and what Home shows. */
+/** Games & extras: the Anime Characters, Beat Bubbles (the osu!-style minigame) and what Home shows. */
 @Composable
 private fun ExtrasSettings(onOpenPage: (Page) -> Unit) {
     val store = LocalAppContainer.current.store
     val settings by store.settings.collectAsStateWithLifecycle()
 
-    SettingsGroupLabel("Golden bubbles")
+    SettingsGroupLabel("Anime Characters")
+    SettingAnchor("extras.anime_era") {
+        SettingsSwitchRow(
+            label = "Art style follows the song's year",
+            info = "Each golden bubble brings an Anime Character, drawn in the style of the year of the song that is playing: the 80s (thick lines, tanned skin, round eyes), the 90s (sharp hair, cream streaks, tall eyes), the 2000s (big glossy eyes, spiky hair) or the 2010s (soft pastel shading, no hard outlines). Songs without a year, and the 2020s, use the 2010s style.",
+            checked = settings.animeEraStyle,
+            onCheckedChange = { on -> store.update { it.copy(animeEraStyle = on) } },
+        )
+    }
     SettingAnchor("extras.rare_girl") {
         SettingsSwitchRow(
             label = stringResource(R.string.extras_rare_girl),
-            info = "About 1 golden bubble in ${AeroBubbles.RARE_ONE_IN} brings a rare anime girl instead of the usual six. You have found ${settings.rareFinds} so far.",
+            info = "About 1 golden bubble in ${AeroBubbles.RARE_ONE_IN} brings a rare Anime Character instead of the usual six. You have found ${settings.rareFinds} so far.",
             checked = settings.rareGirlEnabled,
             onCheckedChange = { on -> store.update { it.copy(rareGirlEnabled = on) } },
         )
