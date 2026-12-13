@@ -66,14 +66,19 @@ private fun ThemedWithCover(
     content: @Composable () -> Unit,
 ) {
     val ownColours = settings.colourStyle == ColourStyle.AudioForge
-    val useCover = ownColours && settings.coverColours && track != null && !track.isRadio
+    // Switched off by itself while Beat Bubbles is on: a colour that changes with every song would
+    // fight the game's own look, and the whole theme would be redrawn behind it for nothing.
+    val useCover = ownColours && settings.coverColours && track != null && !track.isRadio && !BeatBubbles.gameMode
     var accent: Color? = if (ownColours) fallback else null
     if (useCover && track != null) {
         val cover by rememberCoverArt(track, decodeSize = 96.dp)
         // The last colour stays until the next cover has loaded.
         val colour = remember { arrayOfNulls<Color>(1) }
-        val found = remember(cover) { cover?.themeColor() }
-        if (found != null) colour[0] = found
+        val loaded = cover
+        val found = remember(loaded) { loaded?.themeColor() }
+        // A loaded cover with no real colour in it (black and white, or grey) falls back to the app's own accent
+        // instead of keeping the last song's colour.
+        if (loaded != null) colour[0] = found
         colour[0]?.let { accent = it }
     }
     // Not animated on purpose: fading the theme colour re-drew the whole app on every frame.

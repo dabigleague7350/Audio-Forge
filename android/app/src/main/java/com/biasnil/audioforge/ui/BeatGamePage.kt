@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -51,6 +52,12 @@ fun BeatGamePage(onBack: () -> Unit) {
     val tracks by container.library.tracks.collectAsStateWithLifecycle()
     val accent = MaterialTheme.colorScheme.primary
 
+    /** Plays the song like any album song: no game, the page stays. */
+    fun playSong() {
+        AeroSounds.play(AeroSounds.Kind.Tap)
+        container.playback.playQueue(listOf(MinigamePreview.track), 0, from = MinigamePreview.track.album)
+    }
+
     fun startRun(useOwnMusic: Boolean) {
         AeroSounds.play(AeroSounds.Kind.Tap)
         if (useOwnMusic) {
@@ -76,37 +83,110 @@ fun BeatGamePage(onBack: () -> Unit) {
                 .padding(top = 8.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // The preview: the cover with the song's name over its bottom edge.
-            val shape = RoundedCornerShape(28.dp)
+            // The album: the cover, then the single's name, artist and kind, like any album page.
+            val track = MinigamePreview.track
+            val shape = RoundedCornerShape(24.dp)
             Box(
                 Modifier
-                    .fillMaxWidth()
+                    .fillMaxWidth(0.72f)
+                    .align(Alignment.CenterHorizontally)
                     .aspectRatio(1f)
                     .clip(shape)
                     .border(1.dp, Color.White.copy(alpha = 0.35f), shape),
             ) {
                 Image(
                     painter = painterResource(R.drawable.minigame_cover),
-                    contentDescription = "Audacity cover",
+                    contentDescription = "${track.album} cover",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
                 )
-                Box(
+            }
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(track.album, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                Text(track.artist, style = MaterialTheme.typography.titleMedium, color = accent)
+                Text(
+                    "${MinigamePreview.ALBUM_KIND} \u00B7 ${track.genre} \u00B7 1 song, 0:39",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.weight(1f)) { BigButton("Play", filled = true, accent = accent) { playSong() } }
+                Box(Modifier.weight(1f)) { BigButton("Play the game", filled = false, accent = accent) { startRun(useOwnMusic = false) } }
+            }
+
+            // The track list, like an album's: number, title, artist and length; tap to play it.
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(glassColor()),
+            ) {
+                Row(
                     Modifier
-                        .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xDD020812))))
-                        .padding(horizontal = 20.dp, vertical = 18.dp),
+                        .clickable { playSong() }
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column {
-                        Text("PREVIEW TRACK", color = Color(0xFF6BE4FF), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Text(MinigamePreview.track.title, color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black)
-                        Text("Beat Bubbles \u00B7 0:39", color = Color.White.copy(alpha = 0.8f), fontSize = 14.sp)
+                    Text("1", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(28.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(track.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Text(track.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                     }
+                    Text("0:39", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.width(10.dp))
+                    Icon(AppIcons.Play, contentDescription = "Play", tint = accent, modifier = Modifier.size(24.dp))
                 }
             }
 
-            BigButton("Play the preview", filled = true, accent = accent) { startRun(useOwnMusic = false) }
+            // How hard: Easy is the default and only follows the main tune.
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(glassColor())
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text("Difficulty", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("Easy", "Normal", "Hard").forEachIndexed { level, name ->
+                        val chosen = settings.beatDifficulty == level
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(50))
+                                .then(
+                                    if (chosen) Modifier.background(accent)
+                                    else Modifier.background(glassColor(0.10f)).border(1.dp, accent.copy(alpha = 0.5f), RoundedCornerShape(50))
+                                )
+                                .clickable {
+                                    AeroSounds.play(AeroSounds.Kind.Tap)
+                                    container.store.update { it.copy(beatDifficulty = level) }
+                                }
+                                .padding(vertical = 10.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                name,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (chosen) Color.White else MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                }
+                Text(
+                    when (settings.beatDifficulty) {
+                        0 -> "Easy: a bubble only for the main notes of the tune, big bubbles, a slow ring and plenty of time to tap."
+                        1 -> "Normal: more of the notes, a faster ring and smaller bubbles."
+                        else -> "Hard: every beat and note, the fastest ring and the tightest timing."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
             BigButton("Play with my music", filled = false, accent = accent) { startRun(useOwnMusic = true) }
 
             // The best run so far.
@@ -138,7 +218,7 @@ fun BeatGamePage(onBack: () -> Unit) {
             ) {
                 Text("How it works", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "A bubble appears on every beat of the song, with a ring closing in on it. Tap the bubble just as the ring touches it.",
+                    "A bubble appears on the main notes of the song (every beat on Hard), with a ring closing in on it. Tap the bubble just as the ring touches it. While the game is on, the ordinary background bubbles are gone and Colours follow the cover switches itself off.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

@@ -120,6 +120,11 @@ internal fun DrawScope.drawBubbleField(bubbles: List<Bubble>, tb: Float, animate
     val h = size.height
     val now = SystemClock.uptimeMillis()
     AeroBubbles.version // read so a pop redraws even when the clocks are standing still
+    // Beat Bubbles is on: the ordinary bubbles are gone at once (not fading), and cannot be popped.
+    if (BeatBubbles.gameMode) {
+        for (i in 0 until AeroBubbles.COUNT) AeroBubbles.alive[i] = false
+        return
+    }
     val seconds = tb * 240f
     bubbles.forEachIndexed { index, b ->
         val r = b.size.dp.toPx() / 2f

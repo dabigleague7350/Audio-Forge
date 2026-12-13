@@ -133,6 +133,7 @@ fun AudioForgeApp(container: AppContainer) {
             BeatBubbles.showResultCard = prefs.beatResultCard
             BeatBubbles.showHud = prefs.beatShowHud
             BeatBubbles.bestScore = prefs.beatBestScore
+            BeatBubbles.difficulty = prefs.beatDifficulty
         }
         val soundContext = LocalContext.current
         LaunchedEffect(Unit) { AeroSounds.init(soundContext) }
@@ -441,7 +442,7 @@ private fun AppBackdrop(modifier: Modifier = Modifier) {
         val current = playback.current
         val accent = MaterialTheme.colorScheme.primary
         val tint: androidx.compose.ui.graphics.Color? =
-            if (settings.skyTint && (settings.colourStyle != ColourStyle.AudioForge || (settings.coverColours && current != null && !current.isRadio))) accent else null
+            if (settings.skyTint && (settings.colourStyle != ColourStyle.AudioForge || (settings.coverColours && !BeatBubbles.gameMode && current != null && !current.isRadio))) accent else null
         when {
             settings.ecoLook -> EcoBackground(light = light, veil = veil, tint = tint)
             settings.aquaLook -> AquaBackground(light = light, veil = veil, tint = tint)

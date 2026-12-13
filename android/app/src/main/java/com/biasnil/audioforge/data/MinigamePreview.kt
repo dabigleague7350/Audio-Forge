@@ -12,11 +12,17 @@ object MinigamePreview {
         uri = URI,
         title = "Audacity",
         artist = "Track Fusion",
-        album = "Beat Bubbles",
-        genre = "Minigame",
+        // Filed like any album song (Now Playing, the queue and the media notification show it the same way):
+        // a one-track album of its own, track 1.
+        album = "Audacity",
+        genre = "Electronic",
+        trackNumber = 1,
         durationMs = 39_000L,
         fileName = "minigame_preview.mp3",
     )
+
+    /** What the album page shows: it is a single, so one song. */
+    const val ALBUM_KIND = "Single"
 
     fun isPreview(uri: String?): Boolean = uri == URI
 }

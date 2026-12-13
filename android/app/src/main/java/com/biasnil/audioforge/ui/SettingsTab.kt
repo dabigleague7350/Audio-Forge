@@ -510,7 +510,7 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
     SettingsSwitchRow(
         label = "Colours follow the cover",
         checked = settings.coverColours,
-        info = "Buttons, highlights and tiles take the main colour of the cover of the song that is playing, in every look. Only with the app's own colours (not Material You or a custom accent).",
+        info = "Buttons, highlights and tiles take the main colour of the cover of the song that is playing, in every look. Only with the app's own colours (not Material You or a custom accent). Black and white covers keep the app's own colour, and it switches itself off while Beat Bubbles is being played.",
         onCheckedChange = { on -> store.update { it.copy(coverColours = on) } },
     )
     if (lookIndex != 0) {

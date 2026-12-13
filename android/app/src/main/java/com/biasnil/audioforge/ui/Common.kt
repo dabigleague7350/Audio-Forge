@@ -452,31 +452,49 @@ fun Bitmap.themeColor(): Color? {
     val small = Bitmap.createScaledBitmap(this, size, size, true)
     val pixels = IntArray(size * size)
     small.getPixels(pixels, 0, size, 0, 0, size, size)
-    var red = 0.0
-    var green = 0.0
-    var blue = 0.0
-    var total = 0.0
-    for (pixel in pixels) {
-        val r = ((pixel shr 16) and 0xFF) / 255.0
-        val g = ((pixel shr 8) and 0xFF) / 255.0
-        val b = (pixel and 0xFF) / 255.0
-        val max = maxOf(r, g, b)
-        val min = minOf(r, g, b)
-        val saturation = if (max > 0) (max - min) / max else 0.0
-        val weight = saturation * saturation * max + 0.02
-        red += r * weight
-        green += g * weight
-        blue += b * weight
-        total += weight
-    }
-    if (total <= 0) return null
+    // Colours are grouped by hue (12 groups of 30 degrees) and the group with the most colourful pixels wins,
+    // so a cover that is half red and half blue gives red or blue, not the muddy purple an average would.
+    val buckets = 12
+    val weight = DoubleArray(buckets)
+    val hueX = DoubleArray(buckets)
+    val hueY = DoubleArray(buckets)
+    val satSum = DoubleArray(buckets)
+    val valSum = DoubleArray(buckets)
     val hsv = FloatArray(3)
-    android.graphics.Color.RGBToHSV(
-        (red / total * 255).toInt(), (green / total * 255).toInt(), (blue / total * 255).toInt(), hsv,
-    )
-    hsv[1] = hsv[1].coerceIn(0.45f, 0.85f)
-    hsv[2] = hsv[2].coerceIn(0.6f, 0.9f)
-    return Color(android.graphics.Color.HSVToColor(hsv))
+    var colourful = 0.0
+    for (pixel in pixels) {
+        android.graphics.Color.colorToHSV(pixel, hsv)
+        val s = hsv[1].toDouble()
+        val v = hsv[2].toDouble()
+        // Near-black and near-grey pixels have no hue worth following.
+        if (v < 0.15 || s < 0.18) continue
+        val w = s * s * v
+        val radians = Math.toRadians(hsv[0].toDouble())
+        val bucket = ((hsv[0] / 30f).toInt()).coerceIn(0, buckets - 1)
+        weight[bucket] += w
+        hueX[bucket] += kotlin.math.cos(radians) * w
+        hueY[bucket] += kotlin.math.sin(radians) * w
+        satSum[bucket] += s * w
+        valSum[bucket] += v * w
+        colourful += w
+    }
+    // A black and white (or very faint) cover has nothing to follow: the app keeps its own accent.
+    if (colourful / pixels.size < 0.02) return null
+    var best = 0
+    var bestScore = -1.0
+    for (b in 0 until buckets) {
+        val score = weight[b] + 0.5 * (weight[(b + buckets - 1) % buckets] + weight[(b + 1) % buckets])
+        if (score > bestScore) {
+            bestScore = score
+            best = b
+        }
+    }
+    if (weight[best] <= 0.0) return null
+    var hue = Math.toDegrees(kotlin.math.atan2(hueY[best], hueX[best])).toFloat()
+    if (hue < 0f) hue += 360f
+    val sat = (satSum[best] / weight[best]).toFloat().coerceIn(0.5f, 0.85f)
+    val value = (valSum[best] / weight[best]).toFloat().coerceIn(0.62f, 0.92f)
+    return Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, sat, value)))
 }
 
 /** Averages a 24x24 downscale, darkened so white text stays readable -- the desktop's AverageColor(). */

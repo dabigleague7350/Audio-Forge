@@ -67,6 +67,7 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import com.biasnil.audioforge.R
+import com.biasnil.audioforge.data.MinigamePreview
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
 import com.biasnil.audioforge.playback.SleepTimer
@@ -575,10 +576,11 @@ private fun BeatGameCard(bestScore: Int, bestRank: String, onClick: () -> Unit) 
         )
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text("BEAT BUBBLES", color = Color(0xFF6BE4FF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            Text("Audacity", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White)
+            Text("SINGLE \u00B7 BEAT BUBBLES", color = Color(0xFF6BE4FF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text(MinigamePreview.track.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White)
+            Text(MinigamePreview.track.artist, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.9f), maxLines = 1)
             Text(
-                if (bestScore > 0) "Best %,d \u00B7 rank %s".format(bestScore, bestRank.ifEmpty { "-" }) else "Pop bubbles to the beat, like osu!",
+                if (bestScore > 0) "Best %,d \u00B7 rank %s".format(bestScore, bestRank.ifEmpty { "-" }) else "0:39 \u00B7 pop the main notes, like osu!",
                 style = MaterialTheme.typography.bodySmall,
                 color = Color.White.copy(alpha = 0.78f),
                 maxLines = 2,

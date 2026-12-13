@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -62,13 +63,31 @@ object BeatBubbles {
     private const val FX = 10
     /** A run needs at least this many bubbles (popped or missed) to count for a result and the best score. */
     const val MIN_NOTES = 10
+
+    /** 0 Easy, 1 Normal, 2 Hard (set from Settings). Easy: only the main tune, slow rings, big forgiving bubbles. */
+    @Volatile
+    var difficulty = 0
+    private fun pick(easy: Long, normal: Long, hard: Long): Long = when (difficulty) { 0 -> easy; 1 -> normal; else -> hard }
+
     /** Hit windows, measured from the moment the ring closes on the bubble. */
-    private const val PERFECT_MS = 140L
-    private const val GOOD_MS = 280L
-    internal const val LIFE_MS = 1900L
+    private val PERFECT_MS get() = pick(230L, 170L, 140L)
+    private val GOOD_MS get() = pick(450L, 340L, 280L)
+    internal val LIFE_MS get() = pick(2700L, 2200L, 1900L)
     internal const val IN_MS = 170L
     internal const val POP_MS = 420L
-    internal const val RING_MS = 520L
+    /** How long the approach ring takes to close: slower on Easy, so there is time to aim. */
+    internal val RING_MS get() = pick(950L, 700L, 520L)
+    /** Fewest ms between two bubbles: Easy keeps to the main tune and never floods the screen. */
+    internal val MIN_GAP_MS get() = pick(700L, 450L, 200L)
+    /** Most bubbles on screen at once. */
+    private val MAX_ALIVE get() = pick(3L, 5L, 8L).toInt()
+    /** Bubble size, a little bigger on Easy. */
+    internal val SIZE_SCALE get() = when (difficulty) { 0 -> 1.3f; 1 -> 1.1f; else -> 1f }
+    /** How far from a bubble's edge a tap still counts. */
+    private val REACH get() = when (difficulty) { 0 -> 1.6f; 1 -> 1.4f; else -> 1.25f }
+
+    /** True while Beat Bubbles is on screen (Clean screen with a song playing): the ordinary bubbles step aside. */
+    var gameMode by mutableStateOf(false)
 
     internal val xs = FloatArray(MAX)
     internal val ys = FloatArray(MAX)
@@ -193,6 +212,7 @@ object BeatBubbles {
     fun spawn(width: Float, height: Float, radiusPx: Float) {
         if (width <= 0f || height <= 0f) return
         val now = SystemClock.uptimeMillis()
+        if ((0 until MAX).count { alive[it] && born[it] != 0L } >= MAX_ALIVE) return
         var slot = (0 until MAX).firstOrNull { born[it] == 0L }
         if (slot == null) slot = (0 until MAX).minByOrNull { born[it] } ?: return
         // Several random spots, the one furthest from the last bubble: so the next one is never in the same place.
@@ -225,7 +245,7 @@ object BeatBubbles {
         val now = SystemClock.uptimeMillis()
         for (i in MAX - 1 downTo 0) {
             if (!alive[i] || born[i] == 0L || now - born[i] > LIFE_MS) continue
-            val reach = rs[i] * 1.25f // a little forgiving, like a finger needs
+            val reach = rs[i] * REACH // forgiving, like a finger needs (more on Easy)
             val dx = x - xs[i]
             val dy = y - ys[i]
             if (dx * dx + dy * dy <= reach * reach) {
@@ -305,7 +325,13 @@ internal fun rankColour(rank: String): Color = when (rank) {
     else -> Color(0xFFFF8FA8)
 }
 
-/** Finds the beats in the live sound: a jump in the spectrum well above the recent average. */
+/**
+ * Finds the notes of the main tune in the live sound. The spectrum is 24 bands from 40 Hz up; the tune
+ * (voice, lead, melody) lives in bands 7..18, roughly 230 Hz to 4 kHz, so those carry the decision and
+ * the bass only helps a little. A jump has to stand well above the recent average, be among the loudest
+ * of the last few seconds (the louder the difficulty is set to ignore, the more small notes it skips)
+ * and keep a gap from the last bubble: so a busy song gives a bubble per main note, not per hi-hat.
+ */
 private class OnsetDetector {
     private val previous = FloatArray(VisualizerTap.BANDS)
     private val history = FloatArray(48)
@@ -313,16 +339,25 @@ private class OnsetDetector {
     private var head = 0
     private var lastOnsetMs = 0L
     private var lastFlux = 0f
+    /** The strongest recent jump, slowly forgotten, to tell a main note from a small one. */
+    private var recentPeak = 0f
 
-    /** Returns the strength (0..1) of a beat that just happened, or 0 when there is none. */
+    /** Returns the strength (0..1) of a main-tune note that just happened, or 0 when there is none. */
     fun feed(levels: FloatArray, nowMs: Long): Float {
+        val mainOnly = BeatBubbles.difficulty < 2
         var flux = 0f
-        // The bass and low mids carry the beat and the notes; weigh them most.
-        for (b in 0 until minOf(16, levels.size)) {
+        var bassFlux = 0f
+        for (b in 0 until minOf(VisualizerTap.BANDS, levels.size)) {
             val rise = levels[b] - previous[b]
-            if (rise > 0f) flux += rise * (if (b < 8) 1.4f else 1f)
             previous[b] = levels[b]
+            if (rise <= 0f) continue
+            when {
+                b in 7..18 -> flux += rise * (if (mainOnly) 1.5f else 1f)
+                b < 7 -> bassFlux += rise
+            }
         }
+        // Hard also listens to the bass (kicks); Easy and Normal leave it out unless it is huge.
+        flux += bassFlux * (if (mainOnly) 0.25f else 1.2f)
         history[head] = flux
         head = (head + 1) % history.size
         if (filled < history.size) filled++
@@ -332,8 +367,12 @@ private class OnsetDetector {
         var variance = 0f
         for (i in 0 until filled) variance += (history[i] - mean) * (history[i] - mean)
         val deviation = sqrt(variance / filled)
-        val threshold = mean + 1.5f * deviation + 0.35f
-        val onset = filled >= 12 && flux > threshold && flux >= lastFlux && nowMs - lastOnsetMs > 140L
+        val k = when (BeatBubbles.difficulty) { 0 -> 2.2f; 1 -> 1.8f; else -> 1.4f }
+        val threshold = mean + k * deviation + 0.35f
+        recentPeak = max(flux, recentPeak * 0.995f)
+        val mainShare = when (BeatBubbles.difficulty) { 0 -> 0.55f; 1 -> 0.4f; else -> 0f }
+        val onset = filled >= 12 && flux > threshold && flux >= lastFlux &&
+            flux >= recentPeak * mainShare && nowMs - lastOnsetMs > BeatBubbles.MIN_GAP_MS
         lastFlux = flux
         if (!onset) return 0f
         lastOnsetMs = nowMs
@@ -345,6 +384,7 @@ private class OnsetDetector {
         history.fill(0f)
         filled = 0
         lastFlux = 0f
+        recentPeak = 0f
     }
 }
 
@@ -363,6 +403,9 @@ private fun BeatBubbleLayer() {
     val currentUri by remember { playback.state.map { it.current?.uri }.distinctUntilChanged() }
         .collectAsStateWithLifecycle(initialValue = null)
     val active = UiReveal.cleanScreen && playing
+    // The ordinary background bubbles vanish at once while the game is on, and come back when it stops.
+    SideEffect { BeatBubbles.gameMode = active }
+    DisposableEffect(Unit) { onDispose { BeatBubbles.gameMode = false } }
     var areaSize by remember { mutableStateOf(IntSize.Zero) }
     var tick by remember { mutableIntStateOf(0) }
     val density = androidx.compose.ui.platform.LocalDensity.current
@@ -418,7 +461,7 @@ private fun BeatBubbleLayer() {
                 if (strength > 0f) pending.addLast((now + outputDelayMs) to strength)
                 while (pending.isNotEmpty() && pending.first().first <= now) {
                     val hit = pending.removeFirst()
-                    val radius = with(density) { (32.dp + 22.dp * hit.second).toPx() }
+                    val radius = with(density) { (32.dp + 22.dp * hit.second).toPx() } * BeatBubbles.SIZE_SCALE
                     BeatBubbles.spawn(areaSize.width.toFloat(), areaSize.height.toFloat(), radius)
                 }
             }
