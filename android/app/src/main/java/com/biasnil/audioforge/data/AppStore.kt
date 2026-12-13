@@ -148,6 +148,10 @@ data class AppSettings(
     val beatResultCard: Boolean = true,
     /** Beat Bubbles difficulty: 0 Easy (only the main tune, slow rings, big bubbles), 1 Normal, 2 Hard (every beat and note). */
     val beatDifficulty: Int = 0,
+    /** Beat Bubbles: in Clean screen the music is silent and plays only on the beats of the bubbles. */
+    val beatMusicGate: Boolean = true,
+    /** Beat Bubbles: nudges the music against the ring, in ms (+ = later), for phones and headphones with a lag of their own. */
+    val beatSyncMs: Int = 0,
     /** Home: the Beat Bubbles card with the preview song. */
     val homeBeatCard: Boolean = false,
     /** Home: the row of shortcuts to the library tabs. */
@@ -399,6 +403,8 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 beatShowJudgement = root.optBoolean("beatShowJudgement", true),
                 beatResultCard = root.optBoolean("beatResultCard", true),
                 beatDifficulty = root.optInt("beatDifficulty", 0).coerceIn(0, 2),
+                beatMusicGate = root.optBoolean("beatMusicGate", true),
+                beatSyncMs = root.optInt("beatSyncMs", 0).coerceIn(-300, 300),
                 homeBeatCard = root.optBoolean("homeBeatCardOptIn", false),
                 homeBrowseChips = root.optBoolean("homeBrowseChips", true),
                 cleanScreenButton = root.optBoolean("cleanScreenButton", true),
@@ -529,6 +535,8 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
             .put("beatShowJudgement", settings.beatShowJudgement)
             .put("beatResultCard", settings.beatResultCard)
             .put("beatDifficulty", settings.beatDifficulty)
+            .put("beatMusicGate", settings.beatMusicGate)
+            .put("beatSyncMs", settings.beatSyncMs)
             .put("homeBeatCardOptIn", settings.homeBeatCard)
             .put("homeBrowseChips", settings.homeBrowseChips)
             .put("cleanScreenButton", settings.cleanScreenButton)

@@ -463,6 +463,30 @@ class PlaybackManager(
 
     fun positionMs(): Long = active.player.currentPosition
 
+    /** Beat Bubbles' music gate is on: skip silence stays off, or it would cut the quiet between the beats out of the song. */
+    private var beatGateOn = false
+
+    /**
+     * Beat Bubbles: holds the music back by [delayMs] (real time) and plays it only for [holdMs] after each
+     * beat passed to [markBeat]; off = normal playback again. The visualizer still hears the live sound.
+     */
+    fun setBeatGate(on: Boolean, delayMs: Float = 300f, holdMs: Float = 200f) {
+        beatGateOn = on
+        slots.forEach { slot ->
+            // The song's own time runs [rate] times faster than the clock, so the times are scaled to match.
+            slot.effects.gateSpeed = rate
+            slot.effects.gateDelayMs = delayMs * rate
+            slot.effects.gateHoldMs = holdMs * rate
+            slot.effects.beatGate = on
+            applySkipSilence(slot)
+        }
+    }
+
+    /** Beat Bubbles: a beat was just found in the live sound; its music plays [setBeatGate]'s delay later. */
+    fun markBeat() {
+        slots.forEach { it.effects.markBeat() }
+    }
+
     fun cycleShuffleMode() = editQueue { queue.cycleShuffleMode() }
 
     fun cycleRepeatMode() = editQueue { queue.cycleRepeatMode() }
@@ -1079,6 +1103,7 @@ class PlaybackManager(
         val settings = store.settings.value
         val track = slot.track
         val skip = when {
+            beatGateOn -> false
             track == null || track.isRadio -> false
             isPodcast(track.uri) -> settings.skipSilencePodcasts
             !settings.skipSilenceSongs -> false

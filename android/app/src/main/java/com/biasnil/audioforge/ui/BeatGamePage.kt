@@ -22,10 +22,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -160,6 +165,51 @@ fun BeatGamePage(onBack: () -> Unit) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+
+            // The music: silent, and playing only on the beat of each bubble, with a nudge for lagging speakers.
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(glassColor())
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Music only on the beat", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "In the game the song is silent and plays only as each ring closes on its bubble.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = settings.beatMusicGate,
+                        onCheckedChange = { on -> container.store.update { it.copy(beatMusicGate = on) } },
+                    )
+                }
+                if (settings.beatMusicGate) {
+                    var sync by remember(settings.beatSyncMs) { mutableFloatStateOf(settings.beatSyncMs.toFloat()) }
+                    val shown = sync.toInt()
+                    Text(
+                        "Sound timing: " + (if (shown > 0) "+" else "") + shown + " ms",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Slider(
+                        value = sync,
+                        onValueChange = { sync = (it / 10f).toInt() * 10f },
+                        onValueChangeFinished = { container.store.update { it.copy(beatSyncMs = sync.toInt()) } },
+                        valueRange = -300f..300f,
+                    )
+                    Text(
+                        "Music before the ring closes: move it later (+). Music after it: move it earlier (-). Bluetooth headphones usually need a later setting.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
 
             // 4. Play.
             BigButton("Play the game", filled = true, accent = accent) { startRun(useOwnMusic = false) }

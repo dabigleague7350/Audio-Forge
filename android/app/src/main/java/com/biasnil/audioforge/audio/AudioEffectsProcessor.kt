@@ -64,6 +64,57 @@ class AudioEffectsProcessor(
     var visualizer: VisualizerTap? = null
     private var sampleRate = 44_100
 
+    // --- Beat Bubbles' music gate -------------------------------------------------------------
+    // While [beatGate] is on, the music is held back by [gateDelayMs] and only let through in short
+    // windows around the beats the minigame marked ([markBeat]). The visualizer (and so the beat
+    // finder) still hears the live, undelayed sound, so a bubble can appear [gateDelayMs] before
+    // the matching piece of music reaches the speaker: the ring closes just as the music plays.
+
+    /** Set from the main thread: the minigame holds the music back and plays it only on the beats. */
+    @Volatile
+    var beatGate = false
+
+    /** How far the music is held back, in milliseconds of the song (set before [beatGate]). */
+    @Volatile
+    var gateDelayMs = 300f
+
+    /** How long the music plays after each beat, in milliseconds of the song. */
+    @Volatile
+    var gateHoldMs = 200f
+
+    /** The playback speed the delay and hold times are measured against (the song moves this much faster than the clock). */
+    @Volatile
+    var gateSpeed = 1f
+
+    /** Frames handled so far (never reset): the clock the beat marks are measured on. */
+    @Volatile
+    private var inFrames = 0L
+    private val beatMarks = java.util.concurrent.ConcurrentLinkedQueue<Long>()
+    private var delayBuffer = FloatArray(0)
+    private var delayCapacity = 0
+    private var delayFrames = 0
+    /** 1 = the live sound is heard, 0 = only the gated, delayed sound: eased so switching never clicks. */
+    private var liveMix = 1f
+    private var gateEnv = 0f
+    private var gateWasOn = false
+    /** The last frame (in the delayed timeline) the current window keeps the music open for. */
+    private var windowEnd = Long.MIN_VALUE
+    private var markStarts = LongArray(16)
+    private var markEnds = LongArray(16)
+    private var markCount = 0
+    private var markNext = 0
+
+    /**
+     * Main thread: a beat was just found in the live sound. The music that goes with it reaches the
+     * speaker [gateDelayMs] later, and is let through for [gateHoldMs] from a moment before it.
+     */
+    fun markBeat() {
+        if (!beatGate) return
+        val lag = (BEAT_LAG_MS * sampleRate / 1000f * gateSpeed).toLong()
+        beatMarks.add(inFrames - lag)
+        while (beatMarks.size > 64) beatMarks.poll()
+    }
+
     private val headphones = CorrectionDsp(correction)
     private val eq = EqualizerDsp(equalizer)
     private val toneDsp = ToneDsp(tone)
@@ -128,6 +179,11 @@ class AudioEffectsProcessor(
         var heard = heardSound
         val tap = visualizer?.takeIf { it.enabled }
         tap?.sampleRate = sampleRate
+        val gateOn = beatGate
+        val gating = gateOn || liveMix < 1f
+        if (gating) prepareGate(gateOn)
+        val liveStep = 1f / (0.020f * sampleRate)
+        val inBase = inFrames
 
         for (frame in 0 until frames) {
             val frameGain = if (frames > 1) startGain + (endGain - startGain) * frame / (frames - 1) else endGain
@@ -156,12 +212,90 @@ class AudioEffectsProcessor(
             if (useChannels) applyChannels(samples, mono, balance)
             for (channel in 0 until channels) samples[channel] *= frameGain
             limiter.process(samples)
-            writeFrame(output, samples, tap)
+            if (gating) {
+                val index = inBase + frame
+                tapLive(samples, tap)
+                gateFrame(samples, index, gateOn, liveStep)
+                writeFrame(output, samples, null)
+            } else {
+                writeFrame(output, samples, tap)
+            }
+            if ((frame and 255) == 0) inFrames = inBase + frame
         }
+        inFrames = inBase + frames
         appliedGain = endGain
         if (heard) heardSound = true
         inputBuffer.position(inputBuffer.limit()) // any partial trailing frame is dropped
         output.flip()
+    }
+
+    /** The live sound (not delayed, not gated) goes to the visualizer, so the beat finder never goes deaf. */
+    private fun tapLive(samples: DoubleArray, tap: VisualizerTap?) {
+        if (tap == null) return
+        var mono = 0.0
+        for (channel in 0 until minOf(channels, 2)) mono += samples[channel].coerceIn(-1.0, 1.0)
+        tap.push(mono.toFloat())
+    }
+
+    /** Sets the delay line up when the gate switches on, and takes the beat marks that came in since the last buffer. */
+    private fun prepareGate(on: Boolean) {
+        if (on) {
+            val wanted = (gateDelayMs * sampleRate / 1000f).toInt().coerceIn(1, sampleRate * 3)
+            if (!gateWasOn || delayCapacity != sampleRate * 4 || delayBuffer.size != delayCapacity * channels) {
+                delayCapacity = sampleRate * 4
+                delayBuffer = FloatArray(delayCapacity * channels)
+                windowEnd = Long.MIN_VALUE
+                markCount = 0
+                markNext = 0
+                beatMarks.clear()
+                gateEnv = 0f
+            }
+            delayFrames = wanted
+        }
+        gateWasOn = on
+        // New marks: each opens the music a little before its beat and keeps it open for the hold time.
+        val pre = (GATE_PRE_MS * sampleRate / 1000f * gateSpeed).toLong()
+        val hold = (gateHoldMs * sampleRate / 1000f).toLong()
+        if (markNext > 0 && markNext >= markCount) {
+            markCount = 0
+            markNext = 0
+        }
+        while (true) {
+            val beat = beatMarks.poll() ?: break
+            if (markCount == markStarts.size) {
+                markStarts = markStarts.copyOf(markCount * 2)
+                markEnds = markEnds.copyOf(markCount * 2)
+            }
+            markStarts[markCount] = beat - pre
+            markEnds[markCount] = beat + hold
+            markCount++
+        }
+    }
+
+    /**
+     * One frame of the gated sound: the live frame goes into the delay line, and what comes out of it
+     * (the frame from [delayFrames] ago) is let through only inside a beat's window.
+     */
+    private fun gateFrame(samples: DoubleArray, index: Long, on: Boolean, liveStep: Float) {
+        val cap = delayCapacity
+        if (cap == 0 || delayBuffer.isEmpty()) return
+        val write = (index % cap).toInt()
+        val read = (((index - delayFrames) % cap + cap) % cap).toInt()
+        val delayedIndex = index - delayFrames
+        while (markNext < markCount && markStarts[markNext] <= delayedIndex) {
+            if (markEnds[markNext] > windowEnd) windowEnd = markEnds[markNext]
+            markNext++
+        }
+        val target = if (delayedIndex <= windowEnd) 1f else 0f
+        // Quick to open (so a beat keeps its attack), a little slower to close (so it dies away softly).
+        gateEnv += (target - gateEnv) * (if (target > gateEnv) GATE_ATTACK else GATE_RELEASE)
+        liveMix = if (on) maxOf(0f, liveMix - liveStep) else minOf(1f, liveMix + liveStep)
+        for (channel in 0 until channels) {
+            val live = samples[channel]
+            val delayed = delayBuffer[read * channels + channel].toDouble()
+            delayBuffer[write * channels + channel] = live.toFloat()
+            samples[channel] = live * liveMix + delayed * gateEnv * (1f - liveMix)
+        }
     }
 
     /** Clips what's still over full scale, writes the frame, and feeds the visualizer. */
@@ -187,6 +321,12 @@ class AudioEffectsProcessor(
         effects.reset()
         limiter.reset()
         appliedGain = gain
+        // A seek or a new song: what was held back belongs to the old position.
+        if (delayBuffer.isNotEmpty()) delayBuffer.fill(0f)
+        beatMarks.clear()
+        markCount = 0
+        markNext = 0
+        windowEnd = Long.MIN_VALUE
     }
 
     override fun onReset() {
@@ -198,5 +338,11 @@ class AudioEffectsProcessor(
     private companion object {
         /** About -50 dBFS: quieter than this doesn't count as the song having started. */
         const val AUDIBLE = 0.003
+        /** How late the beat finder notices a note, after it went through the processor (its window and the frame rate). */
+        const val BEAT_LAG_MS = 35f
+        /** The music opens this long before the beat, so the start of the note is never cut. */
+        const val GATE_PRE_MS = 40f
+        const val GATE_ATTACK = 0.006f
+        const val GATE_RELEASE = 0.0007f
     }
 }

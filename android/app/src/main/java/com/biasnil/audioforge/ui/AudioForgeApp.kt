@@ -134,6 +134,8 @@ fun AudioForgeApp(container: AppContainer) {
             BeatBubbles.showHud = prefs.beatShowHud
             BeatBubbles.bestScore = prefs.beatBestScore
             BeatBubbles.difficulty = prefs.beatDifficulty
+            BeatBubbles.musicOnBeat = prefs.beatMusicGate
+            BeatBubbles.syncMs = prefs.beatSyncMs
         }
         val soundContext = LocalContext.current
         LaunchedEffect(Unit) { AeroSounds.init(soundContext) }

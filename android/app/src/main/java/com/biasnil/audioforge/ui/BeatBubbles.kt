@@ -80,8 +80,8 @@ object BeatBubbles {
     private val GOOD_MS get() = when (level) { 0 -> 450L; 1 -> 340L; else -> 230L }
     /** How long the approach ring takes to close. */
     internal val RING_MS get() = when (level) { 0 -> 900L; 1 -> 700L; else -> 520L }
-    /** How long a bubble stays: the ring's time plus a little after it. */
-    internal val LIFE_MS get() = RING_MS + 1500L
+    /** How long a bubble stays: the ring's time plus the late side of the hit window and a moment more, so bubbles never pile up. */
+    internal val LIFE_MS get() = RING_MS + GOOD_MS + 250L
     internal const val IN_MS = 170L
     internal const val POP_MS = 420L
     /** Only a guard against one note being found twice: bubbles otherwise follow the music freely. */
@@ -98,6 +98,27 @@ object BeatBubbles {
     internal val strictness get() = when (level) { 0 -> 1.9f; 1 -> 1.6f; else -> 1.2f }
     /** How loud a note must be next to the loudest recent one to get a bubble (Hard takes every note). */
     internal val mainShare get() = when (level) { 0 -> 0.5f; 1 -> 0.4f; else -> 0.0f }
+
+    /** Set from Settings: in Clean screen the music is silent and plays only on the beats of the bubbles. */
+    @Volatile
+    var musicOnBeat = true
+
+    /** Set from Settings: nudges the sound against the ring, in ms (+ = the music comes later). */
+    @Volatile
+    var syncMs = 0
+
+    /**
+     * About how long a beat takes from the app's sound processor to the speaker (the player's buffer and
+     * the output), less how late the beat finder notices it. The music is held back by the ring's time
+     * minus this, so it reaches the speaker just as the ring closes on the bubble.
+     */
+    private const val PIPELINE_MS = 240
+
+    /** How long the music is held back in the music-on-the-beat mode (ms of real time). */
+    internal val gateDelayMs: Int get() = max(90, RING_MS.toInt() - PIPELINE_MS + syncMs)
+
+    /** How long the music plays after each beat: a bit shorter on Hard, where the beats come quicker. */
+    internal val gateHoldMs: Int get() = when (level) { 0 -> 260; 1 -> 220; else -> 170 }
 
     /** True while Beat Bubbles is on screen (Clean screen with a song playing): the ordinary bubbles step aside. */
     var gameMode by mutableStateOf(false)
@@ -228,43 +249,67 @@ object BeatBubbles {
         }
     }
 
-    /** Puts a bubble on screen: [strength] 0..1 (how hard the beat hit) makes it a little bigger. */
+    /** The play area: below the score pills and above the Show buttons pill. */
+    private const val TOP_FRACTION = 0.17f
+    private const val BOTTOM_FRACTION = 0.89f
+
+    /**
+     * Puts a bubble on screen. It never lands on top of another one: the next spot is looked for along the
+     * gentle path first (each bubble a short step from the last, turning only a little), and if that is
+     * taken, over the whole play area; whichever candidate has the most room around it wins.
+     */
     fun spawn(width: Float, height: Float, radiusPx: Float) {
         if (width <= 0f || height <= 0f) return
         val now = SystemClock.uptimeMillis()
         var slot = (0 until MAX).firstOrNull { born[it] == 0L }
         if (slot == null) slot = (0 until MAX).minByOrNull { born[it] } ?: return
-        // A gentle path instead of random jumps: each bubble is a short step from the last one, the path
-        // turns only a little each time and bounces off the edges. If the spot is taken it turns away.
-        var bestX = lastX
-        var bestY = lastY
-        var heading = pathAngle + (Random.nextFloat() - 0.5f) * 0.8f
-        val step = 0.15f + Random.nextFloat() * 0.07f
-        for (attempt in 0 until 6) {
-            var x = lastX + kotlin.math.cos(heading) * step * 0.9f
-            var y = lastY + kotlin.math.sin(heading) * step
-            if (x < 0.12f || x > 0.88f) {
-                heading = Math.PI.toFloat() - heading
-                x = x.coerceIn(0.12f, 0.88f)
+        val minX = radiusPx + width * 0.02f
+        val maxX = width - radiusPx - width * 0.02f
+        val minY = height * TOP_FRACTION + radiusPx
+        val maxY = height * BOTTOM_FRACTION - radiusPx
+        var bestX = width * 0.5f
+        var bestY = height * 0.5f
+        if (maxX > minX && maxY > minY) {
+            val fromX = (lastX * width).coerceIn(minX, maxX)
+            val fromY = (lastY * height).coerceIn(minY, maxY)
+            val heading = pathAngle + (Random.nextFloat() - 0.5f) * 0.8f
+            val step = 0.15f + Random.nextFloat() * 0.07f
+            val idealX = (fromX + kotlin.math.cos(heading) * step * 0.9f * width).coerceIn(minX, maxX)
+            val idealY = (fromY + kotlin.math.sin(heading) * step * height).coerceIn(minY, maxY)
+            var bestScore = -Float.MAX_VALUE
+            for (attempt in 0 until 44) {
+                val x: Float
+                val y: Float
+                if (attempt < 12) {
+                    // Fan out around the path's direction: straight on, then a little to either side, then wider.
+                    val turn = ((attempt + 1) / 2) * 0.55f * (if (attempt % 2 == 0) -1f else 1f)
+                    val h = heading + turn
+                    x = (fromX + kotlin.math.cos(h) * step * 0.9f * width).coerceIn(minX, maxX)
+                    y = (fromY + kotlin.math.sin(h) * step * height).coerceIn(minY, maxY)
+                } else {
+                    x = minX + Random.nextFloat() * (maxX - minX)
+                    y = minY + Random.nextFloat() * (maxY - minY)
+                }
+                // Room to spare around the candidate (negative = it would overlap a bubble that is still there).
+                var room = Float.MAX_VALUE
+                for (j in 0 until MAX) {
+                    if (!alive[j] || born[j] == 0L) continue
+                    val gap = kotlin.math.hypot(x - xs[j], y - ys[j]) - (radiusPx + rs[j]) * 1.12f
+                    if (gap < room) room = gap
+                }
+                val score = if (room >= 0f) 10f - kotlin.math.hypot(x - idealX, y - idealY) / height else room / height
+                if (score > bestScore) {
+                    bestScore = score
+                    bestX = x
+                    bestY = y
+                }
             }
-            if (y < 0.18f || y > 0.76f) {
-                heading = -heading
-                y = y.coerceIn(0.18f, 0.76f)
-            }
-            bestX = x
-            bestY = y
-            val free = (0 until MAX).none { j ->
-                alive[j] && born[j] != 0L &&
-                    kotlin.math.hypot(x * width - xs[j], y * height - ys[j]) < (radiusPx + rs[j]) * 1.05f
-            }
-            if (free) break
-            heading += 1.1f // turn away from the crowded spot and try again
+            pathAngle = kotlin.math.atan2(bestY - fromY, bestX - fromX)
         }
-        pathAngle = heading
-        lastX = bestX
-        lastY = bestY
-        xs[slot] = bestX * width
-        ys[slot] = bestY * height
+        lastX = bestX / width
+        lastY = bestY / height
+        xs[slot] = bestX
+        ys[slot] = bestY
         rs[slot] = radiusPx
         born[slot] = now
         poppedAt[slot] = 0L
@@ -272,33 +317,39 @@ object BeatBubbles {
         version++
     }
 
-    /** Pops the beat bubble under ([x], [y]), if any. */
+    /** Pops the beat bubble under ([x], [y]), if any: with several in reach, the one the finger is nearest to. */
     fun tap(x: Float, y: Float): Boolean {
         val now = SystemClock.uptimeMillis()
-        for (i in MAX - 1 downTo 0) {
+        var hit = -1
+        var hitRatio = Float.MAX_VALUE
+        for (i in 0 until MAX) {
             if (!alive[i] || born[i] == 0L || now - born[i] > LIFE_MS) continue
             val reach = rs[i] * REACH // forgiving, like a finger needs (more on Easy)
             val dx = x - xs[i]
             val dy = y - ys[i]
-            if (dx * dx + dy * dy <= reach * reach) {
-                // The ring is on the bubble at RING_MS: the closer to that, the better the hit.
-                val off = kotlin.math.abs((now - born[i]) - RING_MS)
-                val kind = if (off <= PERFECT_MS) 3 else if (off <= GOOD_MS) 2 else 1
-                val base = when (kind) { 3 -> 300; 2 -> 100; else -> 50 }
-                score += base + base * minOf(combo, 100) / 25
-                combo++
-                if (combo > maxCombo) maxCombo = combo
-                when (kind) { 3 -> n300++; 2 -> n100++; else -> n50++ }
-                flash(xs[i], ys[i] - rs[i] * 0.4f, kind, now)
-                alive[i] = false
-                poppedAt[i] = now
-                version++
-                lastPopX = xs[i]
-                lastPopY = ys[i]
-                return true
+            val ratio = (dx * dx + dy * dy) / (reach * reach)
+            if (ratio <= 1f && ratio < hitRatio) {
+                hit = i
+                hitRatio = ratio
             }
         }
-        return false
+        if (hit < 0) return false
+        val i = hit
+        // The ring is on the bubble at RING_MS: the closer to that, the better the hit.
+        val off = kotlin.math.abs((now - born[i]) - RING_MS)
+        val kind = if (off <= PERFECT_MS) 3 else if (off <= GOOD_MS) 2 else 1
+        val base = when (kind) { 3 -> 300; 2 -> 100; else -> 50 }
+        score += base + base * minOf(combo, 100) / 25
+        combo++
+        if (combo > maxCombo) maxCombo = combo
+        when (kind) { 3 -> n300++; 2 -> n100++; else -> n50++ }
+        flash(xs[i], ys[i] - rs[i] * 0.4f, kind, now)
+        alive[i] = false
+        poppedAt[i] = now
+        version++
+        lastPopX = xs[i]
+        lastPopY = ys[i]
+        return true
     }
 
     internal var lastPopX = 0f
@@ -472,6 +523,14 @@ private fun BeatBubbleLayer() {
         }
     }
 
+    // Music only on the beat: while Clean screen is on the song is held back a moment and plays only around
+    // the beats the bubbles mark, so the music lands just as each ring closes. Off again the moment Clean screen ends.
+    DisposableEffect(UiReveal.cleanScreen, BeatBubbles.musicOnBeat, BeatBubbles.syncMs, BeatBubbles.difficulty) {
+        val gated = UiReveal.cleanScreen && BeatBubbles.musicOnBeat
+        if (gated) playback.setBeatGate(true, BeatBubbles.gateDelayMs.toFloat(), BeatBubbles.gateHoldMs.toFloat())
+        onDispose { if (gated) playback.setBeatGate(false) }
+    }
+
     LaunchedEffect(active) {
         if (!active) {
             BeatBubbles.clear()
@@ -481,8 +540,9 @@ private fun BeatBubbleLayer() {
         playback.acquireVisualizer()
         val detector = OnsetDetector()
         try {
-            // The tap sees the sound a moment before the speaker plays it: spawn a little later to line up.
-            val outputDelayMs = 70L
+            // With the music held back to the ring (music on the beat) a bubble appears the moment the note is
+            // found; without it, the tap sees the sound a moment before the speaker plays it, so spawn a little later.
+            val outputDelayMs = if (BeatBubbles.musicOnBeat) 0L else 70L
             val pending = ArrayDeque<Pair<Long, Float>>()
             while (true) {
                 withFrameNanos { }
@@ -490,7 +550,11 @@ private fun BeatBubbleLayer() {
                 val now = SystemClock.uptimeMillis()
                 BeatBubbles.sweepExpired(now)
                 val strength = detector.feed(playback.visualizer.levels(), now)
-                if (strength > 0f) pending.addLast((now + outputDelayMs) to strength)
+                if (strength > 0f) {
+                    pending.addLast((now + outputDelayMs) to strength)
+                    // The music that goes with this note is let through when its ring closes.
+                    if (BeatBubbles.musicOnBeat) playback.markBeat()
+                }
                 while (pending.isNotEmpty() && pending.first().first <= now) {
                     val hit = pending.removeFirst()
                     val radius = with(density) { (32.dp + 22.dp * hit.second).toPx() } * BeatBubbles.SIZE_SCALE
