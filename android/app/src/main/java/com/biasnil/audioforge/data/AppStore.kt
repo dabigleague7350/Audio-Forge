@@ -118,14 +118,14 @@ data class AppSettings(
     val coverColours: Boolean = true,
     /** The Frutiger Aero look: a glossy sky behind the app with floating bubbles and sparkles. */
     val frutigerAero: Boolean = true,
-    /** Background glass bubbles: 0 off, 1 calm (three smaller), 2 classic (all seven). */
-    val bubbleLook: Int = 1,
     /** A Windows 7 look instead of Frutiger Aero: blue glass, a taskbar-style tab bar and light streaks. */
     val windows7Look: Boolean = false,
     /** Both looks at once: the Windows 7 desktop and glass with Frutiger Aero's bubbles, sparkles and aqua. Wins over the two above. */
     val aeroSeven: Boolean = false,
     /** The Aqua look: an underwater world. */
     val aquaLook: Boolean = false,
+    /** One of the five extra Frutiger looks on top of Aero: 0 none, 1 Aurora, 2 Metro, 3 Dark Aero, 4 DORFic, 5 Technozen. */
+    val extraLook: Int = 0,
     /** The Eco look: green hills, wind turbines and a blue sky. */
     val ecoLook: Boolean = false,
     /** How many bubbles have been popped (every 100th pop plays the fanfare). */
@@ -134,10 +134,8 @@ data class AppSettings(
     val goldenBubbles: Int = 0,
     /** Golden bubbles that turned out to be the rare character (about 1 in 30). */
     val rareFinds: Int = 0,
-    /** The Anime Characters are selected in the art style of the song's decade. */
+    /** The Anime Characters are drawn in the art style of the song's year (80s, 90s, 2000s, 2010s). */
     val animeEraStyle: Boolean = true,
-    /** Show the anime mascot on Home: she follows the song's decade and reacts to taps. */
-    val animeMascot: Boolean = true,
     /** Lets the rare Anime Character show up in the golden fanfare (1 in 30). */
     val rareGirlEnabled: Boolean = true,
     /** Beat Bubbles (the osu!-style minigame): the best score, the longest combo and the best rank so far. */
@@ -156,10 +154,6 @@ data class AppSettings(
     val beatMusicGate: Boolean = true,
     /** Beat Bubbles: nudges the music against the ring, in ms (+ = later), for phones and headphones with a lag of their own. */
     val beatSyncMs: Int = 0,
-    /** Beat Bubbles: delay between detecting a note and showing its bubble. */
-    val beatBubbleDelayMs: Int = 350,
-    /** Beat Bubbles detector focus: 0 lead/melody, 1 backing/bass/treble, 2 both. */
-    val beatTuneFocus: Int = 0,
     /** Music services behind Find missing info / covers: Apple (iTunes), Deezer and MusicBrainz, each on or off. */
     val lookupApple: Boolean = true,
     val lookupDeezer: Boolean = true,
@@ -402,12 +396,12 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 windows7Look = false,
                 aeroSeven = false,
                 aquaLook = root.optBoolean("aquaLook", false),
+                extraLook = root.optInt("extraLook", 0).coerceIn(0, 5),
                 ecoLook = root.optBoolean("ecoLook", false),
                 bubblesPopped = root.optInt("bubblesPopped", 0).coerceAtLeast(0),
                 goldenBubbles = root.optInt("goldenBubbles", 0).coerceAtLeast(0),
                 rareFinds = root.optInt("rareFinds", 0).coerceAtLeast(0),
                 animeEraStyle = root.optBoolean("animeEraStyle", true),
-                animeMascot = root.optBoolean("animeMascot", true),
                 rareGirlEnabled = root.optBoolean("rareGirlEnabled", true),
                 beatBestScore = root.optInt("beatBestScore", 0).coerceAtLeast(0),
                 beatBestCombo = root.optInt("beatBestCombo", 0).coerceAtLeast(0),
@@ -418,9 +412,6 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 beatDifficulty = root.optInt("beatDifficulty", 0).coerceIn(0, 2),
                 beatMusicGate = root.optBoolean("beatMusicGate", true),
                 beatSyncMs = root.optInt("beatSyncMs", 0).coerceIn(-300, 300),
-                beatBubbleDelayMs = root.optInt("beatBubbleDelayMs", 350).coerceIn(0, 800),
-                beatTuneFocus = root.optInt("beatTuneFocus", 0).coerceIn(0, 2),
-                bubbleLook = root.optInt("bubbleLook", 1).coerceIn(0, 2),
                 lookupApple = root.optBoolean("lookupApple", true),
                 lookupDeezer = root.optBoolean("lookupDeezer", true),
                 lookupMusicBrainz = root.optBoolean("lookupMusicBrainz", true),
@@ -541,12 +532,12 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
             .put("windows7Look", settings.windows7Look)
             .put("aeroSeven", settings.aeroSeven)
             .put("aquaLook", settings.aquaLook)
+            .put("extraLook", settings.extraLook)
             .put("ecoLook", settings.ecoLook)
             .put("bubblesPopped", settings.bubblesPopped)
             .put("goldenBubbles", settings.goldenBubbles)
             .put("rareFinds", settings.rareFinds)
             .put("animeEraStyle", settings.animeEraStyle)
-            .put("animeMascot", settings.animeMascot)
             .put("rareGirlEnabled", settings.rareGirlEnabled)
             .put("beatBestScore", settings.beatBestScore)
             .put("beatBestCombo", settings.beatBestCombo)
@@ -557,9 +548,6 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
             .put("beatDifficulty", settings.beatDifficulty)
             .put("beatMusicGate", settings.beatMusicGate)
             .put("beatSyncMs", settings.beatSyncMs)
-            .put("beatBubbleDelayMs", settings.beatBubbleDelayMs)
-            .put("beatTuneFocus", settings.beatTuneFocus)
-            .put("bubbleLook", settings.bubbleLook)
             .put("lookupApple", settings.lookupApple)
             .put("lookupDeezer", settings.lookupDeezer)
             .put("lookupMusicBrainz", settings.lookupMusicBrainz)

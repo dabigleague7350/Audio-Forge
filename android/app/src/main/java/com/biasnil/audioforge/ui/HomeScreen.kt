@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
@@ -163,23 +164,7 @@ fun HomeScreen(
                     BeatGameCard(settings.beatBestScore, settings.beatBestRank) { onOpenPage(Page.BeatGame) }
                 }
             }
-            // 3. Pick up where you left off.
-            if (data.lastPlayed.isNotEmpty()) {
-                item(key = "lastPlayed") {
-                    Column {
-                        SectionTitle("Last played albums")
-                        AlbumCollage(data.lastPlayed, onOpenPage)
-                    }
-                }
-            }
-            if (data.continueListening.isNotEmpty()) {
-                item(key = "continue") {
-                    Column {
-                        SectionTitle("Continue album listening", big = false)
-                        AlbumRow(data.continueListening, onOpenPage, withText = false)
-                    }
-                }
-            }
+            // 3. Fresh albums, scattered like a collage.
             if (data.recentlyAdded.isNotEmpty()) {
                 item(key = "recent") {
                     Column {
@@ -278,8 +263,8 @@ private fun Greeting(songs: Int, albums: Int) {
     var lastSaid by remember { mutableStateOf("") }
     if (said != null) lastSaid = said.orEmpty()
     val sayAlpha by androidx.compose.animation.core.animateFloatAsState(if (said != null) 1f else 0f, label = "mascotSay")
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
+    Column(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
             Text(
                 hello,
                 style = MaterialTheme.typography.headlineMedium,
@@ -295,6 +280,7 @@ private fun Greeting(songs: Int, albums: Int) {
                 )
             }
         }
+        // A whole character walks in from the edge of the screen, stays a while and walks off again.
         if (settings.animeMascot) AnimeMascot(onSay = { said = it })
     }
 }
@@ -425,7 +411,7 @@ private fun SectionTitle(text: String, big: Boolean = true) {
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun AlbumCard(album: TrackGroup, onOpenPage: (Page) -> Unit) {
+private fun AlbumCard(album: TrackGroup, onOpenPage: (Page) -> Unit, coverDp: Int = ROW_COVER_DP, modifier: Modifier = Modifier) {
     val trackActions = LocalTrackActions.current
     val unknownArtist = stringResource(R.string.unknown_artist)
     val variousArtists = stringResource(R.string.various_artists)
@@ -435,8 +421,8 @@ private fun AlbumCard(album: TrackGroup, onOpenPage: (Page) -> Unit) {
         else -> a
     }
     Column(
-        Modifier
-            .width(ROW_COVER_DP.dp)
+        modifier
+            .width(coverDp.dp)
             .combinedClickable(
                 onClick = { onOpenPage(Page.AlbumDetail(album.name)) },
                 onLongClick = { trackActions.showGroupMenu(album.name, album.tracks) },
@@ -444,9 +430,9 @@ private fun AlbumCard(album: TrackGroup, onOpenPage: (Page) -> Unit) {
     ) {
         CoverImage(
             track = coverTrackOf(album),
-            decodeSize = ROW_COVER_DP.dp,
+            decodeSize = coverDp.dp,
             cornerRadius = 14.dp,
-            modifier = Modifier.size(ROW_COVER_DP.dp),
+            modifier = Modifier.size(coverDp.dp),
         )
         Column(Modifier.fillMaxWidth().height(ALBUM_TEXT_DP.dp).padding(top = 6.dp)) {
             Text(
@@ -468,32 +454,58 @@ private fun AlbumCard(album: TrackGroup, onOpenPage: (Page) -> Unit) {
     }
 }
 
-/** Two rows of albums that scroll sideways ("Last played", "Most played"), each exactly like every other album. */
+/**
+ * Albums scattered like a collage (think Google Images): every cover has its own size, sits at its own height
+ * and leans a little, and they overlap the gaps of their neighbours. The strip still scrolls sideways and every
+ * cover is tappable (long-press for the menu). Where each one lands is fixed by the album's name, so the
+ * picture does not jump around as the list refreshes.
+ */
 @Composable
-private fun AlbumCollage(albums: List<TrackGroup>, onOpenPage: (Page) -> Unit) {
-    LazyHorizontalGrid(
-        rows = GridCells.Fixed(2),
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(((ROW_COVER_DP + ALBUM_TEXT_DP) * 2 + 12).dp),
+private fun AlbumScatter(albums: List<TrackGroup>, onOpenPage: (Page) -> Unit, tall: Boolean = false) {
+    val lanes = if (tall) 2 else 1
+    val stripHeight = ((SCATTER_MAX_DP + ALBUM_TEXT_DP) * lanes + 30).dp
+    LazyRow(
+        modifier = Modifier.fillMaxWidth().height(stripHeight),
         contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy((-6).dp),
     ) {
-        items(albums, key = { it.name }) { album -> AlbumCard(album, onOpenPage) }
+        items(albums.size, key = { albums[it].name }) { index ->
+            val album = albums[index]
+            val h = (album.name.hashCode() * 31 + index * 17) and 0x7fffffff
+            val size = SCATTER_MIN_DP + (h % 7) * (SCATTER_MAX_DP - SCATTER_MIN_DP) / 6
+            val lift = ((h / 7) % 5) * 14 // dp from the top of the strip
+            val tilt = (((h / 35) % 9) - 4) * 1.4f // -5.6 to +5.6 degrees
+            val lane = if (lanes == 2) index % 2 else 0
+            val laneTop = lane * (SCATTER_MAX_DP + ALBUM_TEXT_DP + 6)
+            Box(Modifier.fillParentMaxHeight().width((size + 22).dp)) {
+                AlbumCard(
+                    album, onOpenPage, coverDp = size,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .offset(x = (((h / 3) % 3) * 5).dp, y = (laneTop + lift).dp)
+                        .graphicsLayer {
+                            rotationZ = tilt
+                            shadowElevation = 6.dp.toPx()
+                            shape = RoundedCornerShape(14.dp)
+                            clip = false
+                        },
+                )
+            }
+        }
     }
 }
 
-/** One row of albums that scrolls sideways, every one the same size with its name and artist. */
+private const val SCATTER_MIN_DP = 104
+private const val SCATTER_MAX_DP = 156
+
+/** Two lanes of scattered albums that scroll sideways ("Most played"). */
 @Composable
-private fun AlbumRow(albums: List<TrackGroup>, onOpenPage: (Page) -> Unit, @Suppress("UNUSED_PARAMETER") withText: Boolean = true) {
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        items(albums, key = { it.name }) { album -> AlbumCard(album, onOpenPage) }
-    }
-}
+private fun AlbumCollage(albums: List<TrackGroup>, onOpenPage: (Page) -> Unit) = AlbumScatter(albums, onOpenPage, tall = true)
+
+/** One scattered strip of albums that scrolls sideways. */
+@Composable
+private fun AlbumRow(albums: List<TrackGroup>, onOpenPage: (Page) -> Unit, @Suppress("UNUSED_PARAMETER") withText: Boolean = true) =
+    AlbumScatter(albums, onOpenPage)
 
 /** The big way in: one glass card that shuffles the whole library. */
 @Composable

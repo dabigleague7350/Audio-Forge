@@ -142,7 +142,7 @@ fun AudioForgeApp(container: AppContainer) {
             BeatBubbles.showHud = prefs.beatShowHud
             BeatBubbles.bestScore = prefs.beatBestScore
             BeatBubbles.difficulty = prefs.beatDifficulty
-            BeatBubbles.musicOnBeat = prefs.beatMusicGate
+            BeatBubbles.musicOnBeat = false // the song is never silenced: the bubbles are planned from the analysed song
             BeatBubbles.syncMs = prefs.beatSyncMs
             BeatBubbles.bubbleDelayMs = prefs.beatBubbleDelayMs
             BeatBubbles.tuneFocus = prefs.beatTuneFocus
@@ -459,6 +459,11 @@ private fun AppBackdrop(modifier: Modifier = Modifier) {
         val tint: androidx.compose.ui.graphics.Color? =
             if (settings.skyTint && (settings.colourStyle != ColourStyle.AudioForge || (settings.coverColours && !BeatBubbles.gameMode && current != null && !current.isRadio))) accent else null
         when {
+            settings.extraLook == 1 && settings.frutigerAero -> AuroraBackground(veil = veil, tint = tint)
+            settings.extraLook == 2 && settings.frutigerAero -> MetroBackground(veil = veil, tint = tint)
+            settings.extraLook == 3 && settings.frutigerAero -> DarkAeroBackground(veil = veil, tint = tint)
+            settings.extraLook == 4 && settings.frutigerAero -> DorficBackground(veil = veil, tint = tint)
+            settings.extraLook == 5 && settings.frutigerAero -> TechnozenBackground(veil = veil, tint = tint)
             settings.ecoLook -> EcoBackground(light = light, veil = veil, tint = tint)
             settings.aquaLook -> AquaBackground(light = light, veil = veil, tint = tint)
             settings.frutigerAero -> FrutigerAeroBackground(light = light, veil = veil, tint = tint)

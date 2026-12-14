@@ -365,10 +365,66 @@ fun FrutigerAeroBackground(
         animationSpec = infiniteRepeatable(tween(240_000, easing = LinearEasing)),
     )
 
-    // Layer 1, never redrawn: sky, sun, light rays and glowing hills, a rendered picture.
-    val photo = ImageBitmap.imageResource(R.drawable.bg_aero)
+    // Layer 1, never redrawn: the sky, the sun with its halo and flare, the haze and two glossy green hills,
+    // all drawn here (no picture).
     Canvas(modifier.fillMaxSize()) {
-        drawCoverImage(photo)
+        val w = size.width
+        val h = size.height
+        drawRect(
+            Brush.verticalGradient(
+                0f to Color(0xFF0847B8),
+                0.34f to Color(0xFF2284E6),
+                0.62f to Color(0xFF7CCBFF),
+                0.80f to Color(0xFFD6F3FF),
+                1f to Color(0xFFF2FFF2),
+            ),
+        )
+        // The sun, with a halo, a ring and a few flare discs along the line to the middle of the screen.
+        val sun = Offset(w * 0.74f, h * 0.19f)
+        drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.95f), Color(0xFFDDF6FF).copy(alpha = 0.50f), Color.Transparent), center = sun, radius = w * 0.62f), radius = w * 0.62f, center = sun)
+        drawCircle(Color.White, radius = 22.dp.toPx(), center = sun)
+        drawCircle(Color.White.copy(alpha = 0.35f), radius = 46.dp.toPx(), center = sun, style = Stroke(2.dp.toPx()))
+        val mid = Offset(w * 0.5f, h * 0.5f)
+        listOf(0.32f to 14f, 0.55f to 26f, 0.78f to 10f).forEachIndexed { i, (k, r) ->
+            val c = Offset(sun.x + (mid.x - sun.x) * k * 1.6f, sun.y + (mid.y - sun.y) * k * 1.6f)
+            drawCircle(Color(if (i == 1) 0xFFBFF0FF else 0xFFFFFFFF).copy(alpha = 0.16f), radius = r.dp.toPx(), center = c)
+            drawCircle(Color.White.copy(alpha = 0.22f), radius = r.dp.toPx(), center = c, style = Stroke(1.dp.toPx()))
+        }
+        // Two glossy hills, the far one pale and bluish, the near one a bright green with a shine across it.
+        val hillColours = listOf(
+            listOf(Color(0xFF7FE0C4), Color(0xFF3FB59A)),
+            listOf(Color(0xFF5DD85A), Color(0xFF1F9A3C)),
+        )
+        for (layer in 0 until 2) {
+            val hill = Path()
+            val steps = 56
+            hill.moveTo(0f, h)
+            for (i in 0..steps) {
+                val u = i / steps.toFloat()
+                hill.lineTo(u * w, aeroHill(layer, u) * h)
+            }
+            hill.lineTo(w, h)
+            hill.close()
+            drawPath(hill, Brush.verticalGradient(hillColours[layer], startY = (aeroHill(layer, 0.5f) - 0.06f) * h, endY = h))
+            val crest = Path()
+            for (i in 0..steps) {
+                val u = i / steps.toFloat()
+                if (i == 0) crest.moveTo(0f, aeroHill(layer, 0f) * h) else crest.lineTo(u * w, aeroHill(layer, u) * h)
+            }
+            drawPath(crest, Color.White.copy(alpha = 0.40f), style = Stroke(2.5.dp.toPx()))
+        }
+        // The gloss on the near hill: a wide soft white ellipse, like light on a glass surface.
+        drawOval(
+            Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.30f), Color.Transparent), startY = h * 0.86f, endY = h * 0.99f),
+            topLeft = Offset(-w * 0.1f, h * 0.86f),
+            size = Size(w * 1.2f, h * 0.13f),
+        )
+        // Haze where the sky meets the far hill.
+        drawRect(
+            Brush.verticalGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.35f), Color.Transparent), startY = h * 0.62f, endY = h * 0.78f),
+            topLeft = Offset(0f, h * 0.62f),
+            size = Size(w, h * 0.16f),
+        )
         if (tint != null) drawRect(tint.copy(alpha = 0.22f))
         if (!light) drawRect(Color(0xFF03122A).copy(alpha = 0.45f))
     }
@@ -429,6 +485,19 @@ fun FrutigerAeroBackground(
             drawCircle(Color(0xFFD8F7FF).copy(alpha = 0.03f + 0.07f * pulse), radius = r, center = c)
             drawCircle(Color.White.copy(alpha = 0.05f + 0.10f * pulse), radius = r, center = c, style = Stroke(1.dp.toPx()))
         }
+        // Broad panes of light sliding across the glass, slowly, one after the other.
+        for (k in 0 until 3) {
+            val u = ((t * 2f + k / 3f) % 1f)
+            val x = -w * 0.3f + u * w * 1.6f
+            val a = sin(PI * u).toFloat() * 0.10f
+            ribbonPath.reset()
+            ribbonPath.moveTo(x, 0f)
+            ribbonPath.lineTo(x + w * 0.10f + k * 14.dp.toPx(), 0f)
+            ribbonPath.lineTo(x - w * 0.22f + w * 0.10f + k * 14.dp.toPx(), h)
+            ribbonPath.lineTo(x - w * 0.22f, h)
+            ribbonPath.close()
+            drawPath(ribbonPath, Color.White.copy(alpha = a))
+        }
         // A veil so the text on top stays readable.
         drawRect(veil)
         drawBubbleField(bubbles, tb, animated)
@@ -445,6 +514,12 @@ fun FrutigerAeroBackground(
             drawLine(Color.White.copy(alpha = alpha * 0.8f), Offset(c.x, c.y - r), Offset(c.x, c.y + r), strokeWidth = 1.dp.toPx())
         }
     }
+}
+
+/** Where the top of an Aero hill is (0..1 of the screen's height) at [u] (0..1 across); layer 0 is the far one. */
+private fun aeroHill(layer: Int, u: Float): Float = when (layer) {
+    0 -> 0.72f + 0.035f * sin(u * 4.2f + 0.4f) + 0.012f * sin(u * 10f + 2f)
+    else -> 0.85f + 0.040f * sin(u * 3.0f + 3.3f) + 0.010f * sin(u * 8f + 1f)
 }
 
 /** 0..1..0 as [u] grows: a straight run to one edge, a sharp turn, and a straight run back. */

@@ -407,12 +407,33 @@ private fun stickerResource(character: Character): Int = when (character.name) {
 }
 
 /** Which character sits on Home as the mascot: the song's decade when it has a year, else round and round by [index]. */
-internal class MascotLook(val image: Int, val name: String, val line: String, val decade: String)
+internal class MascotLook(
+    val image: Int,
+    val name: String,
+    val line: String,
+    val decade: String,
+    /** The colours of the lower body that is drawn under the sticker (skirt, hem trim, socks, shoes, her hair for the sparkles). */
+    val skirt: Color = Color(0xFF24305C),
+    val trim: Color = Color(0xFFD2384C),
+    val shoe: Color = Color(0xFF3A2A2A),
+    val hair: Color = Color(0xFFD83A56),
+)
 
 internal fun mascotFor(year: Int, followYear: Boolean, index: Int): MascotLook {
     val ch = if (followYear && year > 0) CAST.firstOrNull { it.home == eraOf(year) } ?: CAST[0] else CAST[index.mod(CAST.size)]
-    return MascotLook(stickerResource(ch), ch.name, ch.line, ch.home.label)
+    return lookOf(ch)
 }
+
+private fun lookOf(ch: Character) = MascotLook(
+    image = stickerResource(ch), name = ch.name, line = ch.line, decade = ch.home.label,
+    skirt = darker(ch.trim, 0.9f), trim = ch.ribbon, shoe = darker(ch.hair, 0.55f), hair = ch.hair,
+)
+
+/** Everybody of the cast, in order, for the minigame's roster and the Home mascot's visits. */
+internal fun castLooks(): List<MascotLook> = CAST.map { lookOf(it) }
+
+/** The rare one. */
+internal fun rareLook(): MascotLook = lookOf(RARE_CHARACTER)
 
 private fun darker(c: Color, k: Float) = Color(c.red * k, c.green * k, c.blue * k, 1f)
 
@@ -897,13 +918,13 @@ fun AnimeRoster() {
         Modifier.horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        for (ch in CAST) RosterCard(ch, time.value, scratch, shown = true)
-        RosterCard(RARE_CHARACTER, time.value, scratch, shown = settings.rareFinds > 0)
+        CAST.forEachIndexed { i, ch -> RosterCard(ch, time.value, scratch, shown = true, index = i) }
+        RosterCard(RARE_CHARACTER, time.value, scratch, shown = settings.rareFinds > 0, index = CAST.size)
     }
 }
 
 @Composable
-private fun RosterCard(ch: Character, t: Float, scratch: Path, shown: Boolean) {
+private fun RosterCard(ch: Character, t: Float, scratch: Path, shown: Boolean, index: Int = 0) {
     val shape = RoundedCornerShape(18.dp)
     // Paper like the chart's panels: warm cream for the oldest two decades, white after.
     val paper = if (ch.home == Era.E70 || ch.home == Era.E80) Color(0xFFFBF1DE) else Color.White
@@ -918,12 +939,7 @@ private fun RosterCard(ch: Character, t: Float, scratch: Path, shown: Boolean) {
     ) {
         Box(Modifier.fillMaxWidth().height(140.dp), contentAlignment = Alignment.Center) {
             if (shown) {
-                Image(
-                    painter = painterResource(stickerResource(ch)),
-                    contentDescription = "${ch.name}, ${ch.home.label}",
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize().padding(2.dp),
-                )
+                RosterFigure(lookOf(ch), index)
             } else {
                 Text("?", fontSize = 56.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1B1B22).copy(alpha = 0.55f))
             }

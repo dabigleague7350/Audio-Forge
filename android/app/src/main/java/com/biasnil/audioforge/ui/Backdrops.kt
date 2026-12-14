@@ -28,6 +28,7 @@ import androidx.compose.ui.res.imageResource
 import com.biasnil.audioforge.R
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
@@ -38,6 +39,7 @@ private class Strand(val x: Float, val height: Float, val phase: Float, val colo
 private class Riser(val x: Float, val size: Float, val cycles: Int, val phase: Float)
 private class Turbine(val x: Float, val ground: Float, val height: Float, val speed: Float, val phase: Float)
 private class Leaf(val x: Float, val size: Float, val cycles: Int, val phase: Float, val spin: Float, val green: Color)
+private class Jelly(val x: Float, val y: Float, val size: Float, val phase: Float, val colour: Color)
 private class Puff(val y: Float, val size: Float, val phase: Float, val alpha: Float)
 
 private fun tintColour(c: Color, tint: Color?): Color = if (tint == null) c else lerp(c, tint, 0.42f)
@@ -72,14 +74,21 @@ fun AquaBackground(
     }
     val strands = remember {
         val random = Random(8)
-        List(5) {
+        List(9) {
             Strand(
-                x = it / 9f * 0.96f + 0.02f,
-                height = 0.07f + random.nextFloat() * 0.07f,
+                x = it / 8f * 0.94f + 0.03f,
+                height = 0.08f + random.nextFloat() * 0.09f,
                 phase = random.nextFloat(),
                 color = if (it % 3 == 0) Color(0xFFFF7FA8) else if (it % 3 == 1) Color(0xFF3FD08A) else Color(0xFF9BE04A),
             )
         }
+    }
+    val jellies = remember {
+        listOf(
+            Jelly(0.16f, 0.30f, 20f, 0.10f, Color(0xFFFF9BD2)),
+            Jelly(0.62f, 0.46f, 28f, 0.55f, Color(0xFFB8A2FF)),
+            Jelly(0.86f, 0.24f, 16f, 0.85f, Color(0xFF9FF0FF)),
+        )
     }
     val bubbles = AERO_BUBBLES
     val shaft = remember { Path() }
@@ -99,10 +108,67 @@ fun AquaBackground(
         label = "aquaBubbles",
     )
 
-    // Layer 1, never redrawn: the water, sunbeams, rainbow and seabed, a rendered picture.
-    val photo = ImageBitmap.imageResource(R.drawable.bg_aqua)
+    // Layer 1, never redrawn: the water, the bright surface, a faint rainbow, and the sandy floor with
+    // its coral, all drawn here (no picture).
     Canvas(modifier.fillMaxSize()) {
-        drawCoverImage(photo)
+        val w = size.width
+        val h = size.height
+        drawRect(
+            Brush.verticalGradient(
+                0f to Color(0xFF52D6EE),
+                0.30f to Color(0xFF19A0D8),
+                0.70f to Color(0xFF0B64B0),
+                1f to Color(0xFF07407F),
+            ),
+        )
+        // The surface glows above, where the sun is.
+        val sun = Offset(w * 0.32f, -h * 0.06f)
+        drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.80f), Color(0xFFC4F6FF).copy(alpha = 0.28f), Color.Transparent), center = sun, radius = w * 0.95f), radius = w * 0.95f, center = sun)
+        // A faint rainbow arching through the water.
+        val rc = Offset(w * 0.5f, h * 1.0f)
+        listOf(0xFFFF6A6A, 0xFFFFA94D, 0xFFFFE066, 0xFF72E27E, 0xFF5CBBFF, 0xFFA08BFF).forEachIndexed { i, argb ->
+            val r = w * (0.86f - i * 0.024f)
+            drawArc(Color(argb).copy(alpha = 0.11f), startAngle = 198f, sweepAngle = 144f, useCenter = false, topLeft = Offset(rc.x - r, rc.y - r), size = Size(2f * r, 2f * r), style = Stroke(w * 0.024f))
+        }
+        // Two sandy dunes, the far one in the blue of the distance, the near one warm.
+        val sand = listOf(
+            listOf(Color(0xFF6FBFD0), Color(0xFF3F8FB0)),
+            listOf(Color(0xFFF3DFA2), Color(0xFFC9A468)),
+        )
+        for (layer in 0 until 2) {
+            val dune = Path()
+            val steps = 56
+            dune.moveTo(0f, h)
+            for (i in 0..steps) {
+                val u = i / steps.toFloat()
+                dune.lineTo(u * w, aquaDune(layer, u) * h)
+            }
+            dune.lineTo(w, h)
+            dune.close()
+            drawPath(dune, Brush.verticalGradient(sand[layer], startY = (aquaDune(layer, 0.5f) - 0.04f) * h, endY = h))
+            val crest = Path()
+            for (i in 0..steps) {
+                val u = i / steps.toFloat()
+                if (i == 0) crest.moveTo(0f, aquaDune(layer, 0f) * h) else crest.lineTo(u * w, aquaDune(layer, u) * h)
+            }
+            drawPath(crest, Color.White.copy(alpha = 0.28f), style = Stroke(2.dp.toPx()))
+        }
+        // Coral on the far dune: fans of branches in pink, orange and violet, and a few round heads.
+        val corals = listOf(
+            Triple(0.08f, 0xFFFF7FA8, 26f), Triple(0.22f, 0xFFFFA24D, 20f), Triple(0.37f, 0xFFB98BFF, 30f),
+            Triple(0.55f, 0xFFFF6F91, 22f), Triple(0.70f, 0xFFFFB347, 28f), Triple(0.88f, 0xFFC084FF, 24f),
+        )
+        corals.forEach { (x, argb, sz) ->
+            val base = Offset(x * w, aquaDune(0, x) * h + 4.dp.toPx())
+            val c = Color(argb)
+            val len = sz.dp.toPx()
+            for (k in -3..3) {
+                val angle = k * 0.30f
+                val tip = Offset(base.x + sin(angle) * len * 1.1f, base.y - cos(angle) * len * (1f - abs(k) * 0.07f))
+                drawLine(c.copy(alpha = 0.92f), base, tip, strokeWidth = 4.dp.toPx(), cap = StrokeCap.Round)
+                drawCircle(lerp(c, Color.White, 0.35f), radius = 3.dp.toPx(), center = tip)
+            }
+        }
         if (tint != null) drawRect(tint.copy(alpha = 0.22f))
         if (!light) drawRect(Color(0xFF021226).copy(alpha = 0.42f))
     }
@@ -113,6 +179,18 @@ fun AquaBackground(
         val tb = if (animated) bubbleClock.value else 0.2f
         val w = size.width
         val h = size.height
+        // Shafts of sunlight from the surface, swaying very slowly.
+        for (k in 0 until 6) {
+            val x0 = w * (0.04f + k * 0.18f) + sin(2.0 * PI * (t + k * 0.17f)).toFloat() * w * 0.03f
+            val width = w * (0.05f + (k % 3) * 0.02f)
+            shaft.reset()
+            shaft.moveTo(x0, 0f)
+            shaft.lineTo(x0 + width, 0f)
+            shaft.lineTo(x0 + width * 3.2f + w * 0.12f, h * 0.92f)
+            shaft.lineTo(x0 + w * 0.02f, h * 0.92f)
+            shaft.close()
+            drawPath(shaft, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.20f), Color.Transparent), startY = 0f, endY = h * 0.92f))
+        }
         // Seaweed and coral swaying on the floor.
         strands.forEach { strand ->
             val sway = sin(2.0 * PI * (t * 2 + strand.phase)).toFloat() * w * 0.03f
@@ -156,6 +234,34 @@ fun AquaBackground(
             drawCircle(Color.White.copy(alpha = 0.10f), radius = r, center = c)
             drawCircle(Color.White.copy(alpha = 0.50f), radius = r, center = c, style = Stroke(1.dp.toPx()))
             drawCircle(Color.White.copy(alpha = 0.75f), radius = r * 0.22f, center = Offset(c.x - r * 0.35f, c.y - r * 0.35f))
+        }
+        // Jellyfish pulsing slowly upwards and drifting back down, their tentacles trailing.
+        jellies.forEach { j ->
+            val pulse = 0.5f + 0.5f * sin(2.0 * PI * (t * 20f + j.phase)).toFloat()
+            val c = Offset(w * (j.x + sin(2.0 * PI * (t * 2f + j.phase)).toFloat() * 0.03f), h * (j.y + sin(2.0 * PI * (t * 3f + j.phase)).toFloat() * 0.035f))
+            val r = j.size.dp.toPx() * (0.92f + 0.12f * pulse)
+            // Tentacles first, so the bell covers where they start.
+            for (k in -2..2) {
+                val sway = sin(2.0 * PI * (t * 10f + j.phase + k * 0.12f)).toFloat() * r * 0.35f
+                shape.reset()
+                shape.moveTo(c.x + k * r * 0.35f, c.y)
+                shape.quadraticBezierTo(c.x + k * r * 0.35f + sway, c.y + r * 1.1f, c.x + k * r * 0.30f - sway * 0.6f, c.y + r * 2.1f)
+                drawPath(shape, j.colour.copy(alpha = 0.55f), style = Stroke(1.6.dp.toPx(), cap = StrokeCap.Round))
+            }
+            shape.reset()
+            shape.moveTo(c.x - r, c.y)
+            shape.cubicTo(c.x - r, c.y - r * 1.5f, c.x + r, c.y - r * 1.5f, c.x + r, c.y)
+            shape.quadraticBezierTo(c.x, c.y + r * 0.35f * (1f - pulse * 0.5f), c.x - r, c.y)
+            shape.close()
+            drawPath(shape, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.70f), j.colour.copy(alpha = 0.50f)), startY = c.y - r * 1.2f, endY = c.y + r * 0.3f))
+            drawOval(Color.White.copy(alpha = 0.55f), topLeft = Offset(c.x - r * 0.45f, c.y - r * 0.95f), size = Size(r * 0.55f, r * 0.22f))
+        }
+        // Little patches of light, wobbling on the sand the way sunlight does under water.
+        risers.take(8).forEach { b ->
+            val wob = sin(2.0 * PI * (t * 6f + b.phase)).toFloat()
+            val cx = w * (b.x + wob * 0.01f)
+            val cy = h * (0.935f + (b.phase - 0.5f) * 0.04f)
+            drawOval(Color.White.copy(alpha = 0.10f + 0.08f * (0.5f + 0.5f * wob)), topLeft = Offset(cx - 16.dp.toPx(), cy), size = Size(32.dp.toPx() * (1f + 0.15f * wob), 6.dp.toPx()))
         }
         drawRect(veil)
         drawBubbleField(bubbles, tb, animated)
@@ -265,6 +371,12 @@ private fun DrawScope.drawDolphin(c: Offset, len: Float, angle: Float, scratch: 
         drawCircle(Color(0xFF0B1B33), radius = len * 0.0065f, center = q(0.302f, -0.04f))
         drawOval(Color.White.copy(alpha = 0.38f), topLeft = q(-0.28f, -0.12f), size = Size(len * 0.5f, len * 0.035f))
     }
+}
+
+/** Where the top of an Aqua dune is (0..1 of the screen's height) at [u] (0..1 across); layer 0 is the far one. */
+private fun aquaDune(layer: Int, u: Float): Float = when (layer) {
+    0 -> 0.83f + 0.025f * sin(u * 4.4f + 0.9f) + 0.010f * sin(u * 11f)
+    else -> 0.92f + 0.022f * sin(u * 3.0f + 3.5f) + 0.008f * sin(u * 9f + 1f)
 }
 
 private class Blade(val x: Float, val length: Float, val phase: Float, val colour: Color)

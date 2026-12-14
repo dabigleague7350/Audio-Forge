@@ -37,6 +37,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import com.biasnil.audioforge.audio.NoteMap
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -88,10 +90,10 @@ object BeatBubbles {
     private val level get() = difficulty.coerceIn(0, 2)
 
     /** Hit windows, measured from the moment the ring closes on the bubble. */
-    private val PERFECT_MS get() = when (level) { 0 -> 230L; 1 -> 170L; else -> 115L }
-    private val GOOD_MS get() = when (level) { 0 -> 450L; 1 -> 340L; else -> 230L }
-    /** How long the approach ring takes to close. */
-    internal val RING_MS get() = when (level) { 0 -> 900L; 1 -> 700L; else -> 520L }
+    private val PERFECT_MS get() = when (level) { 0 -> 190L; 1 -> 140L; else -> 100L }
+    private val GOOD_MS get() = when (level) { 0 -> 380L; 1 -> 290L; else -> 200L }
+    /** How long the approach ring takes to close (quick: the bubbles are planned from the analysed song, so no waiting is needed). */
+    internal val RING_MS get() = when (level) { 0 -> 600L; 1 -> 470L; else -> 360L }
     /** How long a bubble stays: the ring's time plus the late side of the hit window and a moment more, so bubbles never pile up. */
     internal val LIFE_MS get() = RING_MS + GOOD_MS + 250L
     internal const val IN_MS = 170L
@@ -111,9 +113,9 @@ object BeatBubbles {
     /** How loud a note must be next to the loudest recent one to get a bubble (Hard takes every note). */
     internal val mainShare get() = when (level) { 0 -> 0.5f; 1 -> 0.4f; else -> 0.0f }
 
-    /** Set from Settings: in Clean screen the music is silent and plays only on the beats of the bubbles. */
+    /** Kept only so old code compiles: the music is never silenced any more, the bubbles are planned from the analysed song. */
     @Volatile
-    var musicOnBeat = true
+    var musicOnBeat = false
 
     /** Set from Settings: nudges the sound against the ring, in ms (+ = the music comes later). */
     @Volatile
@@ -464,9 +466,9 @@ object BeatBubbles {
         val off = kotlin.math.abs((now - born[i]) - RING_MS)
         val kind = if (off <= PERFECT_MS) 3 else if (off <= GOOD_MS) 2 else 1
         val base = when (kind) { 3 -> 300; 2 -> 100; else -> 50 }
-        // Fast reactions earn up to 50 extra points, decreasing to zero over the first 800 ms.
+        // Fast reactions earn up to 50 extra points, decreasing to zero over a little more than the ring's time.
         val reactionMs = (now - born[i]).coerceAtLeast(0L)
-        val speedBonus = (50f * (1f - (reactionMs / 800f).coerceIn(0f, 1f))).toInt()
+        val speedBonus = (50f * (1f - (reactionMs / (RING_MS * 1.1f)).coerceIn(0f, 1f))).toInt()
         lastHitKind = kind
         lastSpeedBonus = speedBonus
         score += base + base * minOf(combo, 100) / 25 + speedBonus
@@ -615,6 +617,11 @@ private class OnsetDetector {
     }
 }
 
+/** How long a sound takes from the player to the speaker, about: the ring closes this much earlier to land on what is heard. */
+private const val OUTPUT_DELAY_MS = 70L
+/** A note whose ring should have started this long ago or less still gets its bubble (after a seek, say). */
+private const val LATE_SPAWN_MS = 200L
+
 /** The beat bubbles, the 300 / 100 / 50 labels and, at the end of a song, the results card. */
 @Composable
 fun BeatBubbleOverlay() {
@@ -706,15 +713,11 @@ private fun BeatBubbleLayer() {
         }
     }
 
-    // Music only on the beat: while Clean screen is on the song is held back a moment and plays only around
-    // the beats the bubbles mark, so the music lands just as each ring closes. Off again the moment Clean screen ends.
-    DisposableEffect(UiReveal.cleanScreen, BeatBubbles.musicOnBeat, BeatBubbles.syncMs, BeatBubbles.difficulty, BeatBubbles.bubbleDelayMs) {
-        val gated = UiReveal.cleanScreen && BeatBubbles.musicOnBeat
-        if (gated) playback.setBeatGate(true, BeatBubbles.gateDelayMs.toFloat(), BeatBubbles.gateHoldMs.toFloat())
-        onDispose { if (gated) playback.setBeatGate(false) }
-    }
+    // The song is never silenced: it plays normally. Before (and while) it plays, it is listened to once
+    // (see NoteMap) and the catchy notes are planned, so every ring closes exactly on its sound.
+    val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
 
-    LaunchedEffect(active) {
+    LaunchedEffect(active, currentUri) {
         if (!active) {
             BeatBubbles.clear()
             return@LaunchedEffect
@@ -723,25 +726,54 @@ private fun BeatBubbleLayer() {
         playback.acquireVisualizer()
         val detector = OnsetDetector()
         try {
-            // Keep a small output-latency compensation when music is not gated. Read the user delay for each note.
-            val pending = ArrayDeque<Pair<Long, Float>>()
+            var notes: NoteMap.Notes? = currentUri?.let { NoteMap.cached(it) }
+            // Not analysed yet: listen to the song in the background; until that is done a short live warm-up
+            // finds notes from the sound as it plays.
+            val analysing = if (notes == null && currentUri != null) {
+                launch { notes = NoteMap.get(appContext, currentUri!!) }
+            } else null
+            var plan: NoteMap.Picked? = null
+            var planKey = -1
+            var next = 0
+            var lastPos = -1L
+            var lastNotes: NoteMap.Notes? = null
             while (true) {
                 withFrameNanos { }
                 tick++
                 val now = SystemClock.uptimeMillis()
                 BeatBubbles.sweepExpired(now)
-                val strength = detector.feed(playback.visualizer.levels(), now)
-                if (strength > 0f) {
-                    val outputDelayMs = (if (BeatBubbles.musicOnBeat) 0L else 70L) +
-                        BeatBubbles.bubbleDelayMs.coerceIn(0, 800).toLong()
-                    pending.addLast((now + outputDelayMs) to strength)
-                    // The music that goes with this note is let through when its ring closes.
-                    if (BeatBubbles.musicOnBeat) playback.markBeat()
-                }
-                while (pending.isNotEmpty() && pending.first().first <= now) {
-                    val hit = pending.removeFirst()
-                    val radius = with(density) { (32.dp + 22.dp * hit.second).toPx() } * BeatBubbles.SIZE_SCALE
-                    BeatBubbles.spawn(areaSize.width.toFloat(), areaSize.height.toFloat(), radius)
+                val found = notes
+                if (found != null) {
+                    // Plan the bubbles (again when the difficulty or the source changed).
+                    val key = BeatBubbles.difficulty * 10 + BeatBubbles.tuneFocus.coerceIn(0, 2)
+                    if (plan == null || key != planKey || found !== lastNotes) {
+                        plan = NoteMap.pick(found, BeatBubbles.difficulty.coerceIn(0, 2), BeatBubbles.tuneFocus.coerceIn(0, 2))
+                        planKey = key
+                        lastNotes = found
+                        lastPos = -1L
+                    }
+                    val p = plan
+                    val rate = playback.state.value.rate.coerceIn(0.25f, 3f)
+                    val pos = playback.positionMs()
+                    // The ring starts closing this much of the song before its note: the ring's time, less the
+                    // phone's output delay, plus the player's own timing nudge.
+                    val leadMs = ((BeatBubbles.RING_MS - OUTPUT_DELAY_MS - BeatBubbles.syncMs) * rate).toLong()
+                    if (lastPos < 0L || pos < lastPos - 300L || pos > lastPos + 1500L) {
+                        next = NoteMap.firstAtOrAfter(p.timesMs, pos + leadMs - LATE_SPAWN_MS)
+                    }
+                    lastPos = pos
+                    while (next < p.timesMs.size && p.timesMs[next] - leadMs <= pos) {
+                        val radius = with(density) { (32.dp + 22.dp * p.strength[next]).toPx() } * BeatBubbles.SIZE_SCALE
+                        BeatBubbles.spawn(areaSize.width.toFloat(), areaSize.height.toFloat(), radius)
+                        next++
+                    }
+                } else {
+                    // Warm-up (or a stream that cannot be analysed): bubbles follow the live sound.
+                    val strength = detector.feed(playback.visualizer.levels(), now)
+                    if (strength > 0f) {
+                        val radius = with(density) { (32.dp + 22.dp * strength).toPx() } * BeatBubbles.SIZE_SCALE
+                        BeatBubbles.spawn(areaSize.width.toFloat(), areaSize.height.toFloat(), radius)
+                    }
                 }
             }
         } finally {

@@ -28,6 +28,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -52,7 +55,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.biasnil.audioforge.R
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import com.biasnil.audioforge.data.AppSettings
@@ -211,18 +213,10 @@ private fun ExtrasSettings(onOpenPage: (Page) -> Unit) {
     SettingsLinkRow(stringResource(R.string.extras_beat_open)) { onOpenPage(Page.BeatGame) }
     SettingAnchor("extras.anime_era") {
         SettingsSwitchRow(
-            label = "Character follows the song's decade",
-            info = "Chooses a character from the song year: Hikari (1979 and earlier), Aoi (1980s), Mizuki (1990s), Yuki (2000s), Akari (2010s), or Rin (2020s and unknown years). Turn this off to rotate characters regardless of the song year.",
+            label = "Art style follows the song's year",
+            info = "Each golden bubble brings an Anime Character, drawn in the style of the year of the song that is playing: the 70s (soft faces, sparkling eyes), the 80s (bold lines, winks), the 90s (sharp hair, big grins), the 2000s (big glossy eyes), the 2010s (clean cel shading) or the 2020s (fine lines, bright eyes). Songs without a year use the 2020s style. Off: each character keeps her own decade.",
             checked = settings.animeEraStyle,
             onCheckedChange = { on -> store.update { it.copy(animeEraStyle = on) } },
-        )
-    }
-    SettingAnchor("extras.anime_mascot") {
-        SettingsSwitchRow(
-            label = "Anime mascot on Home",
-            info = "A small animated character sits on the Home screen. She follows the song's decade, bounces to the music and reacts when you tap her.",
-            checked = settings.animeMascot,
-            onCheckedChange = { on -> store.update { it.copy(animeMascot = on) } },
         )
     }
     SettingAnchor("extras.rare_girl") {
@@ -469,10 +463,11 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
         ) {
             looks.forEachIndexed { index, label ->
                 SegmentedButton(
-                    selected = lookIndex == index,
+                    selected = lookIndex == index && settings.extraLook == 0,
                     onClick = {
                         store.update {
                             it.copy(
+                                extraLook = 0,
                                 frutigerAero = index == 1,
                                 aquaLook = index == 2,
                                 ecoLook = index == 3,
@@ -485,41 +480,49 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
                 ) { Text(label, maxLines = 1) }
             }
         }
+        // The five extra Frutiger looks, on top of the Aero glass.
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            listOf("Aurora", "Metro", "Dark Aero", "DORFic", "Technozen").forEachIndexed { i, label ->
+                FilterChip(
+                    selected = settings.extraLook == i + 1,
+                    onClick = {
+                        store.update {
+                            it.copy(
+                                extraLook = if (it.extraLook == i + 1) 0 else i + 1,
+                                frutigerAero = true,
+                                aquaLook = false,
+                                ecoLook = false,
+                                windows7Look = false,
+                                aeroSeven = false,
+                            )
+                        }
+                    },
+                    label = { Text(label, maxLines = 1) },
+                )
+            }
+        }
         Text(
-            text = when (lookIndex) {
-                1 -> "Frutiger Aero (with a touch of Windows 7): a glossy blue-to-aqua sky with sun rays and a rising burst of light, drifting clouds, seven big glass bubbles you can pop by tapping the background, twinkling sparkles, glass panels with a diagonal glare and a floating glass tab bar with a glossy Home orb."
+            text = when (settings.extraLook) {
+                1 -> "Frutiger Aurora: a clear night with the northern lights swaying over dark hills and a still lake, stars twinkling and glass bubbles drifting by."
+                2 -> "Metro: flat, bright and quiet like the Windows 8 start screen, with big flat tiles, some of which flip slowly like live tiles. No gloss and no bubbles."
+                3 -> "Dark Aero: the Vista and Windows 7 look at night, with glossy black glass, neon-blue ribbons of light, soft light discs, sparks and glass bubbles."
+                4 -> "DORFic: clean, industrial and bright, with a big orange disc, yellow and grey bars, a fine grid, a slowly turning dial and a warning band. No gloss and no bubbles."
+                5 -> "Technozen: the bright, boxy, friendly Japanese-tech look of the mid-2000s, like a game console's channel grid, with rounded boxes in lime, sky blue, pink and orange."
+                else -> when (lookIndex) {
+                    1 -> "Frutiger Aero (with a touch of Windows 7): a glossy blue-to-aqua sky with sun rays and a rising burst of light, drifting clouds, seven big glass bubbles you can pop by tapping the background, twinkling sparkles, glass panels with a diagonal glare and a floating glass tab bar with a glossy Home orb."
                 2 -> "Frutiger Aqua: an underwater world with shafts of sunlight and a faint rainbow, a dolphin and tropical fish swimming by, swaying seaweed, rising bubbles and the seven glass bubbles."
-                3 -> "Frutiger Eco: a morning in a green valley. A warm sky with turning sun rays, rolling hills with wind turbines, grass swaying in the wind, fern leaves, drifting leaves and seeds, dew-drop bubbles, and every finger that touches it grows a seedling."
+                3 -> "Frutiger Eco: a bright sky over rolling green hills, wind turbines turning, leaves drifting down, glass dew-drop bubbles and a skyline on the horizon."
                 else -> "Classic: the app's own plain look, with the colours chosen below."
+                }
             },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
         )
         if (lookIndex != 0) {
-            SettingsGroupLabel("Background bubbles")
-            val bubbleOptions = listOf("Off", "Calm", "Classic")
-            SingleChoiceSegmentedButtonRow(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-            ) {
-                bubbleOptions.forEachIndexed { index, label ->
-                    SegmentedButton(
-                        selected = settings.bubbleLook == index,
-                        onClick = { store.update { it.copy(bubbleLook = index) } },
-                        shape = SegmentedButtonDefaults.itemShape(index, bubbleOptions.size),
-                    ) { Text(label) }
-                }
-            }
-            Text(
-                text = when (settings.bubbleLook) {
-                    0 -> "Background glass bubbles are hidden."
-                    1 -> "Calm shows three smaller bubbles."
-                    else -> "Classic shows all seven full-size bubbles."
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
             Text(
                 text = "Bubbles popped: ${AeroBubbles.total}  \u00B7  golden bubbles: ${AeroBubbles.goldenCount} (1 pop in 100)",
                 style = MaterialTheme.typography.bodySmall,
@@ -544,7 +547,7 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
         label = "Silent while music plays",
         checked = settings.uiSoundsMuteWhilePlaying,
         enabled = settings.uiSounds,
-        info = "Mutes ordinary interface sounds while music plays. Beat Bubbles hit feedback and character-find fanfares remain audible. Turn it off to hear ordinary interface sounds over the song.",
+        info = "Keeps every interface sound quiet while a song is playing, so they never talk over the music. Turn it off to hear them on top of the song.",
         onCheckedChange = { on -> store.update { it.copy(uiSoundsMuteWhilePlaying = on) } },
     )
     SettingsSwitchRow(

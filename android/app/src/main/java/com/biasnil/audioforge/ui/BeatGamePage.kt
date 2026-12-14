@@ -66,6 +66,12 @@ fun BeatGamePage(onBack: () -> Unit) {
     // Leaving the page is also what stops the preview song, unless the game itself is starting: then the song
     // carries straight on into it, and only leaving the game ends it.
     val startingGame = remember { BooleanArray(1) }
+    val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    // Listen to the preview song (and whatever is playing) now, so the first bubble is planned from the very start.
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        com.biasnil.audioforge.audio.NoteMap.get(appContext, MinigamePreview.URI)
+        container.playback.state.value.current?.uri?.let { com.biasnil.audioforge.audio.NoteMap.get(appContext, it) }
+    }
     DisposableEffect(Unit) {
         BeatBubbles.inSection = true
         onDispose {
@@ -140,7 +146,7 @@ fun BeatGamePage(onBack: () -> Unit) {
                 Text("MINIGAME", color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Text("Beat Bubbles", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                 Text(
-                    "A bubble on every beat. Tap it as the ring closes.",
+                    "The song is analysed, its catchiest notes get a bubble. Tap as the ring closes.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -170,15 +176,15 @@ fun BeatGamePage(onBack: () -> Unit) {
             // and slow and follows the main tune, Hard is small and quick and follows nearly every note.
             Text("Difficulty", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                DifficultyCard("Easy", "Main tune. Big bubbles, slow ring", 54.dp, settings.beatDifficulty == 0, accent, Modifier.weight(1f)) {
+                DifficultyCard("Easy", "The hook only. Big bubbles", 54.dp, settings.beatDifficulty == 0, accent, Modifier.weight(1f)) {
                     AeroSounds.play(AeroSounds.Kind.Tap)
                     container.store.update { it.copy(beatDifficulty = 0) }
                 }
-                DifficultyCard("Normal", "Tune and beat. Medium bubbles", 40.dp, settings.beatDifficulty == 1, accent, Modifier.weight(1f)) {
+                DifficultyCard("Normal", "Catchy notes. Medium bubbles", 40.dp, settings.beatDifficulty == 1, accent, Modifier.weight(1f)) {
                     AeroSounds.play(AeroSounds.Kind.Tap)
                     container.store.update { it.copy(beatDifficulty = 1) }
                 }
-                DifficultyCard("Hard", "Every note. Small bubbles, fast ring", 28.dp, settings.beatDifficulty == 2, accent, Modifier.weight(1f)) {
+                DifficultyCard("Hard", "Every note. Small, fast ring", 28.dp, settings.beatDifficulty == 2, accent, Modifier.weight(1f)) {
                     AeroSounds.play(AeroSounds.Kind.Tap)
                     container.store.update { it.copy(beatDifficulty = 2) }
                 }
@@ -216,7 +222,8 @@ fun BeatGamePage(onBack: () -> Unit) {
                 )
             }
 
-            // The music: silent, and playing only on the beat of each bubble, with a nudge for lagging speakers.
+            // Timing: the song plays normally. It is listened to first and its catchiest notes are planned, so
+            // the ring closes right on the sound. This only nudges the ring for slow speakers or Bluetooth.
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -225,58 +232,30 @@ fun BeatGamePage(onBack: () -> Unit) {
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Music only on the beat", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            "In the game the song is silent and plays only as each ring closes on its bubble.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Switch(
-                        checked = settings.beatMusicGate,
-                        onCheckedChange = { on -> container.store.update { it.copy(beatMusicGate = on) } },
-                    )
-                }
-                var bubbleDelay by remember(settings.beatBubbleDelayMs) { mutableFloatStateOf(settings.beatBubbleDelayMs.toFloat()) }
+                Text("Song analysis", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "Bubble delay: ${bubbleDelay.toInt()} ms",
+                    "Before the first bubble, the song is listened to: its catchy notes (strong, on the beat, starting a phrase) are found and every ring is planned to close right on its sound. The music always plays normally.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                var sync by remember(settings.beatSyncMs) { mutableFloatStateOf(settings.beatSyncMs.toFloat()) }
+                val shown = sync.toInt()
+                Text(
+                    "Sound timing: " + (if (shown > 0) "+" else "") + shown + " ms",
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
                 Slider(
-                    value = bubbleDelay,
-                    onValueChange = { bubbleDelay = (it / 25f).toInt() * 25f },
-                    onValueChangeFinished = { container.store.update { it.copy(beatBubbleDelayMs = bubbleDelay.toInt()) } },
-                    valueRange = 0f..800f,
-                    steps = 31,
+                    value = sync,
+                    onValueChange = { sync = (it / 10f).toInt() * 10f },
+                    onValueChangeFinished = { container.store.update { it.copy(beatSyncMs = sync.toInt()) } },
+                    valueRange = -300f..300f,
                 )
                 Text(
-                    "A longer delay gives each detected note more time before its bubble appears. It also shifts the gated music timing.",
+                    "Sound before the ring closes: move it later (+). Sound after it: move it earlier (-). Bluetooth headphones usually need a later setting.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (settings.beatMusicGate) {
-                    var sync by remember(settings.beatSyncMs) { mutableFloatStateOf(settings.beatSyncMs.toFloat()) }
-                    val shown = sync.toInt()
-                    Text(
-                        "Sound timing: " + (if (shown > 0) "+" else "") + shown + " ms",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Slider(
-                        value = sync,
-                        onValueChange = { sync = (it / 10f).toInt() * 10f },
-                        onValueChangeFinished = { container.store.update { it.copy(beatSyncMs = sync.toInt()) } },
-                        valueRange = -300f..300f,
-                    )
-                    Text(
-                        "Music before the ring closes: move it later (+). Music after it: move it earlier (-). Bluetooth headphones usually need a later setting.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
             }
 
             // 4. Play.
@@ -367,7 +346,7 @@ fun BeatGamePage(onBack: () -> Unit) {
             ) {
                 Text("How it works", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "A bubble appears on the selected part of the song, with a ring closing in on it. Tap just as the ring touches it. Faster taps earn up to 50 bonus points. The source selector emphasizes lead, backing, or both using frequency bands; it does not split the audio into true stems. While the game is on, ordinary background bubbles are hidden and Colours follow the cover switches itself off.",
+                    "The song is listened to first and a bubble is planned for each of its catchy notes, with a ring closing in on it right on the sound. Tap just as the ring touches it. Faster taps earn up to 50 bonus points. The source selector emphasizes lead, backing, or both using frequency bands; it does not split the audio into true stems. While the game is on, ordinary background bubbles are hidden and Colours follow the cover switches itself off.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
