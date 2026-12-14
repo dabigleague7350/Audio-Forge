@@ -219,6 +219,14 @@ private fun ExtrasSettings(onOpenPage: (Page) -> Unit) {
             onCheckedChange = { on -> store.update { it.copy(animeEraStyle = on) } },
         )
     }
+    SettingAnchor("extras.anime_mascot") {
+        SettingsSwitchRow(
+            label = "Anime mascot on Home",
+            checked = settings.animeMascot,
+            info = "Shows a little anime girl beside the greeting on Home. Tap her and she says something.",
+            onCheckedChange = { on -> store.update { it.copy(animeMascot = on) } },
+        )
+    }
     SettingAnchor("extras.rare_girl") {
         SettingsSwitchRow(
             label = stringResource(R.string.extras_rare_girl),
@@ -523,6 +531,20 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
         )
         if (lookIndex != 0) {
+            Row(
+                Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Background bubbles", style = MaterialTheme.typography.bodyMedium)
+                listOf("Off", "Calm", "Classic").forEachIndexed { i, label ->
+                    FilterChip(
+                        selected = settings.bubbleLook == i,
+                        onClick = { store.update { it.copy(bubbleLook = i) } },
+                        label = { Text(label, maxLines = 1) },
+                    )
+                }
+            }
             Text(
                 text = "Bubbles popped: ${AeroBubbles.total}  \u00B7  golden bubbles: ${AeroBubbles.goldenCount} (1 pop in 100)",
                 style = MaterialTheme.typography.bodySmall,

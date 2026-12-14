@@ -154,6 +154,14 @@ data class AppSettings(
     val beatMusicGate: Boolean = true,
     /** Beat Bubbles: nudges the music against the ring, in ms (+ = later), for phones and headphones with a lag of their own. */
     val beatSyncMs: Int = 0,
+    /** Extra wait before a Beat Bubbles bubble appears, in ms (0..800). */
+    val beatBubbleDelayMs: Int = 350,
+    /** Which notes the bubbles follow: 0 lead, 1 backing, 2 both. */
+    val beatTuneFocus: Int = 0,
+    /** Background bubbles of the glass looks: 0 off, 1 calm, 2 classic. */
+    val bubbleLook: Int = 1,
+    /** The anime mascot beside the greeting on Home. */
+    val animeMascot: Boolean = true,
     /** Music services behind Find missing info / covers: Apple (iTunes), Deezer and MusicBrainz, each on or off. */
     val lookupApple: Boolean = true,
     val lookupDeezer: Boolean = true,
@@ -412,6 +420,10 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 beatDifficulty = root.optInt("beatDifficulty", 0).coerceIn(0, 2),
                 beatMusicGate = root.optBoolean("beatMusicGate", true),
                 beatSyncMs = root.optInt("beatSyncMs", 0).coerceIn(-300, 300),
+                beatBubbleDelayMs = root.optInt("beatBubbleDelayMs", 350).coerceIn(0, 800),
+                beatTuneFocus = root.optInt("beatTuneFocus", 0).coerceIn(0, 2),
+                bubbleLook = root.optInt("bubbleLook", 1).coerceIn(0, 2),
+                animeMascot = root.optBoolean("animeMascot", true),
                 lookupApple = root.optBoolean("lookupApple", true),
                 lookupDeezer = root.optBoolean("lookupDeezer", true),
                 lookupMusicBrainz = root.optBoolean("lookupMusicBrainz", true),
@@ -548,6 +560,10 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
             .put("beatDifficulty", settings.beatDifficulty)
             .put("beatMusicGate", settings.beatMusicGate)
             .put("beatSyncMs", settings.beatSyncMs)
+            .put("beatBubbleDelayMs", settings.beatBubbleDelayMs)
+            .put("beatTuneFocus", settings.beatTuneFocus)
+            .put("bubbleLook", settings.bubbleLook)
+            .put("animeMascot", settings.animeMascot)
             .put("lookupApple", settings.lookupApple)
             .put("lookupDeezer", settings.lookupDeezer)
             .put("lookupMusicBrainz", settings.lookupMusicBrainz)
