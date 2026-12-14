@@ -446,6 +446,12 @@ private fun PageBackdrop(page: Page?) {
 /** The background of every screen: the Aero sky, the playing cover's glow, or plain. */
 @Composable
 private fun AppBackdrop(modifier: Modifier = Modifier) {
+    // Keep the launch canvas plain until the storage-access decision has completed. The
+    // intro overlay and the library reveal are both gated by the same state.
+    if (UiReveal.permissionPending) {
+        Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
+        return
+    }
     val container = LocalAppContainer.current
     val settings by container.store.settings.collectAsStateWithLifecycle()
     val playback by container.playback.state.collectAsStateWithLifecycle()
@@ -459,11 +465,11 @@ private fun AppBackdrop(modifier: Modifier = Modifier) {
         val tint: androidx.compose.ui.graphics.Color? =
             if (settings.skyTint && (settings.colourStyle != ColourStyle.AudioForge || (settings.coverColours && !BeatBubbles.gameMode && current != null && !current.isRadio))) accent else null
         when {
-            settings.extraLook == 1 && settings.frutigerAero -> AuroraBackground(veil = veil, tint = tint)
-            settings.extraLook == 2 && settings.frutigerAero -> MetroBackground(veil = veil, tint = tint)
-            settings.extraLook == 3 && settings.frutigerAero -> DarkAeroBackground(veil = veil, tint = tint)
+            settings.extraLook == 1 && settings.frutigerAero -> AuroraReferenceBackground(light = light, veil = veil, tint = tint)
+            settings.extraLook == 2 && settings.frutigerAero -> MetroReferenceBackground(light = light, veil = veil, tint = tint)
+            settings.extraLook == 3 && settings.frutigerAero -> DarkAeroReferenceBackground(light = light, veil = veil, tint = tint)
             settings.extraLook == 4 && settings.frutigerAero -> DorficBackground(veil = veil, tint = tint)
-            settings.extraLook == 5 && settings.frutigerAero -> TechnozenBackground(veil = veil, tint = tint)
+            settings.extraLook == 5 && settings.frutigerAero -> TechnozenReferenceBackground(light = light, veil = veil, tint = tint)
             settings.ecoLook -> EcoBackground(light = light, veil = veil, tint = tint)
             settings.aquaLook -> AquaBackground(light = light, veil = veil, tint = tint)
             settings.frutigerAero -> FrutigerAeroBackground(light = light, veil = veil, tint = tint)
@@ -838,13 +844,24 @@ private fun rememberAudioPermissionRequest(): () -> Unit {
     val settings = LocalAppContainer.current.store.settings
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         library.onAppResumed() // rescans if access changed
+        UiReveal.permissionPending = false
+        AeroSounds.openIntroGate()
     }
     val request = remember(launcher) { { launcher.launch(audioPermission) } }
     var askedAtStartup by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        if (!askedAtStartup && settings.value.includePhoneLibrary && !library.hasAudioPermission.value) {
-            askedAtStartup = true
-            request()
+        val needsPermission = settings.value.includePhoneLibrary && !library.hasAudioPermission.value
+        if (needsPermission) {
+            // Keep the launch gated across a configuration change while the OS prompt is open.
+            UiReveal.permissionPending = true
+            if (!askedAtStartup) {
+                askedAtStartup = true
+                request()
+            }
+        } else {
+            // No OS prompt is needed: begin the normal intro/reveal flow immediately.
+            UiReveal.permissionPending = false
+            AeroSounds.openIntroGate()
         }
     }
     return request

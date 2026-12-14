@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
@@ -34,6 +33,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -67,7 +67,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import com.biasnil.audioforge.R
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -82,7 +81,6 @@ import com.biasnil.audioforge.data.homeSections
 
 /** Every album, song and artist cover on Home is this wide, and the text box under an album this high. */
 private const val ROW_COVER_DP = 148
-private const val ALBUM_TEXT_DP = 50
 
 /**
  * Home, in the spirit of Symfonium's: what you played last, what to pick up again, quick
@@ -173,14 +171,6 @@ fun HomeScreen(
                     }
                 }
             }
-            if (data.recentSongs.isNotEmpty()) {
-                item(key = "recentSongs") {
-                    Column {
-                        SectionTitle("Play it again", big = false)
-                        SongCoverRow(data.recentSongs, from = "Play it again")
-                    }
-                }
-            }
             if (data.lovedSongs.isNotEmpty()) {
                 item(key = "loved") {
                     Column {
@@ -247,7 +237,7 @@ fun HomeScreen(
     }
 }
 
-/** "Good evening", with the anime mascot beside it (she answers when tapped, in a line under the greeting). */
+/** A compact welcome row: greeting and reply on the left, the animated mascot contained on the right. */
 @Composable
 private fun Greeting(songs: Int, albums: Int) {
     val hour = remember { java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }
@@ -262,9 +252,21 @@ private fun Greeting(songs: Int, albums: Int) {
     var said by remember { mutableStateOf<String?>(null) }
     var lastSaid by remember { mutableStateOf("") }
     if (said != null) lastSaid = said.orEmpty()
-    val sayAlpha by androidx.compose.animation.core.animateFloatAsState(if (said != null) 1f else 0f, label = "mascotSay")
-    Column(Modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+    val sayAlpha by androidx.compose.animation.core.animateFloatAsState(
+        if (said != null) 1f else 0f,
+        label = "mascotSay",
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(138.dp)
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.Center,
+        ) {
             Text(
                 hello,
                 style = MaterialTheme.typography.headlineMedium,
@@ -276,12 +278,33 @@ private fun Greeting(songs: Int, albums: Int) {
                     lastSaid,
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.primary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.alpha(sayAlpha),
+                )
+            } else {
+                Text(
+                    "$songs songs · $albums albums",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
                 )
             }
         }
-        // A whole character walks in from the edge of the screen, stays a while and walks off again.
-        if (settings.animeMascot) AnimeMascot(onSay = { said = it })
+        if (settings.animeMascot) {
+            Box(
+                modifier = Modifier
+                    .width(142.dp)
+                    .height(138.dp)
+                    .clipToBounds(),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                AnimeMascot(
+                    modifier = Modifier.fillMaxWidth(),
+                    onSay = { said = it },
+                )
+            }
+        }
     }
 }
 
@@ -405,24 +428,29 @@ private fun SectionTitle(text: String, big: Boolean = true) {
     )
 }
 
-/**
- * One album on Home, the same everywhere: a square cover of [ROW_COVER_DP], the album's name and its artist
- * under it in a box of fixed height, so every album on every shelf is exactly the same size.
- */
+/** A tidy, Google-Images-inspired shelf: paired, varied-height cover tiles with legible labels. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun AlbumCard(album: TrackGroup, onOpenPage: (Page) -> Unit, coverDp: Int = ROW_COVER_DP, modifier: Modifier = Modifier) {
+private fun AlbumMosaicCard(
+    album: TrackGroup,
+    onOpenPage: (Page) -> Unit,
+    widthDp: Int,
+    heightDp: Int,
+) {
     val trackActions = LocalTrackActions.current
     val unknownArtist = stringResource(R.string.unknown_artist)
     val variousArtists = stringResource(R.string.various_artists)
-    val artist = when (val a = albumArtist(album)) {
+    val artist = when (val value = albumArtist(album)) {
         null -> unknownArtist
         "" -> variousArtists
-        else -> a
+        else -> value
     }
-    Column(
-        modifier
-            .width(coverDp.dp)
+    val shape = RoundedCornerShape(16.dp)
+    Box(
+        modifier = Modifier
+            .width(widthDp.dp)
+            .height(heightDp.dp)
+            .clip(shape)
             .combinedClickable(
                 onClick = { onOpenPage(Page.AlbumDetail(album.name)) },
                 onLongClick = { trackActions.showGroupMenu(album.name, album.tracks) },
@@ -430,23 +458,41 @@ private fun AlbumCard(album: TrackGroup, onOpenPage: (Page) -> Unit, coverDp: In
     ) {
         CoverImage(
             track = coverTrackOf(album),
-            decodeSize = coverDp.dp,
-            cornerRadius = 14.dp,
-            modifier = Modifier.size(coverDp.dp),
+            decodeSize = widthDp.dp,
+            cornerRadius = 16.dp,
+            modifier = Modifier.fillMaxSize(),
         )
-        Column(Modifier.fillMaxWidth().height(ALBUM_TEXT_DP.dp).padding(top = 6.dp)) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(68.dp)
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color.Transparent,
+                        0.34f to Color.Black.copy(alpha = 0.46f),
+                        1f to Color.Black.copy(alpha = 0.88f),
+                    )
+                ),
+        )
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+        ) {
             Text(
                 text = album.name,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = Color.White,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = artist,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White.copy(alpha = 0.82f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -454,58 +500,45 @@ private fun AlbumCard(album: TrackGroup, onOpenPage: (Page) -> Unit, coverDp: In
     }
 }
 
-/**
- * Albums scattered like a collage (think Google Images): every cover has its own size, sits at its own height
- * and leans a little, and they overlap the gaps of their neighbours. The strip still scrolls sideways and every
- * cover is tappable (long-press for the menu). Where each one lands is fixed by the album's name, so the
- * picture does not jump around as the list refreshes.
- */
 @Composable
-private fun AlbumScatter(albums: List<TrackGroup>, onOpenPage: (Page) -> Unit, tall: Boolean = false) {
-    val lanes = if (tall) 2 else 1
-    val stripHeight = ((SCATTER_MAX_DP + ALBUM_TEXT_DP) * lanes + 30).dp
+private fun AlbumMosaic(albums: List<TrackGroup>, onOpenPage: (Page) -> Unit, tall: Boolean = false) {
+    val columnHeight = if (tall) 292 else 254
     LazyRow(
-        modifier = Modifier.fillMaxWidth().height(stripHeight),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(columnHeight.dp),
         contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy((-6).dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        items(albums.size, key = { albums[it].name }) { index ->
-            val album = albums[index]
-            val h = (album.name.hashCode() * 31 + index * 17) and 0x7fffffff
-            val size = SCATTER_MIN_DP + (h % 7) * (SCATTER_MAX_DP - SCATTER_MIN_DP) / 6
-            val lift = ((h / 7) % 5) * 14 // dp from the top of the strip
-            val tilt = (((h / 35) % 9) - 4) * 1.4f // -5.6 to +5.6 degrees
-            val lane = if (lanes == 2) index % 2 else 0
-            val laneTop = lane * (SCATTER_MAX_DP + ALBUM_TEXT_DP + 6)
-            Box(Modifier.fillParentMaxHeight().width((size + 22).dp)) {
-                AlbumCard(
-                    album, onOpenPage, coverDp = size,
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .offset(x = (((h / 3) % 3) * 5).dp, y = (laneTop + lift).dp)
-                        .graphicsLayer {
-                            rotationZ = tilt
-                            shadowElevation = 6.dp.toPx()
-                            shape = RoundedCornerShape(14.dp)
-                            clip = false
-                        },
-                )
+        items((albums.size + 1) / 2, key = { albums[it * 2].name }) { column ->
+            val first = albums[column * 2]
+            val second = albums.getOrNull(column * 2 + 1)
+            val hash = (first.name.hashCode() and 0x7fffffff)
+            val tileWidth = 132 + (hash % 4) * 10
+            val available = columnHeight - 8
+            val firstHeight = (available * (0.40f + ((hash / 7) % 21) / 100f)).toInt().coerceIn(104, available - 100)
+            val secondHeight = available - firstHeight
+            Column(
+                modifier = Modifier
+                    .width(tileWidth.dp)
+                    .height(columnHeight.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                AlbumMosaicCard(first, onOpenPage, tileWidth, if (second == null) available else firstHeight)
+                if (second != null) AlbumMosaicCard(second, onOpenPage, tileWidth, secondHeight)
             }
         }
     }
 }
 
-private const val SCATTER_MIN_DP = 104
-private const val SCATTER_MAX_DP = 156
-
-/** Two lanes of scattered albums that scroll sideways ("Most played"). */
+/** Two-tile mosaic shelves that remain horizontally scrollable and keep album actions intact. */
 @Composable
-private fun AlbumCollage(albums: List<TrackGroup>, onOpenPage: (Page) -> Unit) = AlbumScatter(albums, onOpenPage, tall = true)
+private fun AlbumCollage(albums: List<TrackGroup>, onOpenPage: (Page) -> Unit) =
+    AlbumMosaic(albums, onOpenPage, tall = true)
 
-/** One scattered strip of albums that scrolls sideways. */
 @Composable
 private fun AlbumRow(albums: List<TrackGroup>, onOpenPage: (Page) -> Unit, @Suppress("UNUSED_PARAMETER") withText: Boolean = true) =
-    AlbumScatter(albums, onOpenPage)
+    AlbumMosaic(albums, onOpenPage)
 
 /** The big way in: one glass card that shuffles the whole library. */
 @Composable

@@ -47,6 +47,9 @@ object AeroSounds {
     private val loaded = ConcurrentHashMap.newKeySet<Int>()
     @Volatile
     private var introPending = true
+    @Volatile
+    private var introGateOpen = false
+    private val introLock = Any()
 
     /** When the intro sound started (0 = it has not played): the bubble transition on screen follows it. */
     @Volatile
@@ -55,7 +58,26 @@ object AeroSounds {
     private fun allowed(gameplay: Boolean = false): Boolean = enabled && (gameplay || !(muteWhilePlaying && musicPlaying))
 
     /** Whether the bubble intro is still going to play this launch (sounds on, not muted by music). */
-    fun introExpected(): Boolean = introPending && allowed()
+    fun introExpected(): Boolean = introPending && introGateOpen && allowed()
+
+    /** Called only after startup storage permission has been granted, denied, or skipped. */
+    fun openIntroGate() {
+        introGateOpen = true
+        tryStartIntro()
+    }
+
+    private fun tryStartIntro() {
+        synchronized(introLock) {
+            val p = pool ?: return
+            val id = introId
+            if (!introGateOpen || !introPending || id <= 0 || id !in loaded) return
+            introPending = false
+            if (allowed()) {
+                introStartMs = android.os.SystemClock.uptimeMillis()
+                p.play(id, 0.9f, 0.9f, 1, 0, 1f)
+            }
+        }
+    }
 
     /** Starts building and loading the sounds (once). Cheap to call again. */
     fun init(context: Context) {
@@ -74,10 +96,16 @@ object AeroSounds {
             )
             .build()
         pool = p
-        p.setOnLoadCompleteListener { _, id, status -> if (status == 0) loaded.add(id) }
+        p.setOnLoadCompleteListener { _, id, status ->
+            if (status == 0) {
+                loaded.add(id)
+                if (id == introId) tryStartIntro()
+            }
+        }
         Thread {
             // The recordings first, so the intro and the first bubble are ready quickly.
             introId = p.load(app, R.raw.bubble_intro, 1)
+            tryStartIntro() // handles the unlikely case where SoundPool completed before the ID was assigned
             keypadId = p.load(app, R.raw.ui_keypad, 1)
             popIds[0] = p.load(app, R.raw.bubble_pop_1, 1)
             popIds[1] = p.load(app, R.raw.bubble_pop_2, 1)
@@ -95,19 +123,9 @@ object AeroSounds {
                     // A sound that can't be built is simply silent.
                 }
             }
-            // The intro plays as soon as it has loaded (once per launch).
-            repeat(25) {
-                if (!introPending) return@Thread
-                if (introId > 0 && introId in loaded) {
-                    introPending = false
-                    if (allowed()) {
-                        introStartMs = android.os.SystemClock.uptimeMillis()
-                        p.play(introId, 0.9f, 0.9f, 1, 0, 1f)
-                    }
-                    return@Thread
-                }
-                Thread.sleep(150)
-            }
+            // tryStartIntro() is called by the load-complete callback and after assigning introId.
+            // It deliberately waits for the storage-permission gate before playing.
+            tryStartIntro()
         }.start()
     }
 

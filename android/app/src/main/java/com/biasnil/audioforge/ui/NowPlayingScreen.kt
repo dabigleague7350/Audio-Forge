@@ -120,7 +120,6 @@ import com.biasnil.audioforge.playback.AbRepeat
 import com.biasnil.audioforge.playback.PlaybackState
 import com.biasnil.audioforge.playback.RepeatMode
 import com.biasnil.audioforge.playback.ShuffleMode
-import com.biasnil.audioforge.playback.SleepTimer
 import com.biasnil.audioforge.ui.theme.AudioForgeTheme
 import com.biasnil.audioforge.ui.theme.isDark
 import com.biasnil.audioforge.ui.theme.themeStyle
@@ -339,7 +338,6 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 } else null,
             )
         }
-        var playerDialog by remember { mutableStateOf<String?>(null) }
         val bottomNav: @Composable () -> Unit = {
             BottomNav(
                 editEnabled = !track.isRadio,
@@ -347,13 +345,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 onEqualizer = { onOpenPage(Page.Equalizer) },
                 onAlbum = { onOpenPage(Page.AlbumDetail(track.album)) },
                 onEdit = { onOpenPage(Page.SongEditor(track.uri)) },
-                onSleep = { playerDialog = "sleep" },
-                onDecades = { playerDialog = "decades" },
             )
-            when (playerDialog) {
-                "sleep" -> SleepTimerDialog { playerDialog = null }
-                "decades" -> DecadesDialog { playerDialog = null }
-            }
         }
 
         BoxWithConstraints(
@@ -582,6 +574,7 @@ private fun TitleBlock(title: String, artist: String, large: Boolean, modifier: 
             text = title,
             style = if (large) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             modifier = Modifier.basicMarquee(),
         )
@@ -856,8 +849,6 @@ private fun BottomNav(
     onEqualizer: () -> Unit,
     onAlbum: () -> Unit,
     onEdit: () -> Unit,
-    onSleep: () -> Unit,
-    onDecades: () -> Unit,
 ) {
     val content = MaterialTheme.colorScheme.onSurface
     @Composable
@@ -884,8 +875,6 @@ private fun BottomNav(
         Item(Modifier.weight(1f), AppIcons.Equalizer, stringResource(R.string.tab_equalizer), true, onEqualizer)
         Item(Modifier.weight(1f), AppIcons.Album, stringResource(R.string.tab_albums), albumEnabled, onAlbum)
         Item(Modifier.weight(1f), AppIcons.Cut, stringResource(R.string.editor_title), editEnabled, onEdit)
-        Item(Modifier.weight(1f), AppIcons.Moon, "Sleep", true, onSleep)
-        Item(Modifier.weight(1f), AppIcons.Replay, "Decades", true, onDecades)
     }
 }
 

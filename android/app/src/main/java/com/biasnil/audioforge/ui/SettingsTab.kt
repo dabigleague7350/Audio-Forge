@@ -514,11 +514,11 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
         }
         Text(
             text = when (settings.extraLook) {
-                1 -> "Frutiger Aurora: a clear night with the northern lights swaying over dark hills and a still lake, stars twinkling and glass bubbles drifting by."
-                2 -> "Metro: flat, bright and quiet like the Windows 8 start screen, with big flat tiles, some of which flip slowly like live tiles. No gloss and no bubbles."
-                3 -> "Dark Aero: the Vista and Windows 7 look at night, with glossy black glass, neon-blue ribbons of light, soft light discs, sparks and glass bubbles."
+                1 -> "Frutiger Aurora: a rotating gallery of the supplied glowing Aurora and Vista-inspired wallpapers, with a subtle glass tint."
+                2 -> "Metro: a rotating gallery of the supplied bold, flat Metro patterns. The artwork stays clean, without added bubbles or gloss."
+                3 -> "Dark Aero: a rotating gallery of the supplied glossy black-glass, blue and violet Aero wallpapers."
                 4 -> "DORFic: clean, industrial and bright, with a big orange disc, yellow and grey bars, a fine grid, a slowly turning dial and a warning band. No gloss and no bubbles."
-                5 -> "Technozen: the bright, boxy, friendly Japanese-tech look of the mid-2000s, like a game console's channel grid, with rounded boxes in lime, sky blue, pink and orange."
+                5 -> "Technozen: a rotating gallery of the supplied bright green futuristic-room and Japanese-tech wallpapers."
                 else -> when (lookIndex) {
                     1 -> "Frutiger Aero (with a touch of Windows 7): a glossy blue-to-aqua sky with sun rays and a rising burst of light, drifting clouds, seven big glass bubbles you can pop by tapping the background, twinkling sparkles, glass panels with a diagonal glare and a floating glass tab bar with a glossy Home orb."
                 2 -> "Frutiger Aqua: an underwater world with shafts of sunlight and a faint rainbow, a dolphin and tropical fish swimming by, swaying seaweed, rising bubbles and the seven glass bubbles."

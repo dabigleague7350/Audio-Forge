@@ -43,9 +43,11 @@ private const val REVEAL_AT = 0.60f
 object UiReveal {
     /** True from launch until the bubbles have cleared (released at once if there is no intro). */
     var introHolding by mutableStateOf(true)
+    /** True until the startup storage-access prompt has been answered or is known to be unnecessary. */
+    var permissionPending by mutableStateOf(true)
     /** Clean screen: all the buttons are hidden so the bubbles can be popped. */
     var cleanScreen by mutableStateOf(false)
-    val hidden: Boolean get() = introHolding || cleanScreen
+    val hidden: Boolean get() = permissionPending || introHolding || cleanScreen
 }
 
 /**
@@ -118,6 +120,8 @@ fun BubbleIntroOverlay() {
         )
     }
     LaunchedEffect(Unit) {
+        // Do not let the theme, library, or intro appear behind the Android storage prompt.
+        while (UiReveal.permissionPending) delay(50)
         // No intro sound (sounds off, or muted while music plays): nothing to wait for, so nothing is held back.
         if (!AeroSounds.introExpected() && AeroSounds.introStartMs == 0L) {
             UiReveal.introHolding = false
