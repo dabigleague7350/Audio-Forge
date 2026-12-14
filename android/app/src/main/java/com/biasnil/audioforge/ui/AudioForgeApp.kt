@@ -130,6 +130,13 @@ fun AudioForgeApp(container: AppContainer) {
             AeroSounds.muteWhilePlaying = muteWhilePlaying
             AeroSounds.musicPlaying = musicPlaying
             AeroBubbles.rareEnabled = prefs.rareGirlEnabled
+            AeroBubbles.bubbleLook = prefs.bubbleLook
+            BackdropTouch.theme = when {
+                prefs.ecoLook -> 2
+                prefs.aquaLook -> 1
+                prefs.frutigerAero -> 0
+                else -> -1
+            }
             BeatBubbles.showJudgement = prefs.beatShowJudgement
             BeatBubbles.showResultCard = prefs.beatResultCard
             BeatBubbles.showHud = prefs.beatShowHud
@@ -137,6 +144,8 @@ fun AudioForgeApp(container: AppContainer) {
             BeatBubbles.difficulty = prefs.beatDifficulty
             BeatBubbles.musicOnBeat = prefs.beatMusicGate
             BeatBubbles.syncMs = prefs.beatSyncMs
+            BeatBubbles.bubbleDelayMs = prefs.beatBubbleDelayMs
+            BeatBubbles.tuneFocus = prefs.beatTuneFocus
             MetadataRepository.useApple = prefs.lookupApple
             MetadataRepository.useDeezer = prefs.lookupDeezer
             MetadataRepository.useMusicBrainz = prefs.lookupMusicBrainz

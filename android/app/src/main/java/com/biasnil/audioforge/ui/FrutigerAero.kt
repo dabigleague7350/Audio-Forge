@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import kotlin.math.abs
 import kotlin.math.floor
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.geometry.Offset
@@ -96,6 +97,91 @@ private class Spark(val x: Float, val y: Float, val size: Float, val cycles: Int
 private class Ribbon(val y: Float, val thick: Float, val waves: Float, val speed: Int, val phase: Float, val slope: Float, val alpha: Float)
 private class Cloud(val y: Float, val size: Float, val phase: Float, val alpha: Float)
 
+/** A transient tap coordinate shared by the currently selected glass background. */
+object BackdropTouch {
+    var version by mutableIntStateOf(0)
+        private set
+    @Volatile var x: Float = 0f
+        private set
+    @Volatile var y: Float = 0f
+        private set
+    var atMs by mutableStateOf(0L)
+        private set
+    /** 0 Aero, 1 Aqua, 2 Eco, -1 = classic/no effect. */
+    @Volatile var theme: Int = -1
+
+    fun tap(x: Float, y: Float) {
+        this.x = x
+        this.y = y
+        atMs = SystemClock.uptimeMillis()
+        version++
+    }
+
+    fun invalidate() { version++ }
+
+    fun expire(expectedStartedAt: Long) {
+        if (atMs == expectedStartedAt) {
+            atMs = 0L
+            version++
+        }
+    }
+}
+
+@Composable
+internal fun BackdropTouchTimer() {
+    val startedAt = BackdropTouch.atMs
+    LaunchedEffect(startedAt) {
+        if (startedAt > 0L) {
+            while (SystemClock.uptimeMillis() - startedAt < 960L) {
+                BackdropTouch.invalidate()
+                kotlinx.coroutines.delay(16L)
+            }
+            BackdropTouch.expire(startedAt)
+        }
+    }
+}
+
+/** A short, low-cost reaction at the point tapped: a glint, water ripple or drifting leaf. */
+internal fun DrawScope.drawBackdropTouchEffect(nowMs: Long = SystemClock.uptimeMillis()) {
+    val started = BackdropTouch.atMs
+    if (started <= 0L) return
+    val age = (nowMs - started).coerceAtLeast(0L)
+    val progress = (age / 960f).coerceIn(0f, 1f)
+    val fade = 1f - progress
+    val c = Offset(BackdropTouch.x, BackdropTouch.y)
+    val radius = (12f + 118f * progress).dp.toPx()
+    when (BackdropTouch.theme) {
+        0 -> {
+            drawCircle(Color.White.copy(alpha = 0.58f * fade), radius = radius, center = c, style = Stroke(2.dp.toPx()))
+            drawCircle(Color(0xFF9CF4FF).copy(alpha = 0.50f * fade), radius = radius * 0.72f, center = c, style = Stroke(1.5.dp.toPx()))
+            for (i in 0 until 10) {
+                val a = i * (2.0 * PI / 10.0)
+                val dx = cos(a).toFloat(); val dy = sin(a).toFloat()
+                drawLine(Color.White.copy(alpha = 0.65f * fade), Offset(c.x + dx * radius * 0.78f, c.y + dy * radius * 0.78f), Offset(c.x + dx * radius * 1.03f, c.y + dy * radius * 1.03f), 2.dp.toPx(), cap = StrokeCap.Round)
+            }
+        }
+        1 -> {
+            drawCircle(Color(0xFFB6F5FF).copy(alpha = 0.70f * fade), radius = radius, center = c, style = Stroke(2.dp.toPx()))
+            drawCircle(Color.White.copy(alpha = 0.55f * fade), radius = radius * 0.52f, center = c, style = Stroke(1.5.dp.toPx()))
+            for (i in 0 until 5) {
+                val a = i * (2.0 * PI / 5.0) + progress * 1.4
+                val r = radius * (0.72f + (i % 2) * 0.12f)
+                drawCircle(Color.White.copy(alpha = 0.75f * fade), radius = (2f + i % 2).dp.toPx(), center = Offset(c.x + cos(a).toFloat() * r, c.y + sin(a).toFloat() * r))
+            }
+        }
+        2 -> {
+            drawCircle(Color(0xFFD8FFC0).copy(alpha = 0.52f * fade), radius = radius * 0.85f, center = c, style = Stroke(2.dp.toPx()))
+            for (i in 0 until 4) {
+                val a = i * (PI / 2.0) + progress * 2.0
+                val r = radius * (0.35f + 0.12f * i)
+                val leaf = Offset(c.x + cos(a).toFloat() * r, c.y + sin(a).toFloat() * r)
+                drawLine(Color(0xFFDBFFC7).copy(alpha = 0.75f * fade), c, leaf, 2.dp.toPx(), cap = StrokeCap.Round)
+                drawCircle(Color(0xFF8EE27A).copy(alpha = 0.72f * fade), radius = 3.dp.toPx(), center = leaf)
+            }
+        }
+    }
+}
+
 /**
  * The seven big glass bubbles shared by the Aero, Aqua and Eco looks: five different sizes
  * (diameter in dp), each with its own start point and drift.
@@ -120,14 +206,20 @@ internal fun DrawScope.drawBubbleField(bubbles: List<Bubble>, tb: Float, animate
     val h = size.height
     val now = SystemClock.uptimeMillis()
     AeroBubbles.version // read so a pop redraws even when the clocks are standing still
-    // Beat Bubbles is on: the ordinary bubbles are gone at once (not fading), and cannot be popped.
-    if (BeatBubbles.gameMode) {
+    // Beat Bubbles or the Off setting hides these immediately and makes them untappable.
+    if (BeatBubbles.gameMode || AeroBubbles.bubbleLook == 0) {
         for (i in 0 until AeroBubbles.COUNT) AeroBubbles.alive[i] = false
         return
     }
     val seconds = tb * 240f
     bubbles.forEachIndexed { index, b ->
-        val r = b.size.dp.toPx() / 2f
+        val visible = AeroBubbles.bubbleLook == 2 || index == 0 || index == 3 || index == 5
+        if (!visible) {
+            AeroBubbles.alive[index] = false
+            return@forEachIndexed
+        }
+        val calmScale = if (AeroBubbles.bubbleLook == 1) 0.56f else 1f
+        val r = b.size.dp.toPx() / 2f * calmScale
         val x = r + bounce(b.xPhase + tb * b.xCycles) * (w - 2f * r).coerceAtLeast(0f)
         val y = r + bounce(b.yPhase + tb * b.yCycles) * (h - 2f * r).coerceAtLeast(0f)
         val c = Offset(x, y)
@@ -180,6 +272,7 @@ fun FrutigerAeroBackground(
     tint: Color? = null,
 ) {
     val bubbles = AERO_BUBBLES
+    BackdropTouchTimer()
     val sparks = remember {
         val random = Random(5)
         List(34) { Spark(random.nextFloat(), random.nextFloat(), 3f + random.nextFloat() * 5f, 2 + random.nextInt(5), random.nextFloat()) }
@@ -283,6 +376,8 @@ fun FrutigerAeroBackground(
         // A veil so the text on top stays readable.
         drawRect(veil)
         drawBubbleField(bubbles, tb, animated)
+        BackdropTouch.version
+        drawBackdropTouchEffect()
         // Twinkling sparkles.
         sparks.forEach { s ->
             val twinkle = 0.5f + 0.5f * sin(2.0 * PI * (t * s.cycles + s.phase)).toFloat()
@@ -460,6 +555,8 @@ object AeroBubbles {
         internal set
     /** Set by the app from Settings: false keeps her away. */
     var rareEnabled = true
+    /** Background bubbles: 0 off, 1 calm, 2 classic. */
+    var bubbleLook by mutableIntStateOf(1)
     /** Set by the app: saves the rare count. */
     var onRareChanged: ((rare: Int) -> Unit)? = null
     /** The time of the last pop, for the counter's little toast. */
@@ -546,11 +643,15 @@ fun Modifier.bubbleTaps(): Modifier = pointerInput(Unit) {
             } else if (change.previousPressed) {
                 val start = downAt
                 downAt = null
-                if (start != null && change.uptimeMillis - downTime < 350L) {
+                if (start != null && change.uptimeMillis - downTime < 350L && !change.isConsumed) {
                     if (BeatBubbles.tap(start.x, start.y)) {
-                        AeroSounds.playPop(AeroBubbles.registerPop(BeatBubbles.lastPopX, BeatBubbles.lastPopY))
+                        val golden = AeroBubbles.registerPop(BeatBubbles.lastPopX, BeatBubbles.lastPopY)
+                        AeroSounds.playHit(BeatBubbles.lastHitKind, BeatBubbles.combo, BeatBubbles.lastSpeedBonus > 0)
+                        if (golden) AeroSounds.playPop(true)
                     } else if (AeroBubbles.tap(start.x, start.y)) {
                         AeroSounds.playPop(AeroBubbles.registerPop())
+                    } else if (BackdropTouch.theme >= 0) {
+                        BackdropTouch.tap(start.x, start.y)
                     }
                 }
             }

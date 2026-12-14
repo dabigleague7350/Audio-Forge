@@ -21,6 +21,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
@@ -166,6 +169,33 @@ fun BeatGamePage(onBack: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
+            // Choose which frequency region the live onset detector emphasizes.
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(glassColor())
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("Bubble source", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                val sources = listOf("Lead", "Backing", "Both")
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    sources.forEachIndexed { index, label ->
+                        SegmentedButton(
+                            selected = settings.beatTuneFocus == index,
+                            onClick = { container.store.update { it.copy(beatTuneFocus = index) } },
+                            shape = SegmentedButtonDefaults.itemShape(index, sources.size),
+                        ) { Text(label, maxLines = 1) }
+                    }
+                }
+                Text(
+                    "Lead emphasizes melody-range notes; Backing emphasizes bass and high percussion. This is frequency-band detection, not true audio stem separation.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
             // The music: silent, and playing only on the beat of each bubble, with a nudge for lagging speakers.
             Column(
                 Modifier
@@ -189,6 +219,24 @@ fun BeatGamePage(onBack: () -> Unit) {
                         onCheckedChange = { on -> container.store.update { it.copy(beatMusicGate = on) } },
                     )
                 }
+                var bubbleDelay by remember(settings.beatBubbleDelayMs) { mutableFloatStateOf(settings.beatBubbleDelayMs.toFloat()) }
+                Text(
+                    "Bubble delay: ${bubbleDelay.toInt()} ms",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Slider(
+                    value = bubbleDelay,
+                    onValueChange = { bubbleDelay = (it / 25f).toInt() * 25f },
+                    onValueChangeFinished = { container.store.update { it.copy(beatBubbleDelayMs = bubbleDelay.toInt()) } },
+                    valueRange = 0f..800f,
+                    steps = 31,
+                )
+                Text(
+                    "A longer delay gives each detected note more time before its bubble appears. It also shifts the gated music timing.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 if (settings.beatMusicGate) {
                     var sync by remember(settings.beatSyncMs) { mutableFloatStateOf(settings.beatSyncMs.toFloat()) }
                     val shown = sync.toInt()
@@ -299,7 +347,7 @@ fun BeatGamePage(onBack: () -> Unit) {
             ) {
                 Text("How it works", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "A bubble appears on the main notes of the song, with a ring closing in on it. Tap the bubble just as the ring touches it. While the game is on, the ordinary background bubbles are gone and Colours follow the cover switches itself off.",
+                    "A bubble appears on the selected part of the song, with a ring closing in on it. Tap just as the ring touches it. Faster taps earn up to 50 bonus points. The source selector emphasizes lead, backing, or both using frequency bands; it does not split the audio into true stems. While the game is on, ordinary background bubbles are hidden and Colours follow the cover switches itself off.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

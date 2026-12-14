@@ -21,7 +21,10 @@ import kotlin.math.sin
  * switch them off, and by default they stay silent while a song is playing.
  */
 object AeroSounds {
-    enum class Kind { PageOpen, PageClose, AlbumOpen, AlbumClose, SheetOpen, SheetClose, Tab, Tap, Dock }
+    enum class Kind {
+        PageOpen, PageClose, AlbumOpen, AlbumClose, SheetOpen, SheetClose, Tab, Tap, Dock,
+        HitPerfect, HitGood, HitOk, HitQuick, Miss, Fanfare, FanfareRare,
+    }
 
     @Volatile
     var enabled: Boolean = true
@@ -38,8 +41,6 @@ object AeroSounds {
     private val ids = ConcurrentHashMap<Kind, Int>()
     private val popIds = ConcurrentHashMap<Int, Int>()
     @Volatile
-    private var rareId = -1
-    @Volatile
     private var introId = -1
     @Volatile
     private var keypadId = -1
@@ -51,7 +52,7 @@ object AeroSounds {
     @Volatile
     var introStartMs: Long = 0L
 
-    private fun allowed(): Boolean = enabled && !(muteWhilePlaying && musicPlaying)
+    private fun allowed(gameplay: Boolean = false): Boolean = enabled && (gameplay || !(muteWhilePlaying && musicPlaying))
 
     /** Whether the bubble intro is still going to play this launch (sounds on, not muted by music). */
     fun introExpected(): Boolean = introPending && allowed()
@@ -62,7 +63,7 @@ object AeroSounds {
         val app = context.applicationContext
         val cacheDir = app.cacheDir
         val p = SoundPool.Builder()
-            .setMaxStreams(4)
+            .setMaxStreams(10)
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     // USAGE_GAME is on the media volume, and unlike USAGE_MEDIA a SoundPool
@@ -81,11 +82,13 @@ object AeroSounds {
             popIds[0] = p.load(app, R.raw.bubble_pop_1, 1)
             popIds[1] = p.load(app, R.raw.bubble_pop_2, 1)
             popIds[2] = p.load(app, R.raw.bubble_pop_3, 1)
-            // The fanfare, cut so it starts at once (the old file had half a second of quiet in front) and sped up.
-            rareId = p.load(app, R.raw.bubble_rare_fast, 1)
-            for (kind in listOf(Kind.PageOpen, Kind.PageClose, Kind.AlbumOpen, Kind.AlbumClose, Kind.SheetOpen, Kind.SheetClose, Kind.Dock)) {
+            // Game hit and character-find cues are synthesised locally and start without a file's leading silence.
+            for (kind in listOf(
+                Kind.PageOpen, Kind.PageClose, Kind.AlbumOpen, Kind.AlbumClose, Kind.SheetOpen, Kind.SheetClose, Kind.Dock,
+                Kind.HitPerfect, Kind.HitGood, Kind.HitOk, Kind.HitQuick, Kind.Miss, Kind.Fanfare, Kind.FanfareRare,
+            )) {
                 try {
-                    val file = File(cacheDir, "aero_${kind.name}_v1.wav")
+                    val file = File(cacheDir, "aero_${kind.name}_v2.wav")
                     if (!file.exists()) file.writeBytes(wav(synth(kind)))
                     ids[kind] = p.load(file.absolutePath, 1)
                 } catch (_: Exception) {
@@ -126,14 +129,36 @@ object AeroSounds {
      * (when [rare], every 100th pop) the fanfare. Returns [rare], so the screen can celebrate too.
      */
     fun playPop(rare: Boolean): Boolean {
-        if (!allowed()) return rare
-        if (rare && rareId > 0) {
-            playId(rareId, 1f, 1f)
+        if (!allowed(gameplay = BeatBubbles.gameMode)) return rare
+        if (rare) {
+            playId(ids[if (AeroBubbles.lastWasRare) Kind.FanfareRare else Kind.Fanfare] ?: return rare, 1f, 1f)
         } else {
             val id = popIds[kotlin.random.Random.nextInt(3)] ?: return rare
             playId(id, 1f, 0.92f + kotlin.random.Random.nextFloat() * 0.26f)
         }
         return rare
+    }
+
+    /** Combo notes stay in a pentatonic scale, so hit streaks sound musical rather than random. */
+    private val comboScale = intArrayOf(0, 2, 4, 7, 9, 12, 9, 7, 4, 2)
+
+    /** A 300/100/50 hit. A quick reaction gets a brighter cue; the combo gently changes pitch. */
+    fun playHit(kind: Int, combo: Int, quick: Boolean) {
+        if (!allowed(gameplay = true)) return
+        val semitones = comboScale[combo.coerceAtLeast(0) % comboScale.size]
+        val rate = Math.pow(2.0, semitones / 12.0).toFloat()
+        val sound = if (quick) Kind.HitQuick else when (kind) {
+            3 -> Kind.HitPerfect
+            2 -> Kind.HitGood
+            else -> Kind.HitOk
+        }
+        playId(ids[sound] ?: return, if (kind == 3) 0.85f else 0.7f, rate)
+    }
+
+    /** A missed bubble fades with a quiet descending bloop. */
+    fun playMiss() {
+        if (!allowed(gameplay = true)) return
+        playId(ids[Kind.Miss] ?: return, 0.45f, 1f)
     }
 
     private fun playId(id: Int, volume: Float, rate: Float) {
@@ -154,7 +179,115 @@ object AeroSounds {
         Kind.SheetOpen -> chime(listOf(523.3, 659.3, 784.0, 1046.5), step = 0.07, tail = 0.55, gain = 0.42)
         // The navigation bar: a water droplet.
         Kind.Dock -> droplet()
+        Kind.HitPerfect -> pluckHit(784.0, decay = 15.0, gain = 0.55, sparkle = true)
+        Kind.HitGood -> pluckHit(659.3, decay = 18.0, gain = 0.48, sparkle = false)
+        Kind.HitOk -> pluckHit(523.3, decay = 22.0, gain = 0.40, sparkle = false)
+        Kind.HitQuick -> pluckHit(1174.7, decay = 24.0, gain = 0.45, sparkle = true)
+        Kind.Miss -> softMiss()
+        Kind.Fanfare -> fanfare(rare = false)
+        Kind.FanfareRare -> fanfare(rare = true)
         else -> chime(listOf(1046.5, 784.0, 523.3), step = 0.06, tail = 0.40, gain = 0.32)
+    }
+
+    /** Bright glass pluck with fading partials and an optional second sparkle. */
+    private fun pluckHit(freq: Double, decay: Double, gain: Double, sparkle: Boolean): ShortArray {
+        val n = (RATE * 0.32).toInt()
+        val out = DoubleArray(n)
+        for (i in 0 until n) {
+            val t = i.toDouble() / RATE
+            val env = (t / 0.002).coerceAtMost(1.0) * exp(-t * decay)
+            var v = sin(2 * PI * freq * t) +
+                0.45 * sin(2 * PI * freq * 2.0 * t) * exp(-t * decay * 1.6) +
+                0.22 * sin(2 * PI * freq * 3.01 * t) * exp(-t * decay * 2.5)
+            if (sparkle && t > 0.055) {
+                val t2 = t - 0.055
+                v += 0.55 * sin(2 * PI * freq * 1.5 * t2) * exp(-t2 * decay * 1.3)
+            }
+            out[i] = v * env
+        }
+        return finish(out, gain)
+    }
+
+    private fun softMiss(): ShortArray {
+        val n = (RATE * 0.20).toInt()
+        val out = DoubleArray(n)
+        var phase = 0.0
+        for (i in 0 until n) {
+            val t = i.toDouble() / RATE
+            phase += 2.0 * PI * (200.0 - 80.0 * (t / 0.20)) / RATE
+            out[i] = sin(phase) * exp(-t * 14.0) * (1.0 - exp(-t * 1200.0))
+        }
+        return finish(out, 0.30)
+    }
+
+    private fun brass(out: DoubleArray, freq: Double, start: Double, duration: Double, level: Double) {
+        val startIndex = (start * RATE).toInt()
+        val length = ((duration + 0.3) * RATE).toInt()
+        val beta = freq * 0.0035 / 5.5
+        for (i in 0 until length) {
+            val index = startIndex + i
+            if (index >= out.size) break
+            val t = i.toDouble() / RATE
+            val vibrato = beta * sin(2 * PI * 5.5 * t) * (t / 0.25).coerceAtMost(1.0)
+            val env = (t / 0.02).coerceAtMost(1.0) *
+                (if (t < duration) 1.0 else exp(-(t - duration) * 13.0)) *
+                (0.82 + 0.18 * exp(-t * 3.0))
+            var value = 0.0
+            for (harmonic in 1..7) {
+                value += sin(2 * PI * freq * harmonic * t + harmonic * vibrato) / harmonic *
+                    (if (harmonic <= 4) 1.0 else 0.6)
+            }
+            out[index] += value * env * level
+        }
+    }
+
+    private fun pluck(out: DoubleArray, freq: Double, start: Double, level: Double, decay: Double) {
+        val startIndex = (start * RATE).toInt()
+        val length = (1.3 * RATE).toInt()
+        for (i in 0 until length) {
+            val index = startIndex + i
+            if (index >= out.size) break
+            val t = i.toDouble() / RATE
+            val env = (t / 0.003).coerceAtMost(1.0) * exp(-t * decay)
+            val value = sin(2 * PI * freq * t) +
+                0.4 * sin(2 * PI * freq * 2.0 * t) * exp(-t * 9.0) +
+                0.15 * sin(2 * PI * freq * 3.0 * t) * exp(-t * 14.0)
+            out[index] += value * env * level
+        }
+    }
+
+    /** Brass call into a major chord and bell run; the rare version adds a longer two-octave harp flourish. */
+    private fun fanfare(rare: Boolean): ShortArray {
+        val total = if (rare) 3.4 else 2.1
+        val out = DoubleArray((total * RATE).toInt() + RATE / 5)
+        val g4 = 392.0; val c5 = 523.25; val e5 = 659.25; val g5 = 784.0
+        val c6 = 1046.5; val e6 = 1318.5; val g6 = 1568.0
+        if (!rare) {
+            brass(out, g4, 0.00, 0.10, 0.80)
+            brass(out, c5, 0.12, 0.10, 0.80)
+            brass(out, e5, 0.24, 0.10, 0.85)
+            brass(out, g5, 0.36, 0.34, 1.00)
+            for (frequency in doubleArrayOf(c5, e5, g5, c6)) brass(out, frequency, 0.74, 0.60, 0.55)
+            doubleArrayOf(c6, e6, g6, 2093.0, 2637.0).forEachIndexed { index, frequency ->
+                pluck(out, frequency, 0.78 + index * 0.07, 0.35, 9.0)
+            }
+        } else {
+            val run = doubleArrayOf(261.6, 293.7, 329.6, 392.0, 440.0, 523.25, 587.3, 659.25, 784.0, 880.0, 1046.5, 1174.7, 1318.5, 1568.0, 1760.0, 2093.0)
+            run.forEachIndexed { index, frequency -> pluck(out, frequency, index * 0.055, 0.42, 5.0) }
+            val d5 = 587.3; val f5 = 740.0; val a5 = 880.0; val d6 = 1174.7
+            brass(out, a5 / 2, 0.95, 0.10, 0.80)
+            brass(out, d5, 1.07, 0.10, 0.80)
+            brass(out, f5, 1.19, 0.10, 0.85)
+            brass(out, a5, 1.31, 0.38, 1.00)
+            for (frequency in doubleArrayOf(d5, f5, a5, d6)) brass(out, frequency, 1.78, 1.10, 0.60)
+            doubleArrayOf(d6, 1480.0, 1760.0, 2349.0, 2960.0, 3520.0).forEachIndexed { index, frequency ->
+                pluck(out, frequency, 1.84 + index * 0.09, 0.32, 6.0)
+            }
+            doubleArrayOf(2349.0, 2960.0, 3520.0).forEachIndexed { index, frequency ->
+                pluck(out, frequency, 2.5 + index * 0.16, 0.20, 7.0)
+            }
+        }
+        return finish(withEcho(out), 0.62)
     }
 
     /** A water droplet: a sine gliding up fast with a soft second partial and a quick decay. */

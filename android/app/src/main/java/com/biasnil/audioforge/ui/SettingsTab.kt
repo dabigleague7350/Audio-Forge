@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.biasnil.audioforge.R
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import com.biasnil.audioforge.data.AppSettings
@@ -210,10 +211,18 @@ private fun ExtrasSettings(onOpenPage: (Page) -> Unit) {
     SettingsLinkRow(stringResource(R.string.extras_beat_open)) { onOpenPage(Page.BeatGame) }
     SettingAnchor("extras.anime_era") {
         SettingsSwitchRow(
-            label = "Art style follows the song's year",
-            info = "Each golden bubble brings an Anime Character, drawn in the style of the year of the song that is playing: the 70s (soft faces, sparkling eyes), the 80s (bold lines, winks), the 90s (sharp hair, big grins), the 2000s (big glossy eyes), the 2010s (clean cel shading) or the 2020s (fine lines, bright eyes). Songs without a year use the 2020s style. Off: each character keeps her own decade.",
+            label = "Character follows the song's decade",
+            info = "Chooses a character from the song year: Hikari (1979 and earlier), Aoi (1980s), Mizuki (1990s), Yuki (2000s), Akari (2010s), or Rin (2020s and unknown years). Turn this off to rotate characters regardless of the song year.",
             checked = settings.animeEraStyle,
             onCheckedChange = { on -> store.update { it.copy(animeEraStyle = on) } },
+        )
+    }
+    SettingAnchor("extras.album_stickers") {
+        SettingsSwitchRow(
+            label = "Decade stickers on album covers",
+            info = "Adds the matching character sticker to album covers when the release year falls in one of the six decades (1970s through 2020s).",
+            checked = settings.albumStickers,
+            onCheckedChange = { on -> store.update { it.copy(albumStickers = on) } },
         )
     }
     SettingAnchor("extras.rare_girl") {
@@ -488,6 +497,29 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
         )
         if (lookIndex != 0) {
+            SettingsGroupLabel("Background bubbles")
+            val bubbleOptions = listOf("Off", "Calm", "Classic")
+            SingleChoiceSegmentedButtonRow(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+            ) {
+                bubbleOptions.forEachIndexed { index, label ->
+                    SegmentedButton(
+                        selected = settings.bubbleLook == index,
+                        onClick = { store.update { it.copy(bubbleLook = index) } },
+                        shape = SegmentedButtonDefaults.itemShape(index, bubbleOptions.size),
+                    ) { Text(label) }
+                }
+            }
+            Text(
+                text = when (settings.bubbleLook) {
+                    0 -> "Background glass bubbles are hidden."
+                    1 -> "Calm shows three smaller bubbles."
+                    else -> "Classic shows all seven full-size bubbles."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
             Text(
                 text = "Bubbles popped: ${AeroBubbles.total}  \u00B7  golden bubbles: ${AeroBubbles.goldenCount} (1 pop in 100)",
                 style = MaterialTheme.typography.bodySmall,
@@ -512,7 +544,7 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
         label = "Silent while music plays",
         checked = settings.uiSoundsMuteWhilePlaying,
         enabled = settings.uiSounds,
-        info = "Keeps every interface sound quiet while a song is playing, so they never talk over the music. Turn it off to hear them on top of the song.",
+        info = "Mutes ordinary interface sounds while music plays. Beat Bubbles hit feedback and character-find fanfares remain audible. Turn it off to hear ordinary interface sounds over the song.",
         onCheckedChange = { on -> store.update { it.copy(uiSoundsMuteWhilePlaying = on) } },
     )
     SettingsSwitchRow(

@@ -22,6 +22,7 @@ import kotlinx.coroutines.delay
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,8 +30,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -44,6 +48,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
+import com.biasnil.audioforge.R
+import kotlin.math.roundToInt
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -76,12 +85,16 @@ fun GoldenFanfareOverlay() {
     val version = AeroBubbles.goldenVersion
     val progress = remember { Animatable(1f) }
     val measurer = rememberTextMeasurer()
-    val hairPath = remember { Path() }
     val container = LocalAppContainer.current
     // The style of the song's year, fixed for this pop (the song may change while she is on screen).
     val era = remember(version) {
         if (container.store.settings.value.animeEraStyle) eraOf(container.playback.state.value.current?.year ?: 0) else null
     }
+    val number = AeroBubbles.goldenCount
+    val rare = AeroBubbles.lastWasRare
+    val who = if (rare) RARE_CHARACTER else if (era != null) CAST.firstOrNull { it.home == era } ?: CAST[(number - 1).coerceAtLeast(0) % CAST.size]
+        else CAST[(number - 1).coerceAtLeast(0) % CAST.size]
+    val characterImage = ImageBitmap.imageResource(stickerResource(who))
     LaunchedEffect(version) {
         if (version > 0) {
             progress.snapTo(0f)
@@ -96,7 +109,6 @@ fun GoldenFanfareOverlay() {
             AeroBubbles.goldenX.coerceIn(size.width * 0.18f, size.width * 0.82f),
             AeroBubbles.goldenY.coerceIn(size.height * 0.25f, size.height * 0.80f),
         )
-        val rare = AeroBubbles.lastWasRare
         drawFanfare(centre, p)
         if (rare) drawRareBurst(centre, p)
         // The mascot pops up with a little overshoot, stays, and shrinks away at the end.
@@ -104,15 +116,18 @@ fun GoldenFanfareOverlay() {
         val overshoot = 1f + 0.25f * sin(PI * pop).toFloat()
         val leave = if (p > 0.85f) (1f - p) / 0.15f else 1f
         val scale = pop * overshoot * leave
-        val number = AeroBubbles.goldenCount
         val girl = 62.dp.toPx() * scale
-        val who = if (rare) RARE_CHARACTER else CAST[(number - 1).coerceAtLeast(0) % CAST.size]
         val hop = 14.dp.toPx() * sin(PI * p * 3).toFloat().coerceAtLeast(0f)
         val headY = centre.y - 30.dp.toPx() - hop
-        // A bust: cut off at the chest, just above the counter.
-        clipRect(top = 0f, bottom = headY + girl * 1.5f) {
-            drawCharacter(Offset(centre.x, headY), girl, who, p, hairPath, era ?: who.home)
-        }
+        // These are the exact six poster poses, cut out as transparent die-cut stickers.
+        val stickerWidth = 176.dp.toPx() * scale
+        val stickerHeight = stickerWidth * characterImage.height / characterImage.width
+        drawImage(
+            image = characterImage,
+            dstOffset = IntOffset((centre.x - stickerWidth / 2f).roundToInt(), (headY - 6.dp.toPx()).roundToInt()),
+            dstSize = IntSize(stickerWidth.roundToInt().coerceAtLeast(1), stickerHeight.roundToInt().coerceAtLeast(1)),
+            alpha = leave,
+        )
         // The catchphrase, in a speech bubble above the head.
         if (scale > 0.6f) {
             val said = measurer.measure(who.line, TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFF3A2A4A)))
@@ -287,6 +302,27 @@ private val RARE_CHARACTER = Character(
     Hair.Long, Gear.Halo, holo = true, home = Era.E20, pose = Pose.Wave,
 )
 
+private fun stickerResource(character: Character): Int = when (character.name) {
+    "Hikari" -> R.drawable.anime_hikari
+    "Aoi" -> R.drawable.anime_aoi
+    "Mizuki" -> R.drawable.anime_mizuki
+    "Yuki" -> R.drawable.anime_yuki
+    "Akari" -> R.drawable.anime_akari
+    "Rin" -> R.drawable.anime_rin
+    else -> R.drawable.anime_hoshi
+}
+
+/** Sticker resource for an album's release year; outside these six decades there is no sticker. */
+internal fun decadeCharacterSticker(year: Int): Int? = when (year) {
+    in 1970..1979 -> R.drawable.anime_hikari
+    in 1980..1989 -> R.drawable.anime_aoi
+    in 1990..1999 -> R.drawable.anime_mizuki
+    in 2000..2009 -> R.drawable.anime_yuki
+    in 2010..2019 -> R.drawable.anime_akari
+    in 2020..2029 -> R.drawable.anime_rin
+    else -> null
+}
+
 private fun darker(c: Color, k: Float) = Color(c.red * k, c.green * k, c.blue * k, 1f)
 
 /** A white speech bubble with a tail pointing down at [tip]'s x, centred on [tip]. [size] 0..1 scales it in and out. */
@@ -309,12 +345,12 @@ private fun DrawScope.drawSpeech(tip: Offset, text: androidx.compose.ui.text.Tex
     if (size > 0.85f) drawText(text, topLeft = Offset(left + padX, top + padY))
 }
 
-/** The art style of a decade of anime, taken from the year of the song that is playing. */
+/** The character decade selected from the year of the song that is playing. */
 private enum class Era(val label: String) {
-    E70("70s style"), E80("80s style"), E90("90s style"), E00("2000s style"), E10("2010s style"), E20("2020s style")
+    E70("1970s"), E80("1980s"), E90("1990s"), E00("2000s"), E10("2010s"), E20("2020s")
 }
 
-/** Unknown years and anything from 2020 on use the newest style. */
+/** Years 1–1979 use the earliest character; unknown years and anything from 2020 on use Rin. */
 private fun eraOf(year: Int): Era = when {
     year in 1..1979 -> Era.E70
     year in 1980..1989 -> Era.E80
@@ -790,16 +826,16 @@ private fun RosterCard(ch: Character, t: Float, scratch: Path, shown: Boolean) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.fillMaxWidth().height(140.dp), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.fillMaxSize()) {
-                if (shown) {
-                    val s = size.width * 0.42f
-                    val c = Offset(size.width / 2f, s * 1.32f + 4.dp.toPx())
-                    clipRect(bottom = c.y + s * 1.5f) {
-                        drawCharacter(c, s, ch, t, scratch, ch.home)
-                    }
-                }
+            if (shown) {
+                Image(
+                    painter = painterResource(stickerResource(ch)),
+                    contentDescription = "${ch.name}, ${ch.home.label}",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize().padding(2.dp),
+                )
+            } else {
+                Text("?", fontSize = 56.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1B1B22).copy(alpha = 0.55f))
             }
-            if (!shown) Text("?", fontSize = 56.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1B1B22).copy(alpha = 0.55f))
         }
         Text(
             if (shown) ch.name else "???",
@@ -808,7 +844,7 @@ private fun RosterCard(ch: Character, t: Float, scratch: Path, shown: Boolean) {
             fontSize = 15.sp,
         )
         Text(
-            if (shown) ch.home.label.removeSuffix(" style") else "1 in ${AeroBubbles.RARE_ONE_IN}",
+            if (shown) ch.home.label else "1 in ${AeroBubbles.RARE_ONE_IN}",
             color = Color(0xFF55505E),
             fontSize = 12.sp,
             textAlign = TextAlign.Center,

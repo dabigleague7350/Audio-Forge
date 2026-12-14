@@ -107,6 +107,18 @@ object BeatBubbles {
     @Volatile
     var syncMs = 0
 
+    /** Wait from note detection to bubble appearance; read for each note so adjustments apply immediately. */
+    var bubbleDelayMs by mutableIntStateOf(350)
+
+    /** 0 lead/melody, 1 backing (bass and high percussion), 2 both. */
+    var tuneFocus by mutableIntStateOf(0)
+
+    /** Last hit judgement and quick-reaction bonus, read by the sound feedback. */
+    var lastHitKind: Int = 0
+        private set
+    var lastSpeedBonus: Int = 0
+        private set
+
     /**
      * About how long a beat takes from the app's sound processor to the speaker (the player's buffer and
      * the output), less how late the beat finder notices it. The music is held back by the ring's time
@@ -115,7 +127,7 @@ object BeatBubbles {
     private const val PIPELINE_MS = 240
 
     /** How long the music is held back in the music-on-the-beat mode (ms of real time). */
-    internal val gateDelayMs: Int get() = max(90, RING_MS.toInt() - PIPELINE_MS + syncMs)
+    internal val gateDelayMs: Int get() = max(90, RING_MS.toInt() - PIPELINE_MS + syncMs + bubbleDelayMs.coerceIn(0, 800))
 
     /** How long the music plays after each beat: a bit shorter on Hard, where the beats come quicker. */
     internal val gateHoldMs: Int get() = when (level) { 0 -> 260; 1 -> 220; else -> 170 }
@@ -243,6 +255,7 @@ object BeatBubbles {
                 born[i] = 0L
                 combo = 0
                 misses++
+                AeroSounds.playMiss()
                 flash(xs[i], ys[i], 0, now)
                 version++
             }
@@ -339,7 +352,12 @@ object BeatBubbles {
         val off = kotlin.math.abs((now - born[i]) - RING_MS)
         val kind = if (off <= PERFECT_MS) 3 else if (off <= GOOD_MS) 2 else 1
         val base = when (kind) { 3 -> 300; 2 -> 100; else -> 50 }
-        score += base + base * minOf(combo, 100) / 25
+        // Fast reactions earn up to 50 extra points, decreasing to zero over the first 800 ms.
+        val reactionMs = (now - born[i]).coerceAtLeast(0L)
+        val speedBonus = (50f * (1f - (reactionMs / 800f).coerceIn(0f, 1f))).toInt()
+        lastHitKind = kind
+        lastSpeedBonus = speedBonus
+        score += base + base * minOf(combo, 100) / 25 + speedBonus
         combo++
         if (combo > maxCombo) maxCombo = combo
         when (kind) { 3 -> n300++; 2 -> n100++; else -> n50++ }
@@ -427,20 +445,25 @@ private class OnsetDetector {
 
     /** Returns the strength (0..1) of a main-tune note that just happened, or 0 when there is none. */
     fun feed(levels: FloatArray, nowMs: Long): Float {
-        val mainOnly = BeatBubbles.mainOnly
-        var flux = 0f
-        var bassFlux = 0f
+        var leadFlux = 0f
+        var backingFlux = 0f
         for (b in 0 until minOf(VisualizerTap.BANDS, levels.size)) {
             val rise = levels[b] - previous[b]
             previous[b] = levels[b]
             if (rise <= 0f) continue
             when {
-                b in 7..18 -> flux += rise * BeatBubbles.midWeight
-                b < 7 -> bassFlux += rise
+                b in 7..18 -> leadFlux += rise * BeatBubbles.midWeight
+                b < 7 -> backingFlux += rise * 0.9f
+                b >= 19 -> backingFlux += rise * 0.65f
             }
         }
-        // Hard also listens to the bass (kicks), Normal a little; Easy leaves it out unless it is huge.
-        flux += bassFlux * BeatBubbles.bassWeight
+        // The visualizer provides frequency bands, not isolated stems: lead emphasizes the midrange;
+        // backing emphasizes bass and high percussion. Both combines the two.
+        val flux = when (BeatBubbles.tuneFocus.coerceIn(0, 2)) {
+            0 -> leadFlux + backingFlux * 0.12f
+            1 -> backingFlux + leadFlux * 0.12f
+            else -> leadFlux + backingFlux
+        }
         history[head] = flux
         head = (head + 1) % history.size
         if (filled < history.size) filled++
@@ -525,7 +548,7 @@ private fun BeatBubbleLayer() {
 
     // Music only on the beat: while Clean screen is on the song is held back a moment and plays only around
     // the beats the bubbles mark, so the music lands just as each ring closes. Off again the moment Clean screen ends.
-    DisposableEffect(UiReveal.cleanScreen, BeatBubbles.musicOnBeat, BeatBubbles.syncMs, BeatBubbles.difficulty) {
+    DisposableEffect(UiReveal.cleanScreen, BeatBubbles.musicOnBeat, BeatBubbles.syncMs, BeatBubbles.difficulty, BeatBubbles.bubbleDelayMs) {
         val gated = UiReveal.cleanScreen && BeatBubbles.musicOnBeat
         if (gated) playback.setBeatGate(true, BeatBubbles.gateDelayMs.toFloat(), BeatBubbles.gateHoldMs.toFloat())
         onDispose { if (gated) playback.setBeatGate(false) }
@@ -540,9 +563,7 @@ private fun BeatBubbleLayer() {
         playback.acquireVisualizer()
         val detector = OnsetDetector()
         try {
-            // With the music held back to the ring (music on the beat) a bubble appears the moment the note is
-            // found; without it, the tap sees the sound a moment before the speaker plays it, so spawn a little later.
-            val outputDelayMs = if (BeatBubbles.musicOnBeat) 0L else 70L
+            // Keep a small output-latency compensation when music is not gated. Read the user delay for each note.
             val pending = ArrayDeque<Pair<Long, Float>>()
             while (true) {
                 withFrameNanos { }
@@ -551,6 +572,8 @@ private fun BeatBubbleLayer() {
                 BeatBubbles.sweepExpired(now)
                 val strength = detector.feed(playback.visualizer.levels(), now)
                 if (strength > 0f) {
+                    val outputDelayMs = (if (BeatBubbles.musicOnBeat) 0L else 70L) +
+                        BeatBubbles.bubbleDelayMs.coerceIn(0, 800).toLong()
                     pending.addLast((now + outputDelayMs) to strength)
                     // The music that goes with this note is let through when its ring closes.
                     if (BeatBubbles.musicOnBeat) playback.markBeat()

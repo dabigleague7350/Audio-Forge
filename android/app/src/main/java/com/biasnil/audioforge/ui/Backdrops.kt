@@ -56,6 +56,7 @@ fun AquaBackground(
     veil: Color = Color.Black.copy(alpha = 0.12f),
     tint: Color? = null,
 ) {
+    BackdropTouchTimer()
     val fishes = remember {
         listOf(
             Fish(0.34f, 26f, 1, 0.10f, Color(0xFFFFD23F), Color(0xFF1B1B1B), true),
@@ -158,6 +159,8 @@ fun AquaBackground(
         }
         drawRect(veil)
         drawBubbleField(bubbles, tb, animated)
+        BackdropTouch.version
+        drawBackdropTouchEffect()
     }
 }
 
@@ -277,6 +280,7 @@ fun EcoBackground(
     veil: Color = Color.Black.copy(alpha = 0.12f),
     tint: Color? = null,
 ) {
+    BackdropTouchTimer()
     val turbines = remember {
         listOf(
             Turbine(0.18f, 0.665f, 0.20f, 1.0f, 0.0f),
@@ -419,5 +423,7 @@ fun EcoBackground(
         }
         drawRect(veil)
         drawBubbleField(bubbles, tb, animated)
+        BackdropTouch.version
+        drawBackdropTouchEffect()
     }
 }
