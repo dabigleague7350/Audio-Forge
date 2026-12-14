@@ -59,12 +59,22 @@ fun BeatGamePage(onBack: () -> Unit) {
     val container = LocalAppContainer.current
     val settings by container.store.settings.collectAsStateWithLifecycle()
     val tracks by container.library.tracks.collectAsStateWithLifecycle()
-    val accent = MaterialTheme.colorScheme.primary
+    // Every button, switch, slider and card of this page takes the main colour of the cover behind it.
+    val accent = rememberStageAccent(MinigamePreview.track)
 
     // While this page is open it has its own background: the preview song's cover, like Colours follow the cover.
+    // Leaving the page is also what stops the preview song, unless the game itself is starting: then the song
+    // carries straight on into it, and only leaving the game ends it.
+    val startingGame = remember { BooleanArray(1) }
     DisposableEffect(Unit) {
         BeatBubbles.inSection = true
-        onDispose { BeatBubbles.inSection = false }
+        onDispose {
+            BeatBubbles.inSection = false
+            if (!startingGame[0] && MinigamePreview.isPreview(container.playback.state.value.current?.uri)) {
+                container.playback.pause()
+                container.playback.seekTo(0L)
+            }
+        }
     }
 
     /** Plays the song like any album song: no game, the page stays. */
@@ -84,10 +94,20 @@ fun BeatGamePage(onBack: () -> Unit) {
         } else {
             container.playback.playQueue(listOf(MinigamePreview.track), 0, from = "Beat Bubbles")
         }
+        startingGame[0] = true
         onBack()
         UiReveal.cleanScreen = true
     }
 
+    // The page's own colours: switches, sliders and segmented buttons all follow the stage colour.
+    val stageScheme = MaterialTheme.colorScheme.copy(
+        primary = accent,
+        onPrimary = Color.White,
+        primaryContainer = accent.copy(alpha = 0.30f),
+        secondaryContainer = accent.copy(alpha = 0.30f),
+        surfaceTint = accent,
+    )
+    MaterialTheme(colorScheme = stageScheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
     Scaffold(topBar = { DetailTopBar("Beat Bubbles", onBack) }) { innerPadding ->
         Column(
             Modifier
@@ -362,6 +382,7 @@ fun BeatGamePage(onBack: () -> Unit) {
                 )
             }
         }
+    }
     }
 }
 

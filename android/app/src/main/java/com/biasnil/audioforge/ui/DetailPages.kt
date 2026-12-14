@@ -88,7 +88,7 @@ private fun QueueMenuItems(tracks: List<Track>, close: () -> Unit) {
  * cropped to a square.
  */
 @Composable
-private fun AlbumCover(track: Track, stickerRes: Int? = null) {
+private fun AlbumCover(track: Track) {
     val cover by rememberCoverArt(track, decodeSize = 420.dp)
     val picture = cover
     val ratio = if (picture != null) {
@@ -113,19 +113,6 @@ private fun AlbumCover(track: Track, stickerRes: Int? = null) {
             } else {
                 CoverImage(track, decodeSize = 200.dp, modifier = Modifier.fillMaxSize())
             }
-            if (stickerRes != null) {
-                androidx.compose.foundation.Image(
-                    painter = androidx.compose.ui.res.painterResource(stickerRes),
-                    contentDescription = "Matching decade character sticker",
-                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(8.dp)
-                        .width(width * 0.40f)
-                        .aspectRatio(459f / 307f)
-                        .graphicsLayer { rotationZ = -7f },
-                )
-            }
         }
     }
 }
@@ -143,11 +130,6 @@ fun GroupPage(title: String, tracks: List<Track>, onBack: () -> Unit, onOpenPage
     val trackActions = LocalTrackActions.current
     val state by playback.state.collectAsStateWithLifecycle()
     val albumPage = tracks.isNotEmpty() && tracks.all { it.album.equals(title, ignoreCase = true) }
-    val decadeSticker = remember(title, tracks, settings.albumStickers, albumPage) {
-        if (!settings.albumStickers || !albumPage) null
-        else tracks.mapNotNull { decadeCharacterSticker(it.year) }
-            .groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
-    }
 
     // The album's own cover, softly blurred, fills the page behind everything (CoverBackdrop).
     Box(Modifier.fillMaxSize()) {
@@ -180,7 +162,7 @@ fun GroupPage(title: String, tracks: List<Track>, onBack: () -> Unit, onOpenPage
                             .padding(horizontal = 16.dp, vertical = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        AlbumCover(tracks.firstOrNull { it.folderCoverUri != null } ?: tracks.first(), decadeSticker)
+                        AlbumCover(tracks.firstOrNull { it.folderCoverUri != null } ?: tracks.first())
                         Spacer(Modifier.height(8.dp))
                         Text(
                             text = pluralStringResource(R.plurals.song_count, tracks.size, tracks.size),

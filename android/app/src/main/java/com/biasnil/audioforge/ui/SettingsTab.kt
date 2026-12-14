@@ -217,12 +217,12 @@ private fun ExtrasSettings(onOpenPage: (Page) -> Unit) {
             onCheckedChange = { on -> store.update { it.copy(animeEraStyle = on) } },
         )
     }
-    SettingAnchor("extras.album_stickers") {
+    SettingAnchor("extras.anime_mascot") {
         SettingsSwitchRow(
-            label = "Decade stickers on album covers",
-            info = "Adds the matching character sticker to album covers when the release year falls in one of the six decades (1970s through 2020s).",
-            checked = settings.albumStickers,
-            onCheckedChange = { on -> store.update { it.copy(albumStickers = on) } },
+            label = "Anime mascot on Home",
+            info = "A small animated character sits on the Home screen. She follows the song's decade, bounces to the music and reacts when you tap her.",
+            checked = settings.animeMascot,
+            onCheckedChange = { on -> store.update { it.copy(animeMascot = on) } },
         )
     }
     SettingAnchor("extras.rare_girl") {
@@ -489,7 +489,7 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
             text = when (lookIndex) {
                 1 -> "Frutiger Aero (with a touch of Windows 7): a glossy blue-to-aqua sky with sun rays and a rising burst of light, drifting clouds, seven big glass bubbles you can pop by tapping the background, twinkling sparkles, glass panels with a diagonal glare and a floating glass tab bar with a glossy Home orb."
                 2 -> "Frutiger Aqua: an underwater world with shafts of sunlight and a faint rainbow, a dolphin and tropical fish swimming by, swaying seaweed, rising bubbles and the seven glass bubbles."
-                3 -> "Frutiger Eco: a bright sky over rolling green hills, wind turbines turning, leaves drifting down, glass dew-drop bubbles and a skyline on the horizon."
+                3 -> "Frutiger Eco: a morning in a green valley. A warm sky with turning sun rays, rolling hills with wind turbines, grass swaying in the wind, fern leaves, drifting leaves and seeds, dew-drop bubbles, and every finger that touches it grows a seedling."
                 else -> "Classic: the app's own plain look, with the colours chosen below."
             },
             style = MaterialTheme.typography.bodySmall,

@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -97,23 +98,46 @@ private class Spark(val x: Float, val y: Float, val size: Float, val cycles: Int
 private class Ribbon(val y: Float, val thick: Float, val waves: Float, val speed: Int, val phase: Float, val slope: Float, val alpha: Float)
 private class Cloud(val y: Float, val size: Float, val phase: Float, val alpha: Float)
 
-/** A transient tap coordinate shared by the currently selected glass background. */
+/**
+ * The touches on the glass background, several at once: every finger that lands (or slides over empty
+ * glass) starts its own short reaction, a glint, a water ripple or a sprouting leaf, and up to
+ * [SLOTS] of them play together, so two hands can play with the water at the same time.
+ */
 object BackdropTouch {
+    const val SLOTS = 12
+    const val LIFE_MS = 960L
+
+    internal val xs = FloatArray(SLOTS)
+    internal val ys = FloatArray(SLOTS)
+    internal val born = LongArray(SLOTS)
+    /** 1 = a tap, less = the small ripples a sliding finger leaves behind it. */
+    internal val power = FloatArray(SLOTS)
+    private var next = 0
+
     var version by mutableIntStateOf(0)
         private set
     @Volatile var x: Float = 0f
         private set
     @Volatile var y: Float = 0f
         private set
+    /** When the newest reaction started; 0 once they have all played out. */
     var atMs by mutableStateOf(0L)
         private set
     /** 0 Aero, 1 Aqua, 2 Eco, -1 = classic/no effect. */
     @Volatile var theme: Int = -1
 
-    fun tap(x: Float, y: Float) {
+    fun tap(x: Float, y: Float, strength: Float = 1f) {
+        val now = SystemClock.uptimeMillis()
+        val i = next
+        next = (next + 1) % SLOTS
+        xs[i] = x
+        ys[i] = y
+        born[i] = now
+        power[i] = strength.coerceIn(0.3f, 1f)
         this.x = x
         this.y = y
-        atMs = SystemClock.uptimeMillis()
+        // Two fingers in the same millisecond must still change the value, so the timer notices.
+        atMs = if (now > atMs) now else atMs + 1L
         version++
     }
 
@@ -132,7 +156,9 @@ internal fun BackdropTouchTimer() {
     val startedAt = BackdropTouch.atMs
     LaunchedEffect(startedAt) {
         if (startedAt > 0L) {
-            while (SystemClock.uptimeMillis() - startedAt < 960L) {
+            // Runs from the newest touch; a newer one restarts this effect, so every reaction gets its full time.
+            val until = SystemClock.uptimeMillis() + BackdropTouch.LIFE_MS
+            while (SystemClock.uptimeMillis() < until) {
                 BackdropTouch.invalidate()
                 kotlinx.coroutines.delay(16L)
             }
@@ -141,42 +167,72 @@ internal fun BackdropTouchTimer() {
     }
 }
 
-/** A short, low-cost reaction at the point tapped: a glint, water ripple or drifting leaf. */
+/** Short, low-cost reactions at every point touched: a glint, a water ripple or a sprouting leaf. */
 internal fun DrawScope.drawBackdropTouchEffect(nowMs: Long = SystemClock.uptimeMillis()) {
-    val started = BackdropTouch.atMs
-    if (started <= 0L) return
-    val age = (nowMs - started).coerceAtLeast(0L)
-    val progress = (age / 960f).coerceIn(0f, 1f)
+    if (BackdropTouch.atMs <= 0L) return
+    for (i in 0 until BackdropTouch.SLOTS) {
+        val started = BackdropTouch.born[i]
+        if (started <= 0L) continue
+        val age = (nowMs - started).coerceAtLeast(0L)
+        if (age >= BackdropTouch.LIFE_MS) continue
+        drawOneTouch(
+            Offset(BackdropTouch.xs[i], BackdropTouch.ys[i]),
+            age / BackdropTouch.LIFE_MS.toFloat(),
+            BackdropTouch.power[i],
+        )
+    }
+}
+
+private fun DrawScope.drawOneTouch(c: Offset, progress: Float, power: Float) {
     val fade = 1f - progress
-    val c = Offset(BackdropTouch.x, BackdropTouch.y)
-    val radius = (12f + 118f * progress).dp.toPx()
+    val radius = (12f + 118f * progress).dp.toPx() * (0.35f + 0.65f * power)
     when (BackdropTouch.theme) {
         0 -> {
             drawCircle(Color.White.copy(alpha = 0.58f * fade), radius = radius, center = c, style = Stroke(2.dp.toPx()))
             drawCircle(Color(0xFF9CF4FF).copy(alpha = 0.50f * fade), radius = radius * 0.72f, center = c, style = Stroke(1.5.dp.toPx()))
-            for (i in 0 until 10) {
-                val a = i * (2.0 * PI / 10.0)
-                val dx = cos(a).toFloat(); val dy = sin(a).toFloat()
-                drawLine(Color.White.copy(alpha = 0.65f * fade), Offset(c.x + dx * radius * 0.78f, c.y + dy * radius * 0.78f), Offset(c.x + dx * radius * 1.03f, c.y + dy * radius * 1.03f), 2.dp.toPx(), cap = StrokeCap.Round)
+            if (power > 0.7f) {
+                for (i in 0 until 10) {
+                    val a = i * (2.0 * PI / 10.0)
+                    val dx = cos(a).toFloat(); val dy = sin(a).toFloat()
+                    drawLine(Color.White.copy(alpha = 0.65f * fade), Offset(c.x + dx * radius * 0.78f, c.y + dy * radius * 0.78f), Offset(c.x + dx * radius * 1.03f, c.y + dy * radius * 1.03f), 2.dp.toPx(), cap = StrokeCap.Round)
+                }
             }
         }
         1 -> {
             drawCircle(Color(0xFFB6F5FF).copy(alpha = 0.70f * fade), radius = radius, center = c, style = Stroke(2.dp.toPx()))
             drawCircle(Color.White.copy(alpha = 0.55f * fade), radius = radius * 0.52f, center = c, style = Stroke(1.5.dp.toPx()))
-            for (i in 0 until 5) {
-                val a = i * (2.0 * PI / 5.0) + progress * 1.4
-                val r = radius * (0.72f + (i % 2) * 0.12f)
-                drawCircle(Color.White.copy(alpha = 0.75f * fade), radius = (2f + i % 2).dp.toPx(), center = Offset(c.x + cos(a).toFloat() * r, c.y + sin(a).toFloat() * r))
+            if (power > 0.7f) {
+                for (i in 0 until 5) {
+                    val a = i * (2.0 * PI / 5.0) + progress * 1.4
+                    val r = radius * (0.72f + (i % 2) * 0.12f)
+                    drawCircle(Color.White.copy(alpha = 0.75f * fade), radius = (2f + i % 2).dp.toPx(), center = Offset(c.x + cos(a).toFloat() * r, c.y + sin(a).toFloat() * r))
+                }
             }
         }
         2 -> {
-            drawCircle(Color(0xFFD8FFC0).copy(alpha = 0.52f * fade), radius = radius * 0.85f, center = c, style = Stroke(2.dp.toPx()))
-            for (i in 0 until 4) {
-                val a = i * (PI / 2.0) + progress * 2.0
-                val r = radius * (0.35f + 0.12f * i)
-                val leaf = Offset(c.x + cos(a).toFloat() * r, c.y + sin(a).toFloat() * r)
-                drawLine(Color(0xFFDBFFC7).copy(alpha = 0.75f * fade), c, leaf, 2.dp.toPx(), cap = StrokeCap.Round)
-                drawCircle(Color(0xFF8EE27A).copy(alpha = 0.72f * fade), radius = 3.dp.toPx(), center = leaf)
+            // Eco: a soft ring of dew, and a seedling that grows out of the touch, opens two leaves and then
+            // lets them drift off as the ring fades.
+            drawCircle(Color(0xFFD8FFC0).copy(alpha = 0.50f * fade), radius = radius * 0.85f, center = c, style = Stroke(2.dp.toPx()))
+            val grow = (progress / 0.45f).coerceIn(0f, 1f)
+            val ease = 1f - (1f - grow) * (1f - grow)
+            val stem = 30.dp.toPx() * ease * (0.5f + 0.5f * power)
+            val tip = Offset(c.x, c.y - stem)
+            drawLine(Color(0xFFB8F08A).copy(alpha = 0.9f * fade), c, tip, 2.5.dp.toPx(), cap = StrokeCap.Round)
+            val leaf = 13.dp.toPx() * ease * (0.5f + 0.5f * power)
+            val sway = sin(progress * 9f) * 4f
+            rotate(degrees = -48f + sway, pivot = tip) {
+                drawOval(Color(0xFF7BE05A).copy(alpha = 0.92f * fade), topLeft = Offset(tip.x - leaf * 0.38f, tip.y - leaf * 1.7f), size = Size(leaf * 0.76f, leaf * 1.7f))
+            }
+            rotate(degrees = 48f - sway, pivot = tip) {
+                drawOval(Color(0xFF55C848).copy(alpha = 0.92f * fade), topLeft = Offset(tip.x - leaf * 0.38f, tip.y - leaf * 1.7f), size = Size(leaf * 0.76f, leaf * 1.7f))
+            }
+            if (progress > 0.35f) {
+                val spread = (progress - 0.35f) / 0.65f
+                for (k in 0 until 3) {
+                    val a = -PI / 2 + (k - 1) * 0.9 + sin(progress * 5f + k) * 0.2
+                    val d = 26.dp.toPx() + 52.dp.toPx() * spread
+                    drawCircle(Color.White.copy(alpha = 0.7f * fade), radius = 2.2.dp.toPx(), center = Offset(tip.x + cos(a).toFloat() * d, tip.y + sin(a).toFloat() * d - 14.dp.toPx() * spread))
+                }
             }
         }
     }
@@ -618,43 +674,77 @@ object AeroBubbles {
     }
 }
 
+/** One finger that is down: where it landed, when, and what has become of it. */
+private class TouchTrack(val downX: Float, val downY: Float, val downTime: Long) {
+    var moved = false
+    /** Beat Bubbles already took this touch the moment it landed. */
+    var usedByGame = false
+    var lastTrailMs = 0L
+    var lastTrailX = downX
+    var lastTrailY = downY
+}
+
+/** What one tap does: pops a beat bubble, else a background bubble, else starts a reaction in the glass. */
+private fun handleBubbleTap(x: Float, y: Float) {
+    if (BeatBubbles.tap(x, y)) {
+        val golden = AeroBubbles.registerPop(BeatBubbles.lastPopX, BeatBubbles.lastPopY)
+        AeroSounds.playHit(BeatBubbles.lastHitKind, BeatBubbles.combo, BeatBubbles.lastSpeedBonus > 0)
+        if (golden) AeroSounds.playPop(true)
+        BeatBubbles.hitFeedback()
+    } else if (AeroBubbles.tap(x, y)) {
+        AeroSounds.playPop(AeroBubbles.registerPop())
+    } else if (BackdropTouch.theme >= 0) {
+        BackdropTouch.tap(x, y)
+    }
+}
+
 /**
  * Tapping a bubble pops it, wherever it is on the screen, even behind a tile or a list row: the
  * touch is only watched (after the screen's own buttons and lists have had it), never taken, so
  * the button still works too. A touch that moves (scrolling, dragging a slider) pops nothing.
+ *
+ * Every finger is followed on its own, so two or more hands can pop bubbles (and play in the
+ * minigame) at the same time. In Beat Bubbles a bubble pops the moment the finger lands, not when
+ * it lifts, because the timing is what is scored. A finger that slides over empty glass leaves a
+ * trail of small ripples.
  */
 fun Modifier.bubbleTaps(): Modifier = pointerInput(Unit) {
     awaitPointerEventScope {
-        var downAt: Offset? = null
-        var downTime = 0L
+        val tracks = HashMap<PointerId, TouchTrack>()
         while (true) {
             val event = awaitPointerEvent(PointerEventPass.Final)
-            val change = event.changes.firstOrNull() ?: continue
-            if (event.changes.size > 1) {
-                downAt = null
-                continue
-            }
-            if (change.pressed && !change.previousPressed) {
-                downAt = change.position
-                downTime = change.uptimeMillis
-            } else if (change.pressed) {
-                val start = downAt
-                if (start != null && (change.position - start).getDistance() > 28f) downAt = null
-            } else if (change.previousPressed) {
-                val start = downAt
-                downAt = null
-                if (start != null && change.uptimeMillis - downTime < 350L && !change.isConsumed) {
-                    if (BeatBubbles.tap(start.x, start.y)) {
+            for (change in event.changes) {
+                val id = change.id
+                if (change.pressed && !change.previousPressed) {
+                    val track = TouchTrack(change.position.x, change.position.y, change.uptimeMillis)
+                    tracks[id] = track
+                    if (BeatBubbles.gameMode && !change.isConsumed && BeatBubbles.tap(change.position.x, change.position.y)) {
+                        track.usedByGame = true
                         val golden = AeroBubbles.registerPop(BeatBubbles.lastPopX, BeatBubbles.lastPopY)
                         AeroSounds.playHit(BeatBubbles.lastHitKind, BeatBubbles.combo, BeatBubbles.lastSpeedBonus > 0)
                         if (golden) AeroSounds.playPop(true)
-                    } else if (AeroBubbles.tap(start.x, start.y)) {
-                        AeroSounds.playPop(AeroBubbles.registerPop())
-                    } else if (BackdropTouch.theme >= 0) {
-                        BackdropTouch.tap(start.x, start.y)
+                        BeatBubbles.hitFeedback()
+                    }
+                } else if (change.pressed) {
+                    val track = tracks[id] ?: continue
+                    if (!track.moved && (change.position - Offset(track.downX, track.downY)).getDistance() > 28f) track.moved = true
+                    if (track.moved && !change.isConsumed && BackdropTouch.theme >= 0 &&
+                        change.uptimeMillis - track.lastTrailMs > 110L &&
+                        (change.position - Offset(track.lastTrailX, track.lastTrailY)).getDistance() > 36f
+                    ) {
+                        track.lastTrailMs = change.uptimeMillis
+                        track.lastTrailX = change.position.x
+                        track.lastTrailY = change.position.y
+                        BackdropTouch.tap(change.position.x, change.position.y, 0.45f)
+                    }
+                } else if (change.previousPressed) {
+                    val track = tracks.remove(id) ?: continue
+                    if (!track.moved && !track.usedByGame && change.uptimeMillis - track.downTime < 350L && !change.isConsumed) {
+                        handleBubbleTap(track.downX, track.downY)
                     }
                 }
             }
+            if (event.changes.none { it.pressed }) tracks.clear()
         }
     }
 }

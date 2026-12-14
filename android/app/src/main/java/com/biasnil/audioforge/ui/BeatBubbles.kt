@@ -1,6 +1,16 @@
 package com.biasnil.audioforge.ui
 
 import android.os.SystemClock
+import android.view.HapticFeedbackConstants
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.TextLayoutResult
+import com.biasnil.audioforge.data.MinigamePreview
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -39,6 +49,8 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.layout.onSizeChanged
@@ -138,6 +150,92 @@ object BeatBubbles {
     /** True while the Beat Bubbles page is open: the app background becomes the preview song's cover. */
     var inSection by mutableStateOf(false)
 
+    /** The width of the "right on the beat" window, in ms: a bubble glows while the ring is inside it. */
+    internal val perfectWindowMs: Long get() = PERFECT_MS
+
+    // --- The juice: what makes a hit feel good (particles, shockwaves, combo pop, fever, shake, haptics). ---
+
+    /** From this combo on the run is "on fire": golden rims, a glowing screen edge and golden sparks. */
+    const val FEVER_COMBO = 25
+    val fever: Boolean get() = combo >= FEVER_COMBO
+
+    /** Set by the overlay: a short vibration on a hit (0 = miss, 1..3 = 50 / 100 / 300). */
+    var onHaptic: ((Int) -> Unit)? = null
+
+    internal fun hitFeedback() {
+        onHaptic?.invoke(lastHitKind)
+    }
+
+    /** The number shown in a bubble (1..9, round and round), so the order of the hits is clear when many are out. */
+    internal val nums = IntArray(MAX)
+    private var spawnCount = 0
+
+    internal const val PARTS = 120
+    internal const val PART_MS = 650L
+    internal val pX = FloatArray(PARTS)
+    internal val pY = FloatArray(PARTS)
+    internal val pVx = FloatArray(PARTS)
+    internal val pVy = FloatArray(PARTS)
+    internal val pSize = FloatArray(PARTS)
+    internal val pBorn = LongArray(PARTS)
+    /** 1 = 50, 2 = 100, 3 = 300, 4 = golden (fever). */
+    internal val pKind = IntArray(PARTS)
+    private var pNext = 0
+
+    internal const val RINGS = 8
+    internal const val RING_FX_MS = 520L
+    internal val ringX = FloatArray(RINGS)
+    internal val ringY = FloatArray(RINGS)
+    internal val ringR = FloatArray(RINGS)
+    internal val ringBorn = LongArray(RINGS)
+    internal val ringKind = IntArray(RINGS)
+    private var ringNext = 0
+
+    /** When the combo last went up (the big number pops), a milestone was reached, the screen shook, a miss flashed. */
+    @Volatile internal var comboPopAt = 0L
+    var milestoneText by mutableStateOf("")
+        private set
+    var milestoneAt by androidx.compose.runtime.mutableLongStateOf(0L)
+        private set
+    @Volatile internal var shakeAt = 0L
+    @Volatile internal var shakeAmp = 0f
+    @Volatile internal var missFlashAt = 0L
+
+    private fun burst(x: Float, y: Float, r: Float, kind: Int, now: Long) {
+        val n = when (kind) { 3 -> 18; 2 -> 12; else -> 7 }
+        val colourKind = if (fever) 4 else kind
+        for (k in 0 until n) {
+            val i = pNext
+            pNext = (pNext + 1) % PARTS
+            val angle = Random.nextFloat() * 6.2831855f
+            val speed = r * (1.8f + Random.nextFloat() * 3.4f)
+            pX[i] = x + kotlin.math.cos(angle) * r * 0.55f
+            pY[i] = y + kotlin.math.sin(angle) * r * 0.55f
+            pVx[i] = kotlin.math.cos(angle) * speed
+            pVy[i] = kotlin.math.sin(angle) * speed - r * 1.1f
+            pSize[i] = 1.6f + Random.nextFloat() * 3.2f
+            pBorn[i] = now
+            pKind[i] = colourKind
+        }
+        val j = ringNext
+        ringNext = (ringNext + 1) % RINGS
+        ringX[j] = x
+        ringY[j] = y
+        ringR[j] = r
+        ringBorn[j] = now
+        ringKind[j] = colourKind
+    }
+
+    private fun milestoneFor(c: Int): String = when (c) {
+        10 -> "NICE!"
+        25 -> "ON FIRE!"
+        50 -> "AMAZING!"
+        75 -> "UNREAL!"
+        100 -> "UNSTOPPABLE!"
+        150, 200, 300, 400, 500 -> "${c} COMBO!"
+        else -> ""
+    }
+
     internal val xs = FloatArray(MAX)
     internal val ys = FloatArray(MAX)
     internal val rs = FloatArray(MAX)
@@ -224,6 +322,13 @@ object BeatBubbles {
         lastY = 0.45f
         pathAngle = 0.6f
         for (i in 0 until FX) fxBorn[i] = 0L
+        for (i in 0 until PARTS) pBorn[i] = 0L
+        for (i in 0 until RINGS) ringBorn[i] = 0L
+        spawnCount = 0
+        milestoneText = ""
+        comboPopAt = 0L
+        shakeAt = 0L
+        missFlashAt = 0L
     }
 
     /** Ends the run: a long enough one is kept (best score) and, if [showCard], shown as a card. */
@@ -253,6 +358,11 @@ object BeatBubbles {
             if (alive[i] && born[i] != 0L && now - born[i] > LIFE_MS) {
                 alive[i] = false
                 born[i] = 0L
+                if (combo >= 8) {
+                    shakeAt = now
+                    shakeAmp = 7f
+                }
+                missFlashAt = now
                 combo = 0
                 misses++
                 AeroSounds.playMiss()
@@ -327,6 +437,8 @@ object BeatBubbles {
         born[slot] = now
         poppedAt[slot] = 0L
         alive[slot] = true
+        spawnCount++
+        nums[slot] = (spawnCount - 1) % 9 + 1
         version++
     }
 
@@ -361,6 +473,15 @@ object BeatBubbles {
         combo++
         if (combo > maxCombo) maxCombo = combo
         when (kind) { 3 -> n300++; 2 -> n100++; else -> n50++ }
+        comboPopAt = now
+        val said = milestoneFor(combo)
+        if (said.isNotEmpty()) {
+            milestoneText = said
+            milestoneAt = now
+            shakeAt = now
+            shakeAmp = 3.5f
+        }
+        burst(xs[i], ys[i], rs[i], kind, now)
         flash(xs[i], ys[i] - rs[i] * 0.4f, kind, now)
         alive[i] = false
         poppedAt[i] = now
@@ -516,6 +637,15 @@ private fun BeatBubbleLayer() {
     var tick by remember { mutableIntStateOf(0) }
     val density = androidx.compose.ui.platform.LocalDensity.current
     val measurer = rememberTextMeasurer()
+    // The game's colour is the colour of the cover behind it: rings, rims, sparks and the cards all follow it.
+    val accent = rememberStageAccent()
+    val view = LocalView.current
+    SideEffect {
+        BeatBubbles.onHaptic = { kind ->
+            view.performHapticFeedback(if (kind >= 3) HapticFeedbackConstants.CLOCK_TICK else HapticFeedbackConstants.KEYBOARD_TAP)
+        }
+    }
+    DisposableEffect(Unit) { onDispose { BeatBubbles.onHaptic = null } }
     val judgeLabels = remember(measurer) {
         listOf(
             "Miss" to Color(0xFFFF6B8B),
@@ -525,6 +655,16 @@ private fun BeatBubbleLayer() {
         ).map { (text, colour) ->
             measurer.measure(text, TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Black, color = colour))
         }
+    }
+    val numberLabels = remember(measurer) {
+        (1..9).map { measurer.measure(it.toString(), TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Black, color = Color.White)) }
+    }
+    val comboLabel = remember(BeatBubbles.combo) {
+        if (BeatBubbles.combo >= 2) measurer.measure(BeatBubbles.combo.toString(), TextStyle(fontSize = 130.sp, fontWeight = FontWeight.Black)) else null
+    }
+    val milestoneLabel = remember(BeatBubbles.milestoneAt) {
+        if (BeatBubbles.milestoneText.isEmpty()) null
+        else measurer.measure(BeatBubbles.milestoneText, TextStyle(fontSize = 36.sp, fontWeight = FontWeight.Black))
     }
 
     // A run lasts as long as Clean screen stays on for the same song: a new song or leaving Clean screen
@@ -536,13 +676,33 @@ private fun BeatBubbleLayer() {
         onDispose { BeatBubbles.endSession(showCard = BeatBubbles.showResultCard) }
     }
 
-    // The song ran out (it stopped near its end and stayed stopped): the run is over, and the next play starts a new one.
+    // The preview song plays until you leave the game, and only then stops (Show buttons or Back). Leaving
+    // is the one thing that ends it: the song itself loops, see below.
+    DisposableEffect(UiReveal.cleanScreen) {
+        val inGame = UiReveal.cleanScreen
+        onDispose {
+            if (inGame && !UiReveal.cleanScreen && MinigamePreview.isPreview(playback.state.value.current?.uri)) {
+                playback.pause()
+                playback.seekTo(0L)
+            }
+        }
+    }
+
+    // The song ran out (it stopped near its end and stayed stopped): the run is over. The preview song then
+    // starts over for another run, so it never ends by itself; your own music just stops, as before.
     LaunchedEffect(playing, currentUri, UiReveal.cleanScreen) {
         if (playing || !UiReveal.cleanScreen || !BeatBubbles.sessionActive) return@LaunchedEffect
         delay(2200)
         val duration = playback.state.value.durationMs
         if (!playing && duration > 0 && playback.positionMs() >= duration - 1500L) {
             BeatBubbles.endSession(showCard = BeatBubbles.showResultCard)
+            if (UiReveal.cleanScreen && MinigamePreview.isPreview(currentUri)) {
+                delay(4500)
+                if (UiReveal.cleanScreen && !playback.state.value.isPlaying) {
+                    BeatBubbles.result = null
+                    playback.playQueue(listOf(MinigamePreview.track), 0, from = "Beat Bubbles")
+                }
+            }
         }
     }
 
@@ -595,52 +755,173 @@ private fun BeatBubbleLayer() {
         tick // redraw every frame while the bubbles are moving
         BeatBubbles.version
         val now = SystemClock.uptimeMillis()
-        for (i in 0 until BeatBubbles.slots) {
-            val born = BeatBubbles.born[i]
-            if (born == 0L) continue
-            val centre = Offset(BeatBubbles.xs[i], BeatBubbles.ys[i])
-            val r = BeatBubbles.rs[i]
-            if (BeatBubbles.alive[i]) {
-                val age = now - born
-                // Past its life: counted as a miss by sweepExpired, which also takes it off the screen.
-                if (age > BeatBubbles.LIFE_MS) continue
-                // Pops in with a little overshoot, then shrinks away at the end if nobody hit it.
-                val grow = (age / BeatBubbles.IN_MS.toFloat()).coerceIn(0f, 1f)
-                val pop = grow * (1f + 0.18f * kotlin.math.sin(Math.PI * grow).toFloat())
-                val leave = if (age > BeatBubbles.LIFE_MS - 400L) (BeatBubbles.LIFE_MS - age) / 400f else 1f
-                // The approach ring: it closes in on the bubble, and is on it at the moment to hit.
-                val ring = (age / BeatBubbles.RING_MS.toFloat()).coerceIn(0f, 1f)
-                if (ring < 1f) {
-                    drawCircle(Color.White.copy(alpha = 0.75f * (1f - ring * 0.6f)), radius = r * (2.1f - 1.1f * ring), center = centre, style = Stroke(2.5.dp.toPx()))
-                }
-                scale(pop * leave, pivot = centre) {
-                    drawGlassBubble(centre, r, now / 1000f, i * 0.17f)
-                }
+        // A broken combo or a milestone shakes the picture a little.
+        val shakeAge = now - BeatBubbles.shakeAt
+        val shakeLeft = if (BeatBubbles.shakeAt != 0L && shakeAge in 0L..320L) 1f - shakeAge / 320f else 0f
+        val shakeX = if (shakeLeft > 0f) kotlin.math.sin(now * 0.11f) * BeatBubbles.shakeAmp * shakeLeft * this.density else 0f
+        val shakeY = if (shakeLeft > 0f) kotlin.math.cos(now * 0.13f) * BeatBubbles.shakeAmp * shakeLeft * this.density else 0f
+        translate(shakeX, shakeY) {
+            drawBeatField(accent, judgeLabels, numberLabels, comboLabel, milestoneLabel, now)
+        }
+    }
+}
+
+/** Everything the game draws in one frame: the edge glow, the big combo, the bubbles, the sparks and the labels. */
+private fun DrawScope.drawBeatField(
+    accent: Color,
+    judgeLabels: List<TextLayoutResult>,
+    numberLabels: List<TextLayoutResult>,
+    comboLabel: TextLayoutResult?,
+    milestoneLabel: TextLayoutResult?,
+    now: Long,
+) {
+    val w = size.width
+    val h = size.height
+    val gold = Color(0xFFFFE27A)
+    val fever = BeatBubbles.fever && BeatBubbles.sessionActive
+    val centre = Offset(w / 2f, h / 2f)
+    val edge = max(w, h) * 0.75f
+
+    // On fire: the edges of the screen glow gold and breathe.
+    if (fever) {
+        val breath = 0.5f + 0.5f * kotlin.math.sin(now / 260f)
+        drawRect(Brush.radialGradient(0.55f to Color.Transparent, 1f to gold.copy(alpha = 0.14f + 0.10f * breath), center = centre, radius = edge))
+    }
+    // A missed bubble flashes the edges red for a moment.
+    val missAge = now - BeatBubbles.missFlashAt
+    if (BeatBubbles.missFlashAt != 0L && missAge in 0L..280L) {
+        drawRect(Brush.radialGradient(0.6f to Color.Transparent, 1f to Color(0xFFFF4D6D).copy(alpha = 0.30f * (1f - missAge / 280f)), center = centre, radius = edge))
+    }
+    // The combo, huge and faint behind the bubbles; it pops every time it goes up.
+    if (comboLabel != null && BeatBubbles.sessionActive) {
+        val age = (now - BeatBubbles.comboPopAt).coerceAtLeast(0L)
+        val pop = 1f + 0.22f * (1f - (age / 220f).coerceIn(0f, 1f))
+        val at = Offset(w / 2f, h * 0.34f)
+        scale(pop, pop, pivot = at) {
+            drawText(
+                comboLabel,
+                color = if (fever) gold else lerp(accent, Color.White, 0.65f),
+                topLeft = Offset(at.x - comboLabel.size.width / 2f, at.y - comboLabel.size.height / 2f),
+                alpha = 0.18f,
+            )
+        }
+    }
+
+    val ringColour = lerp(accent, Color.White, 0.55f)
+    for (i in 0 until BeatBubbles.slots) {
+        val born = BeatBubbles.born[i]
+        if (born == 0L) continue
+        val c = Offset(BeatBubbles.xs[i], BeatBubbles.ys[i])
+        val r = BeatBubbles.rs[i]
+        if (BeatBubbles.alive[i]) {
+            val age = now - born
+            // Past its life: counted as a miss by sweepExpired, which also takes it off the screen.
+            if (age > BeatBubbles.LIFE_MS) continue
+            // Pops in with a little overshoot, then shrinks away at the end if nobody hit it.
+            val grow = (age / BeatBubbles.IN_MS.toFloat()).coerceIn(0f, 1f)
+            val pop = grow * (1f + 0.18f * kotlin.math.sin(Math.PI * grow).toFloat())
+            val leave = if (age > BeatBubbles.LIFE_MS - 400L) (BeatBubbles.LIFE_MS - age) / 400f else 1f
+            // A ring spreads out from where the bubble is born, so the eye finds it.
+            if (age < 360L) {
+                val q = age / 360f
+                drawCircle(accent.copy(alpha = 0.55f * (1f - q)), radius = r * (1f + 1.6f * q), center = c, style = Stroke(3.dp.toPx() * (1f - q)))
+            }
+            // The approach ring: it closes in on the bubble, and is on it at the moment to hit.
+            val ring = (age / BeatBubbles.RING_MS.toFloat()).coerceIn(0f, 1f)
+            val inWindow = kotlin.math.abs(age - BeatBubbles.RING_MS) <= BeatBubbles.perfectWindowMs
+            if (ring < 1f) {
+                drawCircle(
+                    ringColour.copy(alpha = 0.9f * (1f - ring * 0.35f)),
+                    radius = r * (2.1f - 1.1f * ring),
+                    center = c,
+                    style = Stroke((2.5f + 2.5f * ring).dp.toPx()),
+                )
+            }
+            scale(pop * leave, pivot = c) {
+                // The glass takes the cover's colour; in the "right now" window it lights up.
+                drawCircle(accent.copy(alpha = if (inWindow) 0.34f else 0.16f), radius = r, center = c)
+                drawGlassBubble(c, r, now / 1000f, i * 0.17f)
+                drawCircle(accent.copy(alpha = 0.9f), radius = r, center = c, style = Stroke(3.dp.toPx()))
+                if (inWindow) drawCircle(Color.White.copy(alpha = 0.85f), radius = r + 3.dp.toPx(), center = c, style = Stroke(2.5.dp.toPx()))
+                if (fever) drawCircle(gold.copy(alpha = 0.9f), radius = r + 6.dp.toPx(), center = c, style = Stroke(2.dp.toPx()))
+                val label = numberLabels[(BeatBubbles.nums[i] - 1).coerceIn(0, 8)]
+                drawText(label, topLeft = Offset(c.x - label.size.width / 2f, c.y - label.size.height / 2f), alpha = 0.92f)
+            }
+        } else {
+            val p = (now - BeatBubbles.poppedAt[i]) / BeatBubbles.POP_MS.toFloat()
+            if (p >= 1f) {
+                BeatBubbles.born[i] = 0L
             } else {
-                val p = (now - BeatBubbles.poppedAt[i]) / BeatBubbles.POP_MS.toFloat()
-                if (p >= 1f) {
-                    BeatBubbles.born[i] = 0L
-                } else {
-                    drawPop(centre, r, p)
-                }
+                drawPop(c, r, p)
             }
         }
-        // 300 / 100 / 50 / Miss where bubbles were hit, floating up and fading.
-        if (BeatBubbles.showJudgement) {
-            for (k in 0 until BeatBubbles.fxSlots) {
-                val born = BeatBubbles.fxBorn[k]
-                if (born == 0L) continue
-                val age = (now - born) / BeatBubbles.FX_MS.toFloat()
-                if (age >= 1f) continue
-                val label = judgeLabels[BeatBubbles.fxKind[k].coerceIn(0, 3)]
+    }
+
+    // A shockwave ring and a spray of sparks from every hit.
+    for (k in 0 until BeatBubbles.RINGS) {
+        val born = BeatBubbles.ringBorn[k]
+        if (born == 0L) continue
+        val q = (now - born) / BeatBubbles.RING_FX_MS.toFloat()
+        if (q !in 0f..1f) continue
+        val colour = sparkColour(BeatBubbles.ringKind[k])
+        val ease = 1f - (1f - q) * (1f - q)
+        drawCircle(colour.copy(alpha = 0.85f * (1f - q)), radius = BeatBubbles.ringR[k] * (1f + 1.5f * ease), center = Offset(BeatBubbles.ringX[k], BeatBubbles.ringY[k]), style = Stroke(4.dp.toPx() * (1f - q) + 1f))
+    }
+    for (k in 0 until BeatBubbles.PARTS) {
+        val born = BeatBubbles.pBorn[k]
+        if (born == 0L) continue
+        val q = (now - born) / BeatBubbles.PART_MS.toFloat()
+        if (q !in 0f..1f) continue
+        val t = q * BeatBubbles.PART_MS / 1000f
+        val x = BeatBubbles.pX[k] + BeatBubbles.pVx[k] * t
+        val y = BeatBubbles.pY[k] + BeatBubbles.pVy[k] * t + 1700f * t * t
+        val colour = sparkColour(BeatBubbles.pKind[k])
+        val dot = BeatBubbles.pSize[k].dp.toPx() * (1f - 0.6f * q)
+        drawCircle(colour.copy(alpha = 0.35f * (1f - q)), radius = dot * 2.2f, center = Offset(x, y))
+        drawCircle(Color.White.copy(alpha = 0.95f * (1f - q)), radius = dot, center = Offset(x, y))
+    }
+
+    // 300 / 100 / 50 / Miss where bubbles were hit, popping in and floating up.
+    if (BeatBubbles.showJudgement) {
+        for (k in 0 until BeatBubbles.fxSlots) {
+            val born = BeatBubbles.fxBorn[k]
+            if (born == 0L) continue
+            val age = (now - born) / BeatBubbles.FX_MS.toFloat()
+            if (age >= 1f) continue
+            val label = judgeLabels[BeatBubbles.fxKind[k].coerceIn(0, 3)]
+            val punch = 1f + 0.45f * (1f - (age / 0.18f).coerceIn(0f, 1f))
+            val at = Offset(BeatBubbles.fxX[k], BeatBubbles.fxY[k] - 40.dp.toPx() * age)
+            scale(punch, punch, pivot = at) {
+                drawText(label, topLeft = Offset(at.x - label.size.width / 2f, at.y - label.size.height / 2f), alpha = 1f - age * age)
+            }
+        }
+    }
+
+    // A milestone: the word swells in the middle of the screen, holds and fades.
+    if (milestoneLabel != null) {
+        val age = (now - BeatBubbles.milestoneAt) / 1100f
+        if (age in 0f..1f) {
+            val swell = if (age < 0.15f) age / 0.15f else 1f
+            val pop = 0.6f + 0.4f * swell + 0.12f * kotlin.math.sin(Math.PI * swell).toFloat()
+            val at = Offset(w / 2f, h * 0.2f)
+            scale(pop, pop, pivot = at) {
                 drawText(
-                    label,
-                    topLeft = Offset(BeatBubbles.fxX[k] - label.size.width / 2f, BeatBubbles.fxY[k] - 40.dp.toPx() * age - label.size.height / 2f),
-                    alpha = 1f - age * age,
+                    milestoneLabel,
+                    color = if (BeatBubbles.fever) gold else Color.White,
+                    topLeft = Offset(at.x - milestoneLabel.size.width / 2f, at.y - milestoneLabel.size.height / 2f),
+                    alpha = if (age > 0.7f) (1f - age) / 0.3f else 1f,
+                    shadow = Shadow(Color.Black.copy(alpha = 0.5f), Offset(0f, 4f), 10f),
                 )
             }
         }
     }
+}
+
+private fun sparkColour(kind: Int): Color = when (kind) {
+    4 -> Color(0xFFFFE27A)
+    3 -> Color(0xFF6BE4FF)
+    2 -> Color(0xFF9CFF8A)
+    else -> Color(0xFFFFD54F)
 }
 
 /**
@@ -650,18 +931,29 @@ private fun BeatBubbleLayer() {
 @Composable
 private fun BeatResultCard() {
     val shown = BeatBubbles.result ?: return
+    val accent = rememberStageAccent()
     LaunchedEffect(shown) {
         delay(9000)
         if (BeatBubbles.result === shown) BeatBubbles.result = null
     }
+    // The card drops in, the rank letter slams down from big and the score counts up.
+    val reveal = remember(shown) { Animatable(0f) }
+    LaunchedEffect(shown) { reveal.animateTo(1f, tween(900)) }
+    val appear = (reveal.value / 0.35f).coerceIn(0f, 1f)
+    val rankIn = ((reveal.value - 0.15f) / 0.3f).coerceIn(0f, 1f)
     val shape = RoundedCornerShape(28.dp)
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(
             Modifier
                 .padding(horizontal = 28.dp)
+                .graphicsLayer {
+                    alpha = appear
+                    scaleX = 0.85f + 0.15f * appear
+                    scaleY = 0.85f + 0.15f * appear
+                }
                 .clip(shape)
-                .background(Brush.verticalGradient(listOf(Color(0xE60B2A44), Color(0xF0061426))))
-                .border(1.dp, Color.White.copy(alpha = 0.45f), shape)
+                .background(Brush.verticalGradient(listOf(lerp(accent, Color.Black, 0.70f).copy(alpha = 0.92f), lerp(accent, Color.Black, 0.88f).copy(alpha = 0.96f))))
+                .border(1.5.dp, Brush.verticalGradient(listOf(lerp(accent, Color.White, 0.5f).copy(alpha = 0.8f), accent.copy(alpha = 0.35f))), shape)
                 .clickable { BeatBubbles.result = null }
                 .padding(horizontal = 26.dp, vertical = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -669,14 +961,25 @@ private fun BeatResultCard() {
             if (shown.title.isNotEmpty()) {
                 Text(shown.title, color = Color.White.copy(alpha = 0.75f), fontSize = 14.sp, maxLines = 1)
             }
-            Text(shown.rank, color = rankColour(shown.rank), fontSize = 72.sp, fontWeight = FontWeight.Black)
-            Text("%,d".format(shown.score), color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+            Text(
+                shown.rank,
+                color = rankColour(shown.rank),
+                fontSize = 72.sp,
+                fontWeight = FontWeight.Black,
+                modifier = Modifier.graphicsLayer {
+                    alpha = rankIn
+                    val grow = 1f + 1.1f * (1f - rankIn)
+                    scaleX = grow
+                    scaleY = grow
+                },
+            )
+            Text("%,d".format((shown.score * reveal.value).toInt()), color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
             if (shown.newBest) {
                 Text("\u2605 New best!", color = Color(0xFFFFE27A), fontSize = 15.sp, fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-                ResultStat("Accuracy", "%.1f%%".format(shown.accuracy * 100f))
+                ResultStat("Accuracy", "%.1f%%".format(shown.accuracy * 100f * reveal.value))
                 ResultStat("Max combo", "${shown.maxCombo}x")
             }
             Spacer(Modifier.height(12.dp))

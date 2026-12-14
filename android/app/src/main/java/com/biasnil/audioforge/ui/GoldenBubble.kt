@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -102,6 +103,20 @@ fun GoldenFanfareOverlay() {
             progress.animateTo(1f, tween(if (rare) RARE_FANFARE_MS else FANFARE_MS, easing = LinearEasing))
         }
     }
+    // The three texts are measured once per pop, not on every frame.
+    val said = remember(version) { measurer.measure(who.line, TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFF3A2A4A))) }
+    val label = remember(version) {
+        measurer.measure(
+            if (rare) "Rare find #${AeroBubbles.rareCount}!" else "Golden bubble #$number!",
+            TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold),
+        )
+    }
+    val sub = remember(version) {
+        measurer.measure(
+            if (rare) "${who.name} \u00B7 ${(era ?: who.home).label} \u00B7 about 1 in ${AeroBubbles.RARE_ONE_IN} golden bubbles" else "${who.name} \u00B7 ${(era ?: who.home).label} \u00B7 ${AeroBubbles.total} pops in all",
+            TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+        )
+    }
     val p = progress.value
     if (p >= 1f) return
     Canvas(Modifier.fillMaxSize()) {
@@ -111,54 +126,133 @@ fun GoldenFanfareOverlay() {
         )
         drawFanfare(centre, p)
         if (rare) drawRareBurst(centre, p)
-        // The mascot pops up with a little overshoot, stays, and shrinks away at the end.
-        val pop = (p / 0.18f).coerceIn(0f, 1f)
-        val overshoot = 1f + 0.25f * sin(PI * pop).toFloat()
-        val leave = if (p > 0.85f) (1f - p) / 0.15f else 1f
-        val scale = pop * overshoot * leave
-        val girl = 62.dp.toPx() * scale
-        val hop = 14.dp.toPx() * sin(PI * p * 3).toFloat().coerceAtLeast(0f)
-        val headY = centre.y - 30.dp.toPx() - hop
-        // These are the exact six poster poses, cut out as transparent die-cut stickers.
-        val stickerWidth = 176.dp.toPx() * scale
-        val stickerHeight = stickerWidth * characterImage.height / characterImage.width
-        drawImage(
-            image = characterImage,
-            dstOffset = IntOffset((centre.x - stickerWidth / 2f).roundToInt(), (headY - 6.dp.toPx()).roundToInt()),
-            dstSize = IntSize(stickerWidth.roundToInt().coerceAtLeast(1), stickerHeight.roundToInt().coerceAtLeast(1)),
-            alpha = leave,
-        )
-        // The catchphrase, in a speech bubble above the head.
-        if (scale > 0.6f) {
-            val said = measurer.measure(who.line, TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFF3A2A4A)))
-            drawSpeech(Offset(centre.x + girl * 0.15f, centre.y - 30.dp.toPx() - hop - girl * (if (who.gear == Gear.WitchHat) 1.30f else if (who.gear == Gear.Halo) 1.25f else 0.95f)), said, pop * leave)
+
+        // --- Her animation, in four moves: she bursts out of the bubble (stretching tall, then settling with a
+        // little overshoot), bounces on the spot with a squash on every landing and a sway, with sparkles
+        // orbiting her and music notes drifting up, then squashes down, spins up and away in a puff of stars.
+        val total = if (rare) RARE_FANFARE_MS else FANFARE_MS
+        val ms = p * total
+        val enter = (ms / 420f).coerceIn(0f, 1f)
+        val exit = ((ms - (total - 380f)) / 380f).coerceIn(0f, 1f)
+        val settled = enter >= 1f && exit <= 0f
+        val stickerW = 176.dp.toPx()
+        val stickerH = stickerW * characterImage.height / characterImage.width
+        val top = centre.y - 36.dp.toPx()
+        val sizeMul = (easeOutBack(enter) * (1f - exit)).coerceAtLeast(0f)
+        // Starts low, inside the bubble, and rises as she grows.
+        val burstY = (1f - enter) * (1f - enter) * 70.dp.toPx()
+        val idleT = ((ms - 420f) / 1000f).coerceAtLeast(0f)
+        val hopPhase = (idleT * 2.2f) % 1f
+        val hop = if (settled) sin(PI * hopPhase).toFloat() else 0f
+        val hopY = hop * 16.dp.toPx()
+        // Squashes flat as she lands, stretches tall as she leaves the bubble.
+        val land = (1f - hop).let { it * it * it * it }
+        val squash = if (settled) land else 0f
+        val burstStretch = sin(PI * enter).toFloat()
+        val sx = (1f - 0.12f * burstStretch) * (1f + 0.07f * squash)
+        val sy = (1f + 0.22f * burstStretch) * (1f - 0.08f * squash)
+        val sway = if (enter >= 1f) 3.5f * sin(idleT * 5.6f) else -14f * (1f - enter)
+        val rot = sway + 360f * exit * exit
+        val lift = 50.dp.toPx() * exit
+        val foot = Offset(centre.x, top + stickerH + burstY - hopY - lift)
+        val body = Offset(centre.x, foot.y - stickerH * 0.5f)
+        val tint = if (rare) Color.hsv((p * 720f) % 360f, 0.45f, 1f) else who.hair
+
+        // A soft glow in her colour behind her.
+        if (sizeMul > 0.02f) {
+            val glow = 125.dp.toPx() * sizeMul
+            drawCircle(
+                Brush.radialGradient(listOf(tint.copy(alpha = 0.42f * (1f - exit)), Color.Transparent), center = body, radius = glow),
+                radius = glow,
+                center = body,
+            )
         }
-        // The counter.
-        val label = measurer.measure(
-            if (rare) "Rare find #${AeroBubbles.rareCount}!" else "Golden bubble #$number!",
-            TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold),
-        )
-        val textAlpha = (leave * (p / 0.1f).coerceIn(0f, 1f))
-        // The rare find's counter changes colour as it plays.
-        val labelColour = if (rare) Color.hsv((p * 720f) % 360f, 0.45f, 1f) else Color(0xFFFFE27A)
-        drawText(
-            label,
-            color = labelColour.copy(alpha = textAlpha),
-            topLeft = Offset(centre.x - label.size.width / 2f, centre.y + 62.dp.toPx()),
-            shadow = Shadow(Color.Black.copy(alpha = 0.6f * textAlpha), Offset(0f, 3f), 8f),
-        )
-        // Who it is, and how many bubbles it took.
-        val sub = measurer.measure(
-            if (rare) "${who.name} \u00B7 ${(era ?: who.home).label} \u00B7 about 1 in ${AeroBubbles.RARE_ONE_IN} golden bubbles" else "${who.name} \u00B7 ${(era ?: who.home).label} \u00B7 ${AeroBubbles.total} pops in all",
-            TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
-        )
-        drawText(
-            sub,
-            color = Color.White.copy(alpha = 0.9f * textAlpha),
-            topLeft = Offset(centre.x - sub.size.width / 2f, centre.y + 62.dp.toPx() + label.size.height + 2.dp.toPx()),
-            shadow = Shadow(Color.Black.copy(alpha = 0.55f * textAlpha), Offset(0f, 2f), 6f),
-        )
+        // Music notes drifting up from her sides.
+        if (enter > 0.5f) {
+            for (k in 0 until 4) {
+                val ph = ((ms / 1500f) + k * 0.25f) % 1f
+                val nx = body.x + (k - 1.5f) * 52.dp.toPx() + sin(ph * 6.2831855f + k) * 9.dp.toPx()
+                val ny = foot.y - stickerH * 0.55f - ph * 100.dp.toPx()
+                val a = sin(PI * ph).toFloat() * (1f - exit)
+                val col = (if (rare) tint else Color.White).copy(alpha = 0.9f * a)
+                drawOval(col, topLeft = Offset(nx - 5.dp.toPx(), ny - 3.5.dp.toPx()), size = Size(10.dp.toPx(), 7.dp.toPx()))
+                drawLine(col, Offset(nx + 4.5.dp.toPx(), ny), Offset(nx + 4.5.dp.toPx(), ny - 17.dp.toPx()), strokeWidth = 1.8.dp.toPx(), cap = StrokeCap.Round)
+                drawLine(col, Offset(nx + 4.5.dp.toPx(), ny - 17.dp.toPx()), Offset(nx + 11.dp.toPx(), ny - 12.dp.toPx()), strokeWidth = 1.8.dp.toPx(), cap = StrokeCap.Round)
+            }
+        }
+        // She, with the squash, stretch, sway and spin, all about her feet so she stays on the ground.
+        if (sizeMul > 0.01f) {
+            rotate(degrees = rot, pivot = foot) {
+                scale(scaleX = sx * sizeMul, scaleY = sy * sizeMul, pivot = foot) {
+                    drawImage(
+                        image = characterImage,
+                        dstOffset = IntOffset((centre.x - stickerW / 2f).roundToInt(), (foot.y - stickerH).roundToInt()),
+                        dstSize = IntSize(stickerW.roundToInt().coerceAtLeast(1), stickerH.roundToInt().coerceAtLeast(1)),
+                        alpha = (1f - exit * exit).coerceIn(0f, 1f),
+                    )
+                }
+            }
+        }
+        // Sparkles orbiting her.
+        if (sizeMul > 0.05f) {
+            for (k in 0 until 6) {
+                val a = idleT * 2.2f + k * (PI / 3.0)
+                val at = Offset(body.x + cos(a).toFloat() * 96.dp.toPx() * sizeMul, body.y + sin(a).toFloat() * 62.dp.toPx() * sizeMul)
+                val twinkle = abs(sin(a * 2.0 + k)).toFloat()
+                drawSparkle(at, (3f + 6f * twinkle).dp.toPx() * sizeMul, Color(0xFFFFF3B0).copy(alpha = 0.95f * (1f - exit)))
+            }
+        }
+        // The puff of stars as she leaves.
+        if (exit > 0f) {
+            for (k in 0 until 8) {
+                val a = k * (PI / 4.0) + exit
+                val d = 30.dp.toPx() + 95.dp.toPx() * exit
+                drawSparkle(Offset(body.x + cos(a).toFloat() * d, body.y + sin(a).toFloat() * d), (5f + 7f * (1f - exit)).dp.toPx(), Color.White.copy(alpha = 0.9f * (1f - exit)))
+            }
+        }
+        // The catchphrase pops out of a speech bubble above her head and follows her hops.
+        val speechSize = easeOutBack(((ms - 300f) / 260f).coerceIn(0f, 1f)) * (1f - exit)
+        if (speechSize > 0.05f) {
+            drawSpeech(Offset(centre.x + 34.dp.toPx(), top + 16.dp.toPx() + burstY - hopY - lift), said, speechSize)
+        }
+        // The counter and who it is, popping in under her.
+        val textT = ((ms - 180f) / 300f).coerceIn(0f, 1f)
+        val textAlpha = (textT * (1f - exit)).coerceIn(0f, 1f)
+        if (textAlpha > 0.01f) {
+            val labelY = top + stickerH + 8.dp.toPx()
+            scale(easeOutBack(textT).coerceAtLeast(0.01f), pivot = Offset(centre.x, labelY + 12.dp.toPx())) {
+                // The rare find's counter changes colour as it plays.
+                val labelColour = if (rare) Color.hsv((p * 720f) % 360f, 0.45f, 1f) else Color(0xFFFFE27A)
+                drawText(
+                    label,
+                    color = labelColour.copy(alpha = textAlpha),
+                    topLeft = Offset(centre.x - label.size.width / 2f, labelY),
+                    shadow = Shadow(Color.Black.copy(alpha = 0.6f * textAlpha), Offset(0f, 3f), 8f),
+                )
+                drawText(
+                    sub,
+                    color = Color.White.copy(alpha = 0.9f * textAlpha),
+                    topLeft = Offset(centre.x - sub.size.width / 2f, labelY + label.size.height + 2.dp.toPx()),
+                    shadow = Shadow(Color.Black.copy(alpha = 0.55f * textAlpha), Offset(0f, 2f), 6f),
+                )
+            }
+        }
     }
+}
+
+/** Overshoots its end a little and settles: 0 at 0, 1 at 1. */
+private fun easeOutBack(t: Float): Float {
+    val c1 = 1.70158f
+    val c3 = c1 + 1f
+    val u = t - 1f
+    return 1f + c3 * u * u * u + c1 * u * u
+}
+
+/** A four-point twinkle: a cross of two lines with a bright dot at its heart. */
+private fun DrawScope.drawSparkle(at: Offset, s: Float, colour: Color) {
+    drawLine(colour, Offset(at.x - s, at.y), Offset(at.x + s, at.y), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
+    drawLine(colour, Offset(at.x, at.y - s), Offset(at.x, at.y + s), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
+    drawCircle(Color.White.copy(alpha = colour.alpha), radius = s * 0.3f, center = at)
 }
 
 /** The burst: a golden ring, confetti thrown out that falls back, and twinkling stars. [p] runs 0..1. */
@@ -312,15 +406,12 @@ private fun stickerResource(character: Character): Int = when (character.name) {
     else -> R.drawable.anime_hoshi
 }
 
-/** Sticker resource for an album's release year; outside these six decades there is no sticker. */
-internal fun decadeCharacterSticker(year: Int): Int? = when (year) {
-    in 1970..1979 -> R.drawable.anime_hikari
-    in 1980..1989 -> R.drawable.anime_aoi
-    in 1990..1999 -> R.drawable.anime_mizuki
-    in 2000..2009 -> R.drawable.anime_yuki
-    in 2010..2019 -> R.drawable.anime_akari
-    in 2020..2029 -> R.drawable.anime_rin
-    else -> null
+/** Which character sits on Home as the mascot: the song's decade when it has a year, else round and round by [index]. */
+internal class MascotLook(val image: Int, val name: String, val line: String, val decade: String)
+
+internal fun mascotFor(year: Int, followYear: Boolean, index: Int): MascotLook {
+    val ch = if (followYear && year > 0) CAST.firstOrNull { it.home == eraOf(year) } ?: CAST[0] else CAST[index.mod(CAST.size)]
+    return MascotLook(stickerResource(ch), ch.name, ch.line, ch.home.label)
 }
 
 private fun darker(c: Color, k: Float) = Color(c.red * k, c.green * k, c.blue * k, 1f)
