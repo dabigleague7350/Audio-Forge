@@ -278,23 +278,44 @@ object NoteMap {
     }
 
     /**
-     * Landscape: two playfields, each with its own tune. Every note goes to the side where it is stronger: the
-     * melody (lead) to the left, the backing (bass and percussion) to the right. Each side then picks its catchy
-     * notes the same way [pick] does, so together there are more bubbles than on one portrait screen.
+     * Landscape has two equally important playfields. First choose the song's strongest onsets as a whole,
+     * then distribute them across both halves. The stronger frequency band gets a gentle preference, but a
+     * run of melody-only events can never leave the right screen empty (or vice versa).
      */
     fun pickSides(notes: Notes): Pair<Picked, Picked> {
         val n = notes.size
-        val toLeft = BooleanArray(n) { notes.lead[it] >= notes.backing[it] * 0.8f }
-        fun side(left: Boolean): Picked {
-            val catchy = FloatArray(n) {
-                if (toLeft[it] != left) 0f else {
-                    val base = if (left) notes.lead[it] + notes.backing[it] * 0.15f else notes.backing[it] + notes.lead[it] * 0.15f
-                    base * (0.55f + 0.25f * notes.grid[it] + 0.20f * notes.phrase[it])
-                }
-            }
-            return choose(notes, catchy, 110)
+        if (n == 0) return Picked(LongArray(0), FloatArray(0)) to Picked(LongArray(0), FloatArray(0))
+        val combined = FloatArray(n) { i ->
+            val lead = notes.lead[i]
+            val backing = notes.backing[i]
+            val base = lead + backing * 0.9f
+            base * (0.55f + 0.25f * notes.grid[i] + 0.20f * notes.phrase[i])
         }
-        return side(true) to side(false)
+        val chosen = choose(notes, combined, 110)
+        val leftTimes = ArrayList<Long>()
+        val leftStrength = ArrayList<Float>()
+        val rightTimes = ArrayList<Long>()
+        val rightStrength = ArrayList<Float>()
+        for (i in chosen.timesMs.indices) {
+            val at = chosen.timesMs[i]
+            val original = notes.timesMs.binarySearch(at).let { if (it >= 0) it else (-it - 1).coerceIn(0, n - 1) }
+            val preferLeft = notes.lead[original] >= notes.backing[original]
+            // Balance first; when counts are tied, use the stronger band as the tie-breaker.
+            val toLeft = when {
+                leftTimes.size < rightTimes.size -> true
+                rightTimes.size < leftTimes.size -> false
+                else -> preferLeft
+            }
+            if (toLeft) {
+                leftTimes += at
+                leftStrength += chosen.strength[i]
+            } else {
+                rightTimes += at
+                rightStrength += chosen.strength[i]
+            }
+        }
+        return Picked(leftTimes.toLongArray(), leftStrength.toFloatArray()) to
+            Picked(rightTimes.toLongArray(), rightStrength.toFloatArray())
     }
 
     private const val MIN_GAP_MS = 130

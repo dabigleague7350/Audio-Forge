@@ -10,6 +10,9 @@ import android.os.SystemClock
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
@@ -213,8 +216,8 @@ private fun AudioForgeAppContent(container: AppContainer) {
         // The app stays in portrait, except the Now Playing screen and the minigame (its page and the
         // game itself in Clean screen), which turn with the phone and have a layout for each way.
         val top = stack.lastOrNull()
-        val rotatable = top == Page.NowPlaying || top == Page.BeatGame || UiReveal.cleanScreen
-        androidx.compose.runtime.SideEffect { UiReveal.fullPage = top == Page.NowPlaying || top == Page.BeatGame }
+        val rotatable = top == Page.NowPlaying || top == Page.BeatGame || top == Page.BeatTiles || UiReveal.cleanScreen
+        androidx.compose.runtime.SideEffect { UiReveal.fullPage = top == Page.NowPlaying || top == Page.BeatGame || top == Page.BeatTiles }
         val hostContext = androidx.compose.ui.platform.LocalContext.current
         androidx.compose.runtime.DisposableEffect(rotatable) {
             hostActivity(hostContext)?.requestedOrientation = if (rotatable) {
@@ -228,6 +231,34 @@ private fun AudioForgeAppContent(container: AppContainer) {
         // Only the song itself (not every playback tick) matters here: it colours Now Playing's sheet.
         val currentSong by remember { container.playback.state.map { it.current }.distinctUntilChanged() }
             .collectAsStateWithLifecycle(initialValue = null)
+        // Analyse each newly selected local song automatically, while it plays. The two offline
+        // analyses serve different features: AudioAnalyzer supplies BPM/key/silence to the library
+        // and smart-playback features; NoteMap prepares the rhythm-game chart. Both are cached.
+        LaunchedEffect(currentSong?.uri) {
+            val song = currentSong
+            if (song != null && !song.isRadio && song.durationMs >= 20_000L) {
+                coroutineScope {
+                    val chart = async {
+                        com.biasnil.audioforge.audio.NoteMap.get(
+                            context = hostContext.applicationContext,
+                            uri = song.uri,
+                        )
+                    }
+                    val songAnalysis = async {
+                        if (container.analysis.analysisFor(song) == null) {
+                            withContext(com.biasnil.audioforge.audio.AnalysisDispatcher) {
+                                com.biasnil.audioforge.audio.AudioAnalyzer.analyze(
+                                    hostContext.applicationContext,
+                                    android.net.Uri.parse(song.uri),
+                                )
+                            }
+                        } else null
+                    }
+                    chart.await()
+                    songAnalysis.await()?.let { container.analysis.store(song.uri, it) }
+                }
+            }
+        }
         val requestAudioPermission = rememberAudioPermissionRequest()
         val snackbarHostState = remember { SnackbarHostState() }
         val context = LocalContext.current
@@ -478,9 +509,8 @@ private fun AppBackdrop(modifier: Modifier = Modifier) {
     val settings by container.store.settings.collectAsStateWithLifecycle()
     val playback by container.playback.state.collectAsStateWithLifecycle()
     Box(modifier) {
-        // Aurora and Dark Aero are night looks: always dark, whatever Light / Dark / System says.
-        val nightLook = settings.frutigerAero && (settings.extraLook == 1 || settings.extraLook == 3)
-        val light = !com.biasnil.audioforge.ui.theme.isDark(settings.appearance) && !nightLook
+        // Aurora and Dark Aero now follow the app's Light / Dark / System appearance too.
+        val light = !com.biasnil.audioforge.ui.theme.isDark(settings.appearance)
         val veil = glassVeil(light, settings.pureBlack)
         // With "Tint the sky" on, a custom colour, Material You or the playing cover's colour tints the
         // glass sky; the app's own blue leaves it as it is.
@@ -489,9 +519,9 @@ private fun AppBackdrop(modifier: Modifier = Modifier) {
         val tint: androidx.compose.ui.graphics.Color? =
             if (settings.skyTint && (settings.colourStyle != ColourStyle.AudioForge || (settings.coverColours && !BeatBubbles.gameMode && current != null && !current.isRadio))) accent else null
         when {
-            settings.extraLook == 1 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> AuroraBackground(veil = veil, tint = tint)
+            settings.extraLook == 1 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> AuroraBackground(light = light, veil = veil, tint = tint)
             settings.extraLook == 2 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> MetroBackground(light = light, veil = veil, tint = tint)
-            settings.extraLook == 3 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> DarkAeroBackground(veil = veil, tint = tint)
+            settings.extraLook == 3 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> DarkAeroBackground(light = light, veil = veil, tint = tint)
             settings.extraLook == 4 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> TechnozenBackground(light = light, veil = veil, tint = tint)
             settings.ecoLook -> EcoBackground(light = light, veil = veil, tint = tint)
             settings.aquaLook -> AquaBackground(light = light, veil = veil, tint = tint)
@@ -576,7 +606,8 @@ private fun PageContent(page: Page, onOpenPage: (Page) -> Unit, onBack: () -> Un
         is Page.MediaTracks -> MediaTracksPage(page.entryId, page.newUri, onBack = onBack)
         is Page.PodcastShow -> PodcastShowPage(page.name, onBack = onBack)
         Page.Widgets -> WidgetsPage(onBack = onBack)
-        Page.BeatGame -> BeatGamePage(onBack = onBack)
+        Page.BeatGame -> BeatGamePage(onBack = onBack, onOpenTiles = { onOpenPage(Page.BeatTiles) })
+        Page.BeatTiles -> BeatCascadePage(onBack = onBack)
         Page.ListeningStats -> ListeningStatsPage(onBack = onBack)
         Page.CleanUpNames -> CleanUpNamesPage(onBack = onBack)
         Page.LeftOutByLength -> LeftOutByLengthPage(onBack = onBack)

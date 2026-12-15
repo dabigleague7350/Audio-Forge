@@ -83,7 +83,12 @@ fun listeningStats(
         listenedMs = music.sumOf { it.listenedMs },
         plays = music.size,
         songs = ranked(music, top, key = { it.uri }, name = { it.title }, detail = { it.artist }),
-        artists = ranked(music.filter { it.artist.isNotBlank() }, top, key = { it.artist.trim().lowercase() }, name = { it.artist.trim() }),
+        artists = ranked(
+            music.flatMap { play -> splitArtistNames(play.artist).map { name -> play.copy(artist = name) } },
+            top,
+            key = { it.artist.trim().lowercase() },
+            name = { it.artist.trim() },
+        ),
         albums = ranked(music.filter { it.album.isNotBlank() }, top, key = { it.album.trim().lowercase() }, name = { it.album.trim() }, detail = { it.artist }),
         genres = rankedGenres(music, top, genreOf),
         podcastMs = podcasts.sumOf { it.listenedMs },

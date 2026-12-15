@@ -307,6 +307,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 onToggleLove = toggleLove,
                 onToggleLyrics = { showLyrics = !showLyrics },
                 onToggleVisualizer = { showVisualizer = !showVisualizer },
+                onOpenGames = { onOpenPage(Page.BeatGame) },
                 onRate = playback::setRate,
                 onVolume = playback::setVolume,
                 onVolumeDone = playback::saveVolume,
@@ -982,9 +983,10 @@ object NowPlayingExtras {
     const val LYRICS = "lyrics"
     const val VISUALIZER = "visualizer"
     const val VOLUME = "volume"
+    const val GAMES = "games"
 
-    val all = listOf(LOVE, SPEED, LYRICS, VISUALIZER, VOLUME)
-    val default = listOf(LOVE, SPEED, LYRICS, VISUALIZER)
+    val all = listOf(LOVE, SPEED, LYRICS, VISUALIZER, VOLUME, GAMES)
+    val default = listOf(LOVE, SPEED, LYRICS, VISUALIZER, GAMES)
 
     /** The saved choice (unknown names dropped, no repeats), or the default set. */
     fun resolve(saved: List<String>?): List<String> =
@@ -1029,6 +1031,7 @@ private fun Extras(
     onToggleLove: () -> Unit,
     onToggleLyrics: () -> Unit,
     onToggleVisualizer: () -> Unit,
+    onOpenGames: () -> Unit,
     onRate: (Float) -> Unit,
     onVolume: (Int) -> Unit,
     onVolumeDone: () -> Unit,
@@ -1108,6 +1111,9 @@ private fun Extras(
                             else -> normal
                         },
                     )
+                }
+                NowPlayingExtras.GAMES -> ExtraSlot(slot, onClick = onOpenGames, onLongClick = onEdit) {
+                    Icon(AppIcons.GridLarge, contentDescription = "Minigames", tint = normal)
                 }
                 NowPlayingExtras.VOLUME -> {
                     var menu by remember { mutableStateOf(false) }
@@ -1194,6 +1200,7 @@ private fun extraLabel(key: String): String = when (key) {
     NowPlayingExtras.SPEED -> "Speed"
     NowPlayingExtras.LYRICS -> stringResource(R.string.show_lyrics)
     NowPlayingExtras.VISUALIZER -> stringResource(R.string.visualizer)
+    NowPlayingExtras.GAMES -> "Minigames"
     else -> stringResource(R.string.volume)
 }
 

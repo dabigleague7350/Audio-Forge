@@ -45,6 +45,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.key as composeKey
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -165,9 +166,10 @@ private fun sectionSummary(section: SettingsSection, songs: Int): String = when 
  */
 @Composable
 fun SettingsSectionPage(key: String, focus: String? = null, onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
-    val section = SettingsSection.entries.firstOrNull { it.key == key && it.available } ?: SettingsSection.Appearance
+    // Resolve once per route key; changing the active colour/theme must not replace the page or its scroll state.
+    val section = remember(key) { SettingsSection.entries.firstOrNull { it.key == key && it.available } ?: SettingsSection.Appearance }
     CompositionLocalProvider(LocalSettingFocus provides focus) {
-        SettingsSectionContent(section, onBack, onOpenPage)
+        composeKey(key) { SettingsSectionContent(section, onBack, onOpenPage) }
     }
 }
 
@@ -203,14 +205,14 @@ private fun SettingsSectionContent(section: SettingsSection, onBack: () -> Unit,
     }
 }
 
-/** Games & extras: Beat Bubbles (the osu!-style minigame) with its Anime Characters, and what Home shows. */
+/** Games & extras: Beat Bubbles, Beat Tiles, Anime Characters and the Home layout. */
 @Composable
 private fun ExtrasSettings(onOpenPage: (Page) -> Unit) {
     val store = LocalAppContainer.current.store
     val settings by store.settings.collectAsStateWithLifecycle()
 
-    SettingsGroupLabel("Beat Bubbles")
-    SettingsLinkRow(stringResource(R.string.extras_beat_open)) { onOpenPage(Page.BeatGame) }
+    SettingsGroupLabel("Rhythm games")
+    SettingsLinkRow("Open Beat Bubbles and Beat Tiles") { onOpenPage(Page.BeatGame) }
     SettingAnchor("extras.anime_era") {
         SettingsSwitchRow(
             label = "Art style follows the song's year",
@@ -518,10 +520,10 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
         }
         Text(
             text = when (settings.extraLook) {
-                1 -> "Frutiger Aurora: a night lake under the Vista Aurora sky. Curtains of light fall over dark mountains and pines that mirror in the water, silky bundles of glowing lines sweep across, shooting stars streak by and the colours drift between green, teal, blue and violet. Touch grows a pillar of aurora. Always dark."
-                2 -> "Metro: a flat vector garden. A flat sun and hills, drifting clouds, a row of flowers and vines swaying, rings, a halftone patch, stars, birds and butterflies. Pastel by day, black and neon blue at night. Touch grows a flower. No gloss and no bubbles."
-                3 -> "Dark Aero: a black glass hall. Glossy black cubes tumble over grey silk waves, searchlights sweep down onto a mirror floor with a cyan grid, motes drift up and glass bubbles float by. Touch sends a cyan shockwave and a spinning glass diamond. Always dark."
-                4 -> "Technozen: the lime-and-white futuristic room. A curved white wall, a round window with rising bubbles, a glossy floor with a swaying potted plant, a glass globe turning, round lamps, drifting cubes and green butterflies. Touch pops little cubes. Deep green at night."
+                1 -> "Frutiger Aurora: a night lake under the Vista Aurora sky. Curtains of light fall over dark mountains and pines that mirror in the water, silky bundles of glowing lines sweep across, shooting stars streak by and the colours drift between green, teal, blue and violet. Touch paints a moving aurora flare and a ripple; set Appearance to Light or Dark for either palette."
+                2 -> "Metro: a flat vector garden. A flat sun and hills, drifting clouds, a row of flowers and vines swaying, rings, a halftone patch, stars, birds and butterflies. Pastel by day, black and neon blue at night. Touch grows a flower, and a second touch adds ripples around it. No gloss and no bubbles."
+                3 -> "Dark Aero: a black glass hall. Glossy black cubes tumble over grey silk waves, searchlights sweep down onto a mirror floor with a cyan grid, motes drift up and glass bubbles float by. Touch sends a cyan shockwave and a spinning glass diamond; Light and Dark appearance both have tuned palettes."
+                4 -> "Technozen: the lime-and-white futuristic room. A curved white wall, a round window with rising bubbles, a glossy floor with a swaying potted plant, a glass globe turning, round lamps, drifting cubes and green butterflies. Touch pops little cubes and sends a soft pulse through the globe. Deep green at night."
                 else -> when (lookIndex) {
                     1 -> "Frutiger Aero (with a touch of Windows 7): a glossy blue-to-aqua sky with sun rays and a rising burst of light, drifting clouds, seven big glass bubbles you can pop by tapping the background, twinkling sparkles, glass panels with a diagonal glare and a floating glass tab bar with a glossy Home orb."
                     2 -> "Frutiger Aqua: an underwater world with shafts of sunlight and a faint rainbow, a dolphin and tropical fish swimming by, swaying seaweed, rising bubbles and the seven glass bubbles."

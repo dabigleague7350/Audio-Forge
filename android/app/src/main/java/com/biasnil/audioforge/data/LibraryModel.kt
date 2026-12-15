@@ -42,7 +42,18 @@ private val nameOrder: Comparator<String> = String.CASE_INSENSITIVE_ORDER
 
 fun albumGroups(tracks: List<Track>): List<TrackGroup> = groupsBy(tracks) { it.album }
 
-fun artistGroups(tracks: List<Track>): List<TrackGroup> = groupsBy(tracks) { it.artist }
+/** Splits common multi-artist tags ("A, B" / "A; B") without changing the stored tag. */
+fun splitArtistNames(artist: String): List<String> = artist
+    .split(',', ';')
+    .map(String::trim)
+    .filter(String::isNotEmpty)
+    .distinctBy { it.lowercase(Locale.ROOT) }
+
+fun artistGroups(tracks: List<Track>): List<TrackGroup> = tracks
+    .flatMap { track -> splitArtistNames(track.artist).map { it to track } }
+    .groupBy({ it.first }, { it.second })
+    .map { (name, songs) -> TrackGroup(name, songs.distinctBy { it.uri }) }
+    .sortedBy { it.name.lowercase(Locale.ROOT) }
 
 /** Like the iOS Genres tab: "" (no genre tag) is the Unknown Genre group, last. */
 fun genreGroups(tracks: List<Track>): List<TrackGroup> = groupsBy(tracks) { it.genre }
@@ -59,7 +70,7 @@ fun tracksInGenre(tracks: List<Track>, genre: String): List<Track> =
 
 /** An album's artist line: the one artist, or "" when several share it (shown as Various Artists). */
 fun albumArtist(group: TrackGroup): String? {
-    val artists = group.tracks.map { it.artist.trim() }.filter { it.isNotEmpty() }.toSet()
+    val artists = group.tracks.flatMap { splitArtistNames(it.artist) }.distinctBy { it.lowercase(Locale.ROOT) }
     return when (artists.size) {
         0 -> null
         1 -> artists.first()
@@ -73,7 +84,7 @@ fun albumCount(tracks: List<Track>): Int = tracks.map { it.album.trim() }.toSet(
 /** The A-Z index letter for a track under an alphabetical sort ("#" for digits, symbols, other scripts). */
 fun indexLetter(track: Track, sort: TrackSort): String {
     val text = when (sort) {
-        TrackSort.Artist -> track.artist
+        TrackSort.Artist -> splitArtistNames(track.artist).firstOrNull().orEmpty()
         TrackSort.Album -> track.album
         else -> track.title
     }
@@ -100,7 +111,7 @@ fun tracksInAlbum(tracks: List<Track>, album: String): List<Track> =
 
 /** An artist's tracks, album by album, each in disc/track order. */
 fun tracksByArtist(tracks: List<Track>, artist: String): List<Track> =
-    tracks.filter { it.artist.trim() == artist }
+    tracks.filter { track -> splitArtistNames(track.artist).any { it.equals(artist, ignoreCase = true) } }
         .sortedWith(
             compareBy<Track, String>(nameOrder) { it.album }
                 .thenBy { it.trackNumber == 0 }
@@ -147,7 +158,7 @@ fun folderCounts(tracks: List<Track>): List<LibraryFolder> =
 fun libraryStats(tracks: List<Track>) = LibraryStats(
     tracks = tracks.size,
     albums = tracks.map { it.album.trim() }.toSet().size,
-    artists = tracks.map { it.artist.trim() }.toSet().size,
+    artists = tracks.flatMap { splitArtistNames(it.artist) }.distinctBy { it.lowercase(Locale.ROOT) }.size,
     genres = tracks.map { it.genre.trim() }.filter { it.isNotEmpty() }.toSet().size,
 )
 
@@ -156,7 +167,7 @@ fun sortTracks(tracks: List<Track>, sort: TrackSort, analysisFor: (Track) -> Son
     val byTitle = compareBy<Track, String>(nameOrder) { it.title }
     val comparator = when (sort) {
         TrackSort.Title -> byTitle
-        TrackSort.Artist -> compareBy<Track, String>(nameOrder) { it.artist }
+        TrackSort.Artist -> compareBy<Track, String>(nameOrder) { splitArtistNames(it.artist).firstOrNull().orEmpty() }
             .thenBy(nameOrder) { it.album }
             .thenBy { it.trackNumber }
             .then(byTitle)

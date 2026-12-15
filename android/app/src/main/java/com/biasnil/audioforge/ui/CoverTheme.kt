@@ -40,33 +40,33 @@ fun CoverThemed(content: @Composable () -> Unit) {
     val settings by container.store.settings.collectAsStateWithLifecycle()
     val playback by container.playback.state.collectAsStateWithLifecycle()
     val track = playback.current
-    // 1 Aurora, 2 Metro, 3 Dark Aero, 4 Technozen (0 = none). Aurora and Dark Aero are night looks, so the
-    // app's text and panels are always the dark ones there, whatever Light / Dark / System says.
+    // 1 Aurora, 2 Metro, 3 Dark Aero, 4 Technozen (0 = none). Aurora and Dark Aero follow
+    // Light / Dark / System like the other looks; their scenery has a matching day/night palette.
     val extra = if (settings.frutigerAero && !settings.ecoLook && !settings.aquaLook) settings.extraLook else 0
-    val dark = isDark(settings.appearance) || extra == 1 || extra == 3
-    if (settings.ecoLook || settings.aquaLook || settings.frutigerAero) {
-        // The glass looks all share the glossy panels, the Windows 7 glare and the floating bar with
-        // its Home orb (Windows 7 and Aero are one look now); each has its own accent colour.
-        val accent = when {
-            settings.ecoLook -> EcoAccent
-            settings.aquaLook -> AquaAccent
-            extra == 1 -> AuroraAccent
-            extra == 2 -> MetroAccent
-            extra == 3 -> DarkAeroAccent
-            extra == 4 -> TechnozenAccent
-            else -> AeroAccent
-        }
-        if (extra == 2) {
-            // Metro is flat and graphic: plain panels, no glass.
-            ThemedWithCover(settings, track, dark, accent, content)
-            return
-        }
-        CompositionLocalProvider(LocalAeroStyle provides true, LocalWin7 provides true, LocalAeroMix provides true) {
-            ThemedWithCover(settings, track, dark, accent, content)
-        }
-        return
+    val dark = isDark(settings.appearance)
+    val sceneEnabled = settings.ecoLook || settings.aquaLook || settings.frutigerAero
+    val flatMetro = settings.frutigerAero && extra == 2 && !settings.ecoLook && !settings.aquaLook
+    val accent = when {
+        settings.ecoLook -> EcoAccent
+        settings.aquaLook -> AquaAccent
+        extra == 1 -> AuroraAccent
+        extra == 2 -> MetroAccent
+        extra == 3 -> DarkAeroAccent
+        extra == 4 -> TechnozenAccent
+        settings.frutigerAero -> AeroAccent
+        else -> null
     }
-    ThemedWithCover(settings, track, dark, null, content)
+    // Keep the same CompositionLocal tree while switching themes. Earlier Metro/Classic branches
+    // removed the provider entirely, which could recreate the active Settings destination mid-click.
+    // Metro still opts out of the glass panels, but it no longer changes the composition structure.
+    val glassStyle = sceneEnabled && !flatMetro
+    CompositionLocalProvider(
+        LocalAeroStyle provides glassStyle,
+        LocalWin7 provides glassStyle,
+        LocalAeroMix provides glassStyle,
+    ) {
+        ThemedWithCover(settings, track, dark, accent, content)
+    }
 }
 
 /**

@@ -60,7 +60,7 @@ import com.biasnil.audioforge.data.MinigamePreview
  * Clean screen on, so a bubble appears on every beat; the other button does the same with your own music.
  */
 @Composable
-fun BeatGamePage(onBack: () -> Unit) {
+fun BeatGamePage(onBack: () -> Unit, onOpenTiles: () -> Unit) {
     val container = LocalAppContainer.current
     val settings by container.store.settings.collectAsStateWithLifecycle()
     val tracks by container.library.tracks.collectAsStateWithLifecycle()
@@ -120,7 +120,7 @@ fun BeatGamePage(onBack: () -> Unit) {
         surfaceTint = accent,
     )
     MaterialTheme(colorScheme = stageScheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
-    Scaffold(topBar = { DetailTopBar("Beat Bubbles", onBack) }) { innerPadding ->
+    Scaffold(topBar = { DetailTopBar("Rhythm games", onBack) }) { innerPadding ->
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.padding(innerPadding).fillMaxSize()) {
             val landscape = maxWidth > maxHeight
             val track = MinigamePreview.track
@@ -128,10 +128,10 @@ fun BeatGamePage(onBack: () -> Unit) {
             val secHero: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
             // 1. The hero: the name and a one-line pitch (the cover sits right above the play buttons).
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("MINIGAME", color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Text("Beat Bubbles", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                Text("RHYTHM GAMES", color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("Choose your mode", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                 Text(
-                    "The song is analysed, its catchiest notes get a bubble. Tap as the ring closes.",
+                    "Choose a rhythm game. Both modes use your song’s automatic beat analysis.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -276,7 +276,7 @@ fun BeatGamePage(onBack: () -> Unit) {
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text("Find this song on", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text("Open in a music app", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Text(
                     "${nowTrack.title} \u00b7 ${nowTrack.artist}",
                     style = MaterialTheme.typography.bodySmall,
@@ -305,8 +305,15 @@ fun BeatGamePage(onBack: () -> Unit) {
                     modifier = Modifier.fillMaxSize(),
                 )
             }
-            BigButton("Test the game", filled = true, accent = accent) { startRun(useOwnMusic = false) }
-            BigButton("Play with my music", filled = false, accent = accent) { startRun(useOwnMusic = true) }
+            BigButton("Play Audacity · Beat Bubbles", filled = true, accent = accent) { startRun(useOwnMusic = false) }
+            BigButton("Beat Bubbles · My music", filled = false, accent = accent) { startRun(useOwnMusic = true) }
+            BigButton("Play Beat Tiles", filled = false, accent = accent) {
+                startingGame[0] = true
+                if (container.playback.state.value.current == null || container.playback.state.value.current?.isRadio == true) {
+                    container.playback.playQueue(listOf(MinigamePreview.track), 0, from = "Beat Tiles")
+                }
+                onOpenTiles()
+            }
 
             }
             val secHow: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {

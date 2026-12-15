@@ -68,11 +68,13 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.biasnil.audioforge.audio.NoteMap
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlin.math.abs
 import kotlin.random.Random
 
 /**
- * Beat Cascade: the falling-tiles minigame, a rhythm game of the VSRG kind (the Magic Tiles family) dressed like
+ * Beat Tiles: the falling-tiles minigame, a rhythm game of the VSRG kind (the Magic Tiles family) dressed like
  * Beat Bubbles. The song that is playing is listened to once (the same analysis Beat Bubbles uses), its catchy
  * notes become glass bubbles that fall down four lanes, and a ring closes in on each one as it reaches the
  * pads at the bottom. Tap the lane as the ring lands on the pad: 300 / 100 / 50 for how close, a miss when it
@@ -196,7 +198,8 @@ fun BeatCascadePage(onBack: () -> Unit) {
     val container = LocalAppContainer.current
     val playback = container.playback
     val settings by container.store.settings.collectAsStateWithLifecycle()
-    val track = remember { playback.state.value.current }
+    val track by remember(playback) { playback.state.map { it.current }.distinctUntilChanged() }
+        .collectAsStateWithLifecycle(initialValue = playback.state.value.current)
     val appContext = LocalContext.current.applicationContext
     val view = LocalView.current
     val measurer = rememberTextMeasurer()
@@ -206,7 +209,7 @@ fun BeatCascadePage(onBack: () -> Unit) {
     val playable = track != null && !track.isRadio && track.durationMs >= 20_000L
 
     var level by remember { mutableIntStateOf(settings.beatDifficulty.coerceIn(0, 2)) }
-    var notes by remember { mutableStateOf(track?.let { NoteMap.cached(it.uri) }) }
+    var notes by remember(track?.uri) { mutableStateOf(track?.let { NoteMap.cached(it.uri) }) }
     LaunchedEffect(track?.uri) {
         if (playable && notes == null && track != null) notes = NoteMap.get(appContext, track.uri)
     }
@@ -396,7 +399,7 @@ fun BeatCascadePage(onBack: () -> Unit) {
                 }
             }
             // The score pills and the controls on top.
-            CascadeHud(liveRun, accent, track?.title.orEmpty(), paused, onPause = {
+            CascadeHud(liveRun, accent, track?.title.orEmpty(), paused, onToggleLyrics = { container.store.update { it.copy(cleanLyrics = !it.cleanLyrics) } }, onPause = {
                 if (paused) { paused = false; playback.play() } else { paused = true; playback.pause() }
             }, onQuit = { finish(showCard = true); onBack() })
             if (paused) {
@@ -443,6 +446,7 @@ fun BeatCascadePage(onBack: () -> Unit) {
                 }
             }
         }
+        BeatLyricsStrip(forceVisible = true)
     }
 }
 
@@ -600,12 +604,16 @@ private fun DrawScope.drawCascade(
 
 /** The score, the combo and an accuracy bar at the top, with Pause and Close. */
 @Composable
-private fun CascadeHud(run: CascadeRun, accent: Color, title: String, paused: Boolean, onPause: () -> Unit, onQuit: () -> Unit) {
+private fun CascadeHud(run: CascadeRun, accent: Color, title: String, paused: Boolean, onToggleLyrics: () -> Unit, onPause: () -> Unit, onQuit: () -> Unit) {
     val playback = LocalAppContainer.current.playback
+    val settings by LocalAppContainer.current.store.settings.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onQuit) { Icon(AppIcons.Back, contentDescription = "Quit", tint = Color.White) }
             Text(title, color = Color.White.copy(alpha = 0.8f), fontSize = 14.sp, maxLines = 1, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+            IconButton(onClick = onToggleLyrics) {
+                Icon(AppIcons.Lyrics, contentDescription = if (settings.cleanLyrics) "Hide lyrics" else "Show lyrics", tint = if (settings.cleanLyrics) accent else Color.White.copy(alpha = 0.65f))
+            }
             IconButton(onClick = onPause) {
                 Icon(if (paused) AppIcons.Play else AppIcons.Pause, contentDescription = if (paused) "Resume" else "Pause", tint = Color.White)
             }
@@ -666,7 +674,7 @@ private fun ReadyScreen(
         }
         Spacer(Modifier.weight(1f))
         Text("MINIGAME", color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        Text("Beat Cascade", color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
+        Text("Beat Tiles", color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
         Spacer(Modifier.height(6.dp))
         Text(
             "Glass bubbles fall down four lanes to the beat of your song. Tap a lane as the ring lands on its pad.",
@@ -675,7 +683,7 @@ private fun ReadyScreen(
         Spacer(Modifier.height(22.dp))
         if (!playable) {
             Text("Play a song first", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Text("Beat Cascade needs a song from your library that is at least 20 seconds long (not radio).", color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp, textAlign = TextAlign.Center)
+            Text("Beat Tiles needs a song from your library that is at least 20 seconds long (not radio).", color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp, textAlign = TextAlign.Center)
         } else {
             Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2, textAlign = TextAlign.Center)
             Text(artist, color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp, maxLines = 1)

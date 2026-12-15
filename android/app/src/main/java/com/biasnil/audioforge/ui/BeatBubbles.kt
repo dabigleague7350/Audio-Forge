@@ -26,7 +26,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
@@ -692,7 +695,9 @@ fun BeatBubbleOverlay() {
 
 @Composable
 private fun BeatBubbleLayer() {
-    val playback = LocalAppContainer.current.playback
+    val container = LocalAppContainer.current
+    val playback = container.playback
+    val settings by container.store.settings.collectAsStateWithLifecycle()
     val playing by remember { playback.state.map { it.isPlaying }.distinctUntilChanged() }
         .collectAsStateWithLifecycle(initialValue = false)
     val currentUri by remember { playback.state.map { it.current?.uri }.distinctUntilChanged() }
@@ -870,17 +875,35 @@ private fun BeatBubbleLayer() {
     }
 
     if (!active && BeatBubbles.version == 0) return
-    Canvas(Modifier.fillMaxSize().onSizeChanged { areaSize = it }) {
-        tick // redraw every frame while the bubbles are moving
-        BeatBubbles.version
-        val now = SystemClock.uptimeMillis()
-        // A broken combo or a milestone shakes the picture a little.
-        val shakeAge = now - BeatBubbles.shakeAt
-        val shakeLeft = if (BeatBubbles.shakeAt != 0L && shakeAge in 0L..320L) 1f - shakeAge / 320f else 0f
-        val shakeX = if (shakeLeft > 0f) kotlin.math.sin(now * 0.11f) * BeatBubbles.shakeAmp * shakeLeft * this.density else 0f
-        val shakeY = if (shakeLeft > 0f) kotlin.math.cos(now * 0.13f) * BeatBubbles.shakeAmp * shakeLeft * this.density else 0f
-        translate(shakeX, shakeY) {
-            drawBeatField(accent, judgeLabels, numberLabels, comboLabel, milestoneLabel, now)
+    Box(Modifier.fillMaxSize()) {
+        Canvas(Modifier.fillMaxSize().onSizeChanged { areaSize = it }) {
+            tick // redraw every frame while the bubbles are moving
+            BeatBubbles.version
+            val now = SystemClock.uptimeMillis()
+            // A broken combo or a milestone shakes the picture a little.
+            val shakeAge = now - BeatBubbles.shakeAt
+            val shakeLeft = if (BeatBubbles.shakeAt != 0L && shakeAge in 0L..320L) 1f - shakeAge / 320f else 0f
+            val shakeX = if (shakeLeft > 0f) kotlin.math.sin(now * 0.11f) * BeatBubbles.shakeAmp * shakeLeft * this.density else 0f
+            val shakeY = if (shakeLeft > 0f) kotlin.math.cos(now * 0.13f) * BeatBubbles.shakeAmp * shakeLeft * this.density else 0f
+            translate(shakeX, shakeY) {
+                drawBeatField(accent, judgeLabels, numberLabels, comboLabel, milestoneLabel, now)
+            }
+        }
+        if (active) {
+            IconButton(
+                onClick = { container.store.update { it.copy(cleanLyrics = !it.cleanLyrics) } },
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 14.dp, end = 14.dp)
+                    .background(Color.Black.copy(alpha = 0.42f), CircleShape)
+                    .size(44.dp),
+            ) {
+                Icon(
+                    AppIcons.Lyrics,
+                    contentDescription = if (settings.cleanLyrics) "Hide lyrics" else "Show lyrics",
+                    tint = if (settings.cleanLyrics) Color.White else Color.White.copy(alpha = 0.55f),
+                )
+            }
         }
     }
 }

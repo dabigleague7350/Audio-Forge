@@ -126,6 +126,15 @@ class ListeningStatsTest {
         assertEquals("X", stats.artists[1].name)
     }
 
+    @Test fun collaborationPlaysCountForEachSeparatedArtist() {
+        val stats = listeningStats(
+            listOf(play("Collaboration", artist = "Artist One, Artist Two; Artist Three", listened = 90_000)),
+            StatsPeriod.AllTime, zone, { null },
+        )
+        assertEquals(listOf("Artist One", "Artist Three", "Artist Two"), stats.artists.map { it.name })
+        assertTrue(stats.artists.all { it.plays == 1 && it.listenedMs == 90_000L })
+    }
+
     @Test fun emptyNamesLeftOutOfTheirList() {
         val stats = listeningStats(listOf(play("A", artist = "", album = " ")), StatsPeriod.AllTime, zone, { null })
         assertEquals(1, stats.plays)

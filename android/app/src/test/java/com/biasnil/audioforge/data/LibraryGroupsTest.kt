@@ -28,6 +28,17 @@ class LibraryGroupsTest {
     }
 
     @Test
+    fun splitsCollaborativeArtistTagsIntoSeparateGroups() {
+        val collaboration = song("Track", "Artist One, Artist Two; Artist Three", "Album")
+        val single = song("Solo", "Artist Two", "Second Album")
+        val artists = artistGroups(listOf(collaboration, single))
+        assertEquals(listOf("Artist One", "Artist Three", "Artist Two"), artists.map { it.name })
+        assertEquals(listOf("Track"), tracksByArtist(listOf(collaboration, single), "Artist One").map { it.title })
+        assertEquals(listOf("Solo", "Track"), tracksByArtist(listOf(collaboration, single), "Artist Two").map { it.title }.sorted())
+        assertEquals(3, libraryStats(listOf(collaboration, single)).artists)
+    }
+
+    @Test
     fun notReadyBeforeTheFirstResult() {
         assertFalse(LibraryGroups().ready)
     }

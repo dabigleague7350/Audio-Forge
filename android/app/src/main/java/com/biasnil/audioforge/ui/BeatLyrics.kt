@@ -40,7 +40,7 @@ import kotlinx.coroutines.delay
  * light up. It takes no touches, so it never gets in the way of a bubble.
  */
 @Composable
-fun BeatLyricsStrip() {
+fun BeatLyricsStrip(forceVisible: Boolean = false) {
     val container = LocalAppContainer.current
     val playback = container.playback
     val lyrics by container.lyrics.state.collectAsStateWithLifecycle()
@@ -48,7 +48,7 @@ fun BeatLyricsStrip() {
     val current = playback.state.collectAsStateWithLifecycle().value.current
     val settings by container.store.settings.collectAsStateWithLifecycle()
     // Shown in Clear mode and in the minigames alike, unless the lyrics are hidden in Settings or the options.
-    val on = UiReveal.cleanScreen && settings.cleanLyrics
+    val on = (UiReveal.cleanScreen || forceVisible) && settings.cleanLyrics
     val synced = (lyrics as? LyricsState.Synced)?.lines
     if (!on || synced == null || synced.isEmpty() || current == null) return
 

@@ -29,6 +29,15 @@
          a normal permission, granted without asking. -->
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
+    <queries>
+        <package android:name="com.spotify.music" />
+        <package android:name="com.google.android.apps.youtube.music" />
+        <package android:name="deezer.android.app" />
+        <package android:name="com.soundcloud.android" />
+        <package android:name="com.apple.android.music" />
+        <package android:name="com.bandcamp.android" />
+    </queries>
+
     <application
         android:name=".AudioForgeApplication"
         android:allowBackup="true"

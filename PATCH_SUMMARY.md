@@ -1,22 +1,19 @@
-# Audio Forge patch summary
+# Track Fusion Android patch summary
 
-## Themes (two rows, eight looks)
-- Settings -> Colours: the original segmented bar (Classic, Aero, Aqua, Eco) with a second one just like it under it (Aurora, Metro, Dark Aero, Technozen).
-- Like Eco, each sub-look is a full scene with its own touch reaction: Aurora (mountains, pines and a mirror lake, shooting stars, aurora pillar), Metro (flat sun, hills, clouds, flower row, birds, flower on touch), Dark Aero (mirror floor with cyan grid, searchlights, rising motes, glass diamond on touch), Technozen (curved white wall, potted plant, popping cubes on touch). DORFic is removed (a saved DORFic choice falls back to Aero).
-- Aurora, Metro, Dark Aero and Technozen are drawn in code (ui/MoreLooks.kt) from the supplied reference wallpapers instead of showing them as photos:
-  - Aurora: Vista-style light curtains, bright horizon with reflection, silky glowing line bundles, colours drifting green/teal/blue/violet. Always dark.
-  - Metro: flat vector art with rings, halftone, outlined stars, swaying vines with flowers, butterflies. Pastel by day, black and neon blue at night. No bubbles or gloss.
-  - Dark Aero: black glass: glossy black cubes with white rims tumbling over grey silk waves, glass bubbles. Always dark.
-  - Technozen: lime-and-white futuristic room: round window with rising bubbles, glossy floor, turning glass globe, swaying lamps, drifting cubes, green butterflies. Deep green at night.
-- Each look has its own accent colour.
-- ReferenceLookBackgrounds.kt is now an empty stub and the 40 theme_*.jpg wallpapers are replaced by tiny placeholders (they are no longer used). Delete them by hand if you like.
+## This follow-up patch
+- Replaces the six website-based "Find this song" destinations with package-targeted links to installed third-party music apps only: Spotify, YouTube Music, Deezer, SoundCloud, Apple Music and Bandcamp. Missing apps are omitted; there is no browser fallback.
+- Renames the built-in minigame preview/test track to **Audacity**.
+- Starts two on-device analyses when a local song begins playing: BPM/key/silence analysis for library and smart-playback features, and the cached note chart used by Beat Bubbles / Beat Tiles.
+- Shows synced lyrics in Clear mode and both rhythm games. The lyrics setting can hide them; Beat Bubbles and Beat Tiles also have an in-game lyrics toggle.
+- Rebalances Beat Bubbles' landscape note chart over the left and right playfields instead of assigning melody exclusively to one screen and backing exclusively to the other.
+- Splits artist tags on commas and semicolons for artist pages, sorting, counts and listening statistics while leaving the stored tag unchanged.
+- Adds a **Minigames** action to the Now Playing extras row, and simplifies the rhythm-games landing page.
+- Connects the existing four-lane VSRG implementation as **Beat Tiles** alongside Beat Bubbles, using the same song-note analysis, combo/grade/results language and cover-colour styling.
+- Adds day/light palettes for Aurora and Dark Aero, while keeping Metro's flat scene and Technozen's animated environment. The four extra scenes already have their own animated scenery and touch reactions; tap and swipe interactions remain available beyond the floating bubbles.
+- Keeps the theme provider tree stable during theme changes. Metro remains flat (without glass panels) but no longer changes the composition structure, addressing the Settings page being recreated when switching between Classic and Metro.
 
-## Characters
-- The drawn bodies are gone. The real sticker art is animated instead: breathing, swaying, tilting, squash-and-stretch bouncing to the music, a big hop with a soft shadow when tapped, and sparkles in her hair colour while she dances. The Home mascot walks in from the edge of her box, stays, and leaves again. The minigame roster uses the same animation.
+## Existing custom scenes preserved
+Aqua, Aurora, Metro, Dark Aero and Technozen remain code-drawn scenes with independent animation and theme-specific touch reactions. This patch keeps their visual systems rather than replacing them with static wallpapers.
 
-## Home
-- Album sections are a two-column staggered grid like Google Images: rounded pictures of different heights with the album name and artist underneath. Tap opens the album, long-press opens its menu.
-
-## Earlier changes (unchanged): Track Fusion note analysis, faster rings, never-silenced music, minigame animation, Home clean-up.
-
-Nothing here was compiled; run the GitHub Actions workflow.
+## Build note
+The source-level Kotlin check for the plain-JVM library grouping model passed. A full Android Gradle build could not be run in this environment because the Gradle wrapper distribution (Gradle 8.14.3) was not present locally and `services.gradle.org` could not be reached. Run the repository's **Build APK** GitHub Actions workflow after applying `patch.zip` to validate the Android/Compose compilation and produce the APK.

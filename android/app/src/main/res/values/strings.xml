@@ -858,7 +858,7 @@
     <string name="extras_beat_hud">Score bar</string>
     <string name="extras_beat_judgement">Hit labels (300, 100, 50, Miss)</string>
     <string name="extras_beat_result">Results card after a song</string>
-    <string name="extras_beat_open">Open Beat Bubbles</string>
+    <string name="extras_beat_open">Open Rhythm Games</string>
     <string name="extras_home_beat">Beat Bubbles card on Home</string>
     <string name="extras_home_browse">Library shortcuts on Home</string>
 </resources>
