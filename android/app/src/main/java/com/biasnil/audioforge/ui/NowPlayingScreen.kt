@@ -392,16 +392,18 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(tint, Color.Transparent))))
 
             if (lyricsMode && landscape) {
+                // Turned on its side with the lyrics open: the player (cover, title, transport, mode) on the left,
+                // the lyrics big on the right in a calm dark panel of their own, so they stay easy to read.
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
                         .systemBarsPadding()
-                        .padding(horizontal = 24.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(24.dp),
+                        .padding(horizontal = 20.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
                     Column(
-                        Modifier.weight(0.42f).fillMaxHeight().verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        Modifier.weight(0.38f).fillMaxHeight(),
+                        verticalArrangement = Arrangement.SpaceBetween,
                     ) {
                         TopBar(
                             loved = loved,
@@ -410,25 +412,38 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             onUpNext = { onOpenPage(Page.UpNext) },
                             onFullLyrics = { onOpenPage(Page.FullLyrics) },
                         )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            CoverImage(track, decodeSize = 56.dp, modifier = Modifier.size(56.dp))
-                            Spacer(Modifier.width(12.dp))
+                        Column(
+                            Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            val coverSize = (maxHeight - 340.dp).coerceIn(64.dp, 150.dp)
+                            CoverImage(track, decodeSize = coverSize, modifier = Modifier.size(coverSize), cornerRadius = 18.dp)
                             val (title, subtitle) = nowPlayingText(track, state.liveTitle)
-                            TitleBlock(title, subtitle, large = false, modifier = Modifier.weight(1f))
+                            TitleBlock(title, subtitle, large = false, modifier = Modifier.fillMaxWidth())
                         }
-                        modeStrip(false)
-                        transport(56.dp)
-                        extrasRow()
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            transport(44.dp)
+                            modeStrip(false)
+                        }
                     }
-                    LyricsContent(
-                        lyrics = lyrics,
-                        positionMs = positionState.value,
-                        offsetMs = stats[track.uri]?.lyricsOffsetMs ?: 0L,
-                        onSeek = playback::seekTo,
-                        modifier = Modifier
-                            .weight(0.58f)
-                            .fillMaxHeight(),
-                    )
+                    Box(
+                        Modifier
+                            .weight(0.62f)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(28.dp))
+                            .background(Color.Black.copy(alpha = 0.28f))
+                            .padding(horizontal = 20.dp, vertical = 8.dp),
+                    ) {
+                        LyricsContent(
+                            lyrics = lyrics,
+                            positionMs = positionState.value,
+                            offsetMs = stats[track.uri]?.lyricsOffsetMs ?: 0L,
+                            onSeek = playback::seekTo,
+                            modifier = Modifier.fillMaxSize(),
+                            large = true,
+                        )
+                    }
                 }
             } else if (lyricsMode) {
                 Column(

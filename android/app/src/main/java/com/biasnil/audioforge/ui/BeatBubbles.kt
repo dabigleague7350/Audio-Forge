@@ -50,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.Shadow
@@ -129,6 +130,12 @@ object BeatBubbles {
     /** 0 lead/melody, 1 backing (bass and high percussion), 2 both. */
     var tuneFocus by mutableIntStateOf(0)
 
+    /**
+     * Whether the bubble game runs in Clean screen. Clean screen on its own only clears the screen (the ordinary
+     * bubbles stay); the game page's Play and the Options panel in Clean screen turn the game on.
+     */
+    var gameEnabled by mutableStateOf(false)
+
     /** Last hit judgement and quick-reaction bonus, read by the sound feedback. */
     var lastHitKind: Int = 0
         private set
@@ -172,7 +179,7 @@ object BeatBubbles {
 
     /** The number shown in a bubble (1..9, round and round), so the order of the hits is clear when many are out. */
     internal val nums = IntArray(MAX)
-    private var spawnCount = 0
+    internal var spawnCount = 0
 
     internal const val PARTS = 120
     internal const val PART_MS = 650L
@@ -248,9 +255,15 @@ object BeatBubbles {
     internal val alive = BooleanArray(MAX)
     internal val slots get() = MAX
 
-    private var lastX = 0.5f
-    private var lastY = 0.45f
-    private var pathAngle = 0.6f
+    // Where the last bubble of each playfield was (as a share of the field) and which way the path was heading:
+    // index 0 is the whole screen (portrait), 1 the left half and 2 the right half (landscape).
+    private val lastXs = floatArrayOf(0.5f, 0.5f, 0.5f)
+    private val lastYs = floatArrayOf(0.45f, 0.45f, 0.45f)
+    private val pathAngles = floatArrayOf(0.6f, 0.6f, 0.6f)
+
+    /** Landscape: the middle band (in px) where nothing appears and taps do nothing. NaN when there is none. */
+    @Volatile var deadLo = Float.NaN
+    @Volatile var deadHi = Float.NaN
 
     /** Bumped when something changes, so the overlay redraws. */
     var version by mutableIntStateOf(0)
@@ -322,9 +335,7 @@ object BeatBubbles {
         misses = 0
         sessionTitle = title
         sessionActive = true
-        lastX = 0.5f
-        lastY = 0.45f
-        pathAngle = 0.6f
+        for (k in 0..2) { lastXs[k] = 0.5f; lastYs[k] = 0.45f; pathAngles[k] = 0.6f }
         for (i in 0 until FX) fxBorn[i] = 0L
         for (i in 0 until PARTS) pBorn[i] = 0L
         for (i in 0 until RINGS) ringBorn[i] = 0L
@@ -388,26 +399,31 @@ object BeatBubbles {
     /** A random factor around 1 for one bubble's size, as wide as the level's size randomness. */
     fun sizeJitterFactor(): Float = 1f + (Random.nextFloat() * 2f - 1f) * SIZE_JITTER
 
-    fun spawn(width: Float, height: Float, radiusPx: Float) {
-        if (width <= 0f || height <= 0f) return
+    /**
+     * [zoneLeft]..[zoneRight] is the part of the screen this bubble may land in (the whole width in portrait; in
+     * landscape the left or the right half, each played like a portrait screen of its own, [side] 1 or 2).
+     */
+    fun spawn(width: Float, height: Float, radiusPx: Float, zoneLeft: Float = 0f, zoneRight: Float = width, side: Int = 0) {
+        if (width <= 0f || height <= 0f || zoneRight - zoneLeft <= 0f) return
+        val zw = zoneRight - zoneLeft
         val now = SystemClock.uptimeMillis()
         var slot = (0 until MAX).firstOrNull { born[it] == 0L }
         if (slot == null) slot = (0 until MAX).minByOrNull { born[it] } ?: return
-        val minX = radiusPx + width * 0.02f
-        val maxX = width - radiusPx - width * 0.02f
+        val minX = zoneLeft + radiusPx + zw * 0.02f
+        val maxX = zoneRight - radiusPx - zw * 0.02f
         val minY = height * TOP_FRACTION + radiusPx
         val maxY = height * BOTTOM_FRACTION - radiusPx
         var bestX = width * 0.5f
         var bestY = height * 0.5f
         if (maxX > minX && maxY > minY) {
-            val fromX = (lastX * width).coerceIn(minX, maxX)
-            val fromY = (lastY * height).coerceIn(minY, maxY)
-            val heading = pathAngle + (Random.nextFloat() - 0.5f) * 0.8f
+            val fromX = (zoneLeft + lastXs[side] * zw).coerceIn(minX, maxX)
+            val fromY = (lastYs[side] * height).coerceIn(minY, maxY)
+            val heading = pathAngles[side] + (Random.nextFloat() - 0.5f) * 0.8f
             val step = 0.15f + Random.nextFloat() * 0.07f
             // The more random the level, the more often the next bubble goes anywhere at all instead of on along the path.
             val wild = Random.nextFloat() < RANDOMNESS
             val idealX = if (wild) minX + Random.nextFloat() * (maxX - minX)
-                else (fromX + kotlin.math.cos(heading) * step * 0.9f * width).coerceIn(minX, maxX)
+                else (fromX + kotlin.math.cos(heading) * step * 0.9f * zw).coerceIn(minX, maxX)
             val idealY = if (wild) minY + Random.nextFloat() * (maxY - minY)
                 else (fromY + kotlin.math.sin(heading) * step * height).coerceIn(minY, maxY)
             var bestScore = -Float.MAX_VALUE
@@ -418,7 +434,7 @@ object BeatBubbles {
                     // Fan out around the path's direction: straight on, then a little to either side, then wider.
                     val turn = ((attempt + 1) / 2) * 0.55f * (if (attempt % 2 == 0) -1f else 1f)
                     val h = heading + turn
-                    x = (fromX + kotlin.math.cos(h) * step * 0.9f * width).coerceIn(minX, maxX)
+                    x = (fromX + kotlin.math.cos(h) * step * 0.9f * zw).coerceIn(minX, maxX)
                     y = (fromY + kotlin.math.sin(h) * step * height).coerceIn(minY, maxY)
                 } else {
                     x = minX + Random.nextFloat() * (maxX - minX)
@@ -438,10 +454,10 @@ object BeatBubbles {
                     bestY = y
                 }
             }
-            pathAngle = kotlin.math.atan2(bestY - fromY, bestX - fromX)
+            pathAngles[side] = kotlin.math.atan2(bestY - fromY, bestX - fromX)
         }
-        lastX = bestX / width
-        lastY = bestY / height
+        lastXs[side] = (bestX - zoneLeft) / zw
+        lastYs[side] = bestY / height
         xs[slot] = bestX
         ys[slot] = bestY
         rs[slot] = radiusPx
@@ -455,6 +471,7 @@ object BeatBubbles {
 
     /** Pops the beat bubble under ([x], [y]), if any: with several in reach, the one the finger is nearest to. */
     fun tap(x: Float, y: Float): Boolean {
+        if (!deadLo.isNaN() && x >= deadLo && x <= deadHi) return false // the dead zone in the middle
         val now = SystemClock.uptimeMillis()
         var hit = -1
         var hitRatio = Float.MAX_VALUE
@@ -626,6 +643,19 @@ private class OnsetDetector {
     }
 }
 
+/** The width of the dead zone down the middle of the screen in landscape (nothing appears there, taps do nothing). */
+private const val DEAD_ZONE_DP = 48
+
+/** The planned notes of one playfield, and how far through them the song is. [side] 0 whole screen, 1 left half, 2 right half. */
+private class BeatLane(val picked: NoteMap.Picked, val side: Int) { var next = 0 }
+
+/** The left and right edge (px) of playfield [side]: the whole width, or a half either side of the dead zone. */
+private fun fieldOf(side: Int, width: Float, dead: Float): Pair<Float, Float> = when (side) {
+    1 -> 0f to (width / 2f - dead / 2f)
+    2 -> (width / 2f + dead / 2f) to width
+    else -> 0f to width
+}
+
 /** How long a sound takes from the player to the speaker, about: the ring closes this much earlier to land on what is heard. */
 private const val OUTPUT_DELAY_MS = 70L
 /** A note whose ring should have started this long ago or less still gets its bubble (after a seek, say). */
@@ -645,7 +675,7 @@ private fun BeatBubbleLayer() {
         .collectAsStateWithLifecycle(initialValue = false)
     val currentUri by remember { playback.state.map { it.current?.uri }.distinctUntilChanged() }
         .collectAsStateWithLifecycle(initialValue = null)
-    val active = UiReveal.cleanScreen && playing
+    val active = UiReveal.cleanScreen && playing && BeatBubbles.gameEnabled
     // The ordinary background bubbles vanish at once while the game is on, and come back when it stops.
     SideEffect { BeatBubbles.gameMode = active }
     DisposableEffect(Unit) { onDispose { BeatBubbles.gameMode = false } }
@@ -685,8 +715,8 @@ private fun BeatBubbleLayer() {
 
     // A run lasts as long as Clean screen stays on for the same song: a new song or leaving Clean screen
     // ends it (and its score is kept if it was long enough).
-    DisposableEffect(UiReveal.cleanScreen, currentUri) {
-        if (UiReveal.cleanScreen) {
+    DisposableEffect(UiReveal.cleanScreen, BeatBubbles.gameEnabled, currentUri) {
+        if (UiReveal.cleanScreen && BeatBubbles.gameEnabled) {
             BeatBubbles.startSession(playback.state.value.current?.title.orEmpty())
         }
         onDispose { BeatBubbles.endSession(showCard = BeatBubbles.showResultCard) }
@@ -697,6 +727,7 @@ private fun BeatBubbleLayer() {
     DisposableEffect(UiReveal.cleanScreen) {
         val inGame = UiReveal.cleanScreen
         onDispose {
+            if (!UiReveal.cleanScreen) BeatBubbles.gameEnabled = false // leaving Clean screen ends the game
             if (inGame && !UiReveal.cleanScreen && MinigamePreview.isPreview(playback.state.value.current?.uri)) {
                 playback.pause()
                 playback.seekTo(0L)
@@ -707,7 +738,7 @@ private fun BeatBubbleLayer() {
     // The song ran out (it stopped near its end and stayed stopped): the run is over. The preview song then
     // starts over for another run, so it never ends by itself; your own music just stops, as before.
     LaunchedEffect(playing, currentUri, UiReveal.cleanScreen) {
-        if (playing || !UiReveal.cleanScreen || !BeatBubbles.sessionActive) return@LaunchedEffect
+        if (playing || !UiReveal.cleanScreen || !BeatBubbles.gameEnabled || !BeatBubbles.sessionActive) return@LaunchedEffect
         delay(2200)
         val duration = playback.state.value.durationMs
         if (!playing && duration > 0 && playback.positionMs() >= duration - 1500L) {
@@ -741,9 +772,10 @@ private fun BeatBubbleLayer() {
             val analysing = if (notes == null && currentUri != null) {
                 launch { notes = NoteMap.get(appContext, currentUri!!) }
             } else null
-            var plan: NoteMap.Picked? = null
+            // One lane of planned notes in portrait; in landscape two: the left half plays the melody, the right
+            // half the backing, each as a portrait screen of its own.
+            var lanes: List<BeatLane> = emptyList()
             var planKey = -1
-            var next = 0
             var lastPos = -1L
             var lastNotes: NoteMap.Notes? = null
             while (true) {
@@ -753,35 +785,55 @@ private fun BeatBubbleLayer() {
                 BeatBubbles.sweepExpired(now)
                 val found = notes
                 if (found != null) {
-                    // Plan the bubbles (again when the difficulty or the source changed).
-                    val key = BeatBubbles.tuneFocus.coerceIn(0, 2)
-                    if (plan == null || key != planKey || found !== lastNotes) {
-                        plan = NoteMap.pick(found, BeatBubbles.tuneFocus.coerceIn(0, 2))
+                    // Plan the bubbles (again when the source changed or the phone was turned).
+                    val width = areaSize.width.toFloat()
+                    val land = areaSize.width > areaSize.height
+                    val dead = with(density) { DEAD_ZONE_DP.dp.toPx() }
+                    BeatBubbles.deadLo = if (land) width / 2f - dead / 2f else Float.NaN
+                    BeatBubbles.deadHi = if (land) width / 2f + dead / 2f else Float.NaN
+                    val key = BeatBubbles.tuneFocus.coerceIn(0, 2) * 10 + (if (land) 1 else 0)
+                    if (lanes.isEmpty() || key != planKey || found !== lastNotes) {
+                        lanes = if (land) {
+                            val (melody, backing) = NoteMap.pickSides(found)
+                            listOf(BeatLane(melody, 1), BeatLane(backing, 2))
+                        } else {
+                            listOf(BeatLane(NoteMap.pick(found, BeatBubbles.tuneFocus.coerceIn(0, 2)), 0))
+                        }
                         planKey = key
                         lastNotes = found
                         lastPos = -1L
                     }
-                    val p = plan
                     val rate = playback.state.value.rate.coerceIn(0.25f, 3f)
                     val pos = playback.positionMs()
                     // The ring starts closing this much of the song before its note: the ring's time, less the
                     // phone's output delay, plus the player's own timing nudge.
                     val leadMs = ((BeatBubbles.RING_MS - OUTPUT_DELAY_MS - BeatBubbles.syncMs) * rate).toLong()
                     if (lastPos < 0L || pos < lastPos - 300L || pos > lastPos + 1500L) {
-                        next = NoteMap.firstAtOrAfter(p.timesMs, pos + leadMs - LATE_SPAWN_MS)
+                        for (lane in lanes) lane.next = NoteMap.firstAtOrAfter(lane.picked.timesMs, pos + leadMs - LATE_SPAWN_MS)
                     }
                     lastPos = pos
-                    while (next < p.timesMs.size && p.timesMs[next] - leadMs <= pos) {
-                        val radius = with(density) { (32.dp + 22.dp * p.strength[next]).toPx() } * BeatBubbles.SIZE_SCALE * BeatBubbles.sizeJitterFactor()
-                        BeatBubbles.spawn(areaSize.width.toFloat(), areaSize.height.toFloat(), radius)
-                        next++
+                    for (lane in lanes) {
+                        val times = lane.picked.timesMs
+                        while (lane.next < times.size && times[lane.next] - leadMs <= pos) {
+                            val radius = with(density) { (32.dp + 22.dp * lane.picked.strength[lane.next]).toPx() } * BeatBubbles.SIZE_SCALE * BeatBubbles.sizeJitterFactor()
+                            val (left, right) = fieldOf(lane.side, width, dead)
+                            BeatBubbles.spawn(width, areaSize.height.toFloat(), radius, left, right, lane.side)
+                            lane.next++
+                        }
                     }
                 } else {
                     // Warm-up (or a stream that cannot be analysed): bubbles follow the live sound.
                     val strength = detector.feed(playback.visualizer.levels(), now)
                     if (strength > 0f) {
                         val radius = with(density) { (32.dp + 22.dp * strength).toPx() } * BeatBubbles.SIZE_SCALE * BeatBubbles.sizeJitterFactor()
-                        BeatBubbles.spawn(areaSize.width.toFloat(), areaSize.height.toFloat(), radius)
+                        val width = areaSize.width.toFloat()
+                        val land = areaSize.width > areaSize.height
+                        val dead = with(density) { DEAD_ZONE_DP.dp.toPx() }
+                        BeatBubbles.deadLo = if (land) width / 2f - dead / 2f else Float.NaN
+                        BeatBubbles.deadHi = if (land) width / 2f + dead / 2f else Float.NaN
+                        val side = if (land) 1 + (BeatBubbles.spawnCount % 2) else 0
+                        val (left, right) = fieldOf(side, width, dead)
+                        BeatBubbles.spawn(width, areaSize.height.toFloat(), radius, left, right, side)
                     }
                 }
             }
@@ -818,6 +870,17 @@ private fun DrawScope.drawBeatField(
 ) {
     val w = size.width
     val h = size.height
+    // Landscape: the dead zone down the middle, a faint band with a bright line along its centre.
+    if (!BeatBubbles.deadLo.isNaN()) {
+        drawRect(Color.Black.copy(alpha = 0.14f), topLeft = Offset(BeatBubbles.deadLo, 0f), size = Size(BeatBubbles.deadHi - BeatBubbles.deadLo, h))
+        drawLine(
+            brush = Brush.verticalGradient(listOf(Color.Transparent, accent.copy(alpha = 0.8f), accent.copy(alpha = 0.8f), Color.Transparent)),
+            start = Offset(w / 2f, h * 0.08f),
+            end = Offset(w / 2f, h * 0.94f),
+            strokeWidth = 2.dp.toPx(),
+            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+        )
+    }
     val gold = Color(0xFFFFE27A)
     val fever = BeatBubbles.fever && BeatBubbles.sessionActive
     val centre = Offset(w / 2f, h / 2f)

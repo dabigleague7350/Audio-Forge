@@ -107,6 +107,7 @@ fun BeatGamePage(onBack: () -> Unit) {
         }
         startingGame[0] = true
         onBack()
+        BeatBubbles.gameEnabled = true // the game page starts the game; Home's Clean screen button only clears the screen
         UiReveal.cleanScreen = true
     }
 

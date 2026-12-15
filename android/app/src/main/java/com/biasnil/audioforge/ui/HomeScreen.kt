@@ -29,6 +29,10 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.IconButton
@@ -249,64 +253,26 @@ private fun Greeting(songs: Int, albums: Int) {
         in 18..22 -> "Good evening"
         else -> "Still up?"
     }
-    val container = LocalAppContainer.current
-    val settings by container.store.settings.collectAsStateWithLifecycle()
-    var said by remember { mutableStateOf<String?>(null) }
-    var lastSaid by remember { mutableStateOf("") }
-    if (said != null) lastSaid = said.orEmpty()
-    val sayAlpha by androidx.compose.animation.core.animateFloatAsState(
-        if (said != null) 1f else 0f,
-        label = "mascotSay",
-    )
-    Row(
+    // The anime characters' greeting is off for now (the character and her lines do not show on Home); the
+    // mascot code and its setting are kept for when it comes back.
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(138.dp)
-            .padding(horizontal = 16.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.Center,
     ) {
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Text(
-                hello,
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            if (settings.animeMascot) {
-                Text(
-                    lastSaid,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.alpha(sayAlpha),
-                )
-            } else {
-                Text(
-                    "$songs songs · $albums albums",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
-            }
-        }
-        if (settings.animeMascot) {
-            Box(
-                modifier = Modifier
-                    .width(168.dp)
-                    .height(138.dp)
-                    .clipToBounds(),
-                contentAlignment = Alignment.CenterEnd,
-            ) {
-                AnimeMascot(
-                    modifier = Modifier.fillMaxWidth(),
-                    onSay = { said = it },
-                )
-            }
-        }
+        Text(
+            hello,
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Text(
+            "$songs songs · $albums albums",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+        )
     }
 }
 
@@ -357,37 +323,128 @@ private fun SongCoverRow(songs: List<Track>, from: String) {
     }
 }
 
-/** Round artist pictures (the artist's first cover), the name centred underneath. */
+/**
+ * Your top artists: the first one is a wide featured card (round cover with a ring, "#1", the name, how many
+ * songs, and a play button), the others follow in a row of ranked round covers with a number badge.
+ */
 @Composable
 private fun ArtistRow(artists: List<TrackGroup>, onOpenPage: (Page) -> Unit) {
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        items(artists, key = { it.name }) { artist ->
-            Column(
-                Modifier
-                    .width(ROW_COVER_DP.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable { onOpenPage(Page.ArtistDetail(artist.name)) },
-                horizontalAlignment = Alignment.CenterHorizontally,
+    if (artists.isEmpty()) return
+    val playback = LocalAppContainer.current.playback
+    val accent = MaterialTheme.colorScheme.primary
+    val top = artists.first()
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        // --- #1: the featured card. ---
+        Box(
+            Modifier
+                .padding(horizontal = 16.dp)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(28.dp))
+                .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.34f), glassColor(0.06f), accent.copy(alpha = 0.12f))))
+                .aeroGloss(28.dp)
+                .clickable { onOpenPage(Page.ArtistDetail(top.name)) },
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 CoverImage(
-                    track = coverTrackOf(artist),
-                    decodeSize = ROW_COVER_DP.dp,
-                    cornerRadius = (ROW_COVER_DP / 2).dp,
-                    modifier = Modifier.size(ROW_COVER_DP.dp),
+                    track = coverTrackOf(top),
+                    decodeSize = 104.dp,
+                    cornerRadius = 52.dp,
+                    modifier = Modifier
+                        .size(104.dp)
+                        .border(3.dp, accent, RoundedCornerShape(52.dp)),
                 )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = artist.name,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        "#1 ON REPEAT",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = accent,
+                        letterSpacing = 1.2.sp,
+                    )
+                    Text(
+                        top.name,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        if (top.tracks.size == 1) "1 song" else "${top.tracks.size} songs",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                // Play the artist from the first song.
+                Box(
+                    Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(accent)
+                        .clickable { playback.playQueue(top.tracks, 0, from = "Top artists") },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Filled.PlayArrow, contentDescription = "Play ${top.name}", tint = Color.White)
+                }
+            }
+        }
+
+        // --- The rest, ranked. ---
+        if (artists.size > 1) {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                itemsIndexed(artists.drop(1), key = { _, it -> it.name }) { index, artist ->
+                    Column(
+                        Modifier
+                            .width(92.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable { onOpenPage(Page.ArtistDetail(artist.name)) },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Box {
+                            CoverImage(
+                                track = coverTrackOf(artist),
+                                decodeSize = 86.dp,
+                                cornerRadius = 43.dp,
+                                modifier = Modifier
+                                    .size(86.dp)
+                                    .border(2.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(43.dp)),
+                            )
+                            Box(
+                                Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .size(26.dp)
+                                    .clip(RoundedCornerShape(13.dp))
+                                    .background(accent),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text("${index + 2}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            artist.name,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            if (artist.tracks.size == 1) "1 song" else "${artist.tracks.size} songs",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                    }
+                }
             }
         }
     }

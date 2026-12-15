@@ -120,10 +120,10 @@ fun GoldenFanfareOverlay() {
     val p = progress.value
     if (p >= 1f) return
     Canvas(Modifier.fillMaxSize()) {
-        val centre = Offset(
-            AeroBubbles.goldenX.coerceIn(size.width * 0.18f, size.width * 0.82f),
-            AeroBubbles.goldenY.coerceIn(size.height * 0.25f, size.height * 0.80f),
-        )
+        // The fanfare plays at the top of the screen, in the middle, whatever the screen's shape (a little
+        // smaller when it is turned on its side).
+        val landscape = size.width > size.height
+        val centre = Offset(size.width / 2f, (if (landscape) 62.dp else 78.dp).toPx())
         drawFanfare(centre, p)
         if (rare) drawRareBurst(centre, p)
 
@@ -135,7 +135,7 @@ fun GoldenFanfareOverlay() {
         val enter = (ms / 420f).coerceIn(0f, 1f)
         val exit = ((ms - (total - 380f)) / 380f).coerceIn(0f, 1f)
         val settled = enter >= 1f && exit <= 0f
-        val stickerW = 176.dp.toPx()
+        val stickerW = (if (landscape) 128.dp else 176.dp).toPx()
         val stickerH = stickerW * characterImage.height / characterImage.width
         val top = centre.y - 36.dp.toPx()
         val sizeMul = (easeOutBack(enter) * (1f - exit)).coerceAtLeast(0f)

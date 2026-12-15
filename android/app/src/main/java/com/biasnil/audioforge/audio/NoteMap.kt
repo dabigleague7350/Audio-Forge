@@ -248,11 +248,16 @@ object NoteMap {
             }
             catchy[i] = base * (0.55f + 0.25f * notes.grid[i] + 0.20f * notes.phrase[i])
         }
-        val order = (0 until n).sortedByDescending { catchy[it] }
+        return choose(notes, catchy, MIN_GAP_MS)
+    }
 
+    /** Keeps the catchiest notes (those with a score above zero), none closer than [gapMs] to a better one. */
+    private fun choose(notes: Notes, catchy: FloatArray, gapMs: Int): Picked {
+        val n = notes.size
+        val order = (0 until n).sortedByDescending { catchy[it] }
         val lastMs = notes.timesMs[n - 1]
         val taken = BooleanArray((lastMs / 10 + 2).toInt())
-        val reach = MIN_GAP_MS / 10
+        val reach = gapMs / 10
         val chosen = ArrayList<Int>()
         for (i in order) {
             if (catchy[i] < MIN_CATCHY) break // sorted: everything after is weaker still
@@ -264,13 +269,32 @@ object NoteMap {
             chosen.add(i)
         }
         chosen.sortBy { notes.timesMs[it] }
-        // Strength: 0.1..1, from how catchy the note is next to the best of the kept ones.
         var best = 0.001f
         for (i in chosen) best = max(best, catchy[i])
         return Picked(
             timesMs = LongArray(chosen.size) { notes.timesMs[chosen[it]] },
             strength = FloatArray(chosen.size) { (catchy[chosen[it]] / best).coerceIn(0.1f, 1f) },
         )
+    }
+
+    /**
+     * Landscape: two playfields, each with its own tune. Every note goes to the side where it is stronger: the
+     * melody (lead) to the left, the backing (bass and percussion) to the right. Each side then picks its catchy
+     * notes the same way [pick] does, so together there are more bubbles than on one portrait screen.
+     */
+    fun pickSides(notes: Notes): Pair<Picked, Picked> {
+        val n = notes.size
+        val toLeft = BooleanArray(n) { notes.lead[it] >= notes.backing[it] * 0.8f }
+        fun side(left: Boolean): Picked {
+            val catchy = FloatArray(n) {
+                if (toLeft[it] != left) 0f else {
+                    val base = if (left) notes.lead[it] + notes.backing[it] * 0.15f else notes.backing[it] + notes.lead[it] * 0.15f
+                    base * (0.55f + 0.25f * notes.grid[it] + 0.20f * notes.phrase[it])
+                }
+            }
+            return choose(notes, catchy, 110)
+        }
+        return side(true) to side(false)
     }
 
     private const val MIN_GAP_MS = 130
