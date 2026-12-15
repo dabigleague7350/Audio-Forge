@@ -68,13 +68,11 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.biasnil.audioforge.audio.NoteMap
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlin.math.abs
 import kotlin.random.Random
 
 /**
- * Beat Tiles: the falling-tiles minigame, a rhythm game of the VSRG kind (the Magic Tiles family) dressed like
+ * Beat Cascade: the falling-tiles minigame, a rhythm game of the VSRG kind (the Magic Tiles family) dressed like
  * Beat Bubbles. The song that is playing is listened to once (the same analysis Beat Bubbles uses), its catchy
  * notes become glass bubbles that fall down four lanes, and a ring closes in on each one as it reaches the
  * pads at the bottom. Tap the lane as the ring lands on the pad: 300 / 100 / 50 for how close, a miss when it
@@ -159,7 +157,7 @@ private fun milestoneFor(c: Int): String = when (c) {
  */
 private fun buildPlan(notes: NoteMap.Notes, level: Int, seed: Int): CascadePlan {
     val picked = NoteMap.pick(notes, 2)
-    val gap = when (level) { 0 -> 420L; 1 -> 270L; else -> 170L }
+    val gap = when (level) { 0 -> 340L; 1 -> 220L; else -> 145L }
     val earliest = BeatCascade.approachMs(level) + 500L
     val rng = Random(seed)
     val times = ArrayList<Long>()
@@ -198,32 +196,21 @@ fun BeatCascadePage(onBack: () -> Unit) {
     val container = LocalAppContainer.current
     val playback = container.playback
     val settings by container.store.settings.collectAsStateWithLifecycle()
-    val track by remember(playback) { playback.state.map { it.current }.distinctUntilChanged() }
-        .collectAsStateWithLifecycle(initialValue = playback.state.value.current)
+    val track = remember { playback.state.value.current }
     val appContext = LocalContext.current.applicationContext
     val view = LocalView.current
     val measurer = rememberTextMeasurer()
-    // Snapshot the delegated State value before checking nullable properties.
-    // Kotlin cannot smart-cast a delegated `by` property across repeated reads.
-    val currentTrack = track
-    val accent = rememberStageAccent(currentTrack)
+    val accent = rememberStageAccent(track)
 
     // A song with no length (radio) or a very short one cannot be played.
-    val playable = currentTrack?.let { !it.isRadio && it.durationMs >= 20_000L } == true
+    val playable = track != null && !track.isRadio && track.durationMs >= 20_000L
 
     var level by remember { mutableIntStateOf(settings.beatDifficulty.coerceIn(0, 2)) }
-    var notes by remember(currentTrack?.uri) {
-        mutableStateOf(currentTrack?.let { NoteMap.cached(it.uri) })
+    var notes by remember { mutableStateOf(track?.let { NoteMap.cached(it.uri) }) }
+    LaunchedEffect(track?.uri) {
+        if (playable && notes == null && track != null) notes = NoteMap.get(appContext, track.uri)
     }
-    LaunchedEffect(currentTrack?.uri) {
-        val selectedTrack = currentTrack
-        if (playable && notes == null && selectedTrack != null) {
-            notes = NoteMap.get(appContext, selectedTrack.uri)
-        }
-    }
-    val plan = remember(notes, level) {
-        notes?.let { buildPlan(it, level, currentTrack?.uri.hashCode()) }
-    }
+    val plan = remember(notes, level) { notes?.let { buildPlan(it, level, track?.uri.hashCode()) } }
 
     // 0 = ready screen, 1 = playing, 2 = results.
     var phase by remember { mutableIntStateOf(0) }
@@ -248,8 +235,16 @@ fun BeatCascadePage(onBack: () -> Unit) {
                 n100 = r.n100,
                 n50 = r.n50,
                 misses = r.misses,
-                newBest = r.score > BeatCascade.bestScore,
+                newBest = r.score > maxOf(BeatCascade.bestScore, settings.beatBestScore),
             )
+            BeatCascade.bestScore = maxOf(BeatCascade.bestScore, finished.score)
+            container.store.update {
+                it.copy(
+                    beatBestScore = maxOf(it.beatBestScore, finished.score),
+                    beatBestCombo = maxOf(it.beatBestCombo, finished.maxCombo),
+                    beatBestRank = if (rankValue(finished.rank) > rankValue(it.beatBestRank)) finished.rank else it.beatBestRank,
+                )
+            }
             BeatCascade.onRunEnded?.invoke(finished)
             if (showCard) result = finished
         }
@@ -257,7 +252,7 @@ fun BeatCascadePage(onBack: () -> Unit) {
 
     fun start() {
         val p = plan ?: return
-        val t = currentTrack ?: return
+        val t = track ?: return
         AeroSounds.play(AeroSounds.Kind.Tap)
         run = CascadeRun(p, level, t.title)
         result = null
@@ -368,7 +363,7 @@ fun BeatCascadePage(onBack: () -> Unit) {
     }
 
     // The page's backdrop: the song's cover, soft and dark, like the Beat Bubbles stage.
-    val cover = currentTrack?.let { rememberCoverArt(it, decodeSize = 96.dp).value }
+    val cover = track?.let { rememberCoverArt(it, decodeSize = 96.dp).value }
     val soft = remember(cover) { cover?.let { SoftBlur.fromCover(it) } }
 
     Box(Modifier.fillMaxSize().background(Color(0xFF05060C))) {
@@ -409,7 +404,7 @@ fun BeatCascadePage(onBack: () -> Unit) {
                 }
             }
             // The score pills and the controls on top.
-            CascadeHud(liveRun, accent, currentTrack?.title.orEmpty(), paused, onToggleLyrics = { container.store.update { it.copy(cleanLyrics = !it.cleanLyrics) } }, onPause = {
+            CascadeHud(liveRun, accent, track?.title.orEmpty(), paused, onPause = {
                 if (paused) { paused = false; playback.play() } else { paused = true; playback.pause() }
             }, onQuit = { finish(showCard = true); onBack() })
             if (paused) {
@@ -426,15 +421,15 @@ fun BeatCascadePage(onBack: () -> Unit) {
         } else if (phase == 0) {
             ReadyScreen(
                 playable = playable,
-                title = currentTrack?.title.orEmpty(),
-                artist = currentTrack?.artist.orEmpty(),
+                title = track?.title.orEmpty(),
+                artist = track?.artist.orEmpty(),
                 accent = accent,
                 level = level,
                 onLevel = { level = it },
                 tiles = plan?.times?.size,
                 analysing = playable && notes == null,
-                bestScore = BeatCascade.bestScore,
-                bestRank = "—",
+                bestScore = maxOf(BeatCascade.bestScore, settings.beatBestScore),
+                bestRank = settings.beatBestRank.ifEmpty { "—" },
                 onStart = { start() },
                 onBack = onBack,
             )
@@ -456,7 +451,6 @@ fun BeatCascadePage(onBack: () -> Unit) {
                 }
             }
         }
-        BeatLyricsStrip(forceVisible = true)
     }
 }
 
@@ -614,16 +608,12 @@ private fun DrawScope.drawCascade(
 
 /** The score, the combo and an accuracy bar at the top, with Pause and Close. */
 @Composable
-private fun CascadeHud(run: CascadeRun, accent: Color, title: String, paused: Boolean, onToggleLyrics: () -> Unit, onPause: () -> Unit, onQuit: () -> Unit) {
+private fun CascadeHud(run: CascadeRun, accent: Color, title: String, paused: Boolean, onPause: () -> Unit, onQuit: () -> Unit) {
     val playback = LocalAppContainer.current.playback
-    val settings by LocalAppContainer.current.store.settings.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onQuit) { Icon(AppIcons.Back, contentDescription = "Quit", tint = Color.White) }
             Text(title, color = Color.White.copy(alpha = 0.8f), fontSize = 14.sp, maxLines = 1, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
-            IconButton(onClick = onToggleLyrics) {
-                Icon(AppIcons.Lyrics, contentDescription = if (settings.cleanLyrics) "Hide lyrics" else "Show lyrics", tint = if (settings.cleanLyrics) accent else Color.White.copy(alpha = 0.65f))
-            }
             IconButton(onClick = onPause) {
                 Icon(if (paused) AppIcons.Play else AppIcons.Pause, contentDescription = if (paused) "Resume" else "Pause", tint = Color.White)
             }
@@ -684,7 +674,7 @@ private fun ReadyScreen(
         }
         Spacer(Modifier.weight(1f))
         Text("MINIGAME", color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        Text("Beat Tiles", color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
+        Text("Beat Cascade", color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
         Spacer(Modifier.height(6.dp))
         Text(
             "Glass bubbles fall down four lanes to the beat of your song. Tap a lane as the ring lands on its pad.",
@@ -693,7 +683,7 @@ private fun ReadyScreen(
         Spacer(Modifier.height(22.dp))
         if (!playable) {
             Text("Play a song first", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Text("Beat Tiles needs a song from your library that is at least 20 seconds long (not radio).", color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp, textAlign = TextAlign.Center)
+            Text("Beat Cascade needs a song from your library that is at least 20 seconds long (not radio).", color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp, textAlign = TextAlign.Center)
         } else {
             Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2, textAlign = TextAlign.Center)
             Text(artist, color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp, maxLines = 1)

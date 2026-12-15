@@ -175,6 +175,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
         val positionState = rememberPlaybackPositionMs()
         var showLyrics by rememberSaveable { mutableStateOf(false) }
         var showVisualizer by rememberSaveable { mutableStateOf(false) }
+        var showSourceLinks by rememberSaveable { mutableStateOf(false) }
         val lyricsAvailable = lyrics is LyricsState.Plain || lyrics is LyricsState.Synced
         val lyricsMode = showLyrics && lyricsAvailable
 
@@ -295,6 +296,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
             }
         }
         val extrasRow: @Composable () -> Unit = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Extras(
                 keys = extraKeys,
                 state = state,
@@ -307,7 +309,6 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 onToggleLove = toggleLove,
                 onToggleLyrics = { showLyrics = !showLyrics },
                 onToggleVisualizer = { showVisualizer = !showVisualizer },
-                onOpenGames = { onOpenPage(Page.BeatGame) },
                 onRate = playback::setRate,
                 onVolume = playback::setVolume,
                 onVolumeDone = playback::saveVolume,
@@ -315,6 +316,10 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 counter = counter,
                 slowedReverb = settings.slowedReverb,
             )
+            TextButton(onClick = { showSourceLinks = true }) {
+                Text("Find this song in music apps", style = MaterialTheme.typography.labelMedium)
+            }
+            }
         }
 
         val modeStrip: @Composable (Boolean) -> Unit = { showNav ->
@@ -404,7 +409,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                     horizontalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
                     Column(
-                        Modifier.weight(0.38f).fillMaxHeight(),
+                        Modifier.weight(0.70f).fillMaxHeight(),
                         verticalArrangement = Arrangement.SpaceBetween,
                     ) {
                         TopBar(
@@ -431,11 +436,11 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                     }
                     Box(
                         Modifier
-                            .weight(0.62f)
+                            .weight(0.30f)
                             .fillMaxHeight()
                             .clip(RoundedCornerShape(28.dp))
                             .background(Color.Black.copy(alpha = 0.28f))
-                            .padding(horizontal = 20.dp, vertical = 8.dp),
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
                     ) {
                         LyricsContent(
                             lyrics = lyrics,
@@ -443,7 +448,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             offsetMs = stats[track.uri]?.lyricsOffsetMs ?: 0L,
                             onSeek = playback::seekTo,
                             modifier = Modifier.fillMaxSize(),
-                            large = true,
+                            large = false,
                         )
                     }
                 }
@@ -599,6 +604,21 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                     }
                 }
             }
+        }
+
+        if (showSourceLinks) {
+            AlertDialog(
+                onDismissRequest = { showSourceLinks = false },
+                title = { Text("Find this song on") },
+                text = {
+                    SourceLinkButtons(
+                        artist = track.artist,
+                        title = track.title,
+                        modifier = Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState()),
+                    )
+                },
+                confirmButton = { TextButton(onClick = { showSourceLinks = false }) { Text("Done") } },
+            )
         }
 
         if (editingExtras) {
@@ -983,10 +1003,9 @@ object NowPlayingExtras {
     const val LYRICS = "lyrics"
     const val VISUALIZER = "visualizer"
     const val VOLUME = "volume"
-    const val GAMES = "games"
 
-    val all = listOf(LOVE, SPEED, LYRICS, VISUALIZER, VOLUME, GAMES)
-    val default = listOf(LOVE, SPEED, LYRICS, VISUALIZER, GAMES)
+    val all = listOf(LOVE, SPEED, LYRICS, VISUALIZER, VOLUME)
+    val default = listOf(LOVE, SPEED, LYRICS, VISUALIZER)
 
     /** The saved choice (unknown names dropped, no repeats), or the default set. */
     fun resolve(saved: List<String>?): List<String> =
@@ -1031,7 +1050,6 @@ private fun Extras(
     onToggleLove: () -> Unit,
     onToggleLyrics: () -> Unit,
     onToggleVisualizer: () -> Unit,
-    onOpenGames: () -> Unit,
     onRate: (Float) -> Unit,
     onVolume: (Int) -> Unit,
     onVolumeDone: () -> Unit,
@@ -1111,9 +1129,6 @@ private fun Extras(
                             else -> normal
                         },
                     )
-                }
-                NowPlayingExtras.GAMES -> ExtraSlot(slot, onClick = onOpenGames, onLongClick = onEdit) {
-                    Icon(AppIcons.GridLarge, contentDescription = "Minigames", tint = normal)
                 }
                 NowPlayingExtras.VOLUME -> {
                     var menu by remember { mutableStateOf(false) }
@@ -1200,7 +1215,6 @@ private fun extraLabel(key: String): String = when (key) {
     NowPlayingExtras.SPEED -> "Speed"
     NowPlayingExtras.LYRICS -> stringResource(R.string.show_lyrics)
     NowPlayingExtras.VISUALIZER -> stringResource(R.string.visualizer)
-    NowPlayingExtras.GAMES -> "Minigames"
     else -> stringResource(R.string.volume)
 }
 

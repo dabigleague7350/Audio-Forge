@@ -120,7 +120,7 @@ fun BeatGamePage(onBack: () -> Unit, onOpenTiles: () -> Unit) {
         surfaceTint = accent,
     )
     MaterialTheme(colorScheme = stageScheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
-    Scaffold(topBar = { DetailTopBar("Rhythm games", onBack) }) { innerPadding ->
+    Scaffold(topBar = { DetailTopBar("Beat Bubbles", onBack) }) { innerPadding ->
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.padding(innerPadding).fillMaxSize()) {
             val landscape = maxWidth > maxHeight
             val track = MinigamePreview.track
@@ -128,10 +128,10 @@ fun BeatGamePage(onBack: () -> Unit, onOpenTiles: () -> Unit) {
             val secHero: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
             // 1. The hero: the name and a one-line pitch (the cover sits right above the play buttons).
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("RHYTHM GAMES", color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Text("Choose your mode", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                Text("MINIGAME", color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("Beat Bubbles", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                 Text(
-                    "Choose a rhythm game. Both modes use your song’s automatic beat analysis.",
+                    "The song is analysed, its catchiest notes get a bubble. Tap as the ring closes.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -276,7 +276,7 @@ fun BeatGamePage(onBack: () -> Unit, onOpenTiles: () -> Unit) {
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text("Open in a music app", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text("Find this song on", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Text(
                     "${nowTrack.title} \u00b7 ${nowTrack.artist}",
                     style = MaterialTheme.typography.bodySmall,
@@ -305,11 +305,12 @@ fun BeatGamePage(onBack: () -> Unit, onOpenTiles: () -> Unit) {
                     modifier = Modifier.fillMaxSize(),
                 )
             }
-            BigButton("Play Audacity · Beat Bubbles", filled = true, accent = accent) { startRun(useOwnMusic = false) }
-            BigButton("Beat Bubbles · My music", filled = false, accent = accent) { startRun(useOwnMusic = true) }
+            BigButton("Test the game · Beat Bubbles", filled = true, accent = accent) { startRun(useOwnMusic = false) }
+            BigButton("Play Beat Bubbles with my music", filled = false, accent = accent) { startRun(useOwnMusic = true) }
             BigButton("Play Beat Tiles", filled = false, accent = accent) {
                 startingGame[0] = true
-                if (container.playback.state.value.current == null || container.playback.state.value.current?.isRadio == true) {
+                val current = container.playback.state.value.current
+                if (current == null || current.isRadio) {
                     container.playback.playQueue(listOf(MinigamePreview.track), 0, from = "Beat Tiles")
                 }
                 onOpenTiles()

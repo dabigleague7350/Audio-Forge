@@ -26,10 +26,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
@@ -104,7 +101,7 @@ object BeatBubbles {
     /** Only a guard against one note being found twice: bubbles otherwise follow the music freely. */
     internal const val MIN_GAP_MS = 110L
     /** Bubble size by difficulty: Easy is big (easy to hit), Hard is small. */
-    internal val SIZE_SCALE get() = when (level) { 0 -> 1.55f; 1 -> 1.15f; else -> 0.8f }
+    internal val SIZE_SCALE get() = when (level) { 0 -> 1.25f; 1 -> 1.12f; else -> 0.96f }
     /** How unpredictable the bubbles are: Easy follows a calm path, Hard jumps around the whole field. */
     internal val RANDOMNESS get() = when (level) { 0 -> 0.1f; 1 -> 0.5f; else -> 1f }
     /** How much each bubble's size varies around the level's size (+- this share). */
@@ -131,7 +128,7 @@ object BeatBubbles {
     var bubbleDelayMs by mutableIntStateOf(350)
 
     /** 0 lead/melody, 1 backing (bass and high percussion), 2 both. */
-    var tuneFocus by mutableIntStateOf(0)
+    var tuneFocus by mutableIntStateOf(2)
 
     /**
      * Whether the bubble game runs in Clean screen. Clean screen on its own only clears the screen (the ordinary
@@ -695,9 +692,7 @@ fun BeatBubbleOverlay() {
 
 @Composable
 private fun BeatBubbleLayer() {
-    val container = LocalAppContainer.current
-    val playback = container.playback
-    val settings by container.store.settings.collectAsStateWithLifecycle()
+    val playback = LocalAppContainer.current.playback
     val playing by remember { playback.state.map { it.isPlaying }.distinctUntilChanged() }
         .collectAsStateWithLifecycle(initialValue = false)
     val currentUri by remember { playback.state.map { it.current?.uri }.distinctUntilChanged() }
@@ -875,35 +870,17 @@ private fun BeatBubbleLayer() {
     }
 
     if (!active && BeatBubbles.version == 0) return
-    Box(Modifier.fillMaxSize()) {
-        Canvas(Modifier.fillMaxSize().onSizeChanged { areaSize = it }) {
-            tick // redraw every frame while the bubbles are moving
-            BeatBubbles.version
-            val now = SystemClock.uptimeMillis()
-            // A broken combo or a milestone shakes the picture a little.
-            val shakeAge = now - BeatBubbles.shakeAt
-            val shakeLeft = if (BeatBubbles.shakeAt != 0L && shakeAge in 0L..320L) 1f - shakeAge / 320f else 0f
-            val shakeX = if (shakeLeft > 0f) kotlin.math.sin(now * 0.11f) * BeatBubbles.shakeAmp * shakeLeft * this.density else 0f
-            val shakeY = if (shakeLeft > 0f) kotlin.math.cos(now * 0.13f) * BeatBubbles.shakeAmp * shakeLeft * this.density else 0f
-            translate(shakeX, shakeY) {
-                drawBeatField(accent, judgeLabels, numberLabels, comboLabel, milestoneLabel, now)
-            }
-        }
-        if (active) {
-            IconButton(
-                onClick = { container.store.update { it.copy(cleanLyrics = !it.cleanLyrics) } },
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 14.dp, end = 14.dp)
-                    .background(Color.Black.copy(alpha = 0.42f), CircleShape)
-                    .size(44.dp),
-            ) {
-                Icon(
-                    AppIcons.Lyrics,
-                    contentDescription = if (settings.cleanLyrics) "Hide lyrics" else "Show lyrics",
-                    tint = if (settings.cleanLyrics) Color.White else Color.White.copy(alpha = 0.55f),
-                )
-            }
+    Canvas(Modifier.fillMaxSize().onSizeChanged { areaSize = it }) {
+        tick // redraw every frame while the bubbles are moving
+        BeatBubbles.version
+        val now = SystemClock.uptimeMillis()
+        // A broken combo or a milestone shakes the picture a little.
+        val shakeAge = now - BeatBubbles.shakeAt
+        val shakeLeft = if (BeatBubbles.shakeAt != 0L && shakeAge in 0L..320L) 1f - shakeAge / 320f else 0f
+        val shakeX = if (shakeLeft > 0f) kotlin.math.sin(now * 0.11f) * BeatBubbles.shakeAmp * shakeLeft * this.density else 0f
+        val shakeY = if (shakeLeft > 0f) kotlin.math.cos(now * 0.13f) * BeatBubbles.shakeAmp * shakeLeft * this.density else 0f
+        translate(shakeX, shakeY) {
+            drawBeatField(accent, judgeLabels, numberLabels, comboLabel, milestoneLabel, now)
         }
     }
 }

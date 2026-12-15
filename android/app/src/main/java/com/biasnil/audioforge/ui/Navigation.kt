@@ -43,7 +43,7 @@ sealed interface Page {
     data object Widgets : Page
     /** The Beat Bubbles minigame (osu!-style, in Clean screen): its preview song, scoring and best score. */
     data object BeatGame : Page
-    /** Four-lane VSRG mode, sharing Beat Bubbles scoring and visuals. */
+    /** Beat Tiles, the four-lane VSRG rhythm mode. */
     data object BeatTiles : Page
     data object ListeningStats : Page
     /** Settings -> Library -> Clean up song names. */
@@ -94,7 +94,7 @@ sealed interface Page {
         is PodcastShow -> "show:$name"
         Widgets -> "widgets"
         BeatGame -> "beatgame"
-        BeatTiles -> "beattile"
+        BeatTiles -> "beattiles"
         ListeningStats -> "stats"
         CleanUpNames -> "cleanup"
         LeftOutByLength -> "leftout"
@@ -137,7 +137,7 @@ sealed interface Page {
             value.startsWith("show:") -> PodcastShow(value.removePrefix("show:"))
             value == "widgets" -> Widgets
             value == "beatgame" -> BeatGame
-            value == "beattile" -> BeatTiles
+            value == "beattiles" -> BeatTiles
             value == "stats" -> ListeningStats
             value == "cleanup" -> CleanUpNames
             value == "leftout" -> LeftOutByLength

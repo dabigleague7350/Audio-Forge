@@ -10,9 +10,6 @@ import android.os.SystemClock
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.withContext
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
@@ -231,34 +228,6 @@ private fun AudioForgeAppContent(container: AppContainer) {
         // Only the song itself (not every playback tick) matters here: it colours Now Playing's sheet.
         val currentSong by remember { container.playback.state.map { it.current }.distinctUntilChanged() }
             .collectAsStateWithLifecycle(initialValue = null)
-        // Analyse each newly selected local song automatically, while it plays. The two offline
-        // analyses serve different features: AudioAnalyzer supplies BPM/key/silence to the library
-        // and smart-playback features; NoteMap prepares the rhythm-game chart. Both are cached.
-        LaunchedEffect(currentSong?.uri) {
-            val song = currentSong
-            if (song != null && !song.isRadio && song.durationMs >= 20_000L) {
-                coroutineScope {
-                    val chart = async {
-                        com.biasnil.audioforge.audio.NoteMap.get(
-                            context = hostContext.applicationContext,
-                            uri = song.uri,
-                        )
-                    }
-                    val songAnalysis = async {
-                        if (container.analysis.analysisFor(song) == null) {
-                            withContext(com.biasnil.audioforge.audio.AnalysisDispatcher) {
-                                com.biasnil.audioforge.audio.AudioAnalyzer.analyze(
-                                    hostContext.applicationContext,
-                                    android.net.Uri.parse(song.uri),
-                                )
-                            }
-                        } else null
-                    }
-                    chart.await()
-                    songAnalysis.await()?.let { container.analysis.store(song.uri, it) }
-                }
-            }
-        }
         val requestAudioPermission = rememberAudioPermissionRequest()
         val snackbarHostState = remember { SnackbarHostState() }
         val context = LocalContext.current
@@ -430,7 +399,7 @@ private fun AudioForgeAppContent(container: AppContainer) {
                 // When a page that was opened from Now Playing closes, the sheet is simply there
                 // again with no second rise; when a page opens over it, it just steps aside.
                 androidx.compose.animation.AnimatedVisibility(
-                    visible = sheetOpen,
+                    visible = sheetOpen && !UiReveal.cleanScreen,
                     modifier = Modifier.fillMaxSize().zIndex(1f),
                     enter = if (returningToSheet) EnterTransition.None else slideInVertically(pageSlide) { it },
                     exit = if (stack.contains(Page.NowPlaying)) {
@@ -509,7 +478,7 @@ private fun AppBackdrop(modifier: Modifier = Modifier) {
     val settings by container.store.settings.collectAsStateWithLifecycle()
     val playback by container.playback.state.collectAsStateWithLifecycle()
     Box(modifier) {
-        // Aurora and Dark Aero now follow the app's Light / Dark / System appearance too.
+        // Every look follows the user's Light / Dark / System appearance, including Aurora and Dark Aero.
         val light = !com.biasnil.audioforge.ui.theme.isDark(settings.appearance)
         val veil = glassVeil(light, settings.pureBlack)
         // With "Tint the sky" on, a custom colour, Material You or the playing cover's colour tints the
