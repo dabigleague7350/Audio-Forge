@@ -96,6 +96,12 @@ private fun DrawScope.silk(
     }
 }
 
+/** How high the far shore's mountains rise above the horizon (a fraction of the screen's height) at [u]. */
+private fun auroraRidge(u: Float, layer: Int): Float = when (layer) {
+    0 -> 0.07f + 0.05f * abs(sin(u * 6.5f + 0.6f)) + 0.02f * abs(sin(u * 17f))
+    else -> 0.03f + 0.035f * abs(sin(u * 9f + 2f)) + 0.012f * abs(sin(u * 23f + 1f))
+}
+
 private fun DrawScope.sparkle(c: Offset, r: Float, colour: Color, a: Float) {
     drawLine(colour.copy(alpha = a * 0.8f), Offset(c.x - r, c.y), Offset(c.x + r, c.y), strokeWidth = 1.dp.toPx(), cap = StrokeCap.Round)
     drawLine(colour.copy(alpha = a * 0.8f), Offset(c.x, c.y - r), Offset(c.x, c.y + r), strokeWidth = 1.dp.toPx(), cap = StrokeCap.Round)
@@ -176,6 +182,38 @@ fun AuroraBackground(
             size = Size(w, h - horizon),
         )
         drawRect(Color.White.copy(alpha = 0.85f), topLeft = Offset(0f, horizon - 1.dp.toPx()), size = Size(w, 2.dp.toPx()))
+        // Two ridges of dark mountains along the far shore, each with a faint mirror image in the lake.
+        for (layer in 0 until 2) {
+            val up = Path()
+            val down = Path()
+            up.moveTo(0f, horizon)
+            down.moveTo(0f, horizon)
+            val steps = 70
+            for (i in 0..steps) {
+                val u = i / steps.toFloat()
+                val rise = auroraRidge(u, layer) * h
+                up.lineTo(u * w, horizon - rise)
+                down.lineTo(u * w, horizon + rise * 0.7f)
+            }
+            up.lineTo(w, horizon)
+            up.close()
+            down.lineTo(w, horizon)
+            down.close()
+            drawPath(down, Color(0xFF020A1E).copy(alpha = if (layer == 0) 0.30f else 0.45f))
+            drawPath(up, if (layer == 0) Color(0xFF05193A) else Color(0xFF020B1E))
+        }
+        // A fringe of pines on the shore.
+        val pine = Path()
+        for (i in 0 until 26) {
+            val x = (i + 0.5f) / 26f * w
+            val ph = (0.018f + 0.03f * ((i * 37) % 10) / 10f) * h
+            pine.reset()
+            pine.moveTo(x, horizon - ph)
+            pine.lineTo(x + ph * 0.30f, horizon)
+            pine.lineTo(x - ph * 0.30f, horizon)
+            pine.close()
+            drawPath(pine, Color(0xFF010712))
+        }
         if (tint != null) drawRect(tint.copy(alpha = 0.14f))
     }
 
@@ -218,6 +256,29 @@ fun AuroraBackground(
         silk(path, t, h * 0.70f, h * 0.045f, h * 0.10f, 16, 0.00f, 1, Color(0xFFD8FF5A), Color(0xFF3CF0FF), 0.55f, 1.dp.toPx())
         silk(path, t, h * 0.56f, h * 0.05f, h * 0.12f, 14, 0.35f, 2, Color(0xFFFFFFFF), Color(0xFF8AB4FF), 0.42f, 1.dp.toPx())
         silk(path, t, h * 0.40f, h * 0.045f, h * 0.09f, 12, 0.70f, 1, Color(0xFFFF7BE0), Color(0xFF7A6BFF), 0.40f, 1.dp.toPx())
+        // Shooting stars: four a minute, each a short bright streak that fades.
+        for (k in 0 until 4) {
+            val p = (t * 4f + k * 0.25f) % 1f
+            if (p < 0.10f) {
+                val q = p / 0.10f
+                val sx = w * (0.15f + 0.2f * k) + q * w * 0.35f
+                val sy = h * (0.06f + 0.05f * k) + q * h * 0.14f
+                val tail = Offset(sx - w * 0.12f, sy - h * 0.04f)
+                drawLine(
+                    Brush.linearGradient(listOf(Color.White.copy(alpha = 0f), Color.White.copy(alpha = 0.9f * (1f - q))), start = tail, end = Offset(sx, sy)),
+                    tail, Offset(sx, sy), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round,
+                )
+            }
+        }
+        // Glints on the lake.
+        val shore = h * 0.80f
+        for (i in 0 until 12) {
+            val gy = shore + h * (0.02f + 0.016f * i)
+            val gx = w * ((i * 0.37f) % 1f)
+            val len = w * (0.05f + 0.06f * ((i * 7) % 5) / 5f)
+            val a = 0.10f + 0.18f * (0.5f + 0.5f * wave(t, 3f, i * 0.13f))
+            drawLine(Color.White.copy(alpha = a), Offset(gx, gy), Offset(gx + len, gy), strokeWidth = 1.2.dp.toPx(), cap = StrokeCap.Round)
+        }
         // A soft white flare riding the horizon.
         val fx = w * (0.5f + 0.38f * wave(t, 1f, 0.2f))
         drawCircle(
@@ -349,6 +410,23 @@ fun MetroBackground(
                 center = Offset(w * 0.2f, h * 0.85f),
             )
         }
+        // A flat sun and two flat hills.
+        drawCircle(if (light) Color(0xFFFFC93C) else Color(0xFF1E7BFF).copy(alpha = 0.55f), radius = w * 0.13f, center = Offset(w * 0.30f, h * 0.13f))
+        for (layer in 0 until 2) {
+            val hill = Path()
+            hill.moveTo(0f, h)
+            val steps = 40
+            for (i in 0..steps) {
+                val u = i / steps.toFloat()
+                hill.lineTo(u * w, h * (0.87f + 0.04f * layer) - h * 0.035f * sin(u * 3.4f + layer * 2.2f))
+            }
+            hill.lineTo(w, h)
+            hill.close()
+            drawPath(
+                hill,
+                if (light) (if (layer == 0) Color(0xFF9BE04A) else Color(0xFF63C13B)) else (if (layer == 0) Color(0xFF0B2F5A) else Color(0xFF061A33)),
+            )
+        }
         // The halftone patch, its dots shrinking away from the corner.
         val step = 13.dp.toPx()
         var gy = 0
@@ -369,6 +447,17 @@ fun MetroBackground(
         val w = size.width
         val h = size.height
         val pulse = wave(t, 3f, 0f)
+        // Flat clouds drifting slowly across.
+        for (i in 0 until 3) {
+            val cx = ((t + i * 0.33f) % 1f * 1.5f - 0.25f) * w
+            val cy = h * (0.07f + 0.13f * i)
+            val cs = w * (0.05f + 0.012f * i)
+            val cloud = if (light) Color.White.copy(alpha = 0.85f) else Color(0xFF1B4F8F).copy(alpha = 0.55f)
+            drawCircle(cloud, radius = cs * 0.8f, center = Offset(cx - cs * 0.9f, cy))
+            drawCircle(cloud, radius = cs, center = Offset(cx, cy - cs * 0.35f))
+            drawCircle(cloud, radius = cs * 0.8f, center = Offset(cx + cs * 0.9f, cy))
+            drawRect(cloud, topLeft = Offset(cx - cs * 0.9f, cy), size = Size(cs * 1.8f, cs * 0.8f))
+        }
         ringCluster(Offset(w * 0.84f, h * 0.17f), w * 0.22f, ink, pink, pulse)
         ringCluster(Offset(w * 0.10f, h * 0.60f), w * 0.15f, pink, teal, -pulse)
         ringCluster(Offset(w * 0.62f, h * 0.90f), w * 0.12f, teal, ink, pulse)
@@ -391,6 +480,29 @@ fun MetroBackground(
         val sw3 = wave(t, 1f, 0.7f)
         vine(path, Offset(-w * 0.02f, h * 0.30f), Offset(w * 0.20f, h * 0.24f + sw3 * h * 0.01f), Offset(w * 0.30f, h * 0.38f), Offset(w * 0.16f, h * 0.45f + sw3 * h * 0.01f), pink, 2.5.dp.toPx(), pink, 4, 14.dp.toPx(), sw3)
 
+        // A row of flowers growing along the bottom, each swaying on its own beat.
+        val petals = if (light) listOf(pink, Color(0xFFFFC93C), teal) else listOf(pink, Color(0xFF7FDBFF), Color(0xFF1E7BFF))
+        for (i in 0 until 8) {
+            val bx = (i + 0.5f) / 8f * w
+            val by = h * 1.0f
+            val len = h * (0.06f + 0.07f * ((i * 5) % 7) / 7f)
+            val ang = wave(t, 2f, i * 0.13f) * 0.12f
+            val tip = Offset(bx + sin(ang) * len, by - cos(ang) * len)
+            drawLine(ink, Offset(bx, by), tip, strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round)
+            val mid = Offset((bx + tip.x) / 2f, (by + tip.y) / 2f)
+            rotate(-35f, mid) { drawOval(leafColour, topLeft = Offset(mid.x, mid.y - 4.dp.toPx()), size = Size(16.dp.toPx(), 8.dp.toPx())) }
+            rotate(215f, mid) { drawOval(leafColour, topLeft = Offset(mid.x, mid.y - 4.dp.toPx()), size = Size(16.dp.toPx(), 8.dp.toPx())) }
+            flower(tip, (10 + (i % 3) * 4).dp.toPx(), t * 360f * (if (i % 2 == 0) 1f else -1f), petals[i % 3], if (light) Color(0xFFFFFFFF) else Color(0xFF04060B))
+        }
+        // Birds crossing the sky, flapping.
+        for (i in 0 until 3) {
+            val bx = ((t * 2f + i * 0.31f) % 1f * 1.4f - 0.2f) * w
+            val by = h * (0.25f + 0.06f * i) + wave(t, 3f, i * 0.2f) * 8.dp.toPx()
+            val flap = wave(t, 100f, i * 0.1f)
+            val sp = 9.dp.toPx()
+            drawLine(ink, Offset(bx - sp, by - 6.dp.toPx() * flap), Offset(bx, by), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
+            drawLine(ink, Offset(bx + sp, by - 6.dp.toPx() * flap), Offset(bx, by), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
+        }
         // Round confetti, popping in and out.
         confetti.forEachIndexed { i, d ->
             val a = 0.5f + 0.5f * wave(t, d.cycles.toFloat() * 2f, d.phase)
@@ -454,7 +566,7 @@ fun DarkAeroBackground(
     BackdropTouchTimer()
     val cubes = remember {
         val random = Random(77)
-        List(11) { LookDot(0.04f + random.nextFloat() * 0.92f, 0.04f + random.nextFloat() * 0.92f, 22f + random.nextFloat() * 44f, if (it % 2 == 0) 1 else -1, random.nextFloat()) }
+        List(11) { LookDot(0.04f + random.nextFloat() * 0.92f, 0.04f + random.nextFloat() * 0.70f, 22f + random.nextFloat() * 44f, if (it % 2 == 0) 1 else -1, random.nextFloat()) }
     }
     val sparks = remember {
         val random = Random(17)
@@ -476,6 +588,17 @@ fun DarkAeroBackground(
             Brush.radialGradient(listOf(Color(0xFFD13CFF).copy(alpha = 0.24f), Color.Transparent), center = Offset(w, h * 0.05f), radius = w * 0.9f),
             radius = w * 0.9f, center = Offset(w, h * 0.05f),
         )
+        // A glossy black floor with a grid running back to the horizon and a cyan edge.
+        val hy = h * 0.80f
+        drawRect(Brush.verticalGradient(listOf(Color(0xFF0B0C10), Color(0xFF000000)), startY = hy, endY = h), topLeft = Offset(0f, hy), size = Size(w, h - hy))
+        for (k in -8..8) {
+            drawLine(Color(0xFF38D6FF).copy(alpha = 0.10f), Offset(w / 2f + k * w * 0.03f, hy), Offset(w / 2f + k * w * 0.30f, h), strokeWidth = 1.dp.toPx())
+        }
+        for (j in 1..6) {
+            val y = hy + (h - hy) * (j / 6f) * (j / 6f)
+            drawLine(Color(0xFF38D6FF).copy(alpha = 0.10f), Offset(0f, y), Offset(w, y), strokeWidth = 1.dp.toPx())
+        }
+        drawLine(Color(0xFF38D6FF).copy(alpha = 0.55f), Offset(0f, hy), Offset(w, hy), strokeWidth = 1.5.dp.toPx())
         if (tint != null) drawRect(tint.copy(alpha = 0.12f))
     }
 
@@ -484,6 +607,18 @@ fun DarkAeroBackground(
         val tb = if (animated) bubbleClock.value else 0.2f
         val w = size.width
         val h = size.height
+        // Slow searchlight beams sweeping down from above.
+        val floorY = h * 0.80f
+        for (k in 0 until 3) {
+            val x0 = w * (0.18f + 0.3f * k) + wave(t, 1f, k * 0.3f) * w * 0.05f
+            path.reset()
+            path.moveTo(x0, 0f)
+            path.lineTo(x0 + w * 0.06f, 0f)
+            path.lineTo(x0 + w * 0.34f, floorY)
+            path.lineTo(x0 + w * 0.12f, floorY)
+            path.close()
+            drawPath(path, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.09f), Color.Transparent), startY = 0f, endY = floorY))
+        }
         // The silk waves sit behind the cubes.
         silk(path, t, h * 0.52f, h * 0.035f, h * 0.07f, 12, 0.00f, 1, Color(0xFFFFFFFF), Color(0xFFB9C4D6), 0.26f, 1.dp.toPx())
         silk(path, t, h * 0.66f, h * 0.03f, h * 0.05f, 9, 0.50f, 2, Color(0xFF9FB4D8), Color(0xFFFFFFFF), 0.20f, 1.dp.toPx())
@@ -499,7 +634,8 @@ fun DarkAeroBackground(
         drawBackdropTouchEffect()
         sparks.forEach { s ->
             val tw = 0.5f + 0.5f * wave(t, s.cycles.toFloat(), s.phase)
-            sparkle(Offset(s.x * w, s.y * h), s.size.dp.toPx(), Color(0xFFBFE4FF), tw * tw * 0.9f)
+            val my = (((s.y - t * s.cycles) % 1f) + 1f) % 1f // the motes drift slowly upwards
+            sparkle(Offset(s.x * w, my * h), s.size.dp.toPx(), Color(0xFFBFE4FF), tw * tw * 0.9f)
         }
     }
 }
@@ -599,6 +735,11 @@ fun TechnozenBackground(
         front.lineTo(0f, h)
         front.close()
         drawPath(front, green.copy(alpha = if (light) 0.45f else 0.35f))
+        // The curved white wall of the room, bulging in from the left.
+        val wc = Offset(-w * 0.10f, h * 0.46f)
+        val wr = w * 0.62f
+        drawArc(Color.White.copy(alpha = if (light) 0.85f else 0.45f), startAngle = -70f, sweepAngle = 140f, useCenter = false, topLeft = Offset(wc.x - wr, wc.y - wr), size = Size(2f * wr, 2f * wr), style = Stroke(14.dp.toPx()))
+        drawArc(Color(0xFF9BE03A).copy(alpha = 0.55f), startAngle = -70f, sweepAngle = 140f, useCenter = false, topLeft = Offset(wc.x - wr + 18.dp.toPx(), wc.y - wr + 18.dp.toPx()), size = Size(2f * (wr - 18.dp.toPx()), 2f * (wr - 18.dp.toPx())), style = Stroke(2.dp.toPx()))
         if (tint != null) drawRect(tint.copy(alpha = 0.14f))
     }
 
@@ -643,6 +784,22 @@ fun TechnozenBackground(
         rotate(t * 720f, oc) {
             drawRoundRect(Color.White.copy(alpha = 0.95f), topLeft = Offset(oc.x - 7.dp.toPx(), oc.y - 7.dp.toPx()), size = Size(14.dp.toPx(), 14.dp.toPx()), cornerRadius = CornerRadius(3.dp.toPx()))
         }
+        // A potted plant on the floor, its leaves swaying.
+        val pot = Offset(w * 0.16f, h * 0.885f)
+        val potW = w * 0.12f
+        val potH = h * 0.05f
+        for (k in 0 until 7) {
+            val ang = -90f + (k - 3) * 24f + wave(t, 2f, k * 0.11f) * 4f
+            val len = h * 0.085f * (if (k % 2 == 0) 1f else 0.78f)
+            val lw = len * 0.34f
+            rotate(ang + 90f, pot) {
+                drawOval(if (k % 2 == 0) green else Color(0xFF8FE03A), topLeft = Offset(pot.x - lw / 2f, pot.y - len), size = Size(lw, len))
+            }
+        }
+        drawRoundRect(
+            Brush.verticalGradient(listOf(Color.White, Color(0xFFD9ECC0)), startY = pot.y, endY = pot.y + potH),
+            topLeft = Offset(pot.x - potW / 2f, pot.y), size = Size(potW, potH), cornerRadius = CornerRadius(potH * 0.45f),
+        )
         // The lamps on their cords.
         lamp(w * 0.58f, h * 0.10f, w * 0.055f, wave(t, 2f, 0.0f) * 3f, light)
         lamp(w * 0.70f, h * 0.05f, w * 0.040f, wave(t, 2f, 0.4f) * 3.5f, light)

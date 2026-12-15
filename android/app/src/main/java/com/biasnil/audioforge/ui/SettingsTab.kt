@@ -463,52 +463,65 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
         else -> 0
     }
     SettingAnchor("appearance.look") {
-        // One bar for every look: the four original ones, then the four Frutiger sub-looks.
-        val looks = listOf("Classic", "Aero", "Aqua", "Eco", "Aurora", "Metro", "Dark Aero", "Technozen")
-        Row(
-            Modifier
+        // The original segmented bar for the four classic looks, and a second one just like it under it for
+        // the four Frutiger sub-looks.
+        val looks = listOf("Classic", "Aero", "Aqua", "Eco")
+        val subLooks = listOf("Aurora", "Metro", "Dark Aero", "Technozen")
+        SingleChoiceSegmentedButtonRow(
+            modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
         ) {
             looks.forEachIndexed { index, label ->
-                FilterChip(
-                    selected = if (index <= 3) lookIndex == index && settings.extraLook == 0 else settings.extraLook == index - 3,
+                SegmentedButton(
+                    selected = lookIndex == index && settings.extraLook == 0,
                     onClick = {
                         store.update {
-                            if (index <= 3) {
-                                it.copy(
-                                    extraLook = 0,
-                                    frutigerAero = index == 1,
-                                    aquaLook = index == 2,
-                                    ecoLook = index == 3,
-                                    windows7Look = false,
-                                    aeroSeven = false,
-                                )
-                            } else {
-                                // The sub-looks sit on the Aero glass and have their own scenery.
-                                it.copy(
-                                    extraLook = index - 3,
-                                    frutigerAero = true,
-                                    aquaLook = false,
-                                    ecoLook = false,
-                                    windows7Look = false,
-                                    aeroSeven = false,
-                                )
-                            }
+                            it.copy(
+                                extraLook = 0,
+                                frutigerAero = index == 1,
+                                aquaLook = index == 2,
+                                ecoLook = index == 3,
+                                windows7Look = false,
+                                aeroSeven = false,
+                            )
                         }
                     },
-                    label = { Text(label, maxLines = 1) },
-                )
+                    shape = SegmentedButtonDefaults.itemShape(index, looks.size),
+                ) { Text(label, maxLines = 1) }
+            }
+        }
+        SingleChoiceSegmentedButtonRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 8.dp),
+        ) {
+            subLooks.forEachIndexed { index, label ->
+                SegmentedButton(
+                    selected = settings.extraLook == index + 1,
+                    onClick = {
+                        // The sub-looks sit on the Aero glass and have their own scenery.
+                        store.update {
+                            it.copy(
+                                extraLook = index + 1,
+                                frutigerAero = true,
+                                aquaLook = false,
+                                ecoLook = false,
+                                windows7Look = false,
+                                aeroSeven = false,
+                            )
+                        }
+                    },
+                    shape = SegmentedButtonDefaults.itemShape(index, subLooks.size),
+                ) { Text(label, maxLines = 1) }
             }
         }
         Text(
             text = when (settings.extraLook) {
-                1 -> "Frutiger Aurora: the Vista Aurora look. Soft curtains of light fall from a deep blue sky, a bright horizon glows with its reflection, and silky bundles of glowing lines sweep across while the colours drift between green, teal, blue and violet. Always dark."
-                2 -> "Metro: flat, bold vector art. Pastel teal, cream and pink by day (black and neon blue at night) with rings, a halftone patch, outlined stars, swaying vines with flowers and fluttering butterflies. No gloss and no bubbles."
-                3 -> "Dark Aero: black glass. Glossy black cubes with white rims tumble slowly, some catching cyan and magenta light, over grey silk waves, with bright-rimmed glass bubbles. Always dark."
-                4 -> "Technozen: the lime-and-white futuristic room. A glowing lime sky, a round window with rising bubbles, a glossy white floor, a glass globe turning, swaying round lamps, drifting cubes and green butterflies. Deep green at night."
+                1 -> "Frutiger Aurora: a night lake under the Vista Aurora sky. Curtains of light fall over dark mountains and pines that mirror in the water, silky bundles of glowing lines sweep across, shooting stars streak by and the colours drift between green, teal, blue and violet. Touch grows a pillar of aurora. Always dark."
+                2 -> "Metro: a flat vector garden. A flat sun and hills, drifting clouds, a row of flowers and vines swaying, rings, a halftone patch, stars, birds and butterflies. Pastel by day, black and neon blue at night. Touch grows a flower. No gloss and no bubbles."
+                3 -> "Dark Aero: a black glass hall. Glossy black cubes tumble over grey silk waves, searchlights sweep down onto a mirror floor with a cyan grid, motes drift up and glass bubbles float by. Touch sends a cyan shockwave and a spinning glass diamond. Always dark."
+                4 -> "Technozen: the lime-and-white futuristic room. A curved white wall, a round window with rising bubbles, a glossy floor with a swaying potted plant, a glass globe turning, round lamps, drifting cubes and green butterflies. Touch pops little cubes. Deep green at night."
                 else -> when (lookIndex) {
                     1 -> "Frutiger Aero (with a touch of Windows 7): a glossy blue-to-aqua sky with sun rays and a rising burst of light, drifting clouds, seven big glass bubbles you can pop by tapping the background, twinkling sparkles, glass panels with a diagonal glare and a floating glass tab bar with a glossy Home orb."
                     2 -> "Frutiger Aqua: an underwater world with shafts of sunlight and a faint rainbow, a dolphin and tropical fish swimming by, swaying seaweed, rising bubbles and the seven glass bubbles."

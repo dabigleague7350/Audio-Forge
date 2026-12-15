@@ -235,6 +235,68 @@ private fun DrawScope.drawOneTouch(c: Offset, progress: Float, power: Float) {
                 }
             }
         }
+        3 -> {
+            // Aurora: a ring of cold light and a pillar of aurora that rises out of the touch and thins away,
+            // with a few sparks drifting up inside it.
+            drawCircle(Color(0xFF7FFFD4).copy(alpha = 0.55f * fade), radius = radius, center = c, style = Stroke(2.dp.toPx()))
+            drawCircle(Color(0xFFA9B8FF).copy(alpha = 0.40f * fade), radius = radius * 0.62f, center = c, style = Stroke(1.5.dp.toPx()))
+            val rise = (progress / 0.6f).coerceIn(0f, 1f)
+            val len = 150.dp.toPx() * (1f - (1f - rise) * (1f - rise)) * (0.5f + 0.5f * power)
+            drawRect(
+                Brush.verticalGradient(listOf(Color(0xFF7FFFD4).copy(alpha = 0f), Color(0xFF7FFFD4).copy(alpha = 0.55f * fade)), startY = c.y - len, endY = c.y),
+                topLeft = Offset(c.x - 5.dp.toPx(), c.y - len),
+                size = Size(10.dp.toPx(), len),
+            )
+            for (k in 0 until 4) {
+                val y = c.y - len * ((progress * 1.6f + k * 0.25f) % 1f)
+                drawCircle(Color.White.copy(alpha = 0.8f * fade), radius = 1.8.dp.toPx(), center = Offset(c.x + sin(progress * 6f + k * 1.7f) * 9.dp.toPx(), y))
+            }
+        }
+        4 -> {
+            // Metro: flat and graphic. A thick flat ring, and a flower that grows on a stem and opens.
+            drawCircle(Color(0xFFE8368F).copy(alpha = 0.80f * fade), radius = radius * 0.8f, center = c, style = Stroke(4.dp.toPx()))
+            val grow = (progress / 0.5f).coerceIn(0f, 1f)
+            val ease = 1f - (1f - grow) * (1f - grow)
+            val stem = 34.dp.toPx() * ease * (0.5f + 0.5f * power)
+            val tip = Offset(c.x, c.y - stem)
+            drawLine(Color(0xFF17191C).copy(alpha = 0.9f * fade), c, tip, 3.dp.toPx(), cap = StrokeCap.Round)
+            val pr = 11.dp.toPx() * ease * (0.6f + 0.4f * power)
+            rotate(degrees = progress * 200f, pivot = tip) {
+                for (k in 0 until 5) {
+                    val a = k * (2.0 * PI / 5.0)
+                    drawCircle(Color(if (k % 2 == 0) 0xFFE8368F else 0xFF1FB5C9).copy(alpha = 0.95f * fade), radius = pr * 0.55f, center = Offset(tip.x + cos(a).toFloat() * pr * 0.75f, tip.y + sin(a).toFloat() * pr * 0.75f))
+                }
+            }
+            drawCircle(Color(0xFFFFC93C).copy(alpha = fade), radius = pr * 0.38f, center = tip)
+        }
+        5 -> {
+            // Dark Aero: a cyan glass shockwave and a black glass diamond that spins out and fades, with sharp glints.
+            drawCircle(Color(0xFF38D6FF).copy(alpha = 0.65f * fade), radius = radius, center = c, style = Stroke(2.dp.toPx()))
+            drawCircle(Color.White.copy(alpha = 0.35f * fade), radius = radius * 0.55f, center = c, style = Stroke(1.dp.toPx()))
+            val half = (8f + 26f * progress).dp.toPx() * (0.5f + 0.5f * power)
+            rotate(degrees = 45f + progress * 240f, pivot = c) {
+                drawRect(Color(0xFF0A0B0E).copy(alpha = 0.85f * fade), topLeft = Offset(c.x - half, c.y - half), size = Size(2f * half, 2f * half))
+                drawRect(Color.White.copy(alpha = 0.75f * fade), topLeft = Offset(c.x - half, c.y - half), size = Size(2f * half, 2f * half), style = Stroke(1.5.dp.toPx()))
+            }
+            for (k in 0 until 4) {
+                val a = k * (PI / 2.0) + progress * 1.2
+                drawLine(Color.White.copy(alpha = 0.8f * fade), Offset(c.x + cos(a).toFloat() * radius * 0.9f, c.y + sin(a).toFloat() * radius * 0.9f), Offset(c.x + cos(a).toFloat() * radius * 1.12f, c.y + sin(a).toFloat() * radius * 1.12f), 2.dp.toPx(), cap = StrokeCap.Round)
+            }
+        }
+        6 -> {
+            // Technozen: a lime ring and little white cubes that pop out of the touch and tumble away.
+            drawCircle(Color(0xFFB6F23A).copy(alpha = 0.65f * fade), radius = radius * 0.85f, center = c, style = Stroke(3.dp.toPx()))
+            drawCircle(Color.White.copy(alpha = 0.55f * fade), radius = radius * 0.5f, center = c, style = Stroke(1.5.dp.toPx()))
+            for (k in 0 until 6) {
+                val a = k * (2.0 * PI / 6.0) + 0.4
+                val d = radius * (0.35f + 0.9f * progress)
+                val q = Offset(c.x + cos(a).toFloat() * d, c.y + sin(a).toFloat() * d - 10.dp.toPx() * progress)
+                val sz = 5.dp.toPx() * (1f - 0.4f * progress)
+                rotate(degrees = progress * 300f + k * 40f, pivot = q) {
+                    drawRoundRect(Color.White.copy(alpha = 0.92f * fade), topLeft = Offset(q.x - sz, q.y - sz), size = Size(2f * sz, 2f * sz), cornerRadius = androidx.compose.ui.geometry.CornerRadius(sz * 0.3f))
+                }
+            }
+        }
     }
 }
 

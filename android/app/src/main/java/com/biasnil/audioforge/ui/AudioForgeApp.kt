@@ -132,6 +132,7 @@ fun AudioForgeApp(container: AppContainer) {
             AeroBubbles.rareEnabled = prefs.rareGirlEnabled
             AeroBubbles.bubbleLook = prefs.bubbleLook
             BackdropTouch.theme = when {
+                prefs.extraLook > 0 && prefs.frutigerAero && !prefs.ecoLook && !prefs.aquaLook -> 2 + prefs.extraLook // 3 Aurora, 4 Metro, 5 Dark Aero, 6 Technozen
                 prefs.ecoLook -> 2
                 prefs.aquaLook -> 1
                 prefs.frutigerAero -> 0
