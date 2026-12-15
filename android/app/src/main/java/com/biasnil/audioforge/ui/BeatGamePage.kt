@@ -264,6 +264,25 @@ fun BeatGamePage(onBack: () -> Unit) {
 
             AnalyseCard(accent)
 
+            // Find the song that is playing on other services (Spotify, KHInsider...).
+            val nowTrack = container.playback.state.collectAsStateWithLifecycle().value.current ?: MinigamePreview.track
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(glassColor())
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("Find this song on", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "${nowTrack.title} \u00b7 ${nowTrack.artist}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                SourceLinkButtons(artist = nowTrack.artist, title = nowTrack.title)
+            }
+
             }
             val secPlay: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
             // 4. Play.

@@ -664,6 +664,7 @@ private const val LATE_SPAWN_MS = 200L
 /** The beat bubbles, the 300 / 100 / 50 labels and, at the end of a song, the results card. */
 @Composable
 fun BeatBubbleOverlay() {
+    BeatLyricsStrip()
     BeatBubbleLayer()
     BeatResultCard()
 }

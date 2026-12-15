@@ -356,6 +356,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
         ) {
             // Turned on its side the screen is laid out in two halves (picture | controls, or controls | lyrics).
             val landscape = maxWidth > maxHeight
+            val screenHeight = maxHeight
             // Background: a soft, blurred copy of the cover tinted with its colour. The cover is
             // shrunk to a few pixels and scaled back up, which blurs it on every Android version
             // (Compose's blur() does nothing before Android 12). While the song's video plays,
@@ -417,7 +418,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            val coverSize = (maxHeight - 340.dp).coerceIn(64.dp, 150.dp)
+                            val coverSize = (screenHeight - 340.dp).coerceIn(64.dp, 150.dp)
                             CoverImage(track, decodeSize = coverSize, modifier = Modifier.size(coverSize), cornerRadius = 18.dp)
                             val (title, subtitle) = nowPlayingText(track, state.liveTitle)
                             TitleBlock(title, subtitle, large = false, modifier = Modifier.fillMaxWidth())

@@ -314,13 +314,11 @@ fun RowScope.SongsHeaderActions(state: SongsTabState, shown: List<Track>, onOpen
     }
 
     if (!state.selecting) {
-        // One button for everything: search, add, download, sort and select.
+        // Search lives here, on the Songs page; the rest (add, download, sort, select) is in the menu.
+        IconButton(onClick = { state.searchOpen = true }) {
+            Icon(AppIcons.Search, contentDescription = stringResource(R.string.search_hint))
+        }
         OverflowMenu { close ->
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.search_hint)) },
-                leadingIcon = { Icon(AppIcons.Search, contentDescription = null) },
-                onClick = { close(); state.searchOpen = true },
-            )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.import_songs)) },
                 leadingIcon = { Icon(AppIcons.Add, contentDescription = null) },

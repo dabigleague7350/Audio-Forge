@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -275,8 +276,30 @@ fun TabHeader(
     onBack: (() -> Unit)? = null,
     /** Shown before the title (Settings' gear). */
     icon: ImageVector? = null,
+    /** Puts the title in the middle of the bar (Home); the actions stay at the right edge. */
+    centerTitle: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
+    if (centerTitle) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 4.dp)
+                .heightIn(min = 48.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 100.dp),
+            )
+            Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically) { actions() }
+        }
+        return
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()

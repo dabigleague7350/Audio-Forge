@@ -566,6 +566,8 @@ private fun ChartEntryActions(entry: ChartEntry, onOpenApple: () -> Unit, onFind
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 8.dp),
                 )
+                Spacer(Modifier.size(12.dp))
+                SourceLinkButtons(artist = entry.artist, title = entry.title)
             }
         },
         confirmButton = {},

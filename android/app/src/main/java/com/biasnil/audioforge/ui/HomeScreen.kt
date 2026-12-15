@@ -124,21 +124,21 @@ fun HomeScreen(
     LaunchedEffect(Unit) { seed = System.nanoTime() }
 
     Column(Modifier.fillMaxSize()) {
-        TabHeader("Home") {
-            // Clean screen: every button slides away so only the background and its bubbles are left to pop.
+        TabHeader("Home", centerTitle = true) {
+            // Clear: every button slides away so only the background and its bubbles are left to pop.
             if (glassLook && cleanScreenButton) {
-                IconButton(onClick = {
-                    AeroSounds.play(AeroSounds.Kind.PageOpen)
-                    UiReveal.cleanScreen = true
-                }) {
-                    Icon(AppIcons.Fullscreen, contentDescription = "Clean screen")
+                androidx.compose.material3.FilledTonalButton(
+                    onClick = {
+                        AeroSounds.play(AeroSounds.Kind.PageOpen)
+                        UiReveal.cleanScreen = true
+                    },
+                    modifier = Modifier.padding(end = 8.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                ) {
+                    Icon(AppIcons.Fullscreen, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Clear")
                 }
-            }
-            IconButton(onClick = { onOpenPage(Page.Search) }) {
-                Icon(AppIcons.Search, contentDescription = stringResource(R.string.search_hint))
-            }
-            IconButton(onClick = { onOpen(LibraryTab.Settings) }) {
-                Icon(AppIcons.Settings, contentDescription = stringResource(LibraryTab.Settings.title))
             }
         }
         if (tracks.isEmpty() && (groups.ready || sections != null)) {
