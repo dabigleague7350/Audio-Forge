@@ -47,6 +47,8 @@ object UiReveal {
     var permissionPending by mutableStateOf(true)
     /** Clean screen: all the buttons are hidden so the bubbles can be popped. */
     var cleanScreen by mutableStateOf(false)
+    /** True while a full-screen page (Now Playing, a game page) is on top: the floating Clear button stays out of its way. */
+    var fullPage by mutableStateOf(false)
     val hidden: Boolean get() = permissionPending || introHolding || cleanScreen
 }
 

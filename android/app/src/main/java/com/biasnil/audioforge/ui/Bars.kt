@@ -16,7 +16,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,9 +40,9 @@ internal fun DetailTopBar(
     transparent: Boolean = false,
     actions: @Composable () -> Unit = {},
 ) {
-    TopAppBar(
+    CenterAlignedTopAppBar(
         // Always see-through: the page's background shows through every top bar (not only over a cover).
-        colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+        colors = androidx.compose.material3.TopAppBarDefaults.centerAlignedTopAppBarColors(
             containerColor = androidx.compose.ui.graphics.Color.Transparent,
             scrolledContainerColor = androidx.compose.ui.graphics.Color.Transparent,
         ),

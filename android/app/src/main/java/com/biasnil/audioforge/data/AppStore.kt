@@ -172,6 +172,10 @@ data class AppSettings(
     val homeBrowseChips: Boolean = true,
     /** Frutiger looks: a "Clean screen" button on Home hides every button so only the bubbles are left to pop. */
     val cleanScreenButton: Boolean = true,
+    /** Clear mode and the minigames: the song's time-synced lyrics at the bottom (can be hidden). */
+    val cleanLyrics: Boolean = true,
+    /** What the background pops into: 0 bubbles only, 1 bubbles mixed with stars, hearts, petals and fish. */
+    val popShapes: Int = 1,
     /** Soft glassy sound effects: pages opening and closing, tabs, popping bubbles. */
     val uiSounds: Boolean = true,
     /** Keep the interface sounds silent while a song is playing. */
@@ -430,6 +434,8 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 homeBeatCard = root.optBoolean("homeBeatCardOptIn", false),
                 homeBrowseChips = root.optBoolean("homeBrowseChips", true),
                 cleanScreenButton = root.optBoolean("cleanScreenButton", true),
+                cleanLyrics = root.optBoolean("cleanLyrics", true),
+                popShapes = root.optInt("popShapes", 1).coerceIn(0, 1),
                 uiSounds = root.optBoolean("uiSounds", true),
                 uiSoundsMuteWhilePlaying = root.optBoolean("uiSoundsMuteWhilePlaying", true),
                 skyTint = root.optBoolean("skyTint", false),
@@ -570,6 +576,8 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
             .put("homeBeatCardOptIn", settings.homeBeatCard)
             .put("homeBrowseChips", settings.homeBrowseChips)
             .put("cleanScreenButton", settings.cleanScreenButton)
+            .put("cleanLyrics", settings.cleanLyrics)
+            .put("popShapes", settings.popShapes)
             .put("uiSounds", settings.uiSounds)
             .put("uiSoundsMuteWhilePlaying", settings.uiSoundsMuteWhilePlaying)
             .put("skyTint", settings.skyTint)

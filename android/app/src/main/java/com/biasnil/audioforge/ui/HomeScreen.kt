@@ -124,23 +124,8 @@ fun HomeScreen(
     LaunchedEffect(Unit) { seed = System.nanoTime() }
 
     Column(Modifier.fillMaxSize()) {
-        TabHeader("Home", centerTitle = true) {
-            // Clear: every button slides away so only the background and its bubbles are left to pop.
-            if (glassLook && cleanScreenButton) {
-                androidx.compose.material3.FilledTonalButton(
-                    onClick = {
-                        AeroSounds.play(AeroSounds.Kind.PageOpen)
-                        UiReveal.cleanScreen = true
-                    },
-                    modifier = Modifier.padding(end = 8.dp),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                ) {
-                    Icon(AppIcons.Fullscreen, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Clear")
-                }
-            }
-        }
+        // The Clear button is now a small circle that floats at the bottom left of every page (see CleanScreen.kt).
+        TabHeader("Home", centerTitle = true)
         if (tracks.isEmpty() && (groups.ready || sections != null)) {
             LibraryEmptyState(onRequestAudioPermission)
             return@Column

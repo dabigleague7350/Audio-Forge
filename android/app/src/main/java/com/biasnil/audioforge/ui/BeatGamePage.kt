@@ -126,23 +126,7 @@ fun BeatGamePage(onBack: () -> Unit) {
             val track = MinigamePreview.track
             // The page's sections, so portrait can stack them and landscape can lay them in two panes.
             val secHero: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
-            // 1. The hero: the cover with an accent glow, the name and a one-line pitch.
-            val shape = RoundedCornerShape(28.dp)
-            Box(
-                Modifier
-                    .fillMaxWidth(0.62f)
-                    .align(Alignment.CenterHorizontally)
-                    .aspectRatio(1f)
-                    .clip(shape)
-                    .border(2.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.8f), accent.copy(alpha = 0.6f))), shape),
-            ) {
-                Image(
-                    painter = painterResource(R.drawable.minigame_cover),
-                    contentDescription = "${track.album} cover",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
+            // 1. The hero: the name and a one-line pitch (the cover sits right above the play buttons).
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("MINIGAME", color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Text("Beat Bubbles", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
@@ -262,9 +246,27 @@ fun BeatGamePage(onBack: () -> Unit) {
                 )
             }
 
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(glassColor()).padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Show the lyrics", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Time-synced lyrics at the bottom while you play. Songs without them show nothing.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(
+                    checked = settings.cleanLyrics,
+                    onCheckedChange = { on -> container.store.update { it.copy(cleanLyrics = on) } },
+                )
+            }
+
             AnalyseCard(accent)
 
-            // Find the song that is playing on other services (Spotify, KHInsider...).
+            // Find the song that is playing on other services (Spotify, Deezer...).
             val nowTrack = container.playback.state.collectAsStateWithLifecycle().value.current ?: MinigamePreview.track
             Column(
                 Modifier
@@ -285,86 +287,26 @@ fun BeatGamePage(onBack: () -> Unit) {
 
             }
             val secPlay: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
-            // 4. Play.
-            BigButton("Play the game", filled = true, accent = accent) { startRun(useOwnMusic = false) }
+            // 4. Play: the cover first, then a test run on the built-in track, then the real thing with your music.
+            // The cover with an accent glow, right above the play buttons.
+            val shape = RoundedCornerShape(28.dp)
+            Box(
+                Modifier
+                    .fillMaxWidth(0.5f)
+                    .align(Alignment.CenterHorizontally)
+                    .aspectRatio(1f)
+                    .clip(shape)
+                    .border(2.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.8f), accent.copy(alpha = 0.6f))), shape),
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.minigame_cover),
+                    contentDescription = "${track.album} cover",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            BigButton("Test the game", filled = true, accent = accent) { startRun(useOwnMusic = false) }
             BigButton("Play with my music", filled = false, accent = accent) { startRun(useOwnMusic = true) }
-
-            }
-            val secCast: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
-            // The anime list: the characters of the golden bubbles, right here in the game.
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(glassColor())
-                    .padding(vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Column(Modifier.padding(horizontal = 16.dp)) {
-                    Text("Anime characters", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        "Every golden bubble you pop brings one of them. Six decades of anime style, from the 70s to the 2020s.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Box(Modifier.padding(horizontal = 16.dp)) { AnimeRoster() }
-                Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Art style follows the song's year", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            "A 1985 song brings her in the 80s style, a 2008 song in the 2000s style. Off: each one keeps her own decade.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Switch(
-                        checked = settings.animeEraStyle,
-                        onCheckedChange = { on -> container.store.update { it.copy(animeEraStyle = on) } },
-                    )
-                }
-                Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Rare character", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            "About 1 golden bubble in ${AeroBubbles.RARE_ONE_IN} brings a rare one. Found so far: ${settings.rareFinds}.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Switch(
-                        checked = settings.rareGirlEnabled,
-                        onCheckedChange = { on -> container.store.update { it.copy(rareGirlEnabled = on) } },
-                    )
-                }
-            }
-
-            }
-            val secSong: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
-            // 5. The preview song, like an album's track list: tap to just listen.
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(glassColor()),
-            ) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable { playSong() }
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("1", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(28.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(track.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                        Text("${track.artist} \u00B7 preview song", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                    }
-                    Text("0:39", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.width(10.dp))
-                    Icon(AppIcons.Play, contentDescription = "Play", tint = accent, modifier = Modifier.size(24.dp))
-                }
-            }
 
             }
             val secHow: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
@@ -401,11 +343,11 @@ fun BeatGamePage(onBack: () -> Unit) {
                     Column(
                         Modifier.weight(0.42f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 24.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp),
-                    ) { secHero(); secBest(); secPlay(); secSong() }
+                    ) { secHero(); secBest(); secPlay() }
                     Column(
                         Modifier.weight(0.58f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 32.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp),
-                    ) { secSettings(); secCast(); secHow() }
+                    ) { secSettings(); secHow() }
                 }
             } else {
                 Column(
@@ -415,7 +357,7 @@ fun BeatGamePage(onBack: () -> Unit) {
                         .padding(horizontal = 16.dp)
                         .padding(top = 8.dp, bottom = 32.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
-                ) { secHero(); secBest(); secSettings(); secPlay(); secCast(); secSong(); secHow() }
+                ) { secHero(); secBest(); secSettings(); secPlay(); secHow() }
             }
         }
     }

@@ -277,7 +277,7 @@ fun TabHeader(
     /** Shown before the title (Settings' gear). */
     icon: ImageVector? = null,
     /** Puts the title in the middle of the bar (Home); the actions stay at the right edge. */
-    centerTitle: Boolean = false,
+    centerTitle: Boolean = true,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     if (centerTitle) {
@@ -288,14 +288,23 @@ fun TabHeader(
                 .heightIn(min = 48.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 100.dp),
-            )
+            if (onBack != null) {
+                IconButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterStart)) {
+                    Icon(AppIcons.Back, contentDescription = stringResource(R.string.back))
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 100.dp)) {
+                if (icon != null) {
+                    Icon(icon, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
+                }
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    textAlign = TextAlign.Center,
+                )
+            }
             Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically) { actions() }
         }
         return

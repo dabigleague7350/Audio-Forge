@@ -555,10 +555,16 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )
             SettingsSwitchRow(
-                label = "Clean screen button",
+                label = "Clear mode button",
                 checked = settings.cleanScreenButton,
-                info = "Adds a button to Home that hides every other button, the lists and the tab bar, so only the background and its bubbles are left to pop. Back, or the button at the bottom, brings everything back. The bubble counters show while it is on.",
+                info = "A small circled button that follows you at the bottom left of the screen. Tap it and every other button, the lists and the tab bar slide away so only the background and its bubbles are left to pop; the circle then shows a line, and tapping the line brings everything back. A small options circle at the bottom right shows the bubble settings. Clear mode is separate from the minigames.",
                 onCheckedChange = { on -> store.update { it.copy(cleanScreenButton = on) } },
+            )
+            SettingsSwitchRow(
+                label = "Lyrics in Clear mode and the minigames",
+                checked = settings.cleanLyrics,
+                info = "Shows the time-synced lyrics of the song at the bottom while the screen is cleared and while a minigame is on. Songs without time-synced lyrics show nothing.",
+                onCheckedChange = { on -> store.update { it.copy(cleanLyrics = on) } },
             )
         }
     }

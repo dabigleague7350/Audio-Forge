@@ -214,6 +214,7 @@ private fun AudioForgeAppContent(container: AppContainer) {
         // game itself in Clean screen), which turn with the phone and have a layout for each way.
         val top = stack.lastOrNull()
         val rotatable = top == Page.NowPlaying || top == Page.BeatGame || UiReveal.cleanScreen
+        androidx.compose.runtime.SideEffect { UiReveal.fullPage = top == Page.NowPlaying || top == Page.BeatGame }
         val hostContext = androidx.compose.ui.platform.LocalContext.current
         androidx.compose.runtime.DisposableEffect(rotatable) {
             hostActivity(hostContext)?.requestedOrientation = if (rotatable) {

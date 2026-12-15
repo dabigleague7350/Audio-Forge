@@ -25,19 +25,17 @@ enum class SourceLink(val label: String) {
     Spotify("Spotify"),
     AppleMusic("Apple Music"),
     YouTubeMusic("YouTube Music"),
-    KhInsider("KHInsider"),
+    Deezer("Deezer"),
     Bandcamp("Bandcamp"),
     SoundCloud("SoundCloud");
 
     fun urlFor(artist: String, title: String): String {
         val both = URLEncoder.encode("$artist $title".trim(), "UTF-8")
-        val titleOnly = URLEncoder.encode(title.trim().ifEmpty { artist.trim() }, "UTF-8")
         return when (this) {
             Spotify -> "https://open.spotify.com/search/" + both.replace("+", "%20")
             AppleMusic -> "https://music.apple.com/search?term=$both"
             YouTubeMusic -> "https://music.youtube.com/search?q=$both"
-            // KHInsider is a game-soundtrack library; it searches album and song names.
-            KhInsider -> "https://downloads.khinsider.com/search?search=$titleOnly"
+            Deezer -> "https://www.deezer.com/search/" + both.replace("+", "%20")
             Bandcamp -> "https://bandcamp.com/search?q=$both"
             SoundCloud -> "https://soundcloud.com/search?q=$both"
         }

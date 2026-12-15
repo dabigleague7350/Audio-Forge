@@ -34,7 +34,7 @@ import com.biasnil.audioforge.lyrics.currentLyricIndex
 import kotlinx.coroutines.delay
 
 /**
- * The song's lyrics under the minigame, at half strength so the bubbles stay the star. Only songs whose
+ * The song's lyrics at the bottom of Clear mode and of the minigames, softly, so the bubbles stay the star. Only songs whose
  * lyrics carry time tags are shown (plain text has no "exact line" to follow); the line being sung is
  * big, the one before and after are smaller, and with word-timed (enhanced .lrc) lyrics the sung words
  * light up. It takes no touches, so it never gets in the way of a bubble.
@@ -46,7 +46,9 @@ fun BeatLyricsStrip() {
     val lyrics by container.lyrics.state.collectAsStateWithLifecycle()
     val stats by container.songData.stats.collectAsStateWithLifecycle()
     val current = playback.state.collectAsStateWithLifecycle().value.current
-    val on = UiReveal.cleanScreen && BeatBubbles.gameEnabled
+    val settings by container.store.settings.collectAsStateWithLifecycle()
+    // Shown in Clear mode and in the minigames alike, unless the lyrics are hidden in Settings or the options.
+    val on = UiReveal.cleanScreen && settings.cleanLyrics
     val synced = (lyrics as? LyricsState.Synced)?.lines
     if (!on || synced == null || synced.isEmpty() || current == null) return
 
@@ -70,8 +72,8 @@ fun BeatLyricsStrip() {
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(start = 24.dp, end = 24.dp, bottom = 36.dp)
-                .alpha(0.5f),
+                .padding(start = 72.dp, end = 72.dp, bottom = 30.dp)
+                .alpha(0.75f),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {

@@ -112,10 +112,13 @@ object AeroSounds {
             popIds[0] = p.load(app, R.raw.bubble_pop_1, 1)
             popIds[1] = p.load(app, R.raw.bubble_pop_2, 1)
             popIds[2] = p.load(app, R.raw.bubble_pop_3, 1)
+            // The golden bubble's fanfare is the original recording again (the synthesised brass is gone).
+            ids[Kind.Fanfare] = p.load(app, R.raw.bubble_rare, 1)
+            ids[Kind.FanfareRare] = ids[Kind.Fanfare] ?: 0
             // Game hit and character-find cues are synthesised locally and start without a file's leading silence.
             for (kind in listOf(
                 Kind.PageOpen, Kind.PageClose, Kind.AlbumOpen, Kind.AlbumClose, Kind.SheetOpen, Kind.SheetClose, Kind.Dock,
-                Kind.HitPerfect, Kind.HitGood, Kind.HitOk, Kind.HitQuick, Kind.Miss, Kind.Fanfare, Kind.FanfareRare,
+                Kind.HitPerfect, Kind.HitGood, Kind.HitOk, Kind.HitQuick, Kind.Miss,
             )) {
                 try {
                     val file = File(cacheDir, "aero_${kind.name}_v2.wav")

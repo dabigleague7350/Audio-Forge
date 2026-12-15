@@ -10,11 +10,11 @@ object MinigamePreview {
 
     val track: Track = Track(
         uri = URI,
-        title = "Audacity",
+        title = "Test track",
         artist = "Track Fusion",
         // Filed like any album song (Now Playing, the queue and the media notification show it the same way):
         // a one-track album of its own, track 1.
-        album = "Audacity",
+        album = "Test track",
         genre = "Electronic",
         trackNumber = 1,
         durationMs = 39_000L,

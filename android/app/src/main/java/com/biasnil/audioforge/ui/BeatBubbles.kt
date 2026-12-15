@@ -254,6 +254,26 @@ object BeatBubbles {
     internal val poppedAt = LongArray(MAX)
     internal val alive = BooleanArray(MAX)
     internal val slots get() = MAX
+    /** Which playfield (0 whole screen, 1 left, 2 right) each bubble belongs to. */
+    private val sideOf = IntArray(MAX)
+
+    /**
+     * Almost always one tune per screen: a note gets its bubble when its playfield has no live one, or one
+     * that is already well on its way (then there are two for a moment). A third never shows, so a screen
+     * has 1 or 2 bubbles until the next note changes it, left or right.
+     */
+    fun canSpawn(side: Int, now: Long): Boolean {
+        var live = 0
+        var youngest = Long.MAX_VALUE
+        for (j in 0 until MAX) {
+            if (!alive[j] || born[j] == 0L || sideOf[j] != side) continue
+            val age = now - born[j]
+            if (age >= LIFE_MS) continue
+            live++
+            if (age < youngest) youngest = age
+        }
+        return live == 0 || (live == 1 && youngest >= RING_MS / 2)
+    }
 
     // Where the last bubble of each playfield was (as a share of the field) and which way the path was heading:
     // index 0 is the whole screen (portrait), 1 the left half and 2 the right half (landscape).
@@ -461,6 +481,7 @@ object BeatBubbles {
         xs[slot] = bestX
         ys[slot] = bestY
         rs[slot] = radiusPx
+        sideOf[slot] = side
         born[slot] = now
         poppedAt[slot] = 0L
         alive[slot] = true
@@ -818,7 +839,9 @@ private fun BeatBubbleLayer() {
                         while (lane.next < times.size && times[lane.next] - leadMs <= pos) {
                             val radius = with(density) { (32.dp + 22.dp * lane.picked.strength[lane.next]).toPx() } * BeatBubbles.SIZE_SCALE * BeatBubbles.sizeJitterFactor()
                             val (left, right) = fieldOf(lane.side, width, dead)
-                            BeatBubbles.spawn(width, areaSize.height.toFloat(), radius, left, right, lane.side)
+                            if (BeatBubbles.canSpawn(lane.side, now)) {
+                                BeatBubbles.spawn(width, areaSize.height.toFloat(), radius, left, right, lane.side)
+                            }
                             lane.next++
                         }
                     }
@@ -834,7 +857,9 @@ private fun BeatBubbleLayer() {
                         BeatBubbles.deadHi = if (land) width / 2f + dead / 2f else Float.NaN
                         val side = if (land) 1 + (BeatBubbles.spawnCount % 2) else 0
                         val (left, right) = fieldOf(side, width, dead)
-                        BeatBubbles.spawn(width, areaSize.height.toFloat(), radius, left, right, side)
+                        if (BeatBubbles.canSpawn(side, now)) {
+                            BeatBubbles.spawn(width, areaSize.height.toFloat(), radius, left, right, side)
+                        }
                     }
                 }
             }
@@ -871,17 +896,7 @@ private fun DrawScope.drawBeatField(
 ) {
     val w = size.width
     val h = size.height
-    // Landscape: the dead zone down the middle, a faint band with a bright line along its centre.
-    if (!BeatBubbles.deadLo.isNaN()) {
-        drawRect(Color.Black.copy(alpha = 0.14f), topLeft = Offset(BeatBubbles.deadLo, 0f), size = Size(BeatBubbles.deadHi - BeatBubbles.deadLo, h))
-        drawLine(
-            brush = Brush.verticalGradient(listOf(Color.Transparent, accent.copy(alpha = 0.8f), accent.copy(alpha = 0.8f), Color.Transparent)),
-            start = Offset(w / 2f, h * 0.08f),
-            end = Offset(w / 2f, h * 0.94f),
-            strokeWidth = 2.dp.toPx(),
-            cap = androidx.compose.ui.graphics.StrokeCap.Round,
-        )
-    }
+    // Landscape: the dead zone down the middle is invisible (nothing appears there and taps do nothing).
     val gold = Color(0xFFFFE27A)
     val fever = BeatBubbles.fever && BeatBubbles.sessionActive
     val centre = Offset(w / 2f, h / 2f)

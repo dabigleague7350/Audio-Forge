@@ -1,6 +1,14 @@
 package com.biasnil.audioforge.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Switch
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -9,7 +17,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.lerp
 import kotlinx.coroutines.delay
@@ -46,16 +53,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * What stays on screen in Clean screen (Home -> the square button): every other button, the lists
- * and the tab bar have slid away (see [UiReveal]), so these two small pills are all there is -- the
- * bubble counters at the top (bubbles popped and the golden ones) and "Show buttons" at the bottom.
- * They only take touches where they are drawn, so every other tap pops bubbles.
+ * Clear mode: a small circled button floats at the bottom left of the screen on every page (it moves down as
+ * the bars slide away). Tap it and every other button, list and the tab bar slide away so only the background
+ * and its bubbles are left to pop; the circle then shows a line, and tapping that line brings everything back.
+ * Clear mode is not the minigame: the minigames start from their own pages and the song screen. While a
+ * clear screen is on, a small options circle at the bottom right shows the bubble settings.
+ * Nothing here takes a touch except where it is drawn, so every other tap pops bubbles.
  */
 @Composable
 fun CleanScreenOverlay() {
     val on = UiReveal.cleanScreen
     val accent = rememberStageAccent()
-    val playback = LocalAppContainer.current.playback
+    val container = LocalAppContainer.current
+    val playback = container.playback
+    val settings by container.store.settings.collectAsStateWithLifecycle()
     // How far into the song the game is (the thin line under the score), read a few times a second while it is on.
     var progress by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(on) {
@@ -116,55 +127,103 @@ fun CleanScreenOverlay() {
                 }
             }
         }
-        // The Options panel (the Beat Bubbles options, and play the song from the start) and the two pills under it.
-        var optionsOpen by remember { androidx.compose.runtime.mutableStateOf(false) }
-        LaunchedEffect(on) { if (!on) optionsOpen = false }
+        // The circled clear button: bottom left, above the bars while they show, in the corner once they are gone.
+        val buttonShown = settings.cleanScreenButton && !UiReveal.permissionPending && !UiReveal.introHolding &&
+            (on || !UiReveal.fullPage)
+        val buttonBottom by animateDpAsState(if (on) 22.dp else 150.dp, tween(380), label = "clearButtonY")
         AnimatedVisibility(
-            visible = on,
-            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 24.dp),
-            enter = fadeIn(tween(300, delayMillis = 300)) + slideInVertically(tween(420, delayMillis = 300)) { it * 2 },
-            exit = fadeOut(tween(150)) + slideOutVertically(tween(240)) { it * 2 },
+            visible = buttonShown,
+            modifier = Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 16.dp, bottom = buttonBottom),
+            enter = fadeIn(tween(250)),
+            exit = fadeOut(tween(150)),
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                AnimatedVisibility(visible = optionsOpen, enter = fadeIn(tween(160)), exit = fadeOut(tween(120))) {
-                    CleanOptionsPanel(accent, panel)
-                }
-                if (optionsOpen) Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = if (optionsOpen) accent.copy(alpha = 0.85f) else accent.copy(alpha = 0.55f),
-                        contentColor = Color.White,
-                        modifier = Modifier.clickable {
-                            AeroSounds.play(AeroSounds.Kind.Tap)
-                            optionsOpen = !optionsOpen
-                        },
-                    ) {
-                        Text(
-                            "Options",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(horizontal = 22.dp, vertical = 11.dp),
-                        )
+            Surface(
+                shape = CircleShape,
+                color = accent.copy(alpha = if (on) 0.8f else 0.5f),
+                contentColor = Color.White,
+                modifier = Modifier.size(44.dp).clip(CircleShape).clickable {
+                    if (on) {
+                        AeroSounds.play(AeroSounds.Kind.PageClose)
+                        UiReveal.cleanScreen = false
+                    } else {
+                        AeroSounds.play(AeroSounds.Kind.PageOpen)
+                        BeatBubbles.gameEnabled = false // Clear mode is only the cleared screen: no game
+                        UiReveal.cleanScreen = true
                     }
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = accent.copy(alpha = 0.55f),
-                        contentColor = Color.White,
-                        modifier = Modifier.clickable {
-                            AeroSounds.play(AeroSounds.Kind.PageClose)
-                            UiReveal.cleanScreen = false
-                        },
-                    ) {
-                        Text(
-                            "Show buttons",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(horizontal = 22.dp, vertical = 11.dp),
-                        )
+                },
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    if (on) {
+                        // The line in the middle: the way back.
+                        Box(Modifier.width(18.dp).height(3.dp).clip(RoundedCornerShape(50)).background(Color.White))
+                    } else {
+                        Icon(AppIcons.Fullscreen, contentDescription = "Clear mode", modifier = Modifier.size(22.dp))
                     }
                 }
             }
+        }
+        // The options circle (bottom right) and its panel: only in Clear mode. Without a game it holds only the
+        // bubble settings; with a game running it also holds the game's options.
+        var optionsOpen by remember { mutableStateOf(false) }
+        LaunchedEffect(on) { if (!on) optionsOpen = false }
+        AnimatedVisibility(
+            visible = on,
+            modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 16.dp, bottom = 22.dp),
+            enter = fadeIn(tween(300, delayMillis = 300)),
+            exit = fadeOut(tween(150)),
+        ) {
+            Column(horizontalAlignment = Alignment.End) {
+                AnimatedVisibility(visible = optionsOpen, enter = fadeIn(tween(160)), exit = fadeOut(tween(120))) {
+                    if (BeatBubbles.gameEnabled) CleanOptionsPanel(accent, panel) else BubbleOptionsPanel(accent, panel)
+                }
+                if (optionsOpen) Spacer(Modifier.height(10.dp))
+                Surface(
+                    shape = CircleShape,
+                    color = if (optionsOpen) accent.copy(alpha = 0.85f) else accent.copy(alpha = 0.5f),
+                    contentColor = Color.White,
+                    modifier = Modifier.size(44.dp).clip(CircleShape).clickable {
+                        AeroSounds.play(AeroSounds.Kind.Tap)
+                        optionsOpen = !optionsOpen
+                    },
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(AppIcons.Tune, contentDescription = "Options", modifier = Modifier.size(22.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Clear mode's options: only the bubble settings (what pops, and how the background bubbles behave). */
+@Composable
+private fun BubbleOptionsPanel(accent: Color, panel: Color) {
+    val container = LocalAppContainer.current
+    val settings by container.store.settings.collectAsStateWithLifecycle()
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = panel.copy(alpha = 0.86f),
+        contentColor = Color.White,
+        modifier = Modifier.widthIn(max = 340.dp).fillMaxWidth(0.84f).heightIn(max = 340.dp),
+    ) {
+        Column(
+            Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text("Bubbles", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            OptionLabel("Background bubbles")
+            OptionChips(listOf("Off", "Calm", "Classic"), settings.bubbleLook, accent) { i ->
+                container.store.update { it.copy(bubbleLook = i) }
+            }
+            OptionLabel("What pops")
+            OptionChips(listOf("Bubbles", "Bubbles and more"), settings.popShapes, accent) { i ->
+                container.store.update { it.copy(popShapes = i) }
+            }
+            Text(
+                "Bubbles popped: ${AeroBubbles.total}  \u00B7  golden: ${AeroBubbles.goldenCount}",
+                fontSize = 12.sp,
+                color = Color.White.copy(alpha = 0.75f),
+            )
         }
     }
 }
@@ -179,12 +238,11 @@ private fun CleanOptionsPanel(accent: Color, panel: Color) {
     val container = LocalAppContainer.current
     val settings by container.store.settings.collectAsStateWithLifecycle()
     val playback = container.playback
-    val gameOn = BeatBubbles.gameEnabled
     Surface(
         shape = RoundedCornerShape(22.dp),
         color = panel.copy(alpha = 0.86f),
         contentColor = Color.White,
-        modifier = Modifier.widthIn(max = 380.dp).fillMaxWidth(0.92f).heightIn(max = 340.dp),
+        modifier = Modifier.widthIn(max = 340.dp).fillMaxWidth(0.84f).heightIn(max = 340.dp),
     ) {
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 14.dp),
@@ -205,24 +263,6 @@ private fun CleanOptionsPanel(accent: Color, panel: Color) {
                 },
             ) {
                 Text("Play the song from the start", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(14.dp))
-            }
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Bubble game", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Text(
-                        if (gameOn) "On: a bubble for every catchy note." else "Off: the screen is only cleared.",
-                        fontSize = 12.sp,
-                        color = Color.White.copy(alpha = 0.75f),
-                    )
-                }
-                androidx.compose.material3.Switch(
-                    checked = gameOn,
-                    onCheckedChange = { on ->
-                        BeatBubbles.gameEnabled = on
-                        if (!on) BeatBubbles.clear()
-                    },
-                )
             }
 
             OptionLabel("Difficulty (bubble size and randomness)")
@@ -254,6 +294,13 @@ private fun CleanOptionsPanel(accent: Color, panel: Color) {
                 androidx.compose.material3.Switch(
                     checked = settings.beatShowHud,
                     onCheckedChange = { on -> container.store.update { it.copy(beatShowHud = on) } },
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Show the lyrics", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                androidx.compose.material3.Switch(
+                    checked = settings.cleanLyrics,
+                    onCheckedChange = { on -> container.store.update { it.copy(cleanLyrics = on) } },
                 )
             }
         }
