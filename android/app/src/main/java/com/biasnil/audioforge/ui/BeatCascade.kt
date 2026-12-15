@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -390,7 +391,7 @@ fun BeatCascadePage(onBack: () -> Unit) {
                 val shakeAge = now - liveRun.shakeAt
                 val shakeLeft = if (liveRun.shakeAt != 0L && shakeAge in 0L..320L) 1f - shakeAge / 320f else 0f
                 val sx = if (shakeLeft > 0f) kotlin.math.sin(now * 0.11f) * 6f * shakeLeft * density else 0f
-                androidx.compose.ui.graphics.drawscope.translate(sx, 0f) {
+                translate(sx, 0f) {
                     drawCascade(liveRun, accent, judgeLabels, comboLabel, milestoneLabel, pos, now)
                 }
             }
@@ -419,8 +420,8 @@ fun BeatCascadePage(onBack: () -> Unit) {
                 onLevel = { level = it },
                 tiles = plan?.times?.size,
                 analysing = playable && notes == null,
-                bestScore = settings.cascadeBestScore,
-                bestRank = settings.cascadeBestRank,
+                bestScore = BeatCascade.bestScore,
+                bestRank = "—",
                 onStart = { start() },
                 onBack = onBack,
             )

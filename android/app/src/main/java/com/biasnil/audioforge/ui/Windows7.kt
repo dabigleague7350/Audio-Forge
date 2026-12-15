@@ -58,7 +58,7 @@ val LocalBackdropAnimated = compositionLocalOf { true }
 val Win7Accent = Color(0xFF4DA6FF)
 
 private class Streak(val y: Float, val thick: Float, val waves: Float, val phase: Float, val alpha: Float)
-private class Mote(val x: Float, val size: Float, val cycles: Int, val phase: Float, val sway: Float)
+private class Win7Mote(val x: Float, val size: Float, val cycles: Int, val phase: Float, val sway: Float)
 
 @Composable
 fun Windows7Background(
@@ -78,7 +78,7 @@ fun Windows7Background(
     }
     val motes = remember {
         val random = Random(77)
-        List(16) { Mote(random.nextFloat(), 2f + random.nextFloat() * 3f, 1 + random.nextInt(2), random.nextFloat(), 0.01f + random.nextFloat() * 0.03f) }
+        List(16) { Win7Mote(random.nextFloat(), 2f + random.nextFloat() * 3f, 1 + random.nextInt(2), random.nextFloat(), 0.01f + random.nextFloat() * 0.03f) }
     }
     val animated = LocalBackdropAnimated.current
     val infinite = rememberInfiniteTransition(label = "win7")
