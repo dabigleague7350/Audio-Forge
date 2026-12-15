@@ -19,6 +19,10 @@ val AquaAccent = Color(0xFF2FD3E6)
 
 /** The accent of the Eco look: fresh leaf green. */
 val EcoAccent = Color(0xFF8DE04B)
+val AuroraAccent = Color(0xFF4FD6C8)
+val MetroAccent = Color(0xFFE8368F)
+val DarkAeroAccent = Color(0xFF3AA0FF)
+val TechnozenAccent = Color(0xFF9BE03A)
 
 /**
  * Re-colours the whole app after the cover of the song that is playing: its main
@@ -36,14 +40,26 @@ fun CoverThemed(content: @Composable () -> Unit) {
     val settings by container.store.settings.collectAsStateWithLifecycle()
     val playback by container.playback.state.collectAsStateWithLifecycle()
     val track = playback.current
-    val dark = isDark(settings.appearance)
+    // 1 Aurora, 2 Metro, 3 Dark Aero, 4 Technozen (0 = none). Aurora and Dark Aero are night looks, so the
+    // app's text and panels are always the dark ones there, whatever Light / Dark / System says.
+    val extra = if (settings.frutigerAero && !settings.ecoLook && !settings.aquaLook) settings.extraLook else 0
+    val dark = isDark(settings.appearance) || extra == 1 || extra == 3
     if (settings.ecoLook || settings.aquaLook || settings.frutigerAero) {
         // The glass looks all share the glossy panels, the Windows 7 glare and the floating bar with
         // its Home orb (Windows 7 and Aero are one look now); each has its own accent colour.
         val accent = when {
             settings.ecoLook -> EcoAccent
             settings.aquaLook -> AquaAccent
+            extra == 1 -> AuroraAccent
+            extra == 2 -> MetroAccent
+            extra == 3 -> DarkAeroAccent
+            extra == 4 -> TechnozenAccent
             else -> AeroAccent
+        }
+        if (extra == 2) {
+            // Metro is flat and graphic: plain panels, no glass.
+            ThemedWithCover(settings, track, dark, accent, content)
+            return
         }
         CompositionLocalProvider(LocalAeroStyle provides true, LocalWin7 provides true, LocalAeroMix provides true) {
             ThemedWithCover(settings, track, dark, accent, content)

@@ -463,49 +463,40 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
         else -> 0
     }
     SettingAnchor("appearance.look") {
-        val looks = listOf("Classic", "Aero", "Aqua", "Eco")
-        SingleChoiceSegmentedButtonRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-        ) {
-            looks.forEachIndexed { index, label ->
-                SegmentedButton(
-                    selected = lookIndex == index && settings.extraLook == 0,
-                    onClick = {
-                        store.update {
-                            it.copy(
-                                extraLook = 0,
-                                frutigerAero = index == 1,
-                                aquaLook = index == 2,
-                                ecoLook = index == 3,
-                                windows7Look = false,
-                                aeroSeven = false,
-                            )
-                        }
-                    },
-                    shape = SegmentedButtonDefaults.itemShape(index, looks.size),
-                ) { Text(label, maxLines = 1) }
-            }
-        }
-        // The five extra Frutiger looks, on top of the Aero glass.
+        // One bar for every look: the four original ones, then the four Frutiger sub-looks.
+        val looks = listOf("Classic", "Aero", "Aqua", "Eco", "Aurora", "Metro", "Dark Aero", "Technozen")
         Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            listOf("Aurora", "Metro", "Dark Aero", "DORFic", "Technozen").forEachIndexed { i, label ->
+            looks.forEachIndexed { index, label ->
                 FilterChip(
-                    selected = settings.extraLook == i + 1,
+                    selected = if (index <= 3) lookIndex == index && settings.extraLook == 0 else settings.extraLook == index - 3,
                     onClick = {
                         store.update {
-                            it.copy(
-                                extraLook = if (it.extraLook == i + 1) 0 else i + 1,
-                                frutigerAero = true,
-                                aquaLook = false,
-                                ecoLook = false,
-                                windows7Look = false,
-                                aeroSeven = false,
-                            )
+                            if (index <= 3) {
+                                it.copy(
+                                    extraLook = 0,
+                                    frutigerAero = index == 1,
+                                    aquaLook = index == 2,
+                                    ecoLook = index == 3,
+                                    windows7Look = false,
+                                    aeroSeven = false,
+                                )
+                            } else {
+                                // The sub-looks sit on the Aero glass and have their own scenery.
+                                it.copy(
+                                    extraLook = index - 3,
+                                    frutigerAero = true,
+                                    aquaLook = false,
+                                    ecoLook = false,
+                                    windows7Look = false,
+                                    aeroSeven = false,
+                                )
+                            }
                         }
                     },
                     label = { Text(label, maxLines = 1) },
@@ -514,23 +505,22 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
         }
         Text(
             text = when (settings.extraLook) {
-                1 -> "Frutiger Aurora: a rotating gallery of the supplied glowing Aurora and Vista-inspired wallpapers, with a subtle glass tint."
-                2 -> "Metro: a rotating gallery of the supplied bold, flat Metro patterns. The artwork stays clean, without added bubbles or gloss."
-                3 -> "Dark Aero: a rotating gallery of the supplied glossy black-glass, blue and violet Aero wallpapers."
-                4 -> "DORFic: clean, industrial and bright, with a big orange disc, yellow and grey bars, a fine grid, a slowly turning dial and a warning band. No gloss and no bubbles."
-                5 -> "Technozen: a rotating gallery of the supplied bright green futuristic-room and Japanese-tech wallpapers."
+                1 -> "Frutiger Aurora: the Vista Aurora look. Soft curtains of light fall from a deep blue sky, a bright horizon glows with its reflection, and silky bundles of glowing lines sweep across while the colours drift between green, teal, blue and violet. Always dark."
+                2 -> "Metro: flat, bold vector art. Pastel teal, cream and pink by day (black and neon blue at night) with rings, a halftone patch, outlined stars, swaying vines with flowers and fluttering butterflies. No gloss and no bubbles."
+                3 -> "Dark Aero: black glass. Glossy black cubes with white rims tumble slowly, some catching cyan and magenta light, over grey silk waves, with bright-rimmed glass bubbles. Always dark."
+                4 -> "Technozen: the lime-and-white futuristic room. A glowing lime sky, a round window with rising bubbles, a glossy white floor, a glass globe turning, swaying round lamps, drifting cubes and green butterflies. Deep green at night."
                 else -> when (lookIndex) {
                     1 -> "Frutiger Aero (with a touch of Windows 7): a glossy blue-to-aqua sky with sun rays and a rising burst of light, drifting clouds, seven big glass bubbles you can pop by tapping the background, twinkling sparkles, glass panels with a diagonal glare and a floating glass tab bar with a glossy Home orb."
-                2 -> "Frutiger Aqua: an underwater world with shafts of sunlight and a faint rainbow, a dolphin and tropical fish swimming by, swaying seaweed, rising bubbles and the seven glass bubbles."
-                3 -> "Frutiger Eco: a bright sky over rolling green hills, wind turbines turning, leaves drifting down, glass dew-drop bubbles and a skyline on the horizon."
-                else -> "Classic: the app's own plain look, with the colours chosen below."
+                    2 -> "Frutiger Aqua: an underwater world with shafts of sunlight and a faint rainbow, a dolphin and tropical fish swimming by, swaying seaweed, rising bubbles and the seven glass bubbles."
+                    3 -> "Frutiger Eco: a bright sky over rolling green hills, wind turbines turning, leaves drifting down, glass dew-drop bubbles and a skyline on the horizon."
+                    else -> "Classic: the app's own plain look, with the colours chosen below."
                 }
             },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
         )
-        if (lookIndex != 0) {
+        if (lookIndex != 0 && settings.extraLook != 2) {
             Row(
                 Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),

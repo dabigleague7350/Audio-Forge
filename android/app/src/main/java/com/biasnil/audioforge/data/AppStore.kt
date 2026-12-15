@@ -124,7 +124,7 @@ data class AppSettings(
     val aeroSeven: Boolean = false,
     /** The Aqua look: an underwater world. */
     val aquaLook: Boolean = false,
-    /** One of the five extra Frutiger looks on top of Aero: 0 none, 1 Aurora, 2 Metro, 3 Dark Aero, 4 DORFic, 5 Technozen. */
+    /** One of the four extra Frutiger looks on top of Aero: 0 none, 1 Aurora, 2 Metro, 3 Dark Aero, 4 Technozen. */
     val extraLook: Int = 0,
     /** The Eco look: green hills, wind turbines and a blue sky. */
     val ecoLook: Boolean = false,
@@ -404,7 +404,7 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 windows7Look = false,
                 aeroSeven = false,
                 aquaLook = root.optBoolean("aquaLook", false),
-                extraLook = root.optInt("extraLook", 0).coerceIn(0, 5),
+                extraLook = when (val saved = root.optInt("extraLook", 0)) { 4 -> 0; 5 -> 4; else -> saved.coerceIn(0, 4) }, // the old DORFic (4) is gone and Technozen moved from 5 to 4
                 ecoLook = root.optBoolean("ecoLook", false),
                 bubblesPopped = root.optInt("bubblesPopped", 0).coerceAtLeast(0),
                 goldenBubbles = root.optInt("goldenBubbles", 0).coerceAtLeast(0),

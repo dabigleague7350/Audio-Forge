@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -295,7 +296,7 @@ private fun Greeting(songs: Int, albums: Int) {
         if (settings.animeMascot) {
             Box(
                 modifier = Modifier
-                    .width(142.dp)
+                    .width(168.dp)
                     .height(138.dp)
                     .clipToBounds(),
                 contentAlignment = Alignment.CenterEnd,
@@ -429,15 +430,14 @@ private fun SectionTitle(text: String, big: Boolean = true) {
     )
 }
 
-/** A tidy, Google-Images-inspired shelf: paired, varied-height cover tiles with legible labels. */
+/**
+ * One tile of the album grid, the way Google Images shows its results: a tall or short rounded picture
+ * (its height depends on the album, so the two columns stagger) with the album's name and artist written
+ * under it. Tapping opens the album; long-pressing opens its menu.
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun AlbumMosaicCard(
-    album: TrackGroup,
-    onOpenPage: (Page) -> Unit,
-    widthDp: Int,
-    heightDp: Int,
-) {
+private fun AlbumMasonryTile(album: TrackGroup, heightPerWidth: Float, onOpenPage: (Page) -> Unit) {
     val trackActions = LocalTrackActions.current
     val unknownArtist = stringResource(R.string.unknown_artist)
     val variousArtists = stringResource(R.string.various_artists)
@@ -446,100 +446,89 @@ private fun AlbumMosaicCard(
         "" -> variousArtists
         else -> value
     }
-    val shape = RoundedCornerShape(16.dp)
-    Box(
-        modifier = Modifier
-            .width(widthDp.dp)
-            .height(heightDp.dp)
-            .clip(shape)
+    Column(
+        Modifier
+            .fillMaxWidth()
             .combinedClickable(
                 onClick = { onOpenPage(Page.AlbumDetail(album.name)) },
                 onLongClick = { trackActions.showGroupMenu(album.name, album.tracks) },
             ),
     ) {
-        CoverImage(
-            track = coverTrackOf(album),
-            decodeSize = widthDp.dp,
-            cornerRadius = 16.dp,
-            modifier = Modifier.fillMaxSize(),
-        )
         Box(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
+            Modifier
                 .fillMaxWidth()
-                .height(68.dp)
-                .background(
-                    Brush.verticalGradient(
-                        0f to Color.Transparent,
-                        0.34f to Color.Black.copy(alpha = 0.46f),
-                        1f to Color.Black.copy(alpha = 0.88f),
-                    )
-                ),
-        )
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 8.dp),
+                .aspectRatio(1f / heightPerWidth)
+                .clip(RoundedCornerShape(20.dp)),
         ) {
-            Text(
-                text = album.name,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = Color.White,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = artist,
-                style = MaterialTheme.typography.labelSmall,
-                color = Color.White.copy(alpha = 0.82f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            CoverImage(
+                track = coverTrackOf(album),
+                decodeSize = 200.dp,
+                cornerRadius = 20.dp,
+                modifier = Modifier.fillMaxSize(),
             )
         }
+        Text(
+            text = album.name,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 6.dp, end = 6.dp, top = 6.dp),
+        )
+        Text(
+            text = artist,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 6.dp, end = 6.dp, bottom = 2.dp),
+        )
     }
 }
 
+/**
+ * Albums as two staggered columns of rounded pictures with captions, like the results page of Google
+ * Images: each picture gets its own height and the next one always goes into the shorter column, so the
+ * two columns stay about level. It is not scrollable by itself (Home scrolls), so only [limit] albums show.
+ */
 @Composable
-private fun AlbumMosaic(albums: List<TrackGroup>, onOpenPage: (Page) -> Unit, tall: Boolean = false) {
-    val columnHeight = if (tall) 292 else 254
-    LazyRow(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(columnHeight.dp),
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+private fun AlbumMasonry(albums: List<TrackGroup>, onOpenPage: (Page) -> Unit, limit: Int) {
+    val shown = albums.take(limit)
+    val columns = remember(shown) {
+        val left = ArrayList<Pair<TrackGroup, Float>>()
+        val right = ArrayList<Pair<TrackGroup, Float>>()
+        var leftHeight = 0f
+        var rightHeight = 0f
+        shown.forEachIndexed { index, album ->
+            val hash = album.name.hashCode() and 0x7fffffff
+            // From a squarish 1.0 up to a tall 1.5 (height / width), and now and then a short wide one.
+            val ratio = if (index % 5 == 3) 0.78f else 1.0f + (hash % 6) * 0.1f
+            if (leftHeight <= rightHeight) { left += album to ratio; leftHeight += ratio + 0.28f }
+            else { right += album to ratio; rightHeight += ratio + 0.28f }
+        }
+        left to right
+    }
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        items((albums.size + 1) / 2, key = { albums[it * 2].name }) { column ->
-            val first = albums[column * 2]
-            val second = albums.getOrNull(column * 2 + 1)
-            val hash = (first.name.hashCode() and 0x7fffffff)
-            val tileWidth = 132 + (hash % 4) * 10
-            val available = columnHeight - 8
-            val firstHeight = (available * (0.40f + ((hash / 7) % 21) / 100f)).toInt().coerceIn(104, available - 100)
-            val secondHeight = available - firstHeight
-            Column(
-                modifier = Modifier
-                    .width(tileWidth.dp)
-                    .height(columnHeight.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                AlbumMosaicCard(first, onOpenPage, tileWidth, if (second == null) available else firstHeight)
-                if (second != null) AlbumMosaicCard(second, onOpenPage, tileWidth, secondHeight)
-            }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            columns.first.forEach { (album, ratio) -> AlbumMasonryTile(album, ratio, onOpenPage) }
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            columns.second.forEach { (album, ratio) -> AlbumMasonryTile(album, ratio, onOpenPage) }
         }
     }
 }
 
-/** Two-tile mosaic shelves that remain horizontally scrollable and keep album actions intact. */
 @Composable
 private fun AlbumCollage(albums: List<TrackGroup>, onOpenPage: (Page) -> Unit) =
-    AlbumMosaic(albums, onOpenPage, tall = true)
+    AlbumMasonry(albums, onOpenPage, limit = 8)
 
 @Composable
-private fun AlbumRow(albums: List<TrackGroup>, onOpenPage: (Page) -> Unit, @Suppress("UNUSED_PARAMETER") withText: Boolean = true) =
-    AlbumMosaic(albums, onOpenPage)
+private fun AlbumRow(albums: List<TrackGroup>, onOpenPage: (Page) -> Unit, withText: Boolean = true) =
+    AlbumMasonry(albums, onOpenPage, limit = if (withText) 8 else 6)
 
 /** The big way in: one glass card that shuffles the whole library. */
 @Composable

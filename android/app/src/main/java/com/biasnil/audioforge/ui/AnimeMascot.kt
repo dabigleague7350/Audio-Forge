@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.imageResource
@@ -50,134 +51,104 @@ import kotlin.math.sin
 
 private val MASCOT_REPLIES = listOf("Hehe!", "Again!", "Pop pop!", "That tickles~", "Music time?", "Nice taste!", "Ganbare!")
 
-/** The sticker is 459 x 307; the legs and skirt drawn under it make the whole figure 459 x 592. */
+/** The sticker is 459 x 307; the picture is a little taller so there is room above her head for the hops. */
 private const val FIG_W = 459f
-private const val FIG_H = 592f
+private const val FIG_H = 400f
+private const val STICKER_H = 307f
 
 /** What a figure is doing right now. Read only while drawing, so changing it never recomposes anything. */
 internal class FigureMotion {
     /** Seconds, always running: drives every cycle. */
     var clock by mutableFloatStateOf(0f)
-    /** 0 standing (small idle tap), 1 walking. */
+    /** 0 standing (small idle bob), 1 walking (a quick bouncy shuffle). */
     var stride by mutableFloatStateOf(0f)
     /** 0..1 while she is in the air after a tap; 0 otherwise. */
     var hop by mutableFloatStateOf(0f)
-    /** -1..1 lean into the direction she walks. */
+    /** -1..1 lean into the direction she moves. */
     var lean by mutableFloatStateOf(0f)
     /** 0..1 how much she bounces to the music. */
     var groove by mutableFloatStateOf(0f)
 }
 
 /**
- * A whole character: the sticker (head, shoulders, her hands) with a skirt, legs, socks and shoes drawn
- * under it. The legs swing as she walks, tap on the spot when she stands and tuck up when she jumps; the
- * skirt sways with them; a soft shadow stays on the ground. The picture's shape is fixed, so give it a width
- * or a height.
+ * A character: the real sticker artwork, brought to life by moving the picture itself. She breathes, sways
+ * and tilts her head, squashes and stretches as she bounces (to the music, when she walks, and in a big
+ * jump after a tap), leans into the way she moves, throws a soft shadow on the ground and lets little
+ * sparkles of her hair colour twinkle around her when she dances. The picture's shape is fixed, so give it a
+ * width or a height.
  */
 @Composable
 internal fun AnimeFigure(look: MascotLook, motion: FigureMotion, modifier: Modifier = Modifier) {
     val sticker = ImageBitmap.imageResource(look.image)
-    val skirtPath = remember { Path() }
     Canvas(modifier.aspectRatio(FIG_W / FIG_H)) {
-        drawFigure(sticker, look, motion, skirtPath)
+        drawFigure(sticker, look, motion)
     }
 }
 
-private fun DrawScope.drawFigure(sticker: ImageBitmap, look: MascotLook, m: FigureMotion, skirt: Path) {
+private fun DrawScope.drawFigure(sticker: ImageBitmap, look: MascotLook, m: FigureMotion) {
     val u = size.width / FIG_W
-    val clock = m.clock
-    val stride = m.stride
-    val groove = m.groove
-    val hop = m.hop
     val tau = (2.0 * PI).toFloat()
-    // Walking steps about twice a second, dancing a bit slower, standing barely at all.
-    val rate = 0.9f + 1.1f * stride + 0.9f * groove
-    val phase = clock * rate * tau
-    val skin = Color(0xFFFFE3D3)
-    val skinShade = Color(0xFFF2C6AE)
+    val groove = m.groove
+    val stride = m.stride
+    // Bounces: about 2 a second when walking, a calm 1.4 when dancing, a slow breath when standing.
+    val rate = 0.45f + 1.5f * stride + 1.0f * groove
+    val phase = m.clock * rate * tau
+    val bounce = abs(sin(phase * 0.5f)) // 0 on the ground, 1 at the top of the bounce
+    val big = max(stride, groove)
 
-    val hipX = 229f * u
-    val hipY = 318f * u
-    val groundY = 586f * u
-    val legLen = groundY - hipY - 16f * u
+    var lift = bounce * (5f + 20f * big) * u
+    var squashY = 1f + 0.012f * sin(m.clock * 2.1f * tau * 0.25f) + big * (0.07f * bounce - 0.035f * (1f - bounce))
+    var tilt = sin(phase * 0.25f) * (1.6f + 4.5f * groove + 2.5f * stride) + m.lean * 7f
 
-    // Up in the air (a tap), plus the bounce of every step or beat.
-    val air = sin(PI * hop).toFloat() * 70f * u
-    val step = abs(sin(phase)) * (9f * stride + 6f * groove) * u
-    val lift = air + step
-    val squash = if (hop > 0f) 0f else (1f - abs(cos(phase))).let { it * it } * (0.04f * groove + 0.02f * stride)
+    // The tap: a big hop with a stretch on the way up and a squash on landing.
+    val k = m.hop
+    if (k > 0f) {
+        val air = 4f * k * (1f - k)
+        lift += air * 64f * u
+        val landing = max(0f, 1f - k / 0.16f) + max(0f, (k - 0.84f) / 0.16f)
+        squashY += 0.14f * air - 0.15f * landing
+        tilt += sin(k * tau) * 9f
+    }
+    val squashX = 1f - (squashY - 1f) * 0.7f
 
-    // The shadow stays on the ground and shrinks as she rises.
-    val shrink = 1f - (lift / (90f * u)).coerceIn(0f, 0.6f)
+    val w = size.width
+    val groundY = size.height - 4f * u
+    val pivot = Offset(w / 2f, groundY)
+
+    // The shadow stays put and shrinks as she rises.
+    val air01 = (lift / (70f * u)).coerceIn(0f, 1f)
+    val shadowW = w * 0.62f * (1f - 0.35f * air01)
     drawOval(
-        Color.Black.copy(alpha = 0.22f * shrink),
-        topLeft = Offset(hipX - 105f * u * shrink, groundY - 8f * u),
-        size = Size(210f * u * shrink, 22f * u),
+        Color.Black.copy(alpha = 0.22f * (1f - 0.6f * air01)),
+        topLeft = Offset(w / 2f - shadowW / 2f, groundY - 7f * u),
+        size = Size(shadowW, 14f * u),
     )
 
-    val lean = m.lean * 5f + sin(clock * 1.3f) * 1.2f
-    rotate(lean, pivot = Offset(hipX, groundY)) {
-        scale(1f + squash, 1f - squash * 1.6f, pivot = Offset(hipX, groundY)) {
-            // --- Legs (behind the skirt). ---
-            val swing = (32f * stride + 14f * groove + 3f) * (PI / 180f).toFloat()
-            val tuck = hop > 0f
-            for (side in 0..1) {
-                val dir = if (side == 0) 1f else -1f
-                val a = if (tuck) dir * 0.30f * sin(PI * hop).toFloat() else sin(phase) * dir * swing
-                // The leg that swings forward lifts its foot off the ground.
-                val footLift = if (tuck) 56f * u * sin(PI * hop).toFloat()
-                else max(0f, cos(phase) * dir) * (20f * stride + 8f * groove + 2f) * u
-                val hip = Offset(hipX - dir * 36f * u, hipY - lift)
-                val foot = Offset(hip.x + sin(a) * legLen, hip.y + cos(a) * legLen - footLift)
-                // Thigh and calf in skin, the sock over the lower half, then the shoe.
-                drawLine(skin, hip, foot, strokeWidth = 30f * u, cap = StrokeCap.Round)
-                drawLine(skinShade, Offset(hip.x + 6f * u, hip.y), Offset(foot.x + 6f * u, foot.y), strokeWidth = 8f * u, cap = StrokeCap.Round)
-                val knee = Offset(hip.x + (foot.x - hip.x) * 0.45f, hip.y + (foot.y - hip.y) * 0.45f)
-                drawLine(Color.White, knee, foot, strokeWidth = 33f * u, cap = StrokeCap.Butt)
-                drawLine(look.trim.copy(alpha = 0.9f), knee, Offset(knee.x + (foot.x - knee.x) * 0.12f, knee.y + (foot.y - knee.y) * 0.12f), strokeWidth = 33f * u, cap = StrokeCap.Butt)
-                drawOval(look.shoe, topLeft = Offset(foot.x - 26f * u, foot.y - 12f * u), size = Size(64f * u, 34f * u))
-                drawOval(Color.White.copy(alpha = 0.35f), topLeft = Offset(foot.x - 10f * u, foot.y - 6f * u), size = Size(26f * u, 9f * u))
+    translate(left = 0f, top = -lift) {
+        rotate(degrees = tilt, pivot = pivot) {
+            scale(scaleX = squashX, scaleY = squashY, pivot = pivot) {
+                drawImage(
+                    image = sticker,
+                    dstOffset = IntOffset(0, (size.height - STICKER_H * u - 6f * u).roundToInt()),
+                    dstSize = IntSize(w.roundToInt(), (STICKER_H * u).roundToInt()),
+                )
             }
+        }
+    }
 
-            // --- The sticker, lifted with her. ---
-            drawImage(
-                image = sticker,
-                dstOffset = IntOffset(0, (-lift).roundToInt()),
-                dstSize = IntSize(size.width.roundToInt().coerceAtLeast(1), (307f * u).roundToInt().coerceAtLeast(1)),
-            )
-
-            // --- The skirt, over the sticker's cut edge, swaying against the legs. ---
-            val sway = sin(phase + 1.2f) * (14f * stride + 7f * groove + 3f) * u
-            val top = 268f * u - lift
-            val hem = 392f * u - lift * 0.9f
-            skirt.reset()
-            skirt.moveTo(hipX - 86f * u, top)
-            skirt.lineTo(hipX + 86f * u, top)
-            skirt.cubicTo(hipX + 120f * u + sway, top + 50f * u, hipX + 130f * u + sway, hem - 30f * u, hipX + 128f * u + sway * 1.4f, hem)
-            // A wavy hem.
-            skirt.quadraticBezierTo(hipX + 64f * u + sway, hem + 18f * u, hipX + sway * 0.6f, hem + 2f * u)
-            skirt.quadraticBezierTo(hipX - 64f * u + sway, hem + 18f * u, hipX - 128f * u + sway * 1.4f, hem)
-            skirt.cubicTo(hipX - 130f * u + sway, hem - 30f * u, hipX - 120f * u + sway, top + 50f * u, hipX - 86f * u, top)
-            skirt.close()
-            drawPath(skirt, look.skirt)
-            // Pleats, a hem line and the belt, in the trim colour.
-            for (k in -3..3) {
-                val x0 = hipX + k * 26f * u
-                drawLine(Color.Black.copy(alpha = 0.14f), Offset(x0, top + 14f * u), Offset(x0 + k * 7f * u + sway * 0.9f, hem - 6f * u), strokeWidth = 4f * u, cap = StrokeCap.Round)
-            }
-            drawLine(look.trim, Offset(hipX - 122f * u + sway * 1.3f, hem - 6f * u), Offset(hipX + 122f * u + sway * 1.3f, hem - 6f * u), strokeWidth = 7f * u, cap = StrokeCap.Round)
-            drawLine(look.trim, Offset(hipX - 86f * u, top + 3f * u), Offset(hipX + 86f * u, top + 3f * u), strokeWidth = 11f * u, cap = StrokeCap.Round)
-
-            // --- Little lights drifting up around her while she grooves or walks. ---
-            val joy = max(groove, 0.4f * stride)
-            if (joy > 0.05f) {
-                for (k in 0 until 3) {
-                    val t = ((clock * 0.7f) + k / 3f) % 1f
-                    val x = hipX + (k - 1) * 150f * u + sin(t * tau + k) * 18f * u
-                    val y = 190f * u - t * 160f * u - lift
-                    drawCircle(Color.White.copy(alpha = sin(PI * t).toFloat() * 0.8f * joy), radius = (5f + 5f * (1f - t)) * u, center = Offset(x, y))
-                }
-            }
+    // Sparkles in her hair colour, twinkling around her while she dances or hops.
+    val sparkle = max(groove, if (k > 0f) 1f else 0f)
+    if (sparkle > 0.05f) {
+        for (i in 0 until 5) {
+            val seed = i * 1.7f
+            val tw = 0.5f + 0.5f * sin(m.clock * (2.2f + i * 0.35f) * tau * 0.5f + seed * 3f)
+            val x = w * (0.12f + 0.76f * ((i * 0.37f + 0.1f) % 1f))
+            val y = size.height * (0.10f + 0.5f * ((i * 0.53f + 0.2f) % 1f)) - lift * 0.4f
+            val r = (4f + 4f * tw) * u * 1.6f
+            val c = look.hair.copy(alpha = 0.85f * sparkle * tw)
+            drawLine(c, Offset(x - r, y), Offset(x + r, y), strokeWidth = 2f * u * 1.4f, cap = StrokeCap.Round)
+            drawLine(c, Offset(x, y - r), Offset(x, y + r), strokeWidth = 2f * u * 1.4f, cap = StrokeCap.Round)
+            drawCircle(Color.White.copy(alpha = 0.9f * sparkle * tw), radius = r * 0.28f, center = Offset(x, y))
         }
     }
 }
@@ -234,8 +205,8 @@ fun AnimeMascot(modifier: Modifier = Modifier, onSay: (String?) -> Unit = {}) {
         }
     }
 
-    BoxWithConstraints(modifier.fillMaxWidth().height(138.dp)) {
-        val figW = with(density) { 104.dp.toPx() }
+    BoxWithConstraints(modifier.fillMaxWidth().height(116.dp)) {
+        val figW = with(density) { 132.dp.toPx() }
         val stageW = with(density) { maxWidth.toPx() }
         val home = stageW - figW - with(density) { 12.dp.toPx() }
 
@@ -289,7 +260,7 @@ fun AnimeMascot(modifier: Modifier = Modifier, onSay: (String?) -> Unit = {}) {
                     motion.hop = 0.001f
                 },
         ) {
-            AnimeFigure(look, motion, Modifier.width(104.dp))
+            AnimeFigure(look, motion, Modifier.width(132.dp))
         }
     }
 }

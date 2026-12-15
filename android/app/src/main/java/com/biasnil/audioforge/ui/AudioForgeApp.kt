@@ -456,7 +456,9 @@ private fun AppBackdrop(modifier: Modifier = Modifier) {
     val settings by container.store.settings.collectAsStateWithLifecycle()
     val playback by container.playback.state.collectAsStateWithLifecycle()
     Box(modifier) {
-        val light = !com.biasnil.audioforge.ui.theme.isDark(settings.appearance)
+        // Aurora and Dark Aero are night looks: always dark, whatever Light / Dark / System says.
+        val nightLook = settings.frutigerAero && (settings.extraLook == 1 || settings.extraLook == 3)
+        val light = !com.biasnil.audioforge.ui.theme.isDark(settings.appearance) && !nightLook
         val veil = glassVeil(light, settings.pureBlack)
         // With "Tint the sky" on, a custom colour, Material You or the playing cover's colour tints the
         // glass sky; the app's own blue leaves it as it is.
@@ -465,11 +467,10 @@ private fun AppBackdrop(modifier: Modifier = Modifier) {
         val tint: androidx.compose.ui.graphics.Color? =
             if (settings.skyTint && (settings.colourStyle != ColourStyle.AudioForge || (settings.coverColours && !BeatBubbles.gameMode && current != null && !current.isRadio))) accent else null
         when {
-            settings.extraLook == 1 && settings.frutigerAero -> AuroraReferenceBackground(light = light, veil = veil, tint = tint)
-            settings.extraLook == 2 && settings.frutigerAero -> MetroReferenceBackground(light = light, veil = veil, tint = tint)
-            settings.extraLook == 3 && settings.frutigerAero -> DarkAeroReferenceBackground(light = light, veil = veil, tint = tint)
-            settings.extraLook == 4 && settings.frutigerAero -> DorficBackground(veil = veil, tint = tint)
-            settings.extraLook == 5 && settings.frutigerAero -> TechnozenReferenceBackground(light = light, veil = veil, tint = tint)
+            settings.extraLook == 1 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> AuroraBackground(veil = veil, tint = tint)
+            settings.extraLook == 2 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> MetroBackground(light = light, veil = veil, tint = tint)
+            settings.extraLook == 3 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> DarkAeroBackground(veil = veil, tint = tint)
+            settings.extraLook == 4 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> TechnozenBackground(light = light, veil = veil, tint = tint)
             settings.ecoLook -> EcoBackground(light = light, veil = veil, tint = tint)
             settings.aquaLook -> AquaBackground(light = light, veil = veil, tint = tint)
             settings.frutigerAero -> FrutigerAeroBackground(light = light, veil = veil, tint = tint)

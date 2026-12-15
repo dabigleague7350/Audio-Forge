@@ -1,20 +1,21 @@
 # Audio Forge patch summary
 
-This patch updates the Android project for the existing GitHub Actions `patch.zip` workflow.
+## Themes (one bar, eight looks)
+- Settings -> Colours is now a single scrolling bar: Classic, Aero, Aqua, Eco, Aurora, Metro, Dark Aero, Technozen. DORFic is removed (a saved DORFic choice falls back to Aero).
+- Aurora, Metro, Dark Aero and Technozen are drawn in code (ui/MoreLooks.kt) from the supplied reference wallpapers instead of showing them as photos:
+  - Aurora: Vista-style light curtains, bright horizon with reflection, silky glowing line bundles, colours drifting green/teal/blue/violet. Always dark.
+  - Metro: flat vector art with rings, halftone, outlined stars, swaying vines with flowers, butterflies. Pastel by day, black and neon blue at night. No bubbles or gloss.
+  - Dark Aero: black glass: glossy black cubes with white rims tumbling over grey silk waves, glass bubbles. Always dark.
+  - Technozen: lime-and-white futuristic room: round window with rising bubbles, glossy floor, turning glass globe, swaying lamps, drifting cubes, green butterflies. Deep green at night.
+- Each look has its own accent colour.
+- ReferenceLookBackgrounds.kt is now an empty stub and the 40 theme_*.jpg wallpapers are replaced by tiny placeholders (they are no longer used). Delete them by hand if you like.
 
-## Changes
+## Characters
+- The drawn bodies are gone. The real sticker art is animated instead: breathing, swaying, tilting, squash-and-stretch bouncing to the music, a big hop with a soft shadow when tapped, and sparkles in her hair colour while she dances. The Home mascot walks in from the edge of her box, stays, and leaves again. The minigame roster uses the same animation.
 
-- Replaces the Aurora, Metro, Dark Aero, and Technozen placeholder backdrops with the 10 supplied reference wallpapers for each theme (40 images total). Metro remains free of added bubbles/gloss; the other looks retain subtle glass/touch effects.
-- Reworks Home album shelves into a neat, horizontally scrollable two-tile mosaic with variable tile sizes, readable image scrims, and preserved album tap/long-press actions.
-- Combines the Home greeting and anime mascot into one contained row, preserving the mascot's tap-to-speak behavior.
-- Removes the Home "Play it again" shelf.
-- Removes Sleep and Decades from the Now Playing bottom navigation while leaving the Home shortcuts unchanged.
-- Sets the Now Playing title text to the theme's explicit `onSurface` colour for contrast.
-- Holds the launch screen on a plain background and keeps the library hidden until the startup storage permission request is resolved; the intro sound and bubble animation then begin through a permission-gated handoff.
-- Updates the four theme descriptions in Settings to reflect the supplied image sets.
+## Home
+- Album sections are a two-column staggered grid like Google Images: rounded pictures of different heights with the album name and artist underneath. Tap opens the album, long-press opens its menu.
 
-## Validation
+## Earlier changes (unchanged): Track Fusion note analysis, faster rings, never-silenced music, minigame animation, Home clean-up.
 
-- Confirmed all 40 wallpaper resource references have matching image files.
-- Performed source delimiter checks and searched for obsolete album-scatter and removed Now Playing navigation references.
-- The local `assembleGithubRelease` build could not run: the Gradle wrapper needs Gradle 8.14.3 from `services.gradle.org`, which was unreachable in this environment. Run the repository's GitHub Actions workflow to perform the online build.
+Nothing here was compiled; run the GitHub Actions workflow.
