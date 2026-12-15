@@ -203,17 +203,27 @@ fun BeatCascadePage(onBack: () -> Unit) {
     val appContext = LocalContext.current.applicationContext
     val view = LocalView.current
     val measurer = rememberTextMeasurer()
-    val accent = rememberStageAccent(track)
+    // Snapshot the delegated State value before checking nullable properties.
+    // Kotlin cannot smart-cast a delegated `by` property across repeated reads.
+    val currentTrack = track
+    val accent = rememberStageAccent(currentTrack)
 
     // A song with no length (radio) or a very short one cannot be played.
-    val playable = track != null && !track.isRadio && track.durationMs >= 20_000L
+    val playable = currentTrack?.let { !it.isRadio && it.durationMs >= 20_000L } == true
 
     var level by remember { mutableIntStateOf(settings.beatDifficulty.coerceIn(0, 2)) }
-    var notes by remember(track?.uri) { mutableStateOf(track?.let { NoteMap.cached(it.uri) }) }
-    LaunchedEffect(track?.uri) {
-        if (playable && notes == null && track != null) notes = NoteMap.get(appContext, track.uri)
+    var notes by remember(currentTrack?.uri) {
+        mutableStateOf(currentTrack?.let { NoteMap.cached(it.uri) })
     }
-    val plan = remember(notes, level) { notes?.let { buildPlan(it, level, track?.uri.hashCode()) } }
+    LaunchedEffect(currentTrack?.uri) {
+        val selectedTrack = currentTrack
+        if (playable && notes == null && selectedTrack != null) {
+            notes = NoteMap.get(appContext, selectedTrack.uri)
+        }
+    }
+    val plan = remember(notes, level) {
+        notes?.let { buildPlan(it, level, currentTrack?.uri.hashCode()) }
+    }
 
     // 0 = ready screen, 1 = playing, 2 = results.
     var phase by remember { mutableIntStateOf(0) }
@@ -247,7 +257,7 @@ fun BeatCascadePage(onBack: () -> Unit) {
 
     fun start() {
         val p = plan ?: return
-        val t = track ?: return
+        val t = currentTrack ?: return
         AeroSounds.play(AeroSounds.Kind.Tap)
         run = CascadeRun(p, level, t.title)
         result = null
@@ -358,7 +368,7 @@ fun BeatCascadePage(onBack: () -> Unit) {
     }
 
     // The page's backdrop: the song's cover, soft and dark, like the Beat Bubbles stage.
-    val cover = track?.let { rememberCoverArt(it, decodeSize = 96.dp).value }
+    val cover = currentTrack?.let { rememberCoverArt(it, decodeSize = 96.dp).value }
     val soft = remember(cover) { cover?.let { SoftBlur.fromCover(it) } }
 
     Box(Modifier.fillMaxSize().background(Color(0xFF05060C))) {
@@ -399,7 +409,7 @@ fun BeatCascadePage(onBack: () -> Unit) {
                 }
             }
             // The score pills and the controls on top.
-            CascadeHud(liveRun, accent, track?.title.orEmpty(), paused, onToggleLyrics = { container.store.update { it.copy(cleanLyrics = !it.cleanLyrics) } }, onPause = {
+            CascadeHud(liveRun, accent, currentTrack?.title.orEmpty(), paused, onToggleLyrics = { container.store.update { it.copy(cleanLyrics = !it.cleanLyrics) } }, onPause = {
                 if (paused) { paused = false; playback.play() } else { paused = true; playback.pause() }
             }, onQuit = { finish(showCard = true); onBack() })
             if (paused) {
@@ -416,8 +426,8 @@ fun BeatCascadePage(onBack: () -> Unit) {
         } else if (phase == 0) {
             ReadyScreen(
                 playable = playable,
-                title = track?.title.orEmpty(),
-                artist = track?.artist.orEmpty(),
+                title = currentTrack?.title.orEmpty(),
+                artist = currentTrack?.artist.orEmpty(),
                 accent = accent,
                 level = level,
                 onLevel = { level = it },

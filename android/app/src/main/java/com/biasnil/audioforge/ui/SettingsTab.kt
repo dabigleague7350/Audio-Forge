@@ -212,7 +212,9 @@ private fun ExtrasSettings(onOpenPage: (Page) -> Unit) {
     val settings by store.settings.collectAsStateWithLifecycle()
 
     SettingsGroupLabel("Rhythm games")
-    SettingsLinkRow("Open Beat Bubbles and Beat Tiles") { onOpenPage(Page.BeatGame) }
+    SettingAnchor("extras.rhythm_games") {
+        SettingsLinkRow("Open Beat Bubbles and Beat Tiles") { onOpenPage(Page.BeatGame) }
+    }
     SettingAnchor("extras.anime_era") {
         SettingsSwitchRow(
             label = "Art style follows the song's year",
@@ -444,6 +446,7 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
             }
         }
     }
+    ThemeSettings()
     SettingAnchor("appearance.waveform") {
         SettingsSwitchRow(
             label = stringResource(R.string.settings_waveform_seekbar),
@@ -484,8 +487,6 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
                                 frutigerAero = index == 1,
                                 aquaLook = index == 2,
                                 ecoLook = index == 3,
-                                windows7Look = false,
-                                aeroSeven = false,
                             )
                         }
                     },
@@ -509,8 +510,6 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
                                 frutigerAero = true,
                                 aquaLook = false,
                                 ecoLook = false,
-                                windows7Look = false,
-                                aeroSeven = false,
                             )
                         }
                     },
@@ -535,7 +534,8 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
         )
-        if (lookIndex != 0 && settings.extraLook != 2) {
+        val bubblesAvailable = lookIndex != 0 && settings.extraLook != 2
+        SettingAnchor("appearance.bubbles") {
             Row(
                 Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -545,90 +545,113 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
                 listOf("Off", "Calm", "Classic").forEachIndexed { i, label ->
                     FilterChip(
                         selected = settings.bubbleLook == i,
+                        enabled = bubblesAvailable,
                         onClick = { store.update { it.copy(bubbleLook = i) } },
                         label = { Text(label, maxLines = 1) },
                     )
                 }
             }
+        }
+        if (bubblesAvailable) {
             Text(
-                text = "Bubbles popped: ${AeroBubbles.total}  \u00B7  golden bubbles: ${AeroBubbles.goldenCount} (1 pop in 100)",
+                text = "Bubbles popped: ${AeroBubbles.total}  ·  golden bubbles: ${AeroBubbles.goldenCount} (1 pop in 100)",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )
+        }
+        SettingAnchor("appearance.clear_mode") {
             SettingsSwitchRow(
                 label = "Clear mode button",
                 checked = settings.cleanScreenButton,
-                info = "A small circled button that follows you at the bottom left of the screen. Tap it and every other button, the lists and the tab bar slide away so only the background and its bubbles are left to pop; the circle then shows a line, and tapping the line brings everything back. A small options circle at the bottom right shows the bubble settings. Clear mode is separate from the minigames.",
+                enabled = bubblesAvailable,
+                info = "A small circled button that follows you at the bottom left of the screen. Tap it and every other button, the lists and the tab bar slide away so only the background and its bubbles are left to pop; the circle then shows a line, and tapping the line brings everything back. A small options circle at the bottom right shows the bubble settings. Clear mode is available with the glass looks except Metro; the minigames stay separate.",
                 onCheckedChange = { on -> store.update { it.copy(cleanScreenButton = on) } },
             )
+        }
+        SettingAnchor("appearance.clean_lyrics") {
             SettingsSwitchRow(
                 label = "Lyrics in Clear mode and the minigames",
                 checked = settings.cleanLyrics,
-                info = "Shows the time-synced lyrics of the song at the bottom while the screen is cleared and while a minigame is on. Songs without time-synced lyrics show nothing.",
+                info = "Shows time-synced lyrics at the bottom in Clear mode and in Beat Bubbles / Beat Tiles. This setting stays available with every theme; songs without synced lyrics show nothing.",
                 onCheckedChange = { on -> store.update { it.copy(cleanLyrics = on) } },
             )
         }
     }
-    SettingsSwitchRow(
-        label = "Interface sounds",
-        checked = settings.uiSounds,
-        info = "Soft glassy chimes when pages, albums and Now Playing open and close, a click on the navigation bar, a bubble intro when the app starts and the pop of a bubble (now and then with a little fanfare). They play on the media volume and are always silent while a song is playing (in the minigame too).",
-        onCheckedChange = { on -> store.update { it.copy(uiSounds = on) } },
-    )
-    SettingsSwitchRow(
-        label = "Colours follow the cover",
-        checked = settings.coverColours,
-        info = "Buttons, highlights and tiles take the main colour of the cover of the song that is playing, in every look. Only with the app's own colours (not Material You or a custom accent). Black and white covers keep the app's own colour, and it switches itself off while Beat Bubbles is being played.",
-        onCheckedChange = { on -> store.update { it.copy(coverColours = on) } },
-    )
-    if (lookIndex != 0) {
+    SettingAnchor("appearance.sky_tint") {
         SettingsSwitchRow(
             label = "Tint the sky with the colours",
             checked = settings.skyTint,
-            info = "The sky or desktop of the glass looks takes on part of your accent: the custom colour you picked, Material You, or the cover of the song that is playing (with \"Colours follow the cover\"). Off keeps the plain blue sky.",
+            enabled = lookIndex != 0 && settings.extraLook != 2,
+            info = "The sky or desktop of the glass looks takes on part of your accent: the custom colour you picked, Material You, or the cover of the song that is playing (with \"Colours follow the cover\"). Off keeps the plain blue sky. Choose a glass look other than Metro to enable it.",
             onCheckedChange = { on -> store.update { it.copy(skyTint = on) } },
         )
     }
-    SettingsSwitchRow(
-        label = "Colourful background",
-        checked = settings.colourfulBackground,
-        enabled = settings.coverColours && lookIndex == 0,
-        info = "A glow in the cover's colour behind the library screens, so the background stands apart from the rows and bars. Classic look only: the glass looks have their own sky (see \"Tint the sky with the colours\").",
-        onCheckedChange = { on -> store.update { it.copy(colourfulBackground = on) } },
-    )
+    SettingAnchor("appearance.ui_sounds") {
+        SettingsSwitchRow(
+            label = "Interface sounds",
+            checked = settings.uiSounds,
+            info = "Soft glassy chimes when pages, albums and Now Playing open and close, a click on the navigation bar, a bubble intro when the app starts and the pop of a bubble (now and then with a little fanfare). They play on the media volume and are always silent while a song is playing (in the minigame too).",
+            onCheckedChange = { on -> store.update { it.copy(uiSounds = on) } },
+        )
+    }
+    SettingAnchor("appearance.cover_colours") {
+        SettingsSwitchRow(
+            label = "Colours follow the cover",
+            checked = settings.coverColours,
+            info = "Buttons, highlights and tiles take the main colour of the cover of the song that is playing, in every look. Only with the app's own colours (not Material You or a custom accent). Black and white covers keep the app's own colour, and it switches itself off while Beat Bubbles is being played.",
+            onCheckedChange = { on -> store.update { it.copy(coverColours = on) } },
+        )
+    }
+    SettingAnchor("appearance.colourful_background") {
+        SettingsSwitchRow(
+            label = "Colourful background",
+            checked = settings.colourfulBackground,
+            enabled = settings.coverColours && lookIndex == 0,
+            info = "A glow in the cover's colour behind the library screens, so the background stands apart from the rows and bars. Classic look only: the glass looks have their own sky (see \"Tint the sky with the colours\").",
+            onCheckedChange = { on -> store.update { it.copy(colourfulBackground = on) } },
+        )
+    }
     SettingsGroupLabel("Text")
-    SettingsSwitchRow(
-        label = "Papyrus font",
-        checked = settings.usePapyrus,
-        info = "Uses Papyrus everywhere. The font file is not included: put your own copy at app/src/main/assets/fonts/papyrus.ttf before building, otherwise the normal font stays.",
-        onCheckedChange = { on -> store.update { it.copy(usePapyrus = on) } },
-    )
-    SettingsSwitchRow(
-        label = "Hide numbers in song names",
-        checked = settings.stripTrackNumbers,
-        info = "\"01 - Intro\" and \"02. Intro\" are shown as \"Intro\". Names like \"7 Rings\" are kept.",
-        onCheckedChange = { on -> store.update { it.copy(stripTrackNumbers = on) } },
-    )
-    SettingsSwitchRow(
-        label = "Track numbers in albums",
-        checked = settings.showTrackNumbers,
-        info = "Album pages show each song's number in front (an equalizer icon for the song that is playing).",
-        onCheckedChange = { on -> store.update { it.copy(showTrackNumbers = on) } },
-    )
+    SettingAnchor("appearance.papyrus") {
+        SettingsSwitchRow(
+            label = "Papyrus font",
+            checked = settings.usePapyrus,
+            info = "Uses the Papyrus font throughout the interface. Switch it off to return to the standard font.",
+            onCheckedChange = { on -> store.update { it.copy(usePapyrus = on) } },
+        )
+    }
+    SettingAnchor("appearance.strip_track_numbers") {
+        SettingsSwitchRow(
+            label = "Hide numbers in song names",
+            checked = settings.stripTrackNumbers,
+            info = "\"01 - Intro\" and \"02. Intro\" are shown as \"Intro\". Names like \"7 Rings\" are kept.",
+            onCheckedChange = { on -> store.update { it.copy(stripTrackNumbers = on) } },
+        )
+    }
+    SettingAnchor("appearance.track_numbers") {
+        SettingsSwitchRow(
+            label = "Track numbers in albums",
+            checked = settings.showTrackNumbers,
+            info = "Album pages show each song's number in front (an equalizer icon for the song that is playing).",
+            onCheckedChange = { on -> store.update { it.copy(showTrackNumbers = on) } },
+        )
+    }
     SettingsGroupLabel("Song rows")
-    SingleChoiceSegmentedButtonRow(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-    ) {
-        val sizes = listOf("Compact", "Comfortable", "Large")
-        sizes.forEachIndexed { index, label ->
-            SegmentedButton(
-                selected = settings.rowSize == index,
-                onClick = { store.update { it.copy(rowSize = index) } },
-                shape = SegmentedButtonDefaults.itemShape(index, sizes.size),
-            ) { Text(label, maxLines = 1) }
+    SettingAnchor("appearance.row_size") {
+        SingleChoiceSegmentedButtonRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+        ) {
+            val sizes = listOf("Compact", "Comfortable", "Large")
+            sizes.forEachIndexed { index, label ->
+                SegmentedButton(
+                    selected = settings.rowSize == index,
+                    onClick = { store.update { it.copy(rowSize = index) } },
+                    shape = SegmentedButtonDefaults.itemShape(index, sizes.size),
+                ) { Text(label, maxLines = 1) }
+            }
         }
     }
 }
@@ -759,19 +782,23 @@ private fun PlaybackSettings() {
         )
     }
     SettingsGroupLabel("Speed")
-    SettingsSwitchRow(
-        label = "Slowed + reverb",
-        checked = settings.slowedReverb,
-        info = "When the speed bar goes below 1x, the song slows down like a tape (the pitch drops too) and a reverb fades in, wetter the slower you go. Back at 1x it goes away. Needs no setup.",
-        onCheckedChange = { on -> store.update { it.copy(slowedReverb = on) } },
-    )
+    SettingAnchor("playback.slowed_reverb") {
+        SettingsSwitchRow(
+            label = "Slowed + reverb",
+            checked = settings.slowedReverb,
+            info = "When the speed bar goes below 1x, the song slows down like a tape (the pitch drops too) and a reverb fades in, wetter the slower you go. Back at 1x it goes away. Needs no setup.",
+            onCheckedChange = { on -> store.update { it.copy(slowedReverb = on) } },
+        )
+    }
     SettingsGroupLabel("Now Playing")
-    SettingsSwitchRow(
-        label = "Keep the screen on",
-        checked = settings.keepScreenOn,
-        info = "The screen does not turn off while Now Playing is open (lyrics, visualizer).",
-        onCheckedChange = { on -> store.update { it.copy(keepScreenOn = on) } },
-    )
+    SettingAnchor("playback.keep_screen_on") {
+        SettingsSwitchRow(
+            label = "Keep the screen on",
+            checked = settings.keepScreenOn,
+            info = "The screen does not turn off while Now Playing is open (lyrics, visualizer).",
+            onCheckedChange = { on -> store.update { it.copy(keepScreenOn = on) } },
+        )
+    }
 }
 
 /**

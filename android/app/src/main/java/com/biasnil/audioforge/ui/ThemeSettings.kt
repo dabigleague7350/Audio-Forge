@@ -48,91 +48,101 @@ fun ThemeSettings() {
     val store = LocalAppContainer.current.store
     val settings by store.settings.collectAsStateWithLifecycle()
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .toggleable(value = settings.pureBlack, role = Role.Switch) { on -> store.update { it.copy(pureBlack = on) } }
-            .heightIn(min = 56.dp)
-            .padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(stringResource(R.string.theme_pure_black))
-        InfoButton(stringResource(R.string.theme_pure_black_explanation), title = stringResource(R.string.theme_pure_black))
-        Spacer(Modifier.weight(1f))
-        Switch(checked = settings.pureBlack, onCheckedChange = null)
-    }
-
-    SectionHeader(stringResource(R.string.theme_colours))
-    ColourStyle.entries.forEach { style ->
-        if (style == ColourStyle.MaterialYou && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return@forEach
+    SettingAnchor("appearance.pure_black") {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .selectable(selected = settings.colourStyle == style, role = Role.RadioButton) {
-                    store.update { it.copy(colourStyle = style) }
+                .toggleable(value = settings.pureBlack, role = Role.Switch) { on ->
+                    store.update { it.copy(pureBlack = on) }
                 }
                 .heightIn(min = 56.dp)
-                .padding(horizontal = 16.dp, vertical = 6.dp),
+                .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            RadioButton(selected = settings.colourStyle == style, onClick = null)
-            Spacer(Modifier.width(16.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    stringResource(
-                        when (style) {
-                            ColourStyle.AudioForge -> R.string.theme_colours_app
-                            ColourStyle.MaterialYou -> R.string.theme_colours_material_you
-                            ColourStyle.Custom -> R.string.theme_colours_custom
-                        }
-                    )
-                )
-                if (style == ColourStyle.MaterialYou) {
+            Text(stringResource(R.string.theme_pure_black))
+            InfoButton(
+                stringResource(R.string.theme_pure_black_explanation),
+                title = stringResource(R.string.theme_pure_black),
+            )
+            Spacer(Modifier.weight(1f))
+            Switch(checked = settings.pureBlack, onCheckedChange = null)
+        }
+    }
+
+    SettingAnchor("appearance.colours") {
+        SectionHeader(stringResource(R.string.theme_colours))
+        ColourStyle.entries.forEach { style ->
+            if (style == ColourStyle.MaterialYou && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return@forEach
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .selectable(selected = settings.colourStyle == style, role = Role.RadioButton) {
+                        store.update { it.copy(colourStyle = style) }
+                    }
+                    .heightIn(min = 56.dp)
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RadioButton(selected = settings.colourStyle == style, onClick = null)
+                Spacer(Modifier.width(16.dp))
+                Column(Modifier.weight(1f)) {
                     Text(
-                        text = stringResource(R.string.theme_colours_material_you_explanation),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        stringResource(
+                            when (style) {
+                                ColourStyle.AudioForge -> R.string.theme_colours_app
+                                ColourStyle.MaterialYou -> R.string.theme_colours_material_you
+                                ColourStyle.Custom -> R.string.theme_colours_custom
+                            }
+                        )
                     )
+                    if (style == ColourStyle.MaterialYou) {
+                        Text(
+                            text = stringResource(R.string.theme_colours_material_you_explanation),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+
+        FlowRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            ACCENT_SWATCHES.forEachIndexed { index, argb ->
+                val selected = settings.colourStyle == ColourStyle.Custom && settings.accentColor == argb
+                val label = stringResource(R.string.theme_colour_number, index + 1)
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(Color(argb))
+                        .aeroGloss(24.dp, strength = 0.9f)
+                        .border(
+                            width = if (selected) 3.dp else 0.dp,
+                            color = if (selected) MaterialTheme.colorScheme.onSurface else Color.Transparent,
+                            shape = CircleShape,
+                        )
+                        .selectable(selected = selected, role = Role.RadioButton) {
+                            store.update { it.copy(colourStyle = ColourStyle.Custom, accentColor = argb) }
+                        }
+                        .semantics { contentDescription = label },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (selected) {
+                        // White or black tick, whichever reads better on this colour.
+                        val tick = if (contrastRatio(argb, WHITE) >= contrastRatio(argb, BLACK)) Color.White else Color.Black
+                        Icon(AppIcons.Check, contentDescription = null, tint = tick)
+                    }
                 }
             }
         }
     }
 
-    FlowRow(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        ACCENT_SWATCHES.forEachIndexed { index, argb ->
-            val selected = settings.colourStyle == ColourStyle.Custom && settings.accentColor == argb
-            val label = stringResource(R.string.theme_colour_number, index + 1)
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .background(Color(argb))
-                    .aeroGloss(24.dp, strength = 0.9f)
-                    .border(
-                        width = if (selected) 3.dp else 0.dp,
-                        color = if (selected) MaterialTheme.colorScheme.onSurface else Color.Transparent,
-                        shape = CircleShape,
-                    )
-                    .selectable(selected = selected, role = Role.RadioButton) {
-                        store.update { it.copy(colourStyle = ColourStyle.Custom, accentColor = argb) }
-                    }
-                    .semantics { contentDescription = label },
-                contentAlignment = Alignment.Center,
-            ) {
-                if (selected) {
-                    // White or black tick, whichever reads better on this colour.
-                    val tick = if (contrastRatio(argb, WHITE) >= contrastRatio(argb, BLACK)) Color.White else Color.Black
-                    Icon(AppIcons.Check, contentDescription = null, tint = tick)
-                }
-            }
-        }
-    }
 }
 
 

@@ -56,76 +56,78 @@ fun TabBarSettings(modifier: Modifier = Modifier) {
     val shown = reorder.order ?: list
     val lineIndex = shown.indexOf(null)
 
-    LazyColumn(state = listState, modifier = modifier.fillMaxSize()) {
-        item(key = "intro") {
-            Text(
-                text = stringResource(R.string.tabbar_explanation, TAB_BAR_SIZE),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            )
-            SectionHeader(stringResource(R.string.tabbar_in_bar, TAB_BAR_SIZE))
-        }
-        items(shown, key = { it ?: LINE_KEY }) { name ->
-            val key = name ?: LINE_KEY
-            val dragging = reorder.draggedKey == key
-            val rowModifier = Modifier
-                .graphicsLayer { if (dragging) translationY = reorder.offset }
-                .background(if (dragging) MaterialTheme.colorScheme.surfaceContainerHigh else androidx.compose.ui.graphics.Color.Transparent)
-            if (name == null) {
-                // The line between the tab bar and More.
-                Row(rowModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    SectionHeader(stringResource(R.string.tabbar_in_more))
-                    HorizontalDivider(Modifier.weight(1f).padding(end = 16.dp))
-                }
-                return@items
-            }
-            val tab = LibraryTab.valueOf(name)
-            val inBar = shown.indexOf(name) < lineIndex
-            Row(
-                modifier = rowModifier
-                    .fillMaxWidth()
-                    .heightIn(min = 56.dp)
-                    .padding(start = 4.dp, end = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    AppIcons.DragHandle,
-                    contentDescription = stringResource(R.string.tabbar_drag),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = reorder.handleModifier(key, current = { latestList.value }) { moved ->
-                        save(store, moved, bar)
-                    }.padding(12.dp),
+    SettingAnchor("tabs.bar") {
+        LazyColumn(state = listState, modifier = modifier.fillMaxSize()) {
+            item(key = "intro") {
+                Text(
+                    text = stringResource(R.string.tabbar_explanation, TAB_BAR_SIZE),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 )
-                Icon(tab.icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.width(16.dp))
-                Text(stringResource(tab.title), modifier = Modifier.weight(1f))
-                if (!inBar && tab.hideable) {
-                    // Shown in More, or hidden altogether.
-                    val visible = name !in hidden
-                    Checkbox(
-                        checked = visible,
-                        onCheckedChange = { show ->
-                            store.update {
-                                it.copy(hiddenTabs = if (show) it.hiddenTabs - name else it.hiddenTabs + name)
-                            }
-                        },
-                    )
-                }
-                if (inBar) {
-                    IconButton(onClick = { save(store, list.filter { it != name } + name, bar) }, enabled = bar.size > 1) {
-                        Icon(AppIcons.Close, contentDescription = stringResource(R.string.tabbar_remove))
+                SectionHeader(stringResource(R.string.tabbar_in_bar, TAB_BAR_SIZE))
+            }
+            items(shown, key = { it ?: LINE_KEY }) { name ->
+                val key = name ?: LINE_KEY
+                val dragging = reorder.draggedKey == key
+                val rowModifier = Modifier
+                    .graphicsLayer { if (dragging) translationY = reorder.offset }
+                    .background(if (dragging) MaterialTheme.colorScheme.surfaceContainerHigh else androidx.compose.ui.graphics.Color.Transparent)
+                if (name == null) {
+                    // The line between the tab bar and More.
+                    Row(rowModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        SectionHeader(stringResource(R.string.tabbar_in_more))
+                        HorizontalDivider(Modifier.weight(1f).padding(end = 16.dp))
                     }
-                } else {
-                    IconButton(
-                        onClick = {
-                            val rest = list.filter { it != name }
-                            val at = rest.indexOf(null)
-                            save(store, rest.take(at) + name + rest.drop(at), bar)
-                        },
-                        enabled = bar.size < TAB_BAR_SIZE,
-                    ) {
-                        Icon(AppIcons.Add, contentDescription = stringResource(R.string.tabbar_add))
+                    return@items
+                }
+                val tab = LibraryTab.valueOf(name)
+                val inBar = shown.indexOf(name) < lineIndex
+                Row(
+                    modifier = rowModifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .padding(start = 4.dp, end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        AppIcons.DragHandle,
+                        contentDescription = stringResource(R.string.tabbar_drag),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = reorder.handleModifier(key, current = { latestList.value }) { moved ->
+                            save(store, moved, bar)
+                        }.padding(12.dp),
+                    )
+                    Icon(tab.icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(16.dp))
+                    Text(stringResource(tab.title), modifier = Modifier.weight(1f))
+                    if (!inBar && tab.hideable) {
+                        // Shown in More, or hidden altogether.
+                        val visible = name !in hidden
+                        Checkbox(
+                            checked = visible,
+                            onCheckedChange = { show ->
+                                store.update {
+                                    it.copy(hiddenTabs = if (show) it.hiddenTabs - name else it.hiddenTabs + name)
+                                }
+                            },
+                        )
+                    }
+                    if (inBar) {
+                        IconButton(onClick = { save(store, list.filter { it != name } + name, bar) }, enabled = bar.size > 1) {
+                            Icon(AppIcons.Close, contentDescription = stringResource(R.string.tabbar_remove))
+                        }
+                    } else {
+                        IconButton(
+                            onClick = {
+                                val rest = list.filter { it != name }
+                                val at = rest.indexOf(null)
+                                save(store, rest.take(at) + name + rest.drop(at), bar)
+                            },
+                            enabled = bar.size < TAB_BAR_SIZE,
+                        ) {
+                            Icon(AppIcons.Add, contentDescription = stringResource(R.string.tabbar_add))
+                        }
                     }
                 }
             }

@@ -58,17 +58,19 @@ fun VisualizerSettings(onOpenPage: (Page) -> Unit) {
     val container = LocalAppContainer.current
     val settings by container.store.settings.collectAsStateWithLifecycle()
 
-    Text(
-        text = stringResource(R.string.visualizer_explanation),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 16.dp),
-    )
-    StyleGrid(
-        selected = settings.visualizerStyle,
-        onSelect = { style -> container.store.update { it.copy(visualizerStyle = style) } },
-    )
-    CustomMediaSettings(onOpenPage)
+    SettingAnchor("visualizer.style") {
+        Text(
+            text = stringResource(R.string.visualizer_explanation),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+        StyleGrid(
+            selected = settings.visualizerStyle,
+            onSelect = { style -> container.store.update { it.copy(visualizerStyle = style) } },
+        )
+    }
+    SettingAnchor("visualizer.custom_media") { CustomMediaSettings(onOpenPage) }
 }
 
 /** Every style as a small live preview, three to a row; the chosen one outlined. */

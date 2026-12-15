@@ -118,10 +118,6 @@ data class AppSettings(
     val coverColours: Boolean = true,
     /** The Frutiger Aero look: a glossy sky behind the app with floating bubbles and sparkles. */
     val frutigerAero: Boolean = true,
-    /** A Windows 7 look instead of Frutiger Aero: blue glass, a taskbar-style tab bar and light streaks. */
-    val windows7Look: Boolean = false,
-    /** Both looks at once: the Windows 7 desktop and glass with Frutiger Aero's bubbles, sparkles and aqua. Wins over the two above. */
-    val aeroSeven: Boolean = false,
     /** The Aqua look: an underwater world. */
     val aquaLook: Boolean = false,
     /** One of the four extra Frutiger looks on top of Aero: 0 none, 1 Aurora, 2 Metro, 3 Dark Aero, 4 Technozen. */
@@ -150,8 +146,6 @@ data class AppSettings(
     val beatResultCard: Boolean = true,
     /** Beat Bubbles difficulty: 0 Easy (only the main tune, slow rings, big bubbles), 1 Normal, 2 Hard (every beat and note). */
     val beatDifficulty: Int = 0,
-    /** Beat Bubbles: in Clean screen the music is silent and plays only on the beats of the bubbles. */
-    val beatMusicGate: Boolean = true,
     /** Beat Bubbles: nudges the music against the ring, in ms (+ = later), for phones and headphones with a lag of their own. */
     val beatSyncMs: Int = 0,
     /** Extra wait before a Beat Bubbles bubble appears, in ms (0..800). */
@@ -404,9 +398,7 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 coverColours = root.optBoolean("coverColours", true),
                 frutigerAero = root.optBoolean("frutigerAero", true) ||
                     root.optBoolean("windows7Look", false) || root.optBoolean("aeroSeven", false),
-                // Windows 7 and the Aero 7 mix are gone: they are now part of the one Aero look.
-                windows7Look = false,
-                aeroSeven = false,
+                // Legacy Windows 7 / Aero 7 selections migrate into the single Aero look above.
                 aquaLook = root.optBoolean("aquaLook", false),
                 extraLook = when (val saved = root.optInt("extraLook", 0)) { 4 -> 0; 5 -> 4; else -> saved.coerceIn(0, 4) }, // the old DORFic (4) is gone and Technozen moved from 5 to 4
                 ecoLook = root.optBoolean("ecoLook", false),
@@ -422,7 +414,6 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 beatShowJudgement = root.optBoolean("beatShowJudgement", true),
                 beatResultCard = root.optBoolean("beatResultCard", true),
                 beatDifficulty = root.optInt("beatDifficulty", 0).coerceIn(0, 2),
-                beatMusicGate = root.optBoolean("beatMusicGate", true),
                 beatSyncMs = root.optInt("beatSyncMs", 0).coerceIn(-300, 300),
                 beatBubbleDelayMs = root.optInt("beatBubbleDelayMs", 350).coerceIn(0, 800),
                 beatTuneFocus = root.optInt("beatTuneFocus", 0).coerceIn(0, 2),
@@ -547,8 +538,6 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
             .put("waveformSeekBar", settings.waveformSeekBar)
             .put("coverColours", settings.coverColours)
             .put("frutigerAero", settings.frutigerAero)
-            .put("windows7Look", settings.windows7Look)
-            .put("aeroSeven", settings.aeroSeven)
             .put("aquaLook", settings.aquaLook)
             .put("extraLook", settings.extraLook)
             .put("ecoLook", settings.ecoLook)
@@ -564,7 +553,6 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
             .put("beatShowJudgement", settings.beatShowJudgement)
             .put("beatResultCard", settings.beatResultCard)
             .put("beatDifficulty", settings.beatDifficulty)
-            .put("beatMusicGate", settings.beatMusicGate)
             .put("beatSyncMs", settings.beatSyncMs)
             .put("beatBubbleDelayMs", settings.beatBubbleDelayMs)
             .put("beatTuneFocus", settings.beatTuneFocus)

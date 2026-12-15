@@ -1,19 +1,24 @@
-# Track Fusion Android patch summary
+# Track Fusion repair patch
 
-## This follow-up patch
-- Replaces the six website-based "Find this song" destinations with package-targeted links to installed third-party music apps only: Spotify, YouTube Music, Deezer, SoundCloud, Apple Music and Bandcamp. Missing apps are omitted; there is no browser fallback.
-- Renames the built-in minigame preview/test track to **Audacity**.
-- Starts two on-device analyses when a local song begins playing: BPM/key/silence analysis for library and smart-playback features, and the cached note chart used by Beat Bubbles / Beat Tiles.
-- Shows synced lyrics in Clear mode and both rhythm games. The lyrics setting can hide them; Beat Bubbles and Beat Tiles also have an in-game lyrics toggle.
-- Rebalances Beat Bubbles' landscape note chart over the left and right playfields instead of assigning melody exclusively to one screen and backing exclusively to the other.
-- Splits artist tags on commas and semicolons for artist pages, sorting, counts and listening statistics while leaving the stored tag unchanged.
-- Adds a **Minigames** action to the Now Playing extras row, and simplifies the rhythm-games landing page.
-- Connects the existing four-lane VSRG implementation as **Beat Tiles** alongside Beat Bubbles, using the same song-note analysis, combo/grade/results language and cover-colour styling.
-- Adds day/light palettes for Aurora and Dark Aero, while keeping Metro's flat scene and Technozen's animated environment. The four extra scenes already have their own animated scenery and touch reactions; tap and swipe interactions remain available beyond the floating bubbles.
-- Keeps the theme provider tree stable during theme changes. Metro remains flat (without glass panels) but no longer changes the composition structure, addressing the Settings page being recreated when switching between Classic and Metro.
+This is a follow-up patch for the version already applied by the GitHub Actions workflow. It fixes the reported Kotlin compilation failure and repairs the settings audit findings.
 
-## Existing custom scenes preserved
-Aqua, Aurora, Metro, Dark Aero and Technozen remain code-drawn scenes with independent animation and theme-specific touch reactions. This patch keeps their visual systems rather than replacing them with static wallpapers.
+## Build failure
 
-## Build note
-The source-level Kotlin check for the plain-JVM library grouping model passed. A full Android Gradle build could not be run in this environment because the Gradle wrapper distribution (Gradle 8.14.3) was not present locally and `services.gradle.org` could not be reached. Run the repository's **Build APK** GitHub Actions workflow after applying `patch.zip` to validate the Android/Compose compilation and produce the APK.
+- `BeatCascadePage` now snapshots the delegated Compose `track` value into a stable local `currentTrack` before nullable checks and later use. This resolves Kotlin's “smart cast ... impossible, because `track` is a delegated property” errors without changing the selected-track behavior.
+
+## Settings audit and fixes
+
+- Connects the existing `ThemeSettings` controls to Settings > Appearance so Pure black and Colours / accent swatches are no longer unreachable.
+- Adds missing Settings search entries and anchors for Appearance, Playback, Music services, rhythm games, anime options, Visualizer and Tab bar controls. The catalog has 63 unique searchable entries, each with one matching anchor.
+- Keeps the Clear mode/minigame lyrics preference available regardless of selected theme. Theme-only bubble, Clear mode and sky-tint controls stay visible in search, but are disabled where the active theme does not support them (including Metro for sky tint).
+- Corrects the Papyrus help text: the Papyrus font asset is already included in the project.
+- Persists the global headphone-correction profile when settings are saved. Previously it was loaded but not written back.
+- Removes `beatMusicGate`, which had no runtime consumer, from the settings model and JSON writes. Existing saved values are ignored safely.
+- Removes the obsolete `windows7Look` and `aeroSeven` model flags; older saved values still migrate into the current Frutiger Aero look.
+
+## Checks performed
+
+- 107 `AppSettings` fields checked: every field is loaded and serialized.
+- 63 Settings search IDs checked: no duplicates, no missing anchors, no orphan anchors, and no missing string resources.
+- Default Android strings XML parsed successfully and contains no duplicate string names.
+- Kotlin source was screened for parser-level errors. A full Android/Gradle build could not be run in this environment because Gradle distribution access and a local Android SDK were unavailable; GitHub Actions must confirm the final Android build.
