@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,6 +33,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -47,6 +50,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.biasnil.audioforge.R
+import kotlinx.coroutines.launch
+import com.biasnil.audioforge.audio.NoteMap
 import com.biasnil.audioforge.data.MinigamePreview
 
 /**
@@ -115,16 +120,11 @@ fun BeatGamePage(onBack: () -> Unit) {
     )
     MaterialTheme(colorScheme = stageScheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
     Scaffold(topBar = { DetailTopBar("Beat Bubbles", onBack) }) { innerPadding ->
-        Column(
-            Modifier
-                .padding(innerPadding)
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
-                .padding(top = 8.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.padding(innerPadding).fillMaxSize()) {
+            val landscape = maxWidth > maxHeight
             val track = MinigamePreview.track
+            // The page's sections, so portrait can stack them and landscape can lay them in two panes.
+            val secHero: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
             // 1. The hero: the cover with an accent glow, the name and a one-line pitch.
             val shape = RoundedCornerShape(28.dp)
             Box(
@@ -153,6 +153,8 @@ fun BeatGamePage(onBack: () -> Unit) {
                 )
             }
 
+            }
+            val secBest: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
             // 2. Your best run, right under the title.
             Row(
                 Modifier
@@ -171,26 +173,27 @@ fun BeatGamePage(onBack: () -> Unit) {
                 )
             }
 
-            // 3. How hard: three cards, each showing its bubble at the real relative size. The level
-            // changes the size, the ring's speed, the timing and how many notes get a bubble: Easy is big
-            // and slow and follows the main tune, Hard is small and quick and follows nearly every note.
+            }
+            val secSettings: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
+            // 3. How hard: three cards, each showing its bubble at the real relative size. The level changes
+            // only two things: how big the bubbles are and how random they are. Every catchy note gets a bubble.
             Text("Difficulty", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                DifficultyCard("Easy", "The hook only. Big bubbles", 54.dp, settings.beatDifficulty == 0, accent, Modifier.weight(1f)) {
+                DifficultyCard("Easy", "Big bubbles, calm path", 54.dp, settings.beatDifficulty == 0, accent, Modifier.weight(1f)) {
                     AeroSounds.play(AeroSounds.Kind.Tap)
                     container.store.update { it.copy(beatDifficulty = 0) }
                 }
-                DifficultyCard("Normal", "Catchy notes. Medium bubbles", 40.dp, settings.beatDifficulty == 1, accent, Modifier.weight(1f)) {
+                DifficultyCard("Normal", "Medium bubbles, some surprises", 40.dp, settings.beatDifficulty == 1, accent, Modifier.weight(1f)) {
                     AeroSounds.play(AeroSounds.Kind.Tap)
                     container.store.update { it.copy(beatDifficulty = 1) }
                 }
-                DifficultyCard("Hard", "Every note. Small, fast ring", 28.dp, settings.beatDifficulty == 2, accent, Modifier.weight(1f)) {
+                DifficultyCard("Hard", "Small bubbles, wild", 28.dp, settings.beatDifficulty == 2, accent, Modifier.weight(1f)) {
                     AeroSounds.play(AeroSounds.Kind.Tap)
                     container.store.update { it.copy(beatDifficulty = 2) }
                 }
             }
             Text(
-                "No limit on any level: every note found gets a bubble, and as many as the music asks for can be on screen at once.",
+                "Difficulty only sets the bubble size and how random they are (where they appear and how much their sizes vary). Every catchy note of the song gets a bubble on every level, and the ring speed and timing are the same.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -258,10 +261,16 @@ fun BeatGamePage(onBack: () -> Unit) {
                 )
             }
 
+            AnalyseCard(accent)
+
+            }
+            val secPlay: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
             // 4. Play.
             BigButton("Play the game", filled = true, accent = accent) { startRun(useOwnMusic = false) }
             BigButton("Play with my music", filled = false, accent = accent) { startRun(useOwnMusic = true) }
 
+            }
+            val secCast: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
             // The anime list: the characters of the golden bubbles, right here in the game.
             Column(
                 Modifier
@@ -310,6 +319,8 @@ fun BeatGamePage(onBack: () -> Unit) {
                 }
             }
 
+            }
+            val secSong: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
             // 5. The preview song, like an album's track list: tap to just listen.
             Column(
                 Modifier
@@ -335,6 +346,8 @@ fun BeatGamePage(onBack: () -> Unit) {
                 }
             }
 
+            }
+            val secHow: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
             // How the scoring works.
             Column(
                 Modifier
@@ -359,6 +372,30 @@ fun BeatGamePage(onBack: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+            }
+            if (landscape) {
+                // Landscape: the cover, your best and the play buttons on the left; the settings, the analysis
+                // and the rest on the right. Each pane scrolls by itself.
+                Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                    Column(
+                        Modifier.weight(0.42f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) { secHero(); secBest(); secPlay(); secSong() }
+                    Column(
+                        Modifier.weight(0.58f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 32.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) { secSettings(); secCast(); secHow() }
+                }
+            } else {
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp)
+                        .padding(top = 8.dp, bottom = 32.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) { secHero(); secBest(); secSettings(); secPlay(); secCast(); secSong(); secHow() }
             }
         }
     }
@@ -444,4 +481,121 @@ private fun JudgeRow(label: String, colour: Color, text: String) {
         Text(label, color = colour, fontWeight = FontWeight.Black, fontSize = 18.sp, modifier = Modifier.width(56.dp))
         Text(text, style = MaterialTheme.typography.bodyMedium)
     }
+}
+
+/**
+ * The Analyse button: listens to the song that is playing (decoding it on the phone, no network) and shows
+ * what a rhythm game shows for a chart: the tempo, how many catchy notes it found, how dense they are, where
+ * the song is busiest and a graph of the notes along the song. The bubbles of the game are planned from this.
+ */
+@Composable
+private fun AnalyseCard(accent: Color) {
+    val container = LocalAppContainer.current
+    val state by container.playback.state.collectAsStateWithLifecycle()
+    val settings by container.store.settings.collectAsStateWithLifecycle()
+    val context = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val scope = rememberCoroutineScope()
+    val track = state.current
+    val uri = track?.uri
+    var busy by remember { mutableStateOf(false) }
+    var failed by remember(uri) { mutableStateOf(false) }
+    var result by remember(uri) { mutableStateOf(uri?.let { NoteMap.cached(it) }) }
+    val chart = remember(result, settings.beatTuneFocus) {
+        result?.let { notes -> notes to NoteMap.pick(notes, settings.beatTuneFocus.coerceIn(0, 2)) }
+    }
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(glassColor())
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text("Analyse the song", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Text(
+            "Listens to the song that is playing and finds its tempo and its catchy notes, like the chart of a rhythm game. The game does this by itself too; this shows you what it found.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        val canAnalyse = track != null && !track.isRadio
+        Text(
+            if (track == null) "Nothing is playing: play a song first." else if (track.isRadio) "Radio can't be analysed." else track.title + " \u00B7 " + track.artist,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+        )
+        androidx.compose.material3.Button(
+            onClick = {
+                val target = uri ?: return@Button
+                AeroSounds.play(AeroSounds.Kind.Tap)
+                busy = true
+                failed = false
+                scope.launch {
+                    val found = NoteMap.reanalyze(context, target)
+                    result = found
+                    failed = found == null
+                    busy = false
+                }
+            },
+            enabled = canAnalyse && !busy,
+            modifier = Modifier.fillMaxWidth(),
+            colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.White),
+        ) { Text(if (busy) "Listening to the song\u2026" else if (result != null) "Analyse again" else "Analyse current song") }
+        if (busy) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth(), color = accent)
+        if (failed && !busy) {
+            Text(
+                "This song could not be analysed (it may be too short, have no clear notes, or can't be read). The game then follows the live sound.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+        val shown = chart
+        if (shown != null && !busy) {
+            val (notes, picked) = shown
+            val seconds = (notes.durationMs / 1000f).coerceAtLeast(1f)
+            val perSecond = picked.timesMs.size / seconds
+            // The busiest 10 seconds.
+            var bestStart = 0L
+            var bestCount = 0
+            var lo = 0
+            for (hi in picked.timesMs.indices) {
+                while (picked.timesMs[hi] - picked.timesMs[lo] > 10_000L) lo++
+                if (hi - lo + 1 > bestCount) { bestCount = hi - lo + 1; bestStart = picked.timesMs[lo] }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                BestStat("Tempo", notes.bpm?.let { "%.0f BPM".format(it) } ?: "Free")
+                BestStat("Catchy notes", "${picked.timesMs.size}")
+                BestStat("Notes / s", "%.1f".format(perSecond))
+            }
+            Text(
+                "Busiest part: " + clock(bestStart) + " to " + clock(bestStart + 10_000L) + " (" + bestCount + " notes in 10 s). Song length analysed: " + clock(notes.durationMs) + ".",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            // Notes along the song: one bar per slice of it, the busiest slice in full colour.
+            val bars = 48
+            val counts = IntArray(bars)
+            for (t in picked.timesMs) counts[((t.toFloat() / notes.durationMs) * bars).toInt().coerceIn(0, bars - 1)]++
+            val top = (counts.maxOrNull() ?: 1).coerceAtLeast(1)
+            androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(56.dp)) {
+                val gap = 2.dp.toPx()
+                val w = (size.width - gap * (bars - 1)) / bars
+                for (i in 0 until bars) {
+                    val h = size.height * (counts[i].toFloat() / top).coerceIn(0.04f, 1f)
+                    drawRoundRect(
+                        color = accent.copy(alpha = if (counts[i] == top) 1f else 0.45f),
+                        topLeft = androidx.compose.ui.geometry.Offset(i * (w + gap), size.height - h),
+                        size = androidx.compose.ui.geometry.Size(w, h),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(w / 2f),
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun clock(ms: Long): String {
+    val total = (ms / 1000L).coerceAtLeast(0L)
+    return "%d:%02d".format(total / 60, total % 60)
 }

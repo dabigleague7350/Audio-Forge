@@ -565,15 +565,8 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
     SettingsSwitchRow(
         label = "Interface sounds",
         checked = settings.uiSounds,
-        info = "Soft glassy chimes when pages, albums and Now Playing open and close, a click on the navigation bar, a bubble intro when the app starts and the pop of a bubble (now and then with a little fanfare). They play on the media volume.",
+        info = "Soft glassy chimes when pages, albums and Now Playing open and close, a click on the navigation bar, a bubble intro when the app starts and the pop of a bubble (now and then with a little fanfare). They play on the media volume and are always silent while a song is playing (in the minigame too).",
         onCheckedChange = { on -> store.update { it.copy(uiSounds = on) } },
-    )
-    SettingsSwitchRow(
-        label = "Silent while music plays",
-        checked = settings.uiSoundsMuteWhilePlaying,
-        enabled = settings.uiSounds,
-        info = "Keeps every interface sound quiet while a song is playing, so they never talk over the music. Turn it off to hear them on top of the song.",
-        onCheckedChange = { on -> store.update { it.copy(uiSoundsMuteWhilePlaying = on) } },
     )
     SettingsSwitchRow(
         label = "Colours follow the cover",

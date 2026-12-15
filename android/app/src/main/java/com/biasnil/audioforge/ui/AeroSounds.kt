@@ -55,7 +55,9 @@ object AeroSounds {
     @Volatile
     var introStartMs: Long = 0L
 
-    private fun allowed(gameplay: Boolean = false): Boolean = enabled && (gameplay || !(muteWhilePlaying && musicPlaying))
+    /** Every effect (taps, pages, bubble pops, hit cues, fanfares) is silent while a song is playing, game or not. */
+    @Suppress("UNUSED_PARAMETER")
+    private fun allowed(gameplay: Boolean = false): Boolean = enabled && !musicPlaying
 
     /** Whether the bubble intro is still going to play this launch (sounds on, not muted by music). */
     fun introExpected(): Boolean = introPending && introGateOpen && allowed()

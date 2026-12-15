@@ -50,6 +50,10 @@ object NoteMap {
         val grid: FloatArray,
         /** 0..1: starts a phrase (after a pause or on a new pitch). */
         val phrase: FloatArray,
+        /** The song's tempo when it has a clear one (a rhythm game's BPM), else null. */
+        val bpm: Double? = null,
+        /** How much of the song was analysed, in ms. */
+        val durationMs: Long = 0L,
     ) {
         val size: Int get() = timesMs.size
     }
@@ -63,6 +67,12 @@ object NoteMap {
 
     /** The cached notes of [uri], or null when it has not been analyzed yet. */
     fun cached(uri: String): Notes? = synchronized(cache) { cache[uri] }
+
+    /** Forgets what is known of [uri] and listens to it again (the Analyse button). */
+    suspend fun reanalyze(context: Context, uri: String): Notes? {
+        synchronized(cache) { cache.remove(uri) }
+        return get(context, uri)
+    }
 
     /** Analyzes [uri] (once; later calls take the cache). Null for what cannot be decoded (a radio stream, say). */
     suspend fun get(context: Context, uri: String): Notes? {
@@ -209,6 +219,8 @@ object NoteMap {
             backing = normalize(back.toFloatArray()),
             grid = grid.toFloatArray(),
             phrase = phrase.toFloatArray(),
+            bpm = bpm,
+            durationMs = (samples.size * 1000L) / SR,
         )
     }
 
@@ -220,11 +232,12 @@ object NoteMap {
     }
 
     /**
-     * The notes that get a bubble. [level] 0 Easy / 1 Normal / 2 Hard, [focus] 0 lead / 1 backing / 2 both.
-     * Notes are ranked by how catchy they are; the best ones are kept, none closer to a kept one than the
-     * level's gap. Easy keeps roughly the top third (the hook), Hard keeps nearly every note.
+     * The notes that get a bubble: every catchy note there is. The difficulty does not thin them out (it only
+     * changes how big and how unpredictable the bubbles are). [focus] 0 lead / 1 backing / 2 both. Notes are
+     * ranked by how catchy they are; a note is dropped only when it is very weak, or when it sits closer than
+     * [MIN_GAP_MS] to a catchier one (the same sound found twice).
      */
-    fun pick(notes: Notes, level: Int, focus: Int): Picked {
+    fun pick(notes: Notes, focus: Int): Picked {
         val n = notes.size
         val catchy = FloatArray(n)
         for (i in 0 until n) {
@@ -235,19 +248,15 @@ object NoteMap {
             }
             catchy[i] = base * (0.55f + 0.25f * notes.grid[i] + 0.20f * notes.phrase[i])
         }
-        val gap = when (level) { 0 -> 640; 1 -> 400; else -> 230 }
-        val keepFraction = when (level) { 0 -> 0.40f; 1 -> 0.70f; else -> 1f }
         val order = (0 until n).sortedByDescending { catchy[it] }
-        val keepCount = max(10, (n * keepFraction).toInt())
 
         val lastMs = notes.timesMs[n - 1]
         val taken = BooleanArray((lastMs / 10 + 2).toInt())
+        val reach = MIN_GAP_MS / 10
         val chosen = ArrayList<Int>()
-        for (rank in order.indices) {
-            if (chosen.size >= keepCount) break
-            val i = order[rank]
+        for (i in order) {
+            if (catchy[i] < MIN_CATCHY) break // sorted: everything after is weaker still
             val slot = (notes.timesMs[i] / 10).toInt()
-            val reach = gap / 10
             var free = true
             for (s in max(0, slot - reach)..min(taken.size - 1, slot + reach)) if (taken[s]) { free = false; break }
             if (!free) continue
@@ -263,6 +272,9 @@ object NoteMap {
             strength = FloatArray(chosen.size) { (catchy[chosen[it]] / best).coerceIn(0.1f, 1f) },
         )
     }
+
+    private const val MIN_GAP_MS = 130
+    private const val MIN_CATCHY = 0.04f
 
     /** Index of the first note at or after [ms] in the sorted [times]. */
     fun firstAtOrAfter(times: LongArray, ms: Long): Int {

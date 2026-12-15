@@ -67,6 +67,7 @@ import androidx.compose.foundation.layout.size
 import java.util.Locale
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -353,6 +354,8 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
         ) {
+            // Turned on its side the screen is laid out in two halves (picture | controls, or controls | lyrics).
+            val landscape = maxWidth > maxHeight
             // Background: a soft, blurred copy of the cover tinted with its colour. The cover is
             // shrunk to a few pixels and scaled back up, which blurs it on every Android version
             // (Compose's blur() does nothing before Android 12). While the song's video plays,
@@ -388,7 +391,46 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
             )
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(tint, Color.Transparent))))
 
-            if (lyricsMode) {
+            if (lyricsMode && landscape) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .systemBarsPadding()
+                        .padding(horizontal = 24.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(24.dp),
+                ) {
+                    Column(
+                        Modifier.weight(0.42f).fillMaxHeight().verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        TopBar(
+                            loved = loved,
+                            onToggleLove = toggleLove,
+                            onBack = onBack,
+                            onUpNext = { onOpenPage(Page.UpNext) },
+                            onFullLyrics = { onOpenPage(Page.FullLyrics) },
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CoverImage(track, decodeSize = 56.dp, modifier = Modifier.size(56.dp))
+                            Spacer(Modifier.width(12.dp))
+                            val (title, subtitle) = nowPlayingText(track, state.liveTitle)
+                            TitleBlock(title, subtitle, large = false, modifier = Modifier.weight(1f))
+                        }
+                        modeStrip(false)
+                        transport(56.dp)
+                        extrasRow()
+                    }
+                    LyricsContent(
+                        lyrics = lyrics,
+                        positionMs = positionState.value,
+                        offsetMs = stats[track.uri]?.lyricsOffsetMs ?: 0L,
+                        onSeek = playback::seekTo,
+                        modifier = Modifier
+                            .weight(0.58f)
+                            .fillMaxHeight(),
+                    )
+                }
+            } else if (lyricsMode) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -433,6 +475,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 val navInset = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }
                 // The seek bar takes whatever the lower half has left over, within reason.
                 val waveHeight = ((lowerHeight - navInset - 190.dp) * 0.8f).coerceIn(90.dp, 160.dp)
+                if (!landscape) {
                 // A black fade over the lower half (the page colour in a light theme), so the
                 // controls always sit on a calm, dark ground whatever the picture is.
                 val fade = if (isDark(settings.appearance)) Color.Black else MaterialTheme.colorScheme.background
@@ -449,13 +492,12 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             )
                         )
                 )
+                }
+                val stage: @Composable (Modifier, Dp, Dp) -> Unit = { outer, roomWidth, stageHeight ->
                 // The picture sits in a rounded frame with a shadow, under the status bar. The frame
                 // takes the cover's own shape (wide, tall or square), not a forced square.
                 Box(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .height(stageHeight)
+                    modifier = outer
                         .statusBarsPadding()
                         .padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 14.dp),
                     contentAlignment = Alignment.Center,
@@ -503,19 +545,41 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                         }
                     }
                 }
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .height(lowerHeight)
-                        .navigationBarsPadding()
-                        .padding(horizontal = 20.dp, vertical = 6.dp),
-                    verticalArrangement = Arrangement.SpaceEvenly,
-                ) {
-                    modeStrip(true)
-                    transport(waveHeight)
-                    extrasRow()
-                    bottomNav()
+                }
+                if (landscape) {
+                    // Picture on the left, the whole player on the right.
+                    stage(Modifier.align(Alignment.CenterStart).fillMaxHeight().fillMaxWidth(0.44f), maxWidth * 0.44f, maxHeight)
+                    val waveLand = ((maxHeight - 250.dp) * 0.6f).coerceIn(48.dp, 110.dp)
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .fillMaxHeight()
+                            .fillMaxWidth(0.56f)
+                            .systemBarsPadding()
+                            .padding(horizontal = 20.dp, vertical = 6.dp),
+                        verticalArrangement = Arrangement.SpaceEvenly,
+                    ) {
+                        modeStrip(true)
+                        transport(waveLand)
+                        extrasRow()
+                        bottomNav()
+                    }
+                } else {
+                    stage(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(stageHeight), roomWidth, stageHeight)
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .height(lowerHeight)
+                            .navigationBarsPadding()
+                            .padding(horizontal = 20.dp, vertical = 6.dp),
+                        verticalArrangement = Arrangement.SpaceEvenly,
+                    ) {
+                        modeStrip(true)
+                        transport(waveHeight)
+                        extrasRow()
+                        bottomNav()
+                    }
                 }
             }
         }

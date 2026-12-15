@@ -189,6 +189,12 @@ fun AudioForgeApp(container: AppContainer) {
     }
 }
 
+private tailrec fun hostActivity(context: android.content.Context): android.app.Activity? = when (context) {
+    is android.app.Activity -> context
+    is android.content.ContextWrapper -> hostActivity(context.baseContext)
+    else -> null
+}
+
 @Composable
 private fun AudioForgeAppContent(container: AppContainer) {
     CompositionLocalProvider(LocalAppContainer provides container) {
@@ -202,6 +208,20 @@ private fun AudioForgeAppContent(container: AppContainer) {
         val closePage: () -> Unit = {
             stack.lastOrNull()?.let { AeroSounds.play(closeSoundFor(it)) }
             stack = stack.dropLast(1)
+        }
+
+        // The app stays in portrait, except the Now Playing screen and the minigame (its page and the
+        // game itself in Clean screen), which turn with the phone and have a layout for each way.
+        val top = stack.lastOrNull()
+        val rotatable = top == Page.NowPlaying || top == Page.BeatGame || UiReveal.cleanScreen
+        val hostContext = androidx.compose.ui.platform.LocalContext.current
+        androidx.compose.runtime.DisposableEffect(rotatable) {
+            hostActivity(hostContext)?.requestedOrientation = if (rotatable) {
+                android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
+            } else {
+                android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            }
+            onDispose { }
         }
 
         // Only the song itself (not every playback tick) matters here: it colours Now Playing's sheet.

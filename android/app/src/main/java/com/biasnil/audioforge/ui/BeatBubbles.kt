@@ -79,39 +79,41 @@ object BeatBubbles {
     const val MIN_NOTES = 10
 
     /**
-     * 0 Easy, 1 Normal, 2 Hard. Easy: only the main tune gets bubbles, they are big, the ring closes slowly
-     * and the timing is forgiving. Hard: nearly every note and kick gets a bubble, they are small, the ring
-     * is quick and the timing is tight. The same on every song. There is no cap on how many bubbles can be
-     * on screen at once, on any level: every note found gets one.
+     * 0 Easy, 1 Normal, 2 Hard. The difficulty changes only two things: how big the bubbles are and how
+     * random they are (where they appear, and how much their sizes vary). Every catchy note of the song gets a
+     * bubble on every level, and the ring speed and the timing windows are the same on all of them.
      */
     @Volatile
     var difficulty = 0
 
     private val level get() = difficulty.coerceIn(0, 2)
 
-    /** Hit windows, measured from the moment the ring closes on the bubble. */
-    private val PERFECT_MS get() = when (level) { 0 -> 190L; 1 -> 140L; else -> 100L }
-    private val GOOD_MS get() = when (level) { 0 -> 380L; 1 -> 290L; else -> 200L }
-    /** How long the approach ring takes to close (quick: the bubbles are planned from the analysed song, so no waiting is needed). */
-    internal val RING_MS get() = when (level) { 0 -> 600L; 1 -> 470L; else -> 360L }
+    /** Hit windows, measured from the moment the ring closes on the bubble (the same on every level). */
+    private const val PERFECT_MS = 140L
+    private const val GOOD_MS = 290L
+    /** How long the approach ring takes to close (quick: the bubbles are planned from the analysed song). */
+    internal const val RING_MS = 460L
     /** How long a bubble stays: the ring's time plus the late side of the hit window and a moment more, so bubbles never pile up. */
-    internal val LIFE_MS get() = RING_MS + GOOD_MS + 250L
+    internal const val LIFE_MS = RING_MS + GOOD_MS + 250L
     internal const val IN_MS = 170L
     internal const val POP_MS = 420L
     /** Only a guard against one note being found twice: bubbles otherwise follow the music freely. */
     internal const val MIN_GAP_MS = 110L
     /** Bubble size by difficulty: Easy is big (easy to hit), Hard is small. */
     internal val SIZE_SCALE get() = when (level) { 0 -> 1.55f; 1 -> 1.15f; else -> 0.8f }
-    /** How far from a bubble's edge a tap still counts (more on Easy). */
-    private val REACH get() = when (level) { 0 -> 1.6f; 1 -> 1.45f; else -> 1.3f }
+    /** How unpredictable the bubbles are: Easy follows a calm path, Hard jumps around the whole field. */
+    internal val RANDOMNESS get() = when (level) { 0 -> 0.1f; 1 -> 0.5f; else -> 1f }
+    /** How much each bubble's size varies around the level's size (+- this share). */
+    internal val SIZE_JITTER get() = when (level) { 0 -> 0.05f; 1 -> 0.18f; else -> 0.32f }
+    /** How far from a bubble's edge a tap still counts (the same on every level). */
+    private const val REACH = 1.45f
 
-    /** What the detector listens for, by level (read by the detector below). */
-    internal val mainOnly get() = level == 0
-    internal val bassWeight get() = when (level) { 0 -> 0.15f; 1 -> 0.6f; else -> 1.2f }
-    internal val midWeight get() = when (level) { 0 -> 1.5f; 1 -> 1.25f; else -> 1.0f }
-    internal val strictness get() = when (level) { 0 -> 1.9f; 1 -> 1.6f; else -> 1.2f }
-    /** How loud a note must be next to the loudest recent one to get a bubble (Hard takes every note). */
-    internal val mainShare get() = when (level) { 0 -> 0.5f; 1 -> 0.4f; else -> 0.0f }
+    /** What the live warm-up detector listens for (only until the song has been analysed). */
+    internal val mainOnly get() = false
+    internal val bassWeight get() = 0.6f
+    internal val midWeight get() = 1.25f
+    internal val strictness get() = 1.4f
+    internal val mainShare get() = 0.2f
 
     /** Kept only so old code compiles: the music is never silenced any more, the bubbles are planned from the analysed song. */
     @Volatile
@@ -383,6 +385,9 @@ object BeatBubbles {
      * gentle path first (each bubble a short step from the last, turning only a little), and if that is
      * taken, over the whole play area; whichever candidate has the most room around it wins.
      */
+    /** A random factor around 1 for one bubble's size, as wide as the level's size randomness. */
+    fun sizeJitterFactor(): Float = 1f + (Random.nextFloat() * 2f - 1f) * SIZE_JITTER
+
     fun spawn(width: Float, height: Float, radiusPx: Float) {
         if (width <= 0f || height <= 0f) return
         val now = SystemClock.uptimeMillis()
@@ -399,13 +404,17 @@ object BeatBubbles {
             val fromY = (lastY * height).coerceIn(minY, maxY)
             val heading = pathAngle + (Random.nextFloat() - 0.5f) * 0.8f
             val step = 0.15f + Random.nextFloat() * 0.07f
-            val idealX = (fromX + kotlin.math.cos(heading) * step * 0.9f * width).coerceIn(minX, maxX)
-            val idealY = (fromY + kotlin.math.sin(heading) * step * height).coerceIn(minY, maxY)
+            // The more random the level, the more often the next bubble goes anywhere at all instead of on along the path.
+            val wild = Random.nextFloat() < RANDOMNESS
+            val idealX = if (wild) minX + Random.nextFloat() * (maxX - minX)
+                else (fromX + kotlin.math.cos(heading) * step * 0.9f * width).coerceIn(minX, maxX)
+            val idealY = if (wild) minY + Random.nextFloat() * (maxY - minY)
+                else (fromY + kotlin.math.sin(heading) * step * height).coerceIn(minY, maxY)
             var bestScore = -Float.MAX_VALUE
             for (attempt in 0 until 44) {
                 val x: Float
                 val y: Float
-                if (attempt < 12) {
+                if (attempt < 12 && !wild) {
                     // Fan out around the path's direction: straight on, then a little to either side, then wider.
                     val turn = ((attempt + 1) / 2) * 0.55f * (if (attempt % 2 == 0) -1f else 1f)
                     val h = heading + turn
@@ -745,9 +754,9 @@ private fun BeatBubbleLayer() {
                 val found = notes
                 if (found != null) {
                     // Plan the bubbles (again when the difficulty or the source changed).
-                    val key = BeatBubbles.difficulty * 10 + BeatBubbles.tuneFocus.coerceIn(0, 2)
+                    val key = BeatBubbles.tuneFocus.coerceIn(0, 2)
                     if (plan == null || key != planKey || found !== lastNotes) {
-                        plan = NoteMap.pick(found, BeatBubbles.difficulty.coerceIn(0, 2), BeatBubbles.tuneFocus.coerceIn(0, 2))
+                        plan = NoteMap.pick(found, BeatBubbles.tuneFocus.coerceIn(0, 2))
                         planKey = key
                         lastNotes = found
                         lastPos = -1L
@@ -763,7 +772,7 @@ private fun BeatBubbleLayer() {
                     }
                     lastPos = pos
                     while (next < p.timesMs.size && p.timesMs[next] - leadMs <= pos) {
-                        val radius = with(density) { (32.dp + 22.dp * p.strength[next]).toPx() } * BeatBubbles.SIZE_SCALE
+                        val radius = with(density) { (32.dp + 22.dp * p.strength[next]).toPx() } * BeatBubbles.SIZE_SCALE * BeatBubbles.sizeJitterFactor()
                         BeatBubbles.spawn(areaSize.width.toFloat(), areaSize.height.toFloat(), radius)
                         next++
                     }
@@ -771,7 +780,7 @@ private fun BeatBubbleLayer() {
                     // Warm-up (or a stream that cannot be analysed): bubbles follow the live sound.
                     val strength = detector.feed(playback.visualizer.levels(), now)
                     if (strength > 0f) {
-                        val radius = with(density) { (32.dp + 22.dp * strength).toPx() } * BeatBubbles.SIZE_SCALE
+                        val radius = with(density) { (32.dp + 22.dp * strength).toPx() } * BeatBubbles.SIZE_SCALE * BeatBubbles.sizeJitterFactor()
                         BeatBubbles.spawn(areaSize.width.toFloat(), areaSize.height.toFloat(), radius)
                     }
                 }
