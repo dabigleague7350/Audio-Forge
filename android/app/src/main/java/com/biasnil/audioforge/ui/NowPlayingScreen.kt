@@ -505,24 +505,31 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 // lives in the lower half.
                 val roomWidth = maxWidth
                                 val deckWave = (maxHeight * 0.13f).coerceIn(92.dp, 120.dp)
-                // Picture size (Settings): 100% runs edge to edge, lower leaves a margin round a rounded card.
-                val pictureGap = (56f * (1f - settings.videoWallpaperSizePercent / 100f)).dp
-                val frameShape = RoundedCornerShape(if (settings.videoWallpaperSizePercent >= 99) 0.dp else 28.dp)
+                // The art/video always fills the stage. The size preference now controls only the
+                // floating empty frame, which keeps the source cover's real aspect ratio.
+                val frameScale = (0.60f + 0.40f * settings.videoWallpaperSizePercent / 100f).coerceIn(0.60f, 1f)
+                val frameShape = RoundedCornerShape(22.dp)
                 val deckStage = maxHeight * 0.42f
                 val stage: @Composable (Modifier, Dp, Dp) -> Unit = { outer, roomWidth, stageHeight ->
-                // The picture sits in a rounded frame with a shadow, under the status bar. The frame
-                // takes the cover's own shape (wide, tall or square), not a forced square.
                 Box(
-                    modifier = outer.padding(pictureGap),
+                    modifier = outer,
                     contentAlignment = Alignment.Center,
                 ) {
                     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        val frameWidth = maxWidth
-                        val frameHeight = maxHeight
+                        val availableAspect = (maxWidth.value / maxHeight.value.coerceAtLeast(1f)).coerceAtLeast(0.1f)
+                        val sourceAspect = cover?.let { it.width.toFloat() / it.height.coerceAtLeast(1) } ?: availableAspect
+                        val frameWidth: Dp
+                        val frameHeight: Dp
+                        if (sourceAspect >= availableAspect) {
+                            frameWidth = maxWidth * frameScale
+                            frameHeight = frameWidth / sourceAspect
+                        } else {
+                            frameHeight = maxHeight * frameScale
+                            frameWidth = frameHeight * sourceAspect
+                        }
                         Box(
                             modifier = Modifier
-                                .size(frameWidth, frameHeight)
-                                .shadow(22.dp, frameShape, clip = true, ambientColor = Color.Black, spotColor = Color.Black)
+                                .fillMaxSize()
                                 .pointerInput(track.uri) {
                                     detectTapGestures(onLongPress = { if (!track.isRadio) trackActions.showMenu(track) })
                                 },
@@ -556,6 +563,16 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                         )
                     }
                         }
+                        // An airy double-line frame marks the cover's natural proportions without
+                        // shrinking or clipping the edge-to-edge live wallpaper behind it.
+                        Box(
+                            Modifier
+                                .size(frameWidth, frameHeight)
+                                .shadow(18.dp, frameShape, clip = false, ambientColor = Color.Black, spotColor = Color.Black)
+                                .border(1.8.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.72f), Color.White.copy(alpha = 0.18f))), frameShape)
+                                .padding(5.dp)
+                                .border(1.dp, Color.White.copy(alpha = 0.30f), RoundedCornerShape(17.dp)),
+                        )
                     }
                 }
                 }
@@ -647,7 +664,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                     Column {
                         TextButton(onClick = { gamePicker = false; onOpenPage(Page.BeatGame) }) { Text("Bubbles Beat") }
                         TextButton(onClick = { gamePicker = false; onOpenPage(Page.BeatTiles) }) { Text("Tiles Beat") }
-                        TextButton(onClick = { gamePicker = false; onOpenPage(Page.BeatCatch) }) { Text("Bubble Catch") }
+                        TextButton(onClick = { gamePicker = false; onOpenPage(Page.BeatCatch) }) { Text("Bubbles Crush") }
                     }
                 },
                 confirmButton = { TextButton(onClick = { gamePicker = false }) { Text("Close") } },

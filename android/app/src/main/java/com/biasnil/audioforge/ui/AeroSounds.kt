@@ -18,7 +18,8 @@ import kotlin.math.sin
  * keypad click, bubbles pop with one of three pop recordings (and, rarely, a little fanfare),
  * and the app greets you with the bubbles intro. All of them play through a SoundPool on the
  * media volume without taking audio focus, so the music is never interrupted. Settings can
- * switch them off, and by default they stay silent while a song is playing.
+ * switch them off; during playback, interface sounds are ducked and gameplay bubbles remain
+ * quietly audible.
  */
 object AeroSounds {
     enum class Kind {
@@ -29,7 +30,7 @@ object AeroSounds {
     @Volatile
     var enabled: Boolean = true
 
-    /** Stay silent while a song is playing (Settings > Appearance). */
+    /** Duck interface sounds under music (Settings > Appearance); gameplay feedback remains audible. */
     @Volatile
     var muteWhilePlaying: Boolean = true
 
@@ -55,12 +56,12 @@ object AeroSounds {
     @Volatile
     var introStartMs: Long = 0L
 
-    /** Every effect (taps, pages, bubble pops, hit cues, fanfares) is silent while a song is playing, game or not. */
+    /** Effects are disabled only by the master switch; music playback changes their level, not availability. */
     @Suppress("UNUSED_PARAMETER")
-    private fun allowed(gameplay: Boolean = false): Boolean = enabled && !musicPlaying
+    private fun allowed(gameplay: Boolean = false): Boolean = enabled
 
-    /** Whether the bubble intro is still going to play this launch (sounds on, not muted by music). */
-    fun introExpected(): Boolean = introPending && introGateOpen && allowed()
+    /** Whether the bubble intro is still going to play this launch (sounds on and no song playing). */
+    fun introExpected(): Boolean = introPending && introGateOpen && enabled && !musicPlaying
 
     /** Called only after startup storage permission has been granted, denied, or skipped. */
     fun openIntroGate() {
@@ -74,7 +75,7 @@ object AeroSounds {
             val id = introId
             if (!introGateOpen || !introPending || id <= 0 || id !in loaded) return
             introPending = false
-            if (allowed()) {
+            if (enabled && !musicPlaying) {
                 introStartMs = android.os.SystemClock.uptimeMillis()
                 p.play(id, 0.9f, 0.9f, 1, 0, 1f)
             }
@@ -154,10 +155,10 @@ object AeroSounds {
     fun playPop(rare: Boolean): Boolean {
         if (!allowed(gameplay = BeatBubbles.gameMode)) return rare
         if (rare) {
-            playId(ids[if (AeroBubbles.lastWasRare) Kind.FanfareRare else Kind.Fanfare] ?: return rare, 1f, 1f)
+            playId(ids[if (AeroBubbles.lastWasRare) Kind.FanfareRare else Kind.Fanfare] ?: return rare, 0.72f, 1f, gameplay = true)
         } else {
             val id = popIds[kotlin.random.Random.nextInt(3)] ?: return rare
-            playId(id, 1f, 0.92f + kotlin.random.Random.nextFloat() * 0.26f)
+            playId(id, 0.78f, 0.92f + kotlin.random.Random.nextFloat() * 0.26f, gameplay = true)
         }
         return rare
     }
@@ -175,18 +176,24 @@ object AeroSounds {
             2 -> Kind.HitGood
             else -> Kind.HitOk
         }
-        playId(ids[sound] ?: return, if (kind == 3) 0.85f else 0.7f, rate)
+        playId(ids[sound] ?: return, if (kind == 3) 0.82f else 0.68f, rate, gameplay = true)
     }
 
     /** A missed bubble fades with a quiet descending bloop. */
     fun playMiss() {
         if (!allowed(gameplay = true)) return
-        playId(ids[Kind.Miss] ?: return, 0.45f, 1f)
+        playId(ids[Kind.Miss] ?: return, 0.42f, 1f, gameplay = true)
     }
 
-    private fun playId(id: Int, volume: Float, rate: Float) {
-        if (id <= 0 || id !in loaded) return
-        pool?.play(id, volume, volume, 1, 0, rate.coerceIn(0.5f, 2f))
+    private fun playId(id: Int, volume: Float, rate: Float, gameplay: Boolean = false) {
+        if (id <= 0 || id !in loaded || !enabled) return
+        val musicFactor = if (!musicPlaying) 1f else when {
+            gameplay -> 0.35f // the bubble pop/hit is always present, just below the song
+            muteWhilePlaying -> 0.14f
+            else -> 0.42f
+        }
+        val effective = (volume * musicFactor).coerceIn(0f, 1f)
+        pool?.play(id, effective, effective, 1, 0, rate.coerceIn(0.5f, 2f))
     }
 
     private const val RATE = 22050

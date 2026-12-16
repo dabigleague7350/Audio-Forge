@@ -90,24 +90,24 @@ object BeatBubbles {
     private val level get() = difficulty.coerceIn(0, 2)
 
     /** Hit windows, measured from the moment the ring closes on the bubble (the same on every level). */
-    private const val PERFECT_MS = 140L
-    private const val GOOD_MS = 290L
+    private const val PERFECT_MS = 175L
+    private const val GOOD_MS = 360L
     /** How long the approach ring takes to close (quick: the bubbles are planned from the analysed song). */
     /** 0 slow, 1 normal, 2 fast: how early a bubble shows before its note. */
     @Volatile var approach = 1
-    internal val RING_MS: Long get() = when (approach) { 0 -> 950L; 1 -> 700L; else -> 460L }
+    internal val RING_MS: Long get() = when (approach) { 0 -> 1550L; 1 -> 1250L; else -> 980L }
     /** How long a bubble stays: the ring's time plus the late side of the hit window and a moment more, so bubbles never pile up. */
-    internal val LIFE_MS: Long get() = RING_MS + GOOD_MS + 250L
+    internal val LIFE_MS: Long get() = RING_MS + GOOD_MS + 360L
     internal const val IN_MS = 170L
     internal const val POP_MS = 420L
     /** Only a guard against one note being found twice: bubbles otherwise follow the music freely. */
     internal const val MIN_GAP_MS = 110L
     /** Bubble size by difficulty: Easy a little smaller, Hard a little bigger (the steps are small). */
-    internal val SIZE_SCALE get() = when (level) { 0 -> 1.00f; 1 -> 1.10f; else -> 1.20f }
+    internal val SIZE_SCALE get() = when (level) { 0 -> 0.94f; 1 -> 1.00f; else -> 1.06f }
     /** How unpredictable the bubbles are: Easy follows a calm path, Hard jumps around the whole field. */
     internal val RANDOMNESS get() = when (level) { 0 -> 0.1f; 1 -> 0.5f; else -> 1f }
     /** How much each bubble's size varies around the level's size (+- this share). */
-    internal val SIZE_JITTER get() = when (level) { 0 -> 0.05f; 1 -> 0.18f; else -> 0.32f }
+    internal val SIZE_JITTER get() = when (level) { 0 -> 0.02f; 1 -> 0.05f; else -> 0.08f }
     /** How far from a bubble's edge a tap still counts (the same on every level). */
     private const val REACH = 1.45f
 
@@ -385,6 +385,7 @@ object BeatBubbles {
     }
 
     fun startSession(title: String) {
+        result = null
         score = 0
         combo = 0
         maxCombo = 0
@@ -412,7 +413,7 @@ object BeatBubbles {
     fun endSession(showCard: Boolean) {
         if (!sessionActive) return
         sessionActive = false
-        if (judged < MIN_NOTES) return
+        if (judged == 0) return
         val finished = BeatResult(
             title = sessionTitle,
             score = score,
@@ -423,9 +424,10 @@ object BeatBubbles {
             n100 = n100,
             n50 = n50,
             misses = misses,
-            newBest = score > bestScore,
+            newBest = judged >= MIN_NOTES && score > bestScore,
         )
-        onSessionEnded?.invoke(finished)
+        // Short runs can still be reviewed when the player deliberately quits; only full runs improve bests.
+        if (judged >= MIN_NOTES) onSessionEnded?.invoke(finished)
         if (showCard) result = finished
     }
 
@@ -975,9 +977,10 @@ private fun BeatBubbleLayer() {
                     for (lane in lanes) {
                         val times = lane.picked.timesMs
                         while (lane.next < times.size && times[lane.next] - leadMs <= pos) {
-                            val holdSong = lane.picked.hold(lane.next)
-                            val bigger = if (holdSong > 0) 1.12f else 1f
-                            val radius = with(density) { (32.dp + 22.dp * lane.picked.strength[lane.next]).toPx() } * BeatBubbles.SIZE_SCALE * BeatBubbles.sizeJitterFactor() * bigger
+                            // Bubbles Beat is a precision tap game, not a hold-tracking game. Keep its targets
+                            // compact and make long-note energy show through the mix rather than huge rings.
+                            val holdSong = 0
+                            val radius = with(density) { (25.dp + 11.dp * lane.picked.strength[lane.next]).toPx() } * BeatBubbles.SIZE_SCALE * BeatBubbles.sizeJitterFactor()
                             val (left, right) = fieldOf(lane.side, width, dead)
                             // A held note keeps sounding for [holdSong] ms of the song, which is that much real time divided by the speed.
                             if (BeatBubbles.canSpawn(lane.side, now) || holdSong > 0 && BeatBubbles.canSpawnHold(lane.side)) {
@@ -990,7 +993,7 @@ private fun BeatBubbleLayer() {
                     // Warm-up (or a stream that cannot be analysed): bubbles follow the live sound.
                     val strength = detector.feed(playback.visualizer.levels(), now)
                     if (strength > 0f) {
-                        val radius = with(density) { (32.dp + 22.dp * strength).toPx() } * BeatBubbles.SIZE_SCALE * BeatBubbles.sizeJitterFactor()
+                        val radius = with(density) { (25.dp + 11.dp * strength).toPx() } * BeatBubbles.SIZE_SCALE * BeatBubbles.sizeJitterFactor()
                         val width = areaSize.width.toFloat()
                         val land = areaSize.width > areaSize.height
                         val dead = with(density) { DEAD_ZONE_DP.dp.toPx() }
@@ -1263,6 +1266,7 @@ private fun sparkColour(kind: Int): Color = when (kind) {
 @Composable
 private fun BeatResultCard() {
     val shown = BeatBubbles.result ?: return
+    val playback = LocalAppContainer.current.playback
     val accent = rememberStageAccent()
     LaunchedEffect(shown) {
         delay(9000)
@@ -1286,7 +1290,6 @@ private fun BeatResultCard() {
                 .clip(shape)
                 .background(Brush.verticalGradient(listOf(lerp(accent, Color.Black, 0.70f).copy(alpha = 0.92f), lerp(accent, Color.Black, 0.88f).copy(alpha = 0.96f))))
                 .border(1.5.dp, Brush.verticalGradient(listOf(lerp(accent, Color.White, 0.5f).copy(alpha = 0.8f), accent.copy(alpha = 0.35f))), shape)
-                .clickable { BeatBubbles.result = null }
                 .padding(horizontal = 26.dp, vertical = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -1321,8 +1324,23 @@ private fun BeatResultCard() {
                 ResultStat("50", shown.n50.toString(), Color(0xFFFFD54F))
                 ResultStat("Miss", shown.misses.toString(), Color(0xFFFF6B8B))
             }
-            Spacer(Modifier.height(10.dp))
-            Text("Tap to close", color = Color.White.copy(alpha = 0.5f), fontSize = 12.sp)
+            Spacer(Modifier.height(16.dp))
+            GameButton("Play again", true, accent) {
+                BeatBubbles.result = null
+                playback.pause()
+                playback.seekTo(0L)
+                BeatBubbles.startSession(shown.title)
+                BeatBubbles.gameEnabled = true
+                BubbleGameMenu.paused = false
+                BubbleGameMenu.intro = true
+                UiReveal.cleanScreen = true
+            }
+            GameButton("Done", false, accent) {
+                BeatBubbles.result = null
+                playback.pause()
+                BeatBubbles.gameEnabled = false
+                UiReveal.cleanScreen = false
+            }
         }
     }
 }

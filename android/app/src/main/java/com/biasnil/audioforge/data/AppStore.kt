@@ -180,7 +180,7 @@ data class AppSettings(
     val popShapes: Int = 1,
     /** Soft glassy sound effects: pages opening and closing, tabs, popping bubbles. */
     val uiSounds: Boolean = true,
-    /** Keep the interface sounds silent while a song is playing. */
+    /** Duck interface chimes while a song is playing; gameplay feedback has its own quieter mix. */
     val uiSoundsMuteWhilePlaying: Boolean = true,
     /** The glass looks' sky takes on the chosen accent (a custom colour, Material You or the playing cover's). */
     val skyTint: Boolean = false,

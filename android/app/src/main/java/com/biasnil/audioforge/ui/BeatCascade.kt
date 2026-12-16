@@ -240,11 +240,13 @@ fun BeatCascadePage(onBack: () -> Unit) {
     val areaPx = remember { IntArray(2) }
     var intro by remember { mutableStateOf(false) }
 
-    fun finish(showCard: Boolean) {
+    fun finish(showCard: Boolean, forceCard: Boolean = false, stopPlayback: Boolean = false) {
         val r = run ?: return
         if (phase != 1) return
+        if (stopPlayback) playback.pause()
+        paused = false
         phase = 2
-        if (r.judged >= BeatBubbles.MIN_NOTES) {
+        if (r.judged > 0) {
             val finished = BeatResult(
                 title = r.title,
                 score = r.score,
@@ -255,18 +257,23 @@ fun BeatCascadePage(onBack: () -> Unit) {
                 n100 = r.n100,
                 n50 = r.n50,
                 misses = r.misses,
-                newBest = r.score > maxOf(BeatCascade.bestScore, settings.beatBestScore),
+                newBest = r.judged >= BeatBubbles.MIN_NOTES && r.score > maxOf(BeatCascade.bestScore, settings.beatBestScore),
             )
-            BeatCascade.bestScore = maxOf(BeatCascade.bestScore, finished.score)
-            container.store.update {
-                it.copy(
-                    beatBestScore = maxOf(it.beatBestScore, finished.score),
-                    beatBestCombo = maxOf(it.beatBestCombo, finished.maxCombo),
-                    beatBestRank = if (rankValue(finished.rank) > rankValue(it.beatBestRank)) finished.rank else it.beatBestRank,
-                )
+            // A deliberate quit still gives a review card for a short run; only a full run
+            // contributes to the persistent best score.
+            if (r.judged >= BeatBubbles.MIN_NOTES) {
+                BeatCascade.bestScore = maxOf(BeatCascade.bestScore, finished.score)
+                container.store.update {
+                    it.copy(
+                        beatBestScore = maxOf(it.beatBestScore, finished.score),
+                        beatBestCombo = maxOf(it.beatBestCombo, finished.maxCombo),
+                        beatBestRank = if (rankValue(finished.rank) > rankValue(it.beatBestRank)) finished.rank else it.beatBestRank,
+                    )
+                }
+                BeatCascade.onRunEnded?.invoke(finished)
             }
-            BeatCascade.onRunEnded?.invoke(finished)
-            if (showCard && settings.beatResultCard) result = finished else if (showCard) phase = 0
+            if (showCard && (settings.beatResultCard || forceCard)) result = finished
+            else if (showCard) phase = 0
         }
     }
 
@@ -334,7 +341,7 @@ fun BeatCascadePage(onBack: () -> Unit) {
             val lastTile = if (r.n > 0) maxOf(r.plan.times[r.n - 1], r.plan.times.indices.maxOfOrNull { r.plan.times[it] + r.plan.holds[it] } ?: 0L) else 0L
             val ended = !state.isPlaying && state.durationMs > 0 && pos >= state.durationMs - 1500L
             if (r.firstPending >= r.n && r.heldIdx.all { it < 0 } && (ended || pos > lastTile + 2500L)) {
-                finish(showCard = true)
+                finish(showCard = settings.beatResultCard)
                 break
             }
         }
@@ -474,7 +481,7 @@ fun BeatCascadePage(onBack: () -> Unit) {
             // The score pills and the controls on top.
             CascadeHud(liveRun, accent, track?.title.orEmpty(), paused, settings.beatShowHud, onPause = {
                 if (paused) { paused = false; playback.play() } else { paused = true; playback.pause() }
-            }, onQuit = { finish(showCard = true); onBack() })
+            }, onQuit = { finish(showCard = true, forceCard = true, stopPlayback = true) })
             BackHandler(enabled = !paused) { paused = true; playback.pause() }
             if (paused) {
                 GameMenuCard(
@@ -482,7 +489,7 @@ fun BeatCascadePage(onBack: () -> Unit) {
                     intro = false,
                     onStart = { paused = false; playback.play() },
                     onRestart = { start() },
-                    onQuit = { finish(showCard = false); onBack() },
+                    onQuit = { finish(showCard = true, forceCard = true, stopPlayback = true) },
                 )
             }
         } else if (phase == 0) {

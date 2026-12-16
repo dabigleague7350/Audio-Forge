@@ -25,15 +25,14 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.cos
-import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.random.Random
 
 /** How long the bubble transition runs: the length of the intro sound. */
-private const val INTRO_MS = 3000L
+private const val INTRO_MS = 4200L
 
 /** When in the run (0..1) the screen starts sliding up: only after the bubbles have started to leave, never before them. */
-private const val REVEAL_AT = 0.60f
+private const val REVEAL_AT = 0.82f
 
 /**
  * Whether the library screen (title bar, lists, mini player, tab bar) is out of the way, below the
@@ -178,8 +177,10 @@ fun BubbleIntroOverlay() {
             if (burst <= 0f) return@forEach
             val back = burst - 1f
             val ease = 1f + 2.4f * back * back * back + 1.4f * back * back
-            // Then it floats up and away (or pops on the way), the quicker ones first.
-            val rise = (((p - 0.50f) / 0.50f).coerceIn(0f, 1f)).pow(1.5f) * b.lift * h * 1.1f
+            // It never parks at its burst destination: upward drift begins as soon as it is born
+            // and continues through the entire wipe, so the screen is always in motion.
+            val age = (p - b.born).coerceAtLeast(0f)
+            val rise = age * b.lift * h * 1.35f
             val radius = b.size * unit / 2f * (0.30f + 0.70f * ease)
             val x = origin.x + (b.tx * w - origin.x) * ease + sin(2.0 * PI * (p * 2f + b.phase)).toFloat() * b.sway * unit * burst
             val y = origin.y + (b.ty * h - origin.y) * ease - rise

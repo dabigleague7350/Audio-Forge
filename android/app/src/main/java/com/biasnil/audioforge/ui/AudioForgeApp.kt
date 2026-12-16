@@ -119,7 +119,7 @@ fun AudioForgeApp(container: AppContainer) {
     CompositionLocalProvider(LocalAppContainer provides container) {
         val prefs by container.store.settings.collectAsStateWithLifecycle()
         // Read here, while composing (inside the SideEffect it was never tracked, so the sounds kept
-        // thinking no music was playing and "Silent while music plays" did nothing).
+        // thinking no music was playing and "Duck while music plays" did nothing).
         val musicPlaying by remember { container.playback.state.map { it.isPlaying }.distinctUntilChanged() }
             .collectAsStateWithLifecycle(initialValue = false)
         val uiSounds = prefs.uiSounds
@@ -203,7 +203,17 @@ private fun AudioForgeAppContent(container: AppContainer) {
     CompositionLocalProvider(LocalAppContainer provides container) {
         var stack by rememberSaveable(stateSaver = PageStackSaver) { mutableStateOf(emptyList<Page>()) }
         val openedAt = remember { longArrayOf(0L) }
+        fun leaveGameOverlay() {
+            if (UiReveal.cleanScreen && BeatBubbles.gameEnabled) {
+                BeatBubbles.endSession(showCard = false)
+                BeatBubbles.result = null
+                container.playback.pause()
+                BeatBubbles.gameEnabled = false
+                UiReveal.cleanScreen = false
+            }
+        }
         val openPage: (Page) -> Unit = { page ->
+            if (page != Page.BeatGame && page != Page.BeatTiles && page != Page.BeatCatch) leaveGameOverlay()
             openedAt[0] = SystemClock.uptimeMillis()
             AeroSounds.play(openSoundFor(page))
             stack = stack + page
@@ -274,7 +284,7 @@ private fun AudioForgeAppContent(container: AppContainer) {
                 // search text and scroll position are still there on the way back.
                 // While a page covers it, the library's animated background holds still.
                 CompositionLocalProvider(LocalBackdropAnimated provides stack.isEmpty()) {
-                    LibraryScreen(onOpenPage = openPage, onRequestAudioPermission = requestAudioPermission)
+                    LibraryScreen(onOpenPage = openPage, onRequestAudioPermission = requestAudioPermission, onLeaveGameOverlay = ::leaveGameOverlay)
                 }
                 // After the library's own back handlers (leave the More tab, end
                 // a selection): the last one registered wins, and an open page
@@ -612,7 +622,7 @@ private fun PageContent(page: Page, onOpenPage: (Page) -> Unit, onBack: () -> Un
  * each tab under its large title.
  */
 @Composable
-private fun LibraryScreen(onOpenPage: (Page) -> Unit, onRequestAudioPermission: () -> Unit) {
+private fun LibraryScreen(onOpenPage: (Page) -> Unit, onRequestAudioPermission: () -> Unit, onLeaveGameOverlay: () -> Unit) {
     val container = LocalAppContainer.current
     val settings by container.store.settings.collectAsStateWithLifecycle()
     val tracks by container.library.tracks.collectAsStateWithLifecycle()
@@ -699,6 +709,7 @@ private fun LibraryScreen(onOpenPage: (Page) -> Unit, onRequestAudioPermission: 
                     items = listOf<Pair<String, LibraryTab?>>(HOME_TAB_KEY to null) + barTabs.map { it.name to it } + if (moreTabs.isNotEmpty()) listOf(MORE_KEY to null) else emptyList(),
                     selected = selectedKey,
                     onSelect = { key ->
+                        if (key != selectedKey) onLeaveGameOverlay()
                         if (key == MORE_KEY && selectedKey == MORE_KEY && moreTabName != null) {
                             AeroSounds.play(AeroSounds.Kind.PageClose)
                             moreTabName = null // tap again: back to the list
@@ -724,6 +735,7 @@ private fun LibraryScreen(onOpenPage: (Page) -> Unit, onRequestAudioPermission: 
                 HomeScreen(
                     tabs = barTabs + moreTabs,
                     onOpen = { opened ->
+                        onLeaveGameOverlay()
                         if (opened in barTabs) {
                             selectedKey = opened.name
                         } else {

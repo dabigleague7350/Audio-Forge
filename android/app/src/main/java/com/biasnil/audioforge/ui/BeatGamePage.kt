@@ -53,9 +53,8 @@ fun BeatGamePage(onBack: () -> Unit, onOpenTiles: () -> Unit, onCloseAll: () -> 
     val status = remember(notes, settings.beatTuneFocus) {
         notes?.let { found ->
             val picked = NoteMap.pick(found, settings.beatTuneFocus.coerceIn(0, 2))
-            val holds = (0 until picked.timesMs.size).count { picked.hold(it) > 0 }
             val tempo = found.bpm?.let { " \u00B7 %.0f BPM".format(it) } ?: ""
-            "${picked.timesMs.size} bubbles \u00B7 $holds holds$tempo"
+            "${picked.timesMs.size} bubbles$tempo"
         } ?: if (shown != null) "This song can't be analysed: the game follows the live sound." else ""
     }
 

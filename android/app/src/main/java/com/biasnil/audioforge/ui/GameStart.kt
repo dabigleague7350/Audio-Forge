@@ -82,7 +82,7 @@ fun GameStartScreen(
     val white = Color.White
     val soft = Color.White.copy(alpha = 0.72f)
     val card = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = 0.09f)).padding(horizontal = 16.dp, vertical = 12.dp)
-    val gameName = if (mode == 0) "Bubbles Beat" else "Tiles Beat"
+    val gameName = when (mode) { 0 -> "Bubbles Beat"; 1 -> "Tiles Beat"; else -> "Bubbles Crush" }
 
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.30f), Color.Black.copy(alpha = 0.55f))))) {
         Column(
@@ -101,13 +101,16 @@ fun GameStartScreen(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 IconButton(onClick = onBack) { Icon(AppIcons.Back, contentDescription = "Back", tint = white) }
                 // Tiles Beat is a page of its own: a close button on it leaves the game straight away.
-                if (mode == 1) IconButton(onClick = onBack) { Icon(AppIcons.Close, contentDescription = "Close", tint = white) }
+                if (mode >= 1) IconButton(onClick = onBack) { Icon(AppIcons.Close, contentDescription = "Close", tint = white) }
             }
             Text("MINIGAME", color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Text(gameName, color = white, fontSize = 34.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
             Text(
-                if (mode == 0) "Bubbles appear on the notes of your song. Tap as the ring closes, hold the long ones."
-                else "Bubbles fall down four lanes to your song. Tap the lane as the ring lands, hold the long ones.",
+                when (mode) {
+                    0 -> "Glass bubbles bloom on the music. Tap each one as its ring closes and build an uninterrupted combo."
+                    1 -> "Bubbles fall down four lanes to your song. Tap the lane as the ring reaches the pad; long notes become holds."
+                    else -> "Trace connected bubble chains in order, following the timing rings. Smooth swipes build longer combos and bigger scores."
+                },
                 color = soft, fontSize = 14.sp, textAlign = TextAlign.Center,
             )
 
@@ -188,8 +191,11 @@ fun GameStartScreen(
                 Text("Difficulty", color = white, fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val names = listOf("Easy", "Normal", "Hard")
-                    val lines = if (mode == 0) listOf("Compact bubbles, calm path", "Bigger bubbles, some surprises", "Biggest bubbles, wild path")
-                    else listOf("Slow fall, calm lanes", "Quicker fall, any lane", "Fast fall, chords")
+                    val lines = when (mode) {
+                        0 -> listOf("Smaller targets, gentle movement", "Balanced size and movement", "More variation and challenge")
+                        1 -> listOf("Slow fall, calm lanes", "Quicker fall, any lane", "Fast fall, chords")
+                        else -> listOf("Longer windows, relaxed chains", "Balanced chain spacing", "Tighter rhythm, quicker routes")
+                    }
                     val sizes = listOf(34, 38, 42)
                     names.forEachIndexed { i, name ->
                         val chosen = settings.beatDifficulty == i
@@ -270,7 +276,11 @@ fun GameStartScreen(
             Column(card, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("How it works", color = white, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "Tap as the ring touches the bubble: 300 on the beat, 100 a little off, 50 barely. A long bubble (it has a track round it, or a long bar in Tiles Beat) is a hold: tap on the beat and keep your finger there until the track is full. Every hit raises the combo and the combo multiplies your points, up to x5. Your rank comes from your accuracy: SS, S, A, B, C or D.",
+                    when (mode) {
+                        0 -> "Tap each bubble as its ring closes: 300 on the beat, 100 a little off, 50 barely. Every hit raises the combo and multiplies your points. Keep the bubbles readable and follow the music, not a hold gesture."
+                        1 -> "Tap the lane as a tile reaches its pad. Long notes are holds: keep your finger down until the bar ends. Chords can arrive together on stronger passages."
+                        else -> "Swipe through each connected group in the numbered order. Each bubble is judged against its own beat; a clean chain keeps your combo alive. Gold bubbles give bonus points. Your rank comes from accuracy: SS, S, A, B, C or D."
+                    },
                     color = soft, fontSize = 13.sp,
                 )
             }

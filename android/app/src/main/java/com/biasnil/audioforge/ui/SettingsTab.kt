@@ -225,7 +225,7 @@ private fun ExtrasSettings(onOpenPage: (Page) -> Unit) {
     SettingAnchor("extras.rhythm_games") {
         SettingsLinkRow("Open Bubbles Beat") { onOpenPage(Page.BeatGame) }
         SettingsLinkRow("Open Tiles Beat") { onOpenPage(Page.BeatTiles) }
-        SettingsLinkRow("Open Bubble Catch") { onOpenPage(Page.BeatCatch) }
+        SettingsLinkRow("Open Bubbles Crush") { onOpenPage(Page.BeatCatch) }
     }
     SettingAnchor("extras.anime_era") {
         SettingsSwitchRow(
@@ -610,7 +610,7 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
         SettingsSwitchRow(
             label = "Interface sounds",
             checked = settings.uiSounds,
-            info = "Soft glassy chimes when pages, albums and Now Playing open and close, a click on the navigation bar, a bubble intro when the app starts and the pop of a bubble (now and then with a little fanfare). They play on the media volume and are always silent while a song is playing (in the minigame too).",
+            info = "Soft glassy chimes when pages, albums and Now Playing open and close, a click on the navigation bar, a bubble intro when the app starts and the pop of a bubble (now and then with a little fanfare). They use the media volume without interrupting music. While a song plays, interface chimes are ducked; gameplay bubble pops and hit sounds stay audible at a quieter level.",
             onCheckedChange = { on -> store.update { it.copy(uiSounds = on) } },
         )
     }

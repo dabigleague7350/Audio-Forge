@@ -18,12 +18,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -72,6 +75,14 @@ fun BeatGameMenu() {
     }
     fun pause() { BubbleGameMenu.paused = true; playback.pause() }
     fun resume() { BubbleGameMenu.paused = false; playback.play() }
+    fun quit() {
+        playback.pause()
+        BeatBubbles.endSession(showCard = true)
+        BeatBubbles.gameEnabled = false
+        UiReveal.cleanScreen = false
+        BubbleGameMenu.intro = false
+        BubbleGameMenu.paused = false
+    }
     fun start(fromBeginning: Boolean) {
         BubbleGameMenu.intro = false
         BubbleGameMenu.paused = false
@@ -81,10 +92,17 @@ fun BeatGameMenu() {
     val intro = BubbleGameMenu.intro
     val paused = BubbleGameMenu.paused
 
+    if (intro || paused) BackHandler { quit() }
     if (!intro && !paused) {
         BackHandler { pause() }
-        Box(Modifier.fillMaxSize().statusBarsPadding().padding(12.dp), contentAlignment = Alignment.TopEnd) {
-            FilledIconButton(onClick = { pause() }) { Icon(AppIcons.Pause, contentDescription = "Pause") }
+        Box(Modifier.fillMaxSize().statusBarsPadding().padding(12.dp)) {
+            FilledIconButton(
+                onClick = { quit() },
+                modifier = Modifier.align(Alignment.TopStart),
+            ) { Icon(AppIcons.Close, contentDescription = "Finish game") }
+            FilledIconButton(onClick = { pause() }, modifier = Modifier.align(Alignment.TopEnd)) {
+                Icon(AppIcons.Pause, contentDescription = "Pause")
+            }
         }
         return
     }
@@ -97,7 +115,7 @@ fun BeatGameMenu() {
             BeatBubbles.startSession(playback.state.value.current?.title.orEmpty())
             start(true)
         },
-        onQuit = { playback.pause(); UiReveal.cleanScreen = false },
+        onQuit = { quit() },
     )
 }
 
@@ -114,34 +132,41 @@ internal fun GameMenuCard(title: String, intro: Boolean, onStart: () -> Unit, on
             .systemBarsPadding(),
         contentAlignment = Alignment.Center,
     ) {
-        Surface(shape = RoundedCornerShape(28.dp), color = lerp(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.primary, 0.18f).copy(alpha = 0.92f), modifier = Modifier.padding(20.dp).widthIn(max = 420.dp)) {
+        Surface(
+            shape = RoundedCornerShape(28.dp),
+            color = Color(0xFF071426).copy(alpha = 0.98f),
+            contentColor = Color.White,
+            modifier = Modifier.padding(20.dp).widthIn(max = 420.dp),
+        ) {
             Column(
                 Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(if (intro) title else "Paused", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
-                if (intro && about.isNotEmpty()) Text(about, textAlign = TextAlign.Center)
-                Text("Difficulty", style = MaterialTheme.typography.labelLarge)
+                Text(if (intro) title else "Paused", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
+                if (intro && about.isNotEmpty()) Text(about, color = Color.White.copy(alpha = 0.82f), textAlign = TextAlign.Center)
+                Text("Difficulty", color = Color.White, style = MaterialTheme.typography.labelLarge)
                 Choices(listOf("Easy", "Normal", "Hard"), settings.beatDifficulty) { i ->
                     container.store.update { it.copy(beatDifficulty = i) }
                 }
-                Text("Bubbles follow", style = MaterialTheme.typography.labelLarge)
-                Choices(listOf("Melody", "Backing", "Both"), settings.beatTuneFocus) { i ->
+                Text("Bubbles follow", color = Color.White, style = MaterialTheme.typography.labelLarge)
+                Choices(listOf("Melody", "Rhythm", "Mix"), settings.beatTuneFocus) { i ->
                     container.store.update { it.copy(beatTuneFocus = i) }
                 }
-                Text("Approach speed", style = MaterialTheme.typography.labelLarge)
+                Text("Approach speed", color = Color.White, style = MaterialTheme.typography.labelLarge)
                 Choices(listOf("Slow", "Normal", "Fast"), settings.beatApproach) { i ->
                     container.store.update { it.copy(beatApproach = i) }
                 }
                 Toggle("Score display", settings.beatShowHud) { on -> container.store.update { it.copy(beatShowHud = on) } }
                 Toggle("300 / 100 / 50 labels", settings.beatShowJudgement) { on -> container.store.update { it.copy(beatShowJudgement = on) } }
                 Toggle("Result card", settings.beatResultCard) { on -> container.store.update { it.copy(beatResultCard = on) } }
-                Button(onClick = onStart, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (intro) "Start" else "Resume")
-                }
-                if (!intro) TextButton(onClick = onRestart) { Text("Restart song") }
-                TextButton(onClick = onQuit) { Text("Quit") }
+                Button(
+                    onClick = onStart,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF167CF1), contentColor = Color.White),
+                ) { Text(if (intro) "Start" else "Resume", color = Color.White) }
+                if (!intro) TextButton(onClick = onRestart, colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) { Text("Restart song", color = Color.White) }
+                TextButton(onClick = onQuit, colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) { Text("Quit", color = Color.White) }
             }
         }
     }
@@ -150,14 +175,35 @@ internal fun GameMenuCard(title: String, intro: Boolean, onStart: () -> Unit, on
 @Composable
 private fun Choices(labels: List<String>, selected: Int, onPick: (Int) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        labels.forEachIndexed { i, label -> FilterChip(selected = i == selected, onClick = { onPick(i) }, label = { Text(label) }) }
+        labels.forEachIndexed { i, label ->
+            FilterChip(
+                selected = i == selected,
+                onClick = { onPick(i) },
+                label = { Text(label, color = Color.White) },
+                colors = FilterChipDefaults.filterChipColors(
+                    containerColor = Color.White.copy(alpha = 0.10f),
+                    labelColor = Color.White,
+                    selectedContainerColor = Color(0xFF167CF1),
+                    selectedLabelColor = Color.White,
+                ),
+            )
+        }
     }
 }
 
 @Composable
 private fun Toggle(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onChange)
+        Text(label, Modifier.weight(1f), color = Color.White)
+        Switch(
+            checked = checked,
+            onCheckedChange = onChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = Color(0xFF167CF1),
+                uncheckedThumbColor = Color.White.copy(alpha = 0.82f),
+                uncheckedTrackColor = Color.White.copy(alpha = 0.24f),
+            ),
+        )
     }
 }

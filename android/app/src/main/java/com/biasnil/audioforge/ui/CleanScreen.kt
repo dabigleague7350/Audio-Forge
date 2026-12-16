@@ -86,15 +86,17 @@ fun CleanScreenOverlay() {
             exit = fadeOut(tween(150)) + slideOutVertically(tween(240)) { -it * 2 },
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = panel.copy(alpha = 0.55f),
-                    contentColor = Color.White,
-                ) {
-                    Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Popped ${AeroBubbles.total}", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.width(14.dp))
-                        Text("\u2605 ${AeroBubbles.goldenCount} golden", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFFE27A))
+                if (!BeatBubbles.gameEnabled) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = panel.copy(alpha = 0.55f),
+                        contentColor = Color.White,
+                    ) {
+                        Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Popped ${AeroBubbles.total}", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                            Spacer(Modifier.width(14.dp))
+                            Text("\u2605 ${AeroBubbles.goldenCount} golden", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFFE27A))
+                        }
                     }
                 }
                 // Beat Bubbles' score: shown once the first bubble of the run has been hit or missed.
@@ -172,12 +174,12 @@ fun CleanScreenOverlay() {
                 }
             }
         }
-        // The options circle (bottom right) and its panel: only in Clear mode. Without a game it holds only the
-        // bubble settings; with a game running it also holds the game's options.
+        // The options circle (bottom right) belongs to plain Clear mode only. Minigames keep their own
+        // pause/settings surface so the bubble counter and generic options never cover gameplay.
         var optionsOpen by remember { mutableStateOf(false) }
-        LaunchedEffect(on) { if (!on) optionsOpen = false }
+        LaunchedEffect(on, BeatBubbles.gameEnabled) { if (!on || BeatBubbles.gameEnabled) optionsOpen = false }
         AnimatedVisibility(
-            visible = on,
+            visible = on && !BeatBubbles.gameEnabled,
             modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 16.dp, bottom = 22.dp),
             enter = fadeIn(tween(300, delayMillis = 300)),
             exit = fadeOut(tween(150)),

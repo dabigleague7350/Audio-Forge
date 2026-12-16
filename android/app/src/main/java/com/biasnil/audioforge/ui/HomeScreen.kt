@@ -150,7 +150,7 @@ fun HomeScreen(
             }
             if (settings.homeBeatCard) {
                 item(key = "beat") {
-                    BeatGameCard(settings.beatBestScore, settings.beatBestRank) { onOpenPage(Page.BeatGame) }
+                    GameStudioCard(settings.beatBestScore, settings.beatBestRank, onOpenPage)
                 }
             }
             // 3. Fresh albums, scattered like a collage.
@@ -238,26 +238,32 @@ private fun Greeting(songs: Int, albums: Int) {
         in 18..22 -> "Good evening"
         else -> "Still up?"
     }
-    // The anime characters' greeting is off for now (the character and her lines do not show on Home); the
-    // mascot code and its setting are kept for when it comes back.
-    Column(
-        modifier = Modifier
+    val accent = MaterialTheme.colorScheme.primary
+    val shape = RoundedCornerShape(28.dp)
+    Row(
+        Modifier
+            .padding(horizontal = 16.dp, vertical = 10.dp)
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.Center,
+            .clip(shape)
+            .background(Brush.linearGradient(listOf(Color(0xFF123E63), accent.copy(alpha = 0.88f), Color(0xFF1C5A68))))
+            .aeroGloss(28.dp, strength = 0.7f)
+            .border(1.dp, Color.White.copy(alpha = 0.30f), shape)
+            .padding(start = 20.dp, end = 16.dp, top = 18.dp, bottom = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            hello,
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        Text(
-            "$songs songs · $albums albums",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-        )
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("YOUR LISTENING SPACE", color = Color.White.copy(alpha = 0.72f), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+            Text(hello, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Black)
+            Text("$songs songs  ·  $albums albums", color = Color.White.copy(alpha = 0.84f), fontSize = 13.sp)
+        }
+        Box(
+            Modifier.size(82.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.10f))
+                .border(1.dp, Color.White.copy(alpha = 0.42f), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(Modifier.size(58.dp).clip(CircleShape).background(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.85f), accent.copy(alpha = 0.45f), Color.Transparent))))
+            Icon(AppIcons.SurroundSound, contentDescription = null, tint = Color.White, modifier = Modifier.size(38.dp))
+        }
     }
 }
 
@@ -576,33 +582,31 @@ private fun AlbumRow(albums: List<TrackGroup>, onOpenPage: (Page) -> Unit, withT
 @Composable
 private fun ShuffleHero(songs: Int, onShuffleAll: () -> Unit) {
     val accent = MaterialTheme.colorScheme.primary
-    val shape = RoundedCornerShape(28.dp)
+    val shape = RoundedCornerShape(26.dp)
     Row(
         modifier = Modifier
             .padding(horizontal = 16.dp)
             .fillMaxWidth()
             .clip(shape)
-            .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.90f), accent.copy(alpha = 0.40f))))
-            .aeroGloss(28.dp)
-            .border(1.dp, Color.White.copy(alpha = 0.40f), shape)
-            .clickable {
-                AeroSounds.play(AeroSounds.Kind.Tap)
-                onShuffleAll()
-            }
-            .padding(horizontal = 22.dp, vertical = 20.dp),
+            .background(Brush.horizontalGradient(listOf(Color(0xFF6C3E98), Color(0xFF315D9B), accent.copy(alpha = 0.82f))))
+            .aeroGloss(26.dp)
+            .border(1.dp, Color.White.copy(alpha = 0.35f), shape)
+            .clickable { AeroSounds.play(AeroSounds.Kind.Tap); onShuffleAll() }
+            .padding(horizontal = 18.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(AppIcons.Shuffle, contentDescription = null, tint = Color.White, modifier = Modifier.size(36.dp))
-        Spacer(Modifier.width(16.dp))
-        Column(Modifier.weight(1f)) {
-            Text("Shuffle all", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White)
-            Text(
-                if (songs == 1) "1 song" else "$songs songs",
-                style = MaterialTheme.typography.bodyMedium,
-                color = Color.White.copy(alpha = 0.85f),
-            )
+        Box(Modifier.size(54.dp).clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
+            Icon(AppIcons.Shuffle, contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp))
         }
-        Icon(AppIcons.Play, contentDescription = null, tint = Color.White, modifier = Modifier.size(34.dp))
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("YOUR LIBRARY, REMIXED", color = Color.White.copy(alpha = 0.72f), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.4.sp)
+            Text("Shuffle everything", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+            Text(if (songs == 1) "1 track ready" else "$songs tracks ready", color = Color.White.copy(alpha = 0.82f), fontSize = 12.sp)
+        }
+        Box(Modifier.size(42.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
+            Icon(AppIcons.Play, contentDescription = "Shuffle all", tint = Color(0xFF244D83), modifier = Modifier.size(24.dp))
+        }
     }
 }
 
@@ -636,62 +640,47 @@ private fun BrowseChips(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit) {
     }
 }
 
-/** The Beat Bubbles minigame: the cover, a pitch, your best rank and a Play button; tapping opens its page. */
+/** A compact game studio: shared visual language, three distinct ways to play. Album rows below stay untouched. */
 @Composable
-private fun BeatGameCard(bestScore: Int, bestRank: String, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(26.dp)
-    val accent = MaterialTheme.colorScheme.primary
-    Row(
-        modifier = Modifier
-            .padding(horizontal = 16.dp)
-            .fillMaxWidth()
-            .clip(shape)
-            .background(Brush.linearGradient(listOf(Color(0xFF0B2A44), Color(0xFF1B5E8C), Color(0xFF0B2A44))))
-            .aeroGloss(26.dp, strength = 0.6f)
-            .border(1.dp, Color.White.copy(alpha = 0.30f), shape)
-            .clickable {
-                AeroSounds.play(AeroSounds.Kind.Tap)
-                onClick()
+private fun GameStudioCard(bestScore: Int, bestRank: String, onOpenPage: (Page) -> Unit) {
+    data class GameTile(val title: String, val tag: String, val description: String, val icon: ImageVector, val colours: List<Color>, val page: Page)
+    val games = listOf(
+        GameTile("Bubbles Beat", "TIMING", "Pop each beat", AppIcons.SurroundSound, listOf(Color(0xFF075B77), Color(0xFF163D78)), Page.BeatGame),
+        GameTile("Tiles Beat", "LANES", "Catch the falling line", AppIcons.LibraryMusic, listOf(Color(0xFF65428F), Color(0xFF25366F)), Page.BeatTiles),
+        GameTile("Bubbles Crush", "SWIPE", "Trace the rhythm chains", AppIcons.Shuffle, listOf(Color(0xFF8A4B34), Color(0xFF6C286E)), Page.BeatCatch),
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("GAME STUDIO", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                Text("Play the music", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onSurface)
             }
-            .padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        androidx.compose.foundation.Image(
-            painter = androidx.compose.ui.res.painterResource(R.drawable.minigame_cover),
-            contentDescription = null,
-            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-            modifier = Modifier
-                .size(72.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .border(1.5.dp, Color.White.copy(alpha = 0.6f), RoundedCornerShape(18.dp)),
-        )
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text("MINIGAME", color = Color(0xFF6BE4FF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            Text("Beat Bubbles", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (bestScore > 0) {
-                    Text(
-                        bestRank.ifEmpty { "-" },
-                        color = rankColour(bestRank),
-                        fontWeight = FontWeight.Black,
-                        fontSize = 18.sp,
-                        modifier = Modifier.padding(end = 8.dp),
-                    )
-                    Text("Best %,d".format(bestScore), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.85f))
-                } else {
-                    Text("A bubble on every beat of your music", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.8f), maxLines = 2)
-                }
+            if (bestScore > 0) {
+                Text("BEST  ${bestRank.ifEmpty { "–" }}  ·  %,d".format(bestScore), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
         }
-        Box(
-            Modifier
-                .size(48.dp)
-                .clip(androidx.compose.foundation.shape.CircleShape)
-                .background(accent.copy(alpha = 0.9f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(AppIcons.Play, contentDescription = "Play", tint = Color.White, modifier = Modifier.size(26.dp))
+        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(games, key = { it.title }) { game ->
+                val shape = RoundedCornerShape(22.dp)
+                Column(
+                    Modifier.width(205.dp).height(142.dp).clip(shape)
+                        .background(Brush.linearGradient(game.colours))
+                        .aeroGloss(22.dp, strength = 0.5f)
+                        .border(1.dp, Color.White.copy(alpha = 0.26f), shape)
+                        .clickable { AeroSounds.play(AeroSounds.Kind.Tap); onOpenPage(game.page) }
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(game.tag, color = Color.White.copy(alpha = 0.70f), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
+                        Icon(game.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(game.title, color = Color.White, fontWeight = FontWeight.Black, fontSize = 19.sp, maxLines = 1)
+                        Text(game.description, color = Color.White.copy(alpha = 0.78f), fontSize = 12.sp, maxLines = 1)
+                    }
+                }
+            }
         }
     }
 }
@@ -946,76 +935,50 @@ internal fun PickerDialog(
 @Composable
 private fun OrbTile(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val accent = MaterialTheme.colorScheme.primary
+    val tint = when (label.substringBefore(" ·")) {
+        "Quick mix" -> Color(0xFF3B83B8)
+        "Surprise me" -> Color(0xFF8A65B6)
+        "Loved" -> Color(0xFFC45D73)
+        "Fresh finds" -> Color(0xFF3D947B)
+        "Hidden gems" -> Color(0xFF5D70B3)
+        "Decades" -> Color(0xFFB17B45)
+        "Genre roulette" -> Color(0xFF4A91A4)
+        else -> accent
+    }
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.88f else 1f,
+        targetValue = if (pressed) 0.94f else 1f,
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
-        label = "orbPress",
+        label = "quickTilePress",
     )
     Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
+        modifier = modifier.clip(RoundedCornerShape(18.dp))
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(vertical = 4.dp),
+            .padding(horizontal = 3.dp, vertical = 3.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         Box(
-            Modifier
-                .size(72.dp)
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                }
-                .clip(CircleShape)
-                .drawBehind {
-                    // The orb: light at the top left, deeper accent at the bottom right.
-                    drawCircle(
-                        Brush.radialGradient(
-                            listOf(
-                                androidx.compose.ui.graphics.lerp(accent, Color.White, 0.55f).copy(alpha = 0.80f),
-                                accent.copy(alpha = 0.62f),
-                                androidx.compose.ui.graphics.lerp(accent, Color.Black, 0.40f).copy(alpha = 0.82f),
-                            ),
-                            center = Offset(size.width * 0.36f, size.height * 0.30f),
-                            radius = size.width * 0.95f,
-                        )
-                    )
-                    // The gloss: a bright oval across the top half and a soft glow along the bottom.
-                    drawOval(
-                        Brush.verticalGradient(
-                            listOf(Color.White.copy(alpha = 0.70f), Color.White.copy(alpha = 0.05f)),
-                            startY = size.height * 0.05f,
-                            endY = size.height * 0.50f,
-                        ),
-                        topLeft = Offset(size.width * 0.12f, size.height * 0.05f),
-                        size = Size(size.width * 0.76f, size.height * 0.46f),
-                    )
-                    drawOval(
-                        Brush.verticalGradient(
-                            listOf(Color.Transparent, Color.White.copy(alpha = 0.28f)),
-                            startY = size.height * 0.62f,
-                            endY = size.height * 0.98f,
-                        ),
-                        topLeft = Offset(size.width * 0.18f, size.height * 0.62f),
-                        size = Size(size.width * 0.64f, size.height * 0.34f),
-                    )
-                    drawCircle(Color.White.copy(alpha = 0.65f), style = Stroke(1.5.dp.toPx()))
-                },
+            Modifier.size(66.dp).graphicsLayer { scaleX = scale; scaleY = scale }
+                .clip(RoundedCornerShape(21.dp))
+                .background(Brush.linearGradient(listOf(tint.copy(alpha = 0.90f), tint.copy(alpha = 0.38f))))
+                .border(1.dp, Color.White.copy(alpha = 0.42f), RoundedCornerShape(21.dp)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(36.dp))
+            Box(Modifier.fillMaxSize().drawBehind {
+                drawOval(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.36f), Color.Transparent)), topLeft = Offset(size.width * 0.12f, size.height * 0.02f), size = Size(size.width * 0.76f, size.height * 0.50f))
+                drawCircle(Color.White.copy(alpha = 0.12f), radius = size.minDimension * 0.42f, center = Offset(size.width * 0.5f, size.height * 0.5f), style = Stroke(1.dp.toPx()))
+            })
+            Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp))
         }
-        Spacer(Modifier.height(6.dp))
         Text(
             text = label,
-            style = MaterialTheme.typography.labelLarge.copy(
-                shadow = Shadow(Color.Black.copy(alpha = 0.5f), Offset(0f, 1.5f), 4f),
-            ),
+            style = MaterialTheme.typography.labelMedium.copy(shadow = Shadow(Color.Black.copy(alpha = 0.42f), Offset(0f, 1.2f), 3f)),
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
             maxLines = 2,
-            modifier = Modifier.padding(horizontal = 2.dp),
+            modifier = Modifier.padding(horizontal = 1.dp),
         )
     }
 }

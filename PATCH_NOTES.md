@@ -1,28 +1,41 @@
-# AudioForge rhythm-game polish patch
+# AudioForge UI + Gameplay patch
 
-This is an overlay patch for the uploaded `Audio-Forge-main(1).zip` source snapshot.
-Copy the included `android/` files over the matching paths in the project, keeping the directory structure.
+Overlay patch for the `Audio-Forge-main` repository.
 
-## Included
+## Apply
 
-- Hide the Now Playing sheet while Clean Screen rhythm gameplay is active, preventing the game layer from covering player controls and leaving the player UI visibly stacked underneath.
-- Change landscape Now Playing lyrics to a compact 30% side panel, with less padding and compact lyric sizing.
-- Add a visible “Find this song in music apps” shortcut on Now Playing that opens the existing Spotify, Apple Music, YouTube Music, Deezer, Bandcamp and SoundCloud search links.
-- Make combined melody + backing detection the default for Beat Bubbles and lower chart spacing/thresholds so quieter audible events are less likely to be skipped.
-- Increase Beat Tiles note density and persist/display its best score, combo and rank.
-- Adjust Beat Bubbles sizes: Easy is smaller than before; Hard is a little larger than before.
-- Add a Beat Tiles route and a launch button from the Beat Bubbles hub, with rotation support and saved-page restoration.
-- Make Aurora and Dark Aero respond to the app's Light / Dark / System setting instead of forcing a night palette.
-- Rename the built-in preview to Audacity and extend its ending with a short fade and tail; duration metadata is updated to 41 seconds.
+Extract the ZIP over the repository root, allowing the included files under `android/` to overwrite their existing counterparts. Alternatively, apply `AudioForge-UI-Gameplay.patch` from the repository root with `git apply -p1`.
 
-## Validation
+## Included changes
 
-- Kotlin delimiter checks passed for all changed Kotlin files.
-- Android resource XML parsing passed.
-- Feature-wiring assertions passed.
-- Kotlin parser reported no syntax errors when checked without the Android/Compose classpath.
-- A full Gradle build could not run in this environment: the Gradle wrapper needed to download Gradle 8.14.3, but network DNS access to `services.gradle.org` was unavailable. This patch is therefore **not build-verified**.
+- Rebuilt Bubbles Crush as a swipe-chain rhythm game with gold targets, combo scoring, hit judgements, pause/restart/quit, and a result card.
+- Made Bubbles Beat easier to read and hit: smaller bubbles, slower approach windows, wider judgement windows, and no long-hold tracking.
+- Added consistent result/restart/done handling across the rhythm games; partial runs can be reviewed without overwriting personal bests.
+- Fixed minigame settings contrast and explicitly styled chips, switches, and menu text.
+- Kept gameplay pop/hit SFX audible at a lower level under music, while ducking interface chimes and restoring full SFX level when music stops.
+- Changed Song UI art/video stage to edge-to-edge with a separate, size-adjustable frame preserving the source cover aspect ratio.
+- Redesigned the Home greeting, quick-play tiles, shuffle hero, and minigame studio; album presentation code was left unchanged.
+- Hid generic Clear-mode counters/options during minigames and clears the game overlay when navigating to another library tab such as Settings.
+- Changed the app intro bubbles to drift upward continuously as soon as they appear.
 
-## Not included yet
+## Verification
 
-A proper hold/sustain note needs chart metadata plus pointer-down / pointer-up timing and dedicated judgement logic in both engines. I have not faked that with a normal tap: the recommended design is a **Sustain Ring** in Bubbles (hold while its outer ring contracts) and a **Hold Tile** in Tiles (a tile with a tail; keep the lane pressed until the tail reaches the pad). These should score by hold completion and break combo on early release.
+No Kotlin parser-level syntax diagnostics were reported by the local compiler pass. A full Android/Compose compile was not possible here: the Gradle wrapper requires Gradle 8.14.3, which is not cached, and this environment cannot reach the Gradle distribution host. Run the project GitHub Actions workflow to validate against the configured Android toolchain.
+
+## Files
+
+- `android/app/src/main/java/com/biasnil/audioforge/data/AppStore.kt`
+- `android/app/src/main/java/com/biasnil/audioforge/ui/AeroSounds.kt`
+- `android/app/src/main/java/com/biasnil/audioforge/ui/AudioForgeApp.kt`
+- `android/app/src/main/java/com/biasnil/audioforge/ui/BeatBubbles.kt`
+- `android/app/src/main/java/com/biasnil/audioforge/ui/BeatCascade.kt`
+- `android/app/src/main/java/com/biasnil/audioforge/ui/BeatGameMenu.kt`
+- `android/app/src/main/java/com/biasnil/audioforge/ui/BeatGamePage.kt`
+- `android/app/src/main/java/com/biasnil/audioforge/ui/BubbleCatch.kt`
+- `android/app/src/main/java/com/biasnil/audioforge/ui/BubbleIntro.kt`
+- `android/app/src/main/java/com/biasnil/audioforge/ui/CleanScreen.kt`
+- `android/app/src/main/java/com/biasnil/audioforge/ui/GameStart.kt`
+- `android/app/src/main/java/com/biasnil/audioforge/ui/HomeScreen.kt`
+- `android/app/src/main/java/com/biasnil/audioforge/ui/Navigation.kt`
+- `android/app/src/main/java/com/biasnil/audioforge/ui/NowPlayingScreen.kt`
+- `android/app/src/main/java/com/biasnil/audioforge/ui/SettingsTab.kt`
