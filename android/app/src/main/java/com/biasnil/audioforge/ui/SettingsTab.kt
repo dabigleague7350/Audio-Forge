@@ -225,6 +225,7 @@ private fun ExtrasSettings(onOpenPage: (Page) -> Unit) {
     SettingAnchor("extras.rhythm_games") {
         SettingsLinkRow("Open Bubbles Beat") { onOpenPage(Page.BeatGame) }
         SettingsLinkRow("Open Tiles Beat") { onOpenPage(Page.BeatTiles) }
+        SettingsLinkRow("Open Bubble Catch") { onOpenPage(Page.BeatCatch) }
     }
     SettingAnchor("extras.anime_era") {
         SettingsSwitchRow(
@@ -320,6 +321,7 @@ private fun SettingsGroup(content: @Composable () -> Unit) {
             .padding(horizontal = 16.dp, vertical = 8.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(glassColor())
+            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
     ) { content() }
 }
 

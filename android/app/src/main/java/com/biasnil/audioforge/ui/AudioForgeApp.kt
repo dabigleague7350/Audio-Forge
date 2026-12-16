@@ -143,6 +143,7 @@ fun AudioForgeApp(container: AppContainer) {
             BeatBubbles.showHud = prefs.beatShowHud
             BeatBubbles.bestScore = prefs.beatBestScore
             BeatBubbles.difficulty = prefs.beatDifficulty
+            BeatBubbles.approach = prefs.beatApproach
             BeatBubbles.musicOnBeat = false // the song is never silenced: the bubbles are planned from the analysed song
             BeatBubbles.syncMs = prefs.beatSyncMs
             BeatBubbles.bubbleDelayMs = prefs.beatBubbleDelayMs
@@ -215,8 +216,8 @@ private fun AudioForgeAppContent(container: AppContainer) {
         // The app stays in portrait, except the Now Playing screen and the minigame (its page and the
         // game itself in Clean screen), which turn with the phone and have a layout for each way.
         val top = stack.lastOrNull()
-        val rotatable = top == Page.NowPlaying || top == Page.BeatGame || top == Page.BeatTiles || UiReveal.cleanScreen
-        androidx.compose.runtime.SideEffect { UiReveal.fullPage = top == Page.NowPlaying || top == Page.BeatGame || top == Page.BeatTiles }
+        val rotatable = top == Page.NowPlaying || top == Page.BeatGame || top == Page.BeatTiles || top == Page.BeatCatch || UiReveal.cleanScreen
+        androidx.compose.runtime.SideEffect { UiReveal.fullPage = top == Page.NowPlaying || top == Page.BeatGame || top == Page.BeatTiles || top == Page.BeatCatch }
         val hostContext = androidx.compose.ui.platform.LocalContext.current
         androidx.compose.runtime.DisposableEffect(rotatable) {
             hostActivity(hostContext)?.requestedOrientation = if (rotatable) {
@@ -508,6 +509,7 @@ private fun AppBackdrop(modifier: Modifier = Modifier) {
             ownColour -> ColourBackdrop(accent, light)
             else -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
         }
+        LivingAccent()
         // Beat Bubbles has its own look: on its page, the preview song's cover as a soft blur (like Colours
         // follow the cover); while the game runs, the playing song's cover, blurred, behind the bubbles.
         val gameCover = if (BeatBubbles.gameMode && current != null && !current.isRadio) current else null
@@ -587,6 +589,7 @@ private fun PageContent(page: Page, onOpenPage: (Page) -> Unit, onBack: () -> Un
         Page.Widgets -> WidgetsPage(onBack = onBack)
         Page.BeatGame -> BeatGamePage(onBack = onBack, onOpenTiles = { onOpenPage(Page.BeatTiles) }, onCloseAll = onCloseAll)
         Page.BeatTiles -> BeatCascadePage(onBack = onBack)
+        Page.BeatCatch -> BubbleCatchPage(onBack = onBack)
         Page.ListeningStats -> ListeningStatsPage(onBack = onBack)
         Page.CleanUpNames -> CleanUpNamesPage(onBack = onBack)
         Page.LeftOutByLength -> LeftOutByLengthPage(onBack = onBack)

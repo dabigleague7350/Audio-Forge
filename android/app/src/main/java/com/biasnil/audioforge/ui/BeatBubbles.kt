@@ -93,9 +93,11 @@ object BeatBubbles {
     private const val PERFECT_MS = 140L
     private const val GOOD_MS = 290L
     /** How long the approach ring takes to close (quick: the bubbles are planned from the analysed song). */
-    internal const val RING_MS = 460L
+    /** 0 slow, 1 normal, 2 fast: how early a bubble shows before its note. */
+    @Volatile var approach = 1
+    internal val RING_MS: Long get() = when (approach) { 0 -> 950L; 1 -> 700L; else -> 460L }
     /** How long a bubble stays: the ring's time plus the late side of the hit window and a moment more, so bubbles never pile up. */
-    internal const val LIFE_MS = RING_MS + GOOD_MS + 250L
+    internal val LIFE_MS: Long get() = RING_MS + GOOD_MS + 250L
     internal const val IN_MS = 170L
     internal const val POP_MS = 420L
     /** Only a guard against one note being found twice: bubbles otherwise follow the music freely. */
@@ -255,6 +257,20 @@ object BeatBubbles {
     internal val alive = BooleanArray(MAX)
     internal val slots get() = MAX
 
+    // A hold is a slide: the finger follows the bubble along a curve from its start to [endX], [endY].
+    internal val endX = FloatArray(MAX)
+    internal val endY = FloatArray(MAX)
+    internal val bendX = FloatArray(MAX)
+    internal val bendY = FloatArray(MAX)
+    private val fingerX = FloatArray(MAX)
+    private val fingerY = FloatArray(MAX)
+    internal fun ballX(i: Int, p: Float) = (1 - p) * (1 - p) * xs[i] + 2 * (1 - p) * p * bendX[i] + p * p * endX[i]
+    internal fun ballY(i: Int, p: Float) = (1 - p) * (1 - p) * ys[i] + 2 * (1 - p) * p * bendY[i] + p * p * endY[i]
+    private fun offTheBall(i: Int, now: Long): Boolean {
+        val p = holdProgress(i, now)
+        return kotlin.math.hypot(fingerX[i] - ballX(i, p), fingerY[i] - ballY(i, p)) > rs[i] * 2.4f
+    }
+
     // --- Hold bubbles: tap as the ring closes, then keep the finger on it until the bar has run out. ---
     /** How long each bubble has to be held, in ms of real time (0 = a plain tap bubble). */
     internal val holdLen = IntArray(MAX)
@@ -277,6 +293,7 @@ object BeatBubbles {
      * has 1 or 2 bubbles until the next note changes it, left or right.
      */
     fun canSpawn(side: Int, now: Long): Boolean {
+        if ((0 until MAX).any { alive[it] && holding[it] && sideOf[it] == side }) return false // nothing over a slide
         var live = 0
         var youngest = Long.MAX_VALUE
         for (j in 0 until MAX) {
@@ -286,11 +303,12 @@ object BeatBubbles {
             live++
             if (age < youngest) youngest = age
         }
-        return live == 0 || (live == 1 && youngest >= RING_MS / 2)
+        return live == 0 || (live == 1 && youngest >= 230L)
     }
 
     /** A hold may come even while another bubble is still out (the one a hold starts after is nearly done). */
     fun canSpawnHold(side: Int): Boolean {
+        if ((0 until MAX).any { alive[it] && holding[it] && sideOf[it] == side }) return false
         var live = 0
         for (j in 0 until MAX) if (alive[j] && born[j] != 0L && sideOf[j] == side && !holding[j]) live++
         return live <= 1
@@ -417,7 +435,7 @@ object BeatBubbles {
             if (!alive[i] || born[i] == 0L) continue
             if (holding[i]) {
                 // Held to its end: done, with a bonus.
-                if (now >= holdEndAt(i)) finishHold(i, now)
+                if (offTheBall(i, now)) release(i, now) else if (now >= holdEndAt(i)) finishHold(i, now)
                 continue
             }
             if (now - born[i] > LIFE_MS) {
@@ -441,6 +459,8 @@ object BeatBubbles {
     private fun finishHold(i: Int, now: Long) {
         holding[i] = false
         alive[i] = false
+        xs[i] = endX[i]
+        ys[i] = endY[i]
         poppedAt[i] = now
         val bonus = 150 + holdLen[i] / 8
         score += bonus + bonus * minOf(combo, 100) / 25
@@ -483,10 +503,9 @@ object BeatBubbles {
     /** A finger that is holding [slot] moved to ([x], [y]): sliding well off the bubble lets go of it. */
     fun holdMoved(slot: Int, x: Float, y: Float, now: Long) {
         if (slot < 0 || slot >= MAX || !holding[slot]) return
-        val limit = rs[slot] * 2.4f
-        val dx = x - xs[slot]
-        val dy = y - ys[slot]
-        if (dx * dx + dy * dy > limit * limit) release(slot, now)
+        fingerX[slot] = x
+        fingerY[slot] = y
+        if (offTheBall(slot, now)) release(slot, now)
     }
 
     /** How many holds were held all the way in this run. */
@@ -575,7 +594,18 @@ object BeatBubbles {
         sideOf[slot] = side
         born[slot] = now
         poppedAt[slot] = 0L
-        holdLen[slot] = holdMs
+        holdLen[slot] = if (holdMs > 0) maxOf(holdMs, 900) else 0 // never a slide too quick to follow
+        if (holdMs > 0) {
+            val length = radiusPx * (2.5f + minOf(holdMs, 2500) / 800f)
+            val angle = kotlin.math.atan2(height * 0.5f - bestY, zoneLeft + zw / 2f - bestX) + (Random.nextFloat() - 0.5f) * 1.6f
+            val x2 = (bestX + kotlin.math.cos(angle) * length).coerceIn(minX, maxOf(minX, maxX))
+            val y2 = (bestY + kotlin.math.sin(angle) * length).coerceIn(minY, maxOf(minY, maxY))
+            val bend = radiusPx * if (Random.nextBoolean()) 1.3f else -1.3f
+            endX[slot] = x2
+            endY[slot] = y2
+            bendX[slot] = ((bestX + x2) / 2f - kotlin.math.sin(angle) * bend).coerceIn(minX, maxOf(minX, maxX))
+            bendY[slot] = ((bestY + y2) / 2f + kotlin.math.cos(angle) * bend).coerceIn(minY, maxOf(minY, maxY))
+        }
         holdAt[slot] = 0L
         holding[slot] = false
         alive[slot] = true
@@ -632,6 +662,8 @@ object BeatBubbles {
             // A hold bubble stays: the finger has to stay on it until its bar has run out.
             holding[i] = true
             holdAt[i] = now
+            fingerX[i] = x
+            fingerY[i] = y
             lastHoldSlot = i
             version++
             return true
@@ -1040,8 +1072,11 @@ private fun DrawScope.drawBeatField(
     for (i in 0 until BeatBubbles.slots) {
         val born = BeatBubbles.born[i]
         if (born == 0L) continue
-        val c = Offset(BeatBubbles.xs[i], BeatBubbles.ys[i])
         val r = BeatBubbles.rs[i]
+        val slide = BeatBubbles.alive[i] && BeatBubbles.holdLen[i] > 0
+        val p = if (slide && BeatBubbles.holding[i]) BeatBubbles.holdProgress(i, now) else 0f
+        val c = if (slide) Offset(BeatBubbles.ballX(i, p), BeatBubbles.ballY(i, p)) else Offset(BeatBubbles.xs[i], BeatBubbles.ys[i])
+        if (slide && (BeatBubbles.holding[i] || now - born <= BeatBubbles.LIFE_MS)) drawSlideTrack(i, r)
         if (BeatBubbles.alive[i]) {
             val age = now - born
             val isHold = BeatBubbles.holdLen[i] > 0
@@ -1075,7 +1110,7 @@ private fun DrawScope.drawBeatField(
                 drawCircle(accent.copy(alpha = 0.9f), radius = r, center = c, style = Stroke(3.dp.toPx()))
                 if (inWindow) drawCircle(Color.White.copy(alpha = 0.85f), radius = r + 3.dp.toPx(), center = c, style = Stroke(2.5.dp.toPx()))
                 if (fever) drawCircle(gold.copy(alpha = 0.9f), radius = r + 6.dp.toPx(), center = c, style = Stroke(2.dp.toPx()))
-                if (isHold) drawHoldMark(c, r, held, if (held) BeatBubbles.holdProgress(i, now) else 0f, BeatBubbles.holdLen[i], ringColour, gold, now)
+                if (held) drawCircle(Color(0xFFFFB300), radius = r * 1.7f, center = c, style = Stroke(5.dp.toPx()))
                 val label = numberLabels[(BeatBubbles.nums[i] - 1).coerceIn(0, 8)]
                 drawText(label, topLeft = Offset(c.x - label.size.width / 2f, c.y - label.size.height / 2f), alpha = 0.92f)
             }
@@ -1196,6 +1231,22 @@ internal fun DrawScope.drawHoldMark(c: Offset, r: Float, held: Boolean, progress
         val share = (lengthMs / 2600f).coerceIn(0.18f, 1f)
         drawArc(amber.copy(alpha = 0.95f), -90f, 360f * share, false, topLeft, box, style = Stroke(wide, cap = androidx.compose.ui.graphics.StrokeCap.Round))
     }
+}
+
+/** The road of a slide, shown from the moment it appears so you see where the finger has to go. */
+private fun DrawScope.drawSlideTrack(i: Int, r: Float) {
+    val start = Offset(BeatBubbles.xs[i], BeatBubbles.ys[i])
+    val end = Offset(BeatBubbles.endX[i], BeatBubbles.endY[i])
+    val path = androidx.compose.ui.graphics.Path().apply {
+        moveTo(start.x, start.y)
+        quadraticTo(BeatBubbles.bendX[i], BeatBubbles.bendY[i], end.x, end.y)
+    }
+    val cap = androidx.compose.ui.graphics.StrokeCap.Round
+    drawPath(path, Color.White.copy(alpha = 0.55f), style = Stroke(r * 1.7f, cap = cap))
+    drawPath(path, Color(0xFF8A5A00).copy(alpha = 0.85f), style = Stroke(r * 1.7f - 6.dp.toPx(), cap = cap))
+    drawPath(path, Color.White.copy(alpha = 0.8f), style = Stroke(3.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(14f, 14f))))
+    drawCircle(Color(0xFFFFB300), radius = r * 0.55f, center = end)
+    drawCircle(Color.White, radius = r * 0.55f, center = end, style = Stroke(3.dp.toPx()))
 }
 
 private fun sparkColour(kind: Int): Color = when (kind) {

@@ -36,6 +36,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -86,6 +88,24 @@ fun BeatGameMenu() {
         }
         return
     }
+    GameMenuCard(
+        title = "Bubbles Beat",
+        intro = intro,
+        onStart = { if (intro) start(true) else resume() },
+        onRestart = {
+            BeatBubbles.endSession(showCard = false)
+            BeatBubbles.startSession(playback.state.value.current?.title.orEmpty())
+            start(true)
+        },
+        onQuit = { playback.pause(); UiReveal.cleanScreen = false },
+    )
+}
+
+/** The intro / pause card all the bubble games share. */
+@Composable
+internal fun GameMenuCard(title: String, intro: Boolean, onStart: () -> Unit, onRestart: () -> Unit, onQuit: () -> Unit, about: String = "") {
+    val container = LocalAppContainer.current
+    val settings by container.store.settings.collectAsStateWithLifecycle()
     Box(
         Modifier
             .fillMaxSize()
@@ -94,13 +114,14 @@ fun BeatGameMenu() {
             .systemBarsPadding(),
         contentAlignment = Alignment.Center,
     ) {
-        Surface(shape = RoundedCornerShape(28.dp), modifier = Modifier.padding(20.dp).widthIn(max = 420.dp)) {
+        Surface(shape = RoundedCornerShape(28.dp), color = lerp(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.primary, 0.18f).copy(alpha = 0.92f), modifier = Modifier.padding(20.dp).widthIn(max = 420.dp)) {
             Column(
                 Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(if (intro) "Bubbles Beat" else "Paused", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
+                Text(if (intro) title else "Paused", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
+                if (intro && about.isNotEmpty()) Text(about, textAlign = TextAlign.Center)
                 Text("Difficulty", style = MaterialTheme.typography.labelLarge)
                 Choices(listOf("Easy", "Normal", "Hard"), settings.beatDifficulty) { i ->
                     container.store.update { it.copy(beatDifficulty = i) }
@@ -109,18 +130,18 @@ fun BeatGameMenu() {
                 Choices(listOf("Melody", "Backing", "Both"), settings.beatTuneFocus) { i ->
                     container.store.update { it.copy(beatTuneFocus = i) }
                 }
+                Text("Approach speed", style = MaterialTheme.typography.labelLarge)
+                Choices(listOf("Slow", "Normal", "Fast"), settings.beatApproach) { i ->
+                    container.store.update { it.copy(beatApproach = i) }
+                }
                 Toggle("Score display", settings.beatShowHud) { on -> container.store.update { it.copy(beatShowHud = on) } }
                 Toggle("300 / 100 / 50 labels", settings.beatShowJudgement) { on -> container.store.update { it.copy(beatShowJudgement = on) } }
                 Toggle("Result card", settings.beatResultCard) { on -> container.store.update { it.copy(beatResultCard = on) } }
-                Button(onClick = { if (intro) start(true) else resume() }, modifier = Modifier.fillMaxWidth()) {
+                Button(onClick = onStart, modifier = Modifier.fillMaxWidth()) {
                     Text(if (intro) "Start" else "Resume")
                 }
-                if (!intro) TextButton(onClick = {
-                    BeatBubbles.endSession(showCard = false)
-                    BeatBubbles.startSession(playback.state.value.current?.title.orEmpty())
-                    start(true)
-                }) { Text("Restart song") }
-                TextButton(onClick = { playback.pause(); UiReveal.cleanScreen = false }) { Text("Quit") }
+                if (!intro) TextButton(onClick = onRestart) { Text("Restart song") }
+                TextButton(onClick = onQuit) { Text("Quit") }
             }
         }
     }

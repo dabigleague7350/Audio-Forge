@@ -269,11 +269,19 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 { playback.skipBy(5_000) },
             )
         }
+        val controlsOnWaveform = showWaveform && !track.isRadio
         // The seek bar and the transport buttons keep the same order in every language:
         // previous on the left, next on the right, time played on the left.
         val transport: @Composable (Dp) -> Unit = { waveHeight ->
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                Column {
+                val panel = MaterialTheme.colorScheme.primary
+                Column(
+                    Modifier
+                        .clip(RoundedCornerShape(26.dp))
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.55f))
+                        .background(panel.copy(alpha = 0.18f))
+                        .padding(horizontal = 6.dp, vertical = 6.dp),
+                ) {
                     if (track.isRadio) {
                         LiveBadge()
                     } else {
@@ -286,12 +294,12 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             waveform = waveformResult.data,
                             positionNow = playback::positionMs,
                             waveHeight = waveHeight,
-                            overlay = null,
+                            overlay = if (controlsOnWaveform) controls else null,
                         )
                     }
                     if (state.isLongTrack && !track.isRadio) SkipButtons(onSkip = playback::skipBy)
                     if (container.library.isAudiobook(track.uri)) BookBar(track, positionState.value, onOpenPage)
-                    controls()
+                    if (!controlsOnWaveform) controls()
                 }
             }
         }
@@ -496,22 +504,21 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 // wallpaper (or the cover, or the visualizer), edge to edge. Everything else
                 // lives in the lower half.
                 val roomWidth = maxWidth
-                val frameShape = RoundedCornerShape(28.dp)
-                val deckWave = (maxHeight * 0.09f).coerceIn(48.dp, 80.dp)
+                                val deckWave = (maxHeight * 0.13f).coerceIn(92.dp, 120.dp)
+                // Picture size (Settings): 100% runs edge to edge, lower leaves a margin round a rounded card.
+                val pictureGap = (56f * (1f - settings.videoWallpaperSizePercent / 100f)).dp
+                val frameShape = RoundedCornerShape(if (settings.videoWallpaperSizePercent >= 99) 0.dp else 28.dp)
                 val deckStage = maxHeight * 0.42f
                 val stage: @Composable (Modifier, Dp, Dp) -> Unit = { outer, roomWidth, stageHeight ->
                 // The picture sits in a rounded frame with a shadow, under the status bar. The frame
                 // takes the cover's own shape (wide, tall or square), not a forced square.
                 Box(
-                    modifier = outer
-                        .statusBarsPadding()
-                        .padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 14.dp),
+                    modifier = outer.padding(pictureGap),
                     contentAlignment = Alignment.Center,
                 ) {
-                    val ratio = (((cover?.width ?: 1).toFloat()) / ((cover?.height ?: 1).coerceAtLeast(1)).toFloat()).coerceIn(0.5f, 2f)
                     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        val frameWidth = min(maxWidth, maxHeight * ratio)
-                        val frameHeight = frameWidth / ratio
+                        val frameWidth = maxWidth
+                        val frameHeight = maxHeight
                         Box(
                             modifier = Modifier
                                 .size(frameWidth, frameHeight)
@@ -533,7 +540,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                                 Image(
                                     bitmap = image,
                                     contentDescription = null,
-                                    contentScale = if (bitmap.width >= 400) ContentScale.Crop else ContentScale.Fit,
+                                    contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize(),
                                 )
                             }
@@ -554,8 +561,8 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 }
                 if (landscape) {
                     // Picture on the left, the whole player on the right.
-                    stage(Modifier.align(Alignment.CenterStart).fillMaxHeight().fillMaxWidth(0.44f), maxWidth * 0.44f, maxHeight)
-                    val waveLand = ((maxHeight - 310.dp) * 0.5f).coerceIn(36.dp, 80.dp)
+                    stage(Modifier.align(Alignment.CenterStart).statusBarsPadding().fillMaxHeight().fillMaxWidth(0.44f), maxWidth * 0.44f, maxHeight)
+                    val waveLand = ((maxHeight - 280.dp) * 0.7f).coerceIn(80.dp, 110.dp)
                     Column(
                         modifier = Modifier
                             .align(Alignment.CenterEnd)
@@ -572,16 +579,12 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                     }
                 } else {
                     // Portrait: a header, the picture as a card, then title, waveform, transport and the dock.
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .systemBarsPadding()
-                            .padding(horizontal = 20.dp, vertical = 6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        val ink = MaterialTheme.colorScheme.onSurface
-                        val accent = MaterialTheme.colorScheme.primary
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                    val ink = MaterialTheme.colorScheme.onSurface
+                    val accent = MaterialTheme.colorScheme.primary
+                    Column(Modifier.fillMaxSize().navigationBarsPadding()) {
+                        Box(Modifier.weight(1f).fillMaxWidth()) {
+                            stage(Modifier.fillMaxSize(), roomWidth, deckStage)
+                        Row(Modifier.statusBarsPadding().padding(horizontal = 8.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.45f)), verticalAlignment = Alignment.CenterVertically) {
                             IconButton(onClick = onBack) {
                                 Icon(AppIcons.ChevronRight, contentDescription = stringResource(R.string.back), tint = ink, modifier = Modifier.rotate(90f))
                             }
@@ -596,7 +599,8 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                                 Icon(AppIcons.ListBullet, contentDescription = stringResource(R.string.up_next), tint = ink)
                             }
                         }
-                        stage(Modifier.weight(1f).fillMaxWidth(), roomWidth, deckStage)
+                        }
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             AnimatedContent(
                                 targetState = track,
@@ -629,6 +633,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                         transport(deckWave)
                         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { extrasRow() }
                         bottomNav()
+                        }
                     }
                 }
             }
@@ -642,6 +647,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                     Column {
                         TextButton(onClick = { gamePicker = false; onOpenPage(Page.BeatGame) }) { Text("Bubbles Beat") }
                         TextButton(onClick = { gamePicker = false; onOpenPage(Page.BeatTiles) }) { Text("Tiles Beat") }
+                        TextButton(onClick = { gamePicker = false; onOpenPage(Page.BeatCatch) }) { Text("Bubble Catch") }
                     }
                 },
                 confirmButton = { TextButton(onClick = { gamePicker = false }) { Text("Close") } },
@@ -872,7 +878,7 @@ private fun Controls(
             modifier = Modifier
                 .size(size)
                 .clip(CircleShape)
-                .background(androidx.compose.ui.graphics.Color.Transparent)
+                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.72f))
                 .border(1.5.dp, ring, CircleShape)
                 .clickable(onClick = onClick),
             contentAlignment = Alignment.Center,
@@ -882,7 +888,7 @@ private fun Controls(
     }
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Round(46.dp, AppIcons.FastRewind, "-5 s", 26.dp, onBack5)
@@ -1004,18 +1010,19 @@ private fun BottomNav(
             modifier = modifier
                 .clip(RoundedCornerShape(14.dp))
                 .clickable(enabled = enabled, onClick = onClick)
-                .padding(vertical = 5.dp),
+                .padding(vertical = 11.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
-            Text(label, style = MaterialTheme.typography.labelSmall, color = tint, maxLines = 1)
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(30.dp))
+            Text(label, style = MaterialTheme.typography.labelMedium, color = tint, maxLines = 1)
         }
     }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(Color.Black.copy(alpha = 0.55f))
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.6f))
+            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f))
             .padding(horizontal = 6.dp, vertical = 2.dp),
     ) {
         Item(Modifier.weight(1f), AppIcons.Equalizer, stringResource(R.string.tab_equalizer), true, onEqualizer)
@@ -1071,11 +1078,13 @@ private fun ExtraSlot(
 ) {
     Box(
         modifier = modifier
-            .height(44.dp)
-            .clip(RoundedCornerShape(50))
+            .height(56.dp)
+            .padding(horizontal = 2.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
             .combinedClickable(enabled = enabled, onClick = onClick, onLongClick = onLongClick),
         contentAlignment = Alignment.Center,
-    ) { content() }
+    ) { Box(Modifier.graphicsLayer { scaleX = 1.2f; scaleY = 1.2f }, contentAlignment = Alignment.Center) { content() } }
 }
 
 /**

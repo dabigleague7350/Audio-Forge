@@ -148,6 +148,8 @@ data class AppSettings(
     val beatShowJudgement: Boolean = true,
     /** Beat Bubbles: the results card at the end of a song. */
     val beatResultCard: Boolean = true,
+    /** 0 slow, 1 normal, 2 fast. */
+    val beatApproach: Int = 1,
     /** Beat Bubbles difficulty: 0 Easy (only the main tune, slow rings, big bubbles), 1 Normal, 2 Hard (every beat and note). */
     val beatDifficulty: Int = 0,
     /** Beat Bubbles: in Clean screen the music is silent and plays only on the beats of the bubbles. */
@@ -199,7 +201,7 @@ data class AppSettings(
     /** 0-100; 100 = fully visible. */
     val videoWallpaperOpacityPercent: Int = 100,
     /** Now Playing: how big the song's video plays in the cover area. 0 = the cover's size, 100 = as big as the room allows. */
-    val videoWallpaperSizePercent: Int = 60,
+    val videoWallpaperSizePercent: Int = 100,
     /** Now Playing: the buttons of the row under the controls, in order (see NowPlayingExtras); null = the default set. */
     val nowPlayingExtras: List<String>? = null,
     /** Used when the playing song has no wallpaper of its own; "" = none. */
@@ -421,6 +423,7 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 beatShowHud = root.optBoolean("beatShowHud", true),
                 beatShowJudgement = root.optBoolean("beatShowJudgement", true),
                 beatResultCard = root.optBoolean("beatResultCard", true),
+                beatApproach = root.optInt("beatApproach", 1).coerceIn(0, 2),
                 beatDifficulty = root.optInt("beatDifficulty", 0).coerceIn(0, 2),
                 beatMusicGate = root.optBoolean("beatMusicGate", true),
                 beatSyncMs = root.optInt("beatSyncMs", 0).coerceIn(-300, 300),
@@ -447,7 +450,7 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 stripTrackNumbers = root.optBoolean("stripTrackNumbers", true),
                 keepScreenOn = root.optBoolean("keepScreenOn", false),
                 videoWallpaperOpacityPercent = root.optInt("videoWallpaperOpacityPercent", 100).coerceIn(0, 100),
-                videoWallpaperSizePercent = root.optInt("videoWallpaperSizePercent", 60).coerceIn(0, 100),
+                videoWallpaperSizePercent = root.optInt("pictureSizePercent", 100).coerceIn(0, 100),
                 nowPlayingExtras = root.optJSONArray("nowPlayingExtras")?.toStringList(),
                 globalWallpaperUri = root.optString("globalWallpaperUri", ""),
                 hiddenFolders = root.optJSONArray("hiddenFolders").toStringList().toSet(),
@@ -563,6 +566,7 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
             .put("beatShowHud", settings.beatShowHud)
             .put("beatShowJudgement", settings.beatShowJudgement)
             .put("beatResultCard", settings.beatResultCard)
+            .put("beatApproach", settings.beatApproach)
             .put("beatDifficulty", settings.beatDifficulty)
             .put("beatMusicGate", settings.beatMusicGate)
             .put("beatSyncMs", settings.beatSyncMs)
@@ -589,7 +593,7 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
             .put("stripTrackNumbers", settings.stripTrackNumbers)
             .put("keepScreenOn", settings.keepScreenOn)
             .put("videoWallpaperOpacityPercent", settings.videoWallpaperOpacityPercent)
-            .put("videoWallpaperSizePercent", settings.videoWallpaperSizePercent)
+            .put("pictureSizePercent", settings.videoWallpaperSizePercent)
             .apply { settings.nowPlayingExtras?.let { put("nowPlayingExtras", JSONArray(it)) } }
             .put("globalWallpaperUri", settings.globalWallpaperUri)
             .put("hiddenFolders", JSONArray(settings.hiddenFolders.toList()))

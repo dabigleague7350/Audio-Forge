@@ -45,6 +45,8 @@ sealed interface Page {
     data object BeatGame : Page
     /** Beat Tiles, the four-lane VSRG rhythm mode. */
     data object BeatTiles : Page
+    /** Bubble Catch: drag the basket under the falling bubbles. */
+    data object BeatCatch : Page
     data object ListeningStats : Page
     /** Settings -> Library -> Clean up song names. */
     data object CleanUpNames : Page
@@ -95,6 +97,7 @@ sealed interface Page {
         Widgets -> "widgets"
         BeatGame -> "beatgame"
         BeatTiles -> "beattiles"
+        BeatCatch -> "beatcatch"
         ListeningStats -> "stats"
         CleanUpNames -> "cleanup"
         LeftOutByLength -> "leftout"
@@ -138,6 +141,7 @@ sealed interface Page {
             value == "widgets" -> Widgets
             value == "beatgame" -> BeatGame
             value == "beattiles" -> BeatTiles
+            value == "beatcatch" -> BeatCatch
             value == "stats" -> ListeningStats
             value == "cleanup" -> CleanUpNames
             value == "leftout" -> LeftOutByLength

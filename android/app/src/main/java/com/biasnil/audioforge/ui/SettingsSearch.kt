@@ -1,5 +1,7 @@
 package com.biasnil.audioforge.ui
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
 import android.content.Context
 import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
@@ -240,7 +242,7 @@ val LocalSettingFocus = staticCompositionLocalOf<String?> { null }
 @Composable
 fun SettingAnchor(id: String, content: @Composable () -> Unit) {
     if (LocalSettingFocus.current != id) {
-        Column { content() }
+        Column(settingCard()) { content() }
         return
     }
     val requester = remember { BringIntoViewRequester() }
@@ -260,9 +262,18 @@ fun SettingAnchor(id: String, content: @Composable () -> Unit) {
     Column(
         Modifier
             .bringIntoViewRequester(requester)
+            .then(settingCard())
             .background(tint)
     ) { content() }
 }
+
+/** A see-through card in the current colour behind each setting. */
+@Composable
+private fun settingCard(): Modifier = Modifier
+    .padding(horizontal = 10.dp, vertical = 4.dp)
+    .clip(RoundedCornerShape(18.dp))
+    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+    .padding(vertical = 4.dp)
 
 private const val FOCUS_DELAY_MS = 250L
 private const val HIGHLIGHT_MS = 1_800L

@@ -1,5 +1,6 @@
 package com.biasnil.audioforge.ui
 
+import androidx.activity.compose.BackHandler
 import android.os.SystemClock
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.Animatable
@@ -95,7 +96,10 @@ object BeatCascade {
     /** The ring starts closing this long before a tile lands (the same cue as Beat Bubbles). */
     internal const val RING_MS = 460L
     /** How long a tile takes from the top of the screen to its pad, by difficulty (0 Easy, 1 Normal, 2 Hard). */
-    internal fun approachMs(level: Int): Long = when (level) { 0 -> 1500L; 1 -> 1250L; else -> 1000L }
+    internal fun approachMs(level: Int): Long {
+        val base = when (level) { 0 -> 1500L; 1 -> 1250L; else -> 1000L }
+        return base * when (BeatBubbles.approach) { 0 -> 135L; 1 -> 115L; else -> 100L } / 100L
+    }
     internal const val FEVER_COMBO = 25
 }
 
@@ -234,6 +238,7 @@ fun BeatCascadePage(onBack: () -> Unit) {
     // The test song was asked for: the game starts as soon as its tiles are planned.
     var pendingTest by remember { mutableStateOf(false) }
     val areaPx = remember { IntArray(2) }
+    var intro by remember { mutableStateOf(false) }
 
     fun finish(showCard: Boolean) {
         val r = run ?: return
@@ -261,7 +266,7 @@ fun BeatCascadePage(onBack: () -> Unit) {
                 )
             }
             BeatCascade.onRunEnded?.invoke(finished)
-            if (showCard) result = finished
+            if (showCard && settings.beatResultCard) result = finished else if (showCard) phase = 0
         }
     }
 
@@ -280,7 +285,8 @@ fun BeatCascadePage(onBack: () -> Unit) {
     LaunchedEffect(pendingTest, plan) {
         if (pendingTest && plan != null && phase == 0 && com.biasnil.audioforge.data.MinigamePreview.isPreview(track?.uri)) {
             pendingTest = false
-            start()
+            playback.pause()
+            intro = true
         }
     }
 
@@ -399,13 +405,13 @@ fun BeatCascadePage(onBack: () -> Unit) {
         }
     }
 
-    val judgeLabels = remember(measurer) {
+    val judgeLabels = remember(measurer, settings.beatShowJudgement) {
         listOf(
             "Miss" to Color(0xFFFF6B8B),
             "50" to Color(0xFFFFD54F),
             "100" to Color(0xFF9CFF8A),
             "300" to Color(0xFF6BE4FF),
-        ).map { (text, colour) -> measurer.measure(text, TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Black, color = colour)) }
+        ).map { (text, colour) -> measurer.measure(if (settings.beatShowJudgement) text else "", TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Black, color = colour)) }
     }
     val liveRun = run
     val comboLabel = remember(liveRun?.combo) {
@@ -466,19 +472,18 @@ fun BeatCascadePage(onBack: () -> Unit) {
                 }
             }
             // The score pills and the controls on top.
-            CascadeHud(liveRun, accent, track?.title.orEmpty(), paused, onPause = {
+            CascadeHud(liveRun, accent, track?.title.orEmpty(), paused, settings.beatShowHud, onPause = {
                 if (paused) { paused = false; playback.play() } else { paused = true; playback.pause() }
             }, onQuit = { finish(showCard = true); onBack() })
+            BackHandler(enabled = !paused) { paused = true; playback.pause() }
             if (paused) {
-                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Paused", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Black)
-                        Spacer(Modifier.height(14.dp))
-                        CascadeButton("Resume", true, accent) { paused = false; playback.play() }
-                        Spacer(Modifier.height(10.dp))
-                        CascadeButton("Quit run", false, accent) { finish(showCard = true); onBack() }
-                    }
-                }
+                GameMenuCard(
+                    title = "Tiles Beat",
+                    intro = false,
+                    onStart = { paused = false; playback.play() },
+                    onRestart = { start() },
+                    onQuit = { finish(showCard = false); onBack() },
+                )
             }
         } else if (phase == 0) {
             val picked = remember(plan) { plan }
@@ -490,7 +495,7 @@ fun BeatCascadePage(onBack: () -> Unit) {
                 playable = playable,
                 status = picked?.let { "${it.times.size} tiles \u00B7 ${it.holds.count { h -> h > 0 }} holds" } ?: "",
                 analysing = playable && notes == null,
-                onPlay = { start() },
+                onPlay = { playback.pause(); intro = true },
                 onTest = {
                     AeroSounds.play(AeroSounds.Kind.Tap)
                     playback.playQueue(listOf(com.biasnil.audioforge.data.MinigamePreview.track), 0, from = "Tiles Beat")
@@ -498,6 +503,12 @@ fun BeatCascadePage(onBack: () -> Unit) {
                 },
                 onBack = onBack,
             )
+        }
+
+        if (intro && phase == 0) {
+            LaunchedEffect(playState.isPlaying) { if (playState.isPlaying) playback.pause() }
+            BackHandler { intro = false }
+            GameMenuCard(title = "Tiles Beat", intro = true, onStart = { intro = false; start() }, onRestart = {}, onQuit = { intro = false })
         }
 
         // The results card.
@@ -730,7 +741,7 @@ private fun DrawScope.drawCascade(
 
 /** The score, the combo and an accuracy bar at the top, with Pause and Close. */
 @Composable
-private fun CascadeHud(run: CascadeRun, accent: Color, title: String, paused: Boolean, onPause: () -> Unit, onQuit: () -> Unit) {
+private fun CascadeHud(run: CascadeRun, accent: Color, title: String, paused: Boolean, showScore: Boolean, onPause: () -> Unit, onQuit: () -> Unit) {
     val playback = LocalAppContainer.current.playback
     Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -740,7 +751,7 @@ private fun CascadeHud(run: CascadeRun, accent: Color, title: String, paused: Bo
                 Icon(if (paused) AppIcons.Play else AppIcons.Pause, contentDescription = if (paused) "Resume" else "Pause", tint = Color.White)
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        if (showScore) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Pill("%,d".format(run.score), accent, big = true)
             Pill(if (run.combo > 1) "${run.combo}x \u00D7%.1f".format(run.multiplier) else "", accent, big = false)
             Pill(rankFor(run.accuracy, run.misses) + "  %.1f%%".format(run.accuracy * 100f), accent, big = false)
@@ -759,7 +770,7 @@ private fun CascadeHud(run: CascadeRun, accent: Color, title: String, paused: Bo
 }
 
 @Composable
-private fun Pill(text: String, accent: Color, big: Boolean) {
+internal fun Pill(text: String, accent: Color, big: Boolean) {
     if (text.isEmpty()) { Spacer(Modifier.height(1.dp)); return }
     Box(
         Modifier
@@ -838,7 +849,7 @@ private fun ReadyScreen(
 }
 
 @Composable
-private fun CascadeButton(text: String, filled: Boolean, accent: Color, onClick: () -> Unit) {
+internal fun CascadeButton(text: String, filled: Boolean, accent: Color, onClick: () -> Unit) {
     val shape = RoundedCornerShape(50)
     Box(
         Modifier
@@ -854,7 +865,7 @@ private fun CascadeButton(text: String, filled: Boolean, accent: Color, onClick:
 
 /** The card at the end of a run: the rank letter slams in, the score counts up. Same look as Beat Bubbles' card. */
 @Composable
-private fun CascadeResultCard(shown: BeatResult, accent: Color, onAgain: () -> Unit, onClose: () -> Unit) {
+internal fun CascadeResultCard(shown: BeatResult, accent: Color, onAgain: () -> Unit, onClose: () -> Unit) {
     val reveal = remember(shown) { Animatable(0f) }
     LaunchedEffect(shown) { reveal.animateTo(1f, tween(900)) }
     val appear = (reveal.value / 0.35f).coerceIn(0f, 1f)
