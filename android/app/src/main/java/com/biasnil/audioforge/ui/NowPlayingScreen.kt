@@ -504,10 +504,13 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 // wallpaper (or the cover, or the visualizer), edge to edge. Everything else
                 // lives in the lower half.
                 val roomWidth = maxWidth
-                                val deckWave = (maxHeight * 0.13f).coerceIn(92.dp, 120.dp)
+                val deckWave = (maxHeight * 0.105f).coerceIn(72.dp, 96.dp)
                 // The art/video always fills the stage. The size preference now controls only the
                 // floating empty frame, which keeps the source cover's real aspect ratio.
-                val frameScale = (0.60f + 0.40f * settings.videoWallpaperSizePercent / 100f).coerceIn(0.60f, 1f)
+                // Picture size (Settings > Wallpaper): 100% fills the whole stage edge to edge; less shows the cover, the
+                // live wallpaper or the visualizer as a rounded card (down to 55%), with the colours of the page around it.
+                val full = settings.videoWallpaperSizePercent >= 98
+                val frameScale = (0.55f + 0.45f * settings.videoWallpaperSizePercent / 100f).coerceIn(0.55f, 1f)
                 val frameShape = RoundedCornerShape(22.dp)
                 val deckStage = maxHeight * 0.42f
                 val stage: @Composable (Modifier, Dp, Dp) -> Unit = { outer, roomWidth, stageHeight ->
@@ -528,15 +531,17 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             frameWidth = frameHeight * sourceAspect
                         }
                         Box(
-                            modifier = Modifier
-                                .fillMaxSize()
+                            modifier = (if (full) Modifier.fillMaxSize() else Modifier
+                                .size(frameWidth, frameHeight)
+                                .shadow(14.dp, frameShape, clip = false, ambientColor = Color.Black, spotColor = Color.Black)
+                                .clip(frameShape))
                                 .pointerInput(track.uri) {
                                     detectTapGestures(onLongPress = { if (!track.isRadio) trackActions.showMenu(track) })
                                 },
                         ) {
                     if (showVisualizer) {
                         Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
-                            NowPlayingVisualizer(track, themeColor ?: MaterialTheme.colorScheme.primary, cover, Modifier.size(min(roomWidth - 60.dp, stageHeight - 110.dp)))
+                            NowPlayingVisualizer(track, themeColor ?: MaterialTheme.colorScheme.primary, cover, Modifier.size(min(roomWidth - 60.dp, stageHeight - 110.dp) * (if (full) 1f else frameScale)))
                         }
                     } else {
                         // The cover is always underneath: it shows while a video loads, when a
@@ -563,16 +568,14 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                         )
                     }
                         }
-                        // An airy double-line frame marks the cover's natural proportions without
-                        // shrinking or clipping the edge-to-edge live wallpaper behind it.
-                        Box(
-                            Modifier
-                                .size(frameWidth, frameHeight)
-                                .shadow(18.dp, frameShape, clip = false, ambientColor = Color.Black, spotColor = Color.Black)
-                                .border(1.8.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.72f), Color.White.copy(alpha = 0.18f))), frameShape)
-                                .padding(5.dp)
-                                .border(1.dp, Color.White.copy(alpha = 0.30f), RoundedCornerShape(17.dp)),
-                        )
+                        // A thin light edge on the card when the picture is smaller than the stage.
+                        if (!full) {
+                            Box(
+                                Modifier
+                                    .size(frameWidth, frameHeight)
+                                    .border(1.2.dp, Color.White.copy(alpha = 0.35f), frameShape),
+                            )
+                        }
                     }
                 }
                 }
@@ -664,7 +667,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                     Column {
                         TextButton(onClick = { gamePicker = false; onOpenPage(Page.BeatGame) }) { Text("Bubbles Beat") }
                         TextButton(onClick = { gamePicker = false; onOpenPage(Page.BeatTiles) }) { Text("Tiles Beat") }
-                        TextButton(onClick = { gamePicker = false; onOpenPage(Page.BeatCatch) }) { Text("Bubbles Crush") }
+                        TextButton(onClick = { gamePicker = false; onOpenPage(Page.BeatCatch) }) { Text("Bubble Orbit") }
                     }
                 },
                 confirmButton = { TextButton(onClick = { gamePicker = false }) { Text("Close") } },
@@ -908,12 +911,12 @@ private fun Controls(
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Round(46.dp, AppIcons.FastRewind, "-5 s", 26.dp, onBack5)
-        Round(54.dp, AppIcons.SkipPrevious, stringResource(R.string.previous), 30.dp, onPrevious)
+        Round(40.dp, AppIcons.FastRewind, "-5 s", 22.dp, onBack5)
+        Round(46.dp, AppIcons.SkipPrevious, stringResource(R.string.previous), 26.dp, onPrevious)
         // White circle with a dark symbol, like play.circle.fill.
         Box(
             modifier = Modifier
-                .size(72.dp)
+                .size(62.dp)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.onSurface)
                 .clickable(onClick = onPlayPause),
@@ -923,11 +926,11 @@ private fun Controls(
                 imageVector = if (state.isPlaying) AppIcons.Pause else AppIcons.Play,
                 contentDescription = stringResource(if (state.isPlaying) R.string.pause else R.string.play),
                 tint = MaterialTheme.colorScheme.background,
-                modifier = Modifier.size(40.dp),
+                modifier = Modifier.size(34.dp),
             )
         }
-        Round(54.dp, AppIcons.SkipNext, stringResource(R.string.next), 30.dp, onNext)
-        Round(46.dp, AppIcons.FastForward, "+5 s", 26.dp, onForward5)
+        Round(46.dp, AppIcons.SkipNext, stringResource(R.string.next), 26.dp, onNext)
+        Round(40.dp, AppIcons.FastForward, "+5 s", 22.dp, onForward5)
     }
 }
 

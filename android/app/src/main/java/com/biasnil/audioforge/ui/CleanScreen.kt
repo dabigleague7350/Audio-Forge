@@ -140,7 +140,7 @@ fun CleanScreenOverlay() {
             }
         }
         // The circled clear button: bottom left, above the bars while they show, in the corner once they are gone.
-        val buttonShown = settings.cleanScreenButton && !UiReveal.permissionPending && !UiReveal.introHolding &&
+        val buttonShown = (settings.cleanScreenButton || on) && !UiReveal.permissionPending && !UiReveal.introHolding &&
             (on || !UiReveal.fullPage)
         val buttonBottom by animateDpAsState(if (on) 22.dp else 150.dp, tween(380), label = "clearButtonY")
         AnimatedVisibility(

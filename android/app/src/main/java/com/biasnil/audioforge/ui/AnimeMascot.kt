@@ -1,6 +1,16 @@
 package com.biasnil.audioforge.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import kotlin.random.Random
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -96,18 +106,17 @@ private fun DrawScope.drawFigure(sticker: ImageBitmap, look: MascotLook, m: Figu
     val bounce = abs(sin(phase * 0.5f)) // 0 on the ground, 1 at the top of the bounce
     val big = max(stride, groove)
 
-    var lift = bounce * (5f + 20f * big) * u
-    var squashY = 1f + 0.012f * sin(m.clock * 2.1f * tau * 0.25f) + big * (0.07f * bounce - 0.035f * (1f - bounce))
-    var tilt = sin(phase * 0.25f) * (1.6f + 4.5f * groove + 2.5f * stride) + m.lean * 7f
+    var lift = bounce * (1.5f + 6f * big) * u
+    var squashY = 1f + 0.010f * sin(m.clock * 2.1f * tau * 0.25f) + big * (0.025f * bounce - 0.012f * (1f - bounce))
+    var tilt = sin(phase * 0.25f) * (0.8f + 1.6f * groove + 1.0f * stride) + m.lean * 5f
 
     // The tap: a big hop with a stretch on the way up and a squash on landing.
     val k = m.hop
     if (k > 0f) {
         val air = 4f * k * (1f - k)
-        lift += air * 64f * u
+        lift += air * 20f * u
         val landing = max(0f, 1f - k / 0.16f) + max(0f, (k - 0.84f) / 0.16f)
-        squashY += 0.14f * air - 0.15f * landing
-        tilt += sin(k * tau) * 9f
+        squashY += 0.05f * air - 0.06f * landing
     }
     val squashX = 1f - (squashY - 1f) * 0.7f
 
@@ -124,14 +133,73 @@ private fun DrawScope.drawFigure(sticker: ImageBitmap, look: MascotLook, m: Figu
         size = Size(shadowW, 14f * u),
     )
 
+    // The whole body moves, not just the legs: the picture is drawn in horizontal slices, and each slice (head, shoulders,
+    // waist, hips, feet) moves a little differently, so the body bends, sways and swings as one flowing shape.
+    val t = m.clock
+    val seg = t / 3.4f
+    val move = if (groove > 0.35f) seg.toInt() % 4 else -1
+    val segT = seg - seg.toInt()
+    val env = sin(PI.toFloat() * segT) // eases every dance move in and out
+    val walkPh = t * 6.6f
+    val breathe = t * 1.3f
+    // A tap turns her all the way round once; the twirl dance move does the same.
+    val spin = when {
+        k > 0f -> tau * (k * k * (3f - 2f * k))
+        move == 1 -> tau * (segT * segT * (3f - 2f * segT))
+        else -> 0f
+    }
+    val facing = abs(cos(spin * 0.5f)).coerceAtLeast(0.12f)
+    // f runs from 0 (the top of her head) to 1 (her feet, which stay planted).
+    fun sideways(f: Float): Float {
+        val free = (1f - 0.9f * f)
+        var dx = 3.5f * sin(breathe * 0.7f - f * 1.6f) * (1f - f) // breathing: the upper body drifts a little
+        if (stride > 0.02f) {
+            // Walking: the hips swing with each step, the shoulders swing the other way, the head follows.
+            val step = walkPh * 0.5f
+            dx += stride * (6f * sin(step) * sin(PI.toFloat() * f) - 5f * sin(step - 0.5f) * (1f - f) * (1f - f))
+        }
+        if (groove > 0.02f) {
+            dx += groove * when (move) {
+                0 -> 16f * sin(t * 4.2f - f * 2.4f) * free * free                     // S-shaped sway
+                2 -> 10f * env * (1f - f) * (1f - f)                                   // bow: head and shoulders lean forward
+                3 -> 13f * sin(t * 5f) * (0.4f - f) * 2f * (1f - 0.6f * f)             // hip swing against the shoulders
+                else -> 4f * sin(t * 3f - f * 2f) * free
+            }
+        }
+        return dx
+    }
+    fun vertical(f: Float): Float {
+        // Bow: the head dips; walking: the whole body rises and falls with each step.
+        val bow = if (groove > 0.02f && move == 2) groove * 15f * env * (1f - f) * (1f - f) else 0f
+        val step = if (stride > 0.02f) -stride * 2.2f * abs(sin(walkPh * 0.5f)) * (1f - f * 0.5f) else 0f
+        return bow + step
+    }
+    val strips = 24
+    val imgW = sticker.width
+    val imgH = sticker.height
+    val baseTop = size.height - STICKER_H * u - 6f * u
+    val fullH = STICKER_H * u
     translate(left = 0f, top = -lift) {
         rotate(degrees = tilt, pivot = pivot) {
             scale(scaleX = squashX, scaleY = squashY, pivot = pivot) {
-                drawImage(
-                    image = sticker,
-                    dstOffset = IntOffset(0, (size.height - STICKER_H * u - 6f * u).roundToInt()),
-                    dstSize = IntSize(w.roundToInt(), (STICKER_H * u).roundToInt()),
-                )
+                for (i in 0 until strips) {
+                    val f0 = i / strips.toFloat()
+                    val f1 = (i + 1) / strips.toFloat()
+                    val srcTop = (imgH * f0).toInt()
+                    val srcBottom = if (i == strips - 1) imgH else (imgH * f1).toInt()
+                    if (srcBottom <= srcTop) continue
+                    val top = baseTop + fullH * f0 + vertical(f0) * u
+                    val bottom = baseTop + fullH * f1 + vertical(f1) * u
+                    val width = w * facing
+                    val left = w / 2f - width / 2f + sideways((f0 + f1) / 2f) * u * facing
+                    drawImage(
+                        image = sticker,
+                        srcOffset = IntOffset(0, srcTop),
+                        srcSize = IntSize(imgW, srcBottom - srcTop),
+                        dstOffset = IntOffset(left.roundToInt(), top.roundToInt()),
+                        dstSize = IntSize(width.roundToInt().coerceAtLeast(1), (bottom - top + 1f).roundToInt().coerceAtLeast(1)),
+                    )
+                }
             }
         }
     }
@@ -291,5 +359,142 @@ internal fun RosterFigure(look: MascotLook, index: Int) {
         contentAlignment = Alignment.BottomCenter,
     ) {
         AnimeFigure(look, motion, Modifier.fillMaxHeight())
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Roaming on Home
+// ---------------------------------------------------------------------------------------------------------------------
+
+/**
+ * The anime characters on Home: now and then (every half minute or so, at random) and whenever you keep scrolling for
+ * a moment, one of them walks in from a side edge of the screen, dances there for a while with her whole body, and
+ * walks off the other side. A tap makes her twirl and say her catchphrase. Settings > Games & extras switches it off.
+ * It only takes touches where the character is drawn.
+ */
+@Composable
+internal fun HomeMascotRoamer(scrolling: Boolean, modifier: Modifier = Modifier) {
+    val container = LocalAppContainer.current
+    val settings by container.store.settings.collectAsStateWithLifecycle()
+    val year by remember { container.playback.state.map { it.current?.year ?: 0 }.distinctUntilChanged() }
+        .collectAsStateWithLifecycle(initialValue = 0)
+    val playing by remember { container.playback.state.map { it.isPlaying }.distinctUntilChanged() }
+        .collectAsStateWithLifecycle(initialValue = false)
+    val enabled = settings.animeMascot && !UiReveal.hidden
+    var active by remember { mutableStateOf(false) }
+    var visit by remember { mutableIntStateOf(0) }
+    val scrollingNow by rememberUpdatedState(scrolling)
+    val busy by rememberUpdatedState(active)
+    LaunchedEffect(enabled) {
+        if (!enabled) { active = false; return@LaunchedEffect }
+        var sinceLast = 0f
+        var scrolled = 0f
+        var nextRandom = 6f + Random.nextFloat() * 8f
+        while (true) {
+            delay(250)
+            if (busy) { sinceLast = 0f; scrolled = 0f; continue }
+            sinceLast += 0.25f
+            if (scrollingNow) scrolled += 0.25f
+            if ((scrolled >= 1.0f && sinceLast >= 8f) || sinceLast >= nextRandom) {
+                visit++
+                active = true
+                sinceLast = 0f
+                scrolled = 0f
+                nextRandom = 24f + Random.nextFloat() * 30f
+            }
+        }
+    }
+    if (enabled && active) {
+        RoamingVisit(
+            look = mascotFor(year, settings.animeEraStyle, visit),
+            playing = playing,
+            modifier = modifier,
+            onDone = { active = false },
+        )
+    }
+}
+
+@Composable
+private fun RoamingVisit(look: MascotLook, playing: Boolean, modifier: Modifier, onDone: () -> Unit) {
+    val density = LocalDensity.current
+    val motion = remember { FigureMotion() }
+    val playingNow by rememberUpdatedState(playing)
+    val fromLeft = remember { Random.nextBoolean() }
+    val spotShare = remember { 0.12f + Random.nextFloat() * 0.5f }
+    var offsetPx by remember { mutableFloatStateOf(-100000f) }
+    var said by remember { mutableStateOf<String?>(null) }
+    var taps by remember { mutableIntStateOf(0) }
+    var finished by remember { mutableStateOf(false) }
+    LaunchedEffect(finished) { if (finished) onDone() }
+    LaunchedEffect(taps) {
+        if (taps > 0) {
+            said = if (taps % 2 == 1) look.line else MASCOT_REPLIES[taps % MASCOT_REPLIES.size]
+            delay(1800)
+            said = null
+        }
+    }
+    BoxWithConstraints(modifier.fillMaxWidth().height(150.dp)) {
+        val figW = with(density) { 124.dp.toPx() }
+        val stageW = with(density) { maxWidth.toPx() }
+        val spot = (stageW - figW) * spotShare
+        val startX = if (fromLeft) -figW * 1.3f else stageW
+        val endX = if (fromLeft) stageW else -figW * 1.3f
+        val dirSign = if (fromLeft) 1f else -1f
+        var phase by remember { mutableIntStateOf(0) }
+        var phaseT by remember { mutableFloatStateOf(0f) }
+        RunFigureClock(motion) { dt ->
+            phaseT += dt
+            when (phase) {
+                0 -> { // walking in
+                    val k = (phaseT / 2.8f).coerceIn(0f, 1f)
+                    offsetPx = startX + (spot - startX) * easeOut(k)
+                    motion.stride = 1f - 0.15f * k
+                    motion.lean = dirSign * (1f - k)
+                    if (k >= 1f) { phase = 1; phaseT = 0f }
+                }
+                1 -> { // dancing in place: the music (or her own tune) drives the moves
+                    motion.stride += (0f - motion.stride) * (dt * 5f).coerceAtMost(1f)
+                    motion.lean += (0f - motion.lean) * (dt * 5f).coerceAtMost(1f)
+                    val target = if (playingNow) 1f else 0.75f
+                    motion.groove += (target - motion.groove) * (dt * 4f).coerceAtMost(1f)
+                    offsetPx = spot
+                    if (phaseT > 10.2f) { phase = 2; phaseT = 0f }
+                }
+                else -> { // walking off the far side
+                    val k = (phaseT / 3.2f).coerceIn(0f, 1f)
+                    motion.groove += (0f - motion.groove) * (dt * 6f).coerceAtMost(1f)
+                    offsetPx = spot + (endX - spot) * k * k
+                    motion.stride += (1f - motion.stride) * (dt * 6f).coerceAtMost(1f)
+                    motion.lean = dirSign
+                    if (k >= 1f) finished = true
+                }
+            }
+        }
+        Box(
+            Modifier
+                .align(Alignment.BottomStart)
+                .graphicsLayer { translationX = offsetPx }
+                .width(124.dp)
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                    if (motion.hop == 0f) motion.hop = 0.001f
+                    taps++
+                },
+        ) {
+            AnimeFigure(look, motion, Modifier.fillMaxWidth())
+            val line = said
+            if (line != null) {
+                androidx.compose.material3.Text(
+                    line,
+                    color = Color(0xFF16324F),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color.White.copy(alpha = 0.92f))
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                )
+            }
+        }
     }
 }

@@ -284,6 +284,18 @@ object BeatBubbles {
     /** 0..1: how much of a held bubble has been held. */
     internal fun holdProgress(i: Int, now: Long): Float =
         if (holdLen[i] <= 0) 0f else ((now - born[i] - RING_MS) / holdLen[i].toFloat()).coerceIn(0f, 1f)
+    // --- Speed bubbles (osu! streams): in a fast passage the bubbles come as a quick line of small ones, each with a shorter ring. ---
+    /** Settings > minigames > Speed streams. */
+    @Volatile var speedStreams = true
+    /** True for the bubbles of a speed stream. */
+    internal val rush = BooleanArray(MAX)
+    private val streamOn = BooleanArray(3)
+    /** Notes closer than this to a neighbour belong to a speed stream. */
+    internal const val RUSH_GAP_MS = 300L
+    /** The ring of a speed bubble closes faster than a normal one. */
+    internal const val RUSH_RING = 0.72f
+    internal fun ringOf(i: Int): Long = if (rush[i]) (RING_MS * RUSH_RING).toLong() else RING_MS
+    internal fun lifeOf(i: Int): Long = ringOf(i) + GOOD_MS + (if (rush[i]) 200L else 360L)
     /** Which playfield (0 whole screen, 1 left, 2 right) each bubble belongs to. */
     private val sideOf = IntArray(MAX)
 
@@ -292,14 +304,20 @@ object BeatBubbles {
      * that is already well on its way (then there are two for a moment). A third never shows, so a screen
      * has 1 or 2 bubbles until the next note changes it, left or right.
      */
-    fun canSpawn(side: Int, now: Long): Boolean {
+    fun canSpawn(side: Int, now: Long, fast: Boolean = false): Boolean {
         if ((0 until MAX).any { alive[it] && holding[it] && sideOf[it] == side }) return false // nothing over a slide
+        if (fast) {
+            // A speed stream shows several bubbles in a line at once (up to four).
+            var liveFast = 0
+            for (j in 0 until MAX) if (alive[j] && born[j] != 0L && sideOf[j] == side && now - born[j] < lifeOf(j)) liveFast++
+            return liveFast < 4
+        }
         var live = 0
         var youngest = Long.MAX_VALUE
         for (j in 0 until MAX) {
             if (!alive[j] || born[j] == 0L || sideOf[j] != side || holding[j]) continue
             val age = now - born[j]
-            if (age >= LIFE_MS) continue
+            if (age >= lifeOf(j)) continue
             live++
             if (age < youngest) youngest = age
         }
@@ -396,7 +414,7 @@ object BeatBubbles {
         holds = 0
         sessionTitle = title
         sessionActive = true
-        for (k in 0..2) { lastXs[k] = 0.5f; lastYs[k] = 0.45f; pathAngles[k] = 0.6f }
+        for (k in 0..2) { lastXs[k] = 0.5f; lastYs[k] = 0.45f; pathAngles[k] = 0.6f; streamOn[k] = false }
         for (i in 0 until FX) fxBorn[i] = 0L
         for (i in 0 until PARTS) pBorn[i] = 0L
         for (i in 0 until RINGS) ringBorn[i] = 0L
@@ -440,7 +458,7 @@ object BeatBubbles {
                 if (offTheBall(i, now)) release(i, now) else if (now >= holdEndAt(i)) finishHold(i, now)
                 continue
             }
-            if (now - born[i] > LIFE_MS) {
+            if (now - born[i] > lifeOf(i)) {
                 alive[i] = false
                 born[i] = 0L
                 if (combo >= 8) {
@@ -533,7 +551,7 @@ object BeatBubbles {
      * [zoneLeft]..[zoneRight] is the part of the screen this bubble may land in (the whole width in portrait; in
      * landscape the left or the right half, each played like a portrait screen of its own, [side] 1 or 2).
      */
-    fun spawn(width: Float, height: Float, radiusPx: Float, zoneLeft: Float = 0f, zoneRight: Float = width, side: Int = 0, holdMs: Int = 0) {
+    fun spawn(width: Float, height: Float, radiusPx: Float, zoneLeft: Float = 0f, zoneRight: Float = width, side: Int = 0, holdMs: Int = 0, fast: Boolean = false) {
         if (width <= 0f || height <= 0f || zoneRight - zoneLeft <= 0f) return
         val zw = zoneRight - zoneLeft
         val now = SystemClock.uptimeMillis()
@@ -586,8 +604,22 @@ object BeatBubbles {
                     bestY = y
                 }
             }
-            pathAngles[side] = kotlin.math.atan2(bestY - fromY, bestX - fromX)
+            if (fast && streamOn[side]) {
+                // Carrying on down the line of a speed stream: a straight run that bounces off the edges.
+                val gap = radiusPx * 2.7f
+                var h = pathAngles[side]
+                var sx = fromX + kotlin.math.cos(h) * gap
+                var sy = fromY + kotlin.math.sin(h) * gap
+                if (sx < minX || sx > maxX) { h = Math.PI.toFloat() - h; sx = (fromX + kotlin.math.cos(h) * gap).coerceIn(minX, maxX) }
+                if (sy < minY || sy > maxY) { h = -h; sy = (fromY + kotlin.math.sin(h) * gap).coerceIn(minY, maxY) }
+                bestX = sx
+                bestY = sy
+                pathAngles[side] = h
+            } else {
+                pathAngles[side] = kotlin.math.atan2(bestY - fromY, bestX - fromX)
+            }
         }
+        streamOn[side] = fast
         lastXs[side] = (bestX - zoneLeft) / zw
         lastYs[side] = bestY / height
         xs[slot] = bestX
@@ -596,6 +628,7 @@ object BeatBubbles {
         sideOf[slot] = side
         born[slot] = now
         poppedAt[slot] = 0L
+        rush[slot] = fast
         holdLen[slot] = if (holdMs > 0) maxOf(holdMs, 900) else 0 // never a slide too quick to follow
         if (holdMs > 0) {
             val length = radiusPx * (2.5f + minOf(holdMs, 2500) / 800f)
@@ -623,12 +656,14 @@ object BeatBubbles {
         var hit = -1
         var hitRatio = Float.MAX_VALUE
         for (i in 0 until MAX) {
-            if (!alive[i] || born[i] == 0L || holding[i] || now - born[i] > LIFE_MS) continue
+            if (!alive[i] || born[i] == 0L || holding[i] || now - born[i] > lifeOf(i)) continue
             val reach = rs[i] * REACH // forgiving, like a finger needs (more on Easy)
             val dx = x - xs[i]
             val dy = y - ys[i]
             val ratio = (dx * dx + dy * dy) / (reach * reach)
-            if (ratio <= 1f && ratio < hitRatio) {
+            // In a speed stream the oldest bubble in reach comes first (the line is played in order).
+            val inOrder = hit >= 0 && rush[i] && rush[hit] && born[i] < born[hit]
+            if (ratio <= 1f && (ratio < hitRatio || inOrder)) {
                 hit = i
                 hitRatio = ratio
             }
@@ -636,12 +671,12 @@ object BeatBubbles {
         if (hit < 0) return false
         val i = hit
         // The ring is on the bubble at RING_MS: the closer to that, the better the hit.
-        val off = kotlin.math.abs((now - born[i]) - RING_MS)
+        val off = kotlin.math.abs((now - born[i]) - ringOf(i))
         val kind = if (off <= PERFECT_MS) 3 else if (off <= GOOD_MS) 2 else 1
         val base = when (kind) { 3 -> 300; 2 -> 100; else -> 50 }
         // Fast reactions earn up to 50 extra points, decreasing to zero over a little more than the ring's time.
         val reactionMs = (now - born[i]).coerceAtLeast(0L)
-        val speedBonus = (50f * (1f - (reactionMs / (RING_MS * 1.1f)).coerceIn(0f, 1f))).toInt()
+        val speedBonus = (50f * (1f - (reactionMs / (ringOf(i) * 1.1f)).coerceIn(0f, 1f))).toInt()
         lastHitKind = kind
         lastSpeedBonus = speedBonus
         score += base + base * minOf(combo, 100) / 25 + speedBonus
@@ -686,7 +721,9 @@ object BeatBubbles {
             alive[i] = false
             holding[i] = false
             holdLen[i] = 0
+            rush[i] = false
         }
+        for (k in 0..2) streamOn[k] = false
         lastHoldSlot = -1
         version++
     }
@@ -809,6 +846,14 @@ private const val DEAD_ZONE_DP = 48
 
 /** The planned notes of one playfield, and how far through them the song is. [side] 0 whole screen, 1 left half, 2 right half. */
 private class BeatLane(val picked: NoteMap.Picked, val side: Int) { var next = 0 }
+
+/** A note inside a fast passage (a neighbour closer than [BeatBubbles.RUSH_GAP_MS]) is part of a speed stream. */
+private fun isRushNote(times: LongArray, k: Int): Boolean {
+    if (!BeatBubbles.speedStreams) return false
+    val before = if (k > 0) times[k] - times[k - 1] else Long.MAX_VALUE
+    val after = if (k + 1 < times.size) times[k + 1] - times[k] else Long.MAX_VALUE
+    return before < BeatBubbles.RUSH_GAP_MS || after < BeatBubbles.RUSH_GAP_MS
+}
 
 /** The left and right edge (px) of playfield [side]: the whole width, or a half either side of the dead zone. */
 private fun fieldOf(side: Int, width: Float, dead: Float): Pair<Float, Float> = when (side) {
@@ -974,17 +1019,21 @@ private fun BeatBubbleLayer() {
                         for (lane in lanes) lane.next = NoteMap.firstAtOrAfter(lane.picked.timesMs, pos + leadMs - LATE_SPAWN_MS)
                     }
                     lastPos = pos
+                    // A speed bubble's ring is shorter, so it appears later (but still closes on its note).
+                    val rushLeadMs = ((BeatBubbles.RING_MS * BeatBubbles.RUSH_RING - OUTPUT_DELAY_MS - BeatBubbles.syncMs) * rate).toLong()
                     for (lane in lanes) {
                         val times = lane.picked.timesMs
-                        while (lane.next < times.size && times[lane.next] - leadMs <= pos) {
+                        while (lane.next < times.size &&
+                            times[lane.next] - (if (isRushNote(times, lane.next)) rushLeadMs else leadMs) <= pos) {
+                            val fast = isRushNote(times, lane.next)
                             // Bubbles Beat is a precision tap game, not a hold-tracking game. Keep its targets
                             // compact and make long-note energy show through the mix rather than huge rings.
                             val holdSong = 0
-                            val radius = with(density) { (25.dp + 11.dp * lane.picked.strength[lane.next]).toPx() } * BeatBubbles.SIZE_SCALE * BeatBubbles.sizeJitterFactor()
+                            val radius = with(density) { (25.dp + 11.dp * lane.picked.strength[lane.next]).toPx() } * BeatBubbles.SIZE_SCALE * BeatBubbles.sizeJitterFactor() * (if (fast) 0.82f else 1f)
                             val (left, right) = fieldOf(lane.side, width, dead)
                             // A held note keeps sounding for [holdSong] ms of the song, which is that much real time divided by the speed.
-                            if (BeatBubbles.canSpawn(lane.side, now) || holdSong > 0 && BeatBubbles.canSpawnHold(lane.side)) {
-                                BeatBubbles.spawn(width, areaSize.height.toFloat(), radius, left, right, lane.side, (holdSong / rate).toInt())
+                            if (BeatBubbles.canSpawn(lane.side, now, fast) || holdSong > 0 && BeatBubbles.canSpawnHold(lane.side)) {
+                                BeatBubbles.spawn(width, areaSize.height.toFloat(), radius, left, right, lane.side, (holdSong / rate).toInt(), fast)
                             }
                             lane.next++
                         }
@@ -1079,25 +1128,27 @@ private fun DrawScope.drawBeatField(
         val slide = BeatBubbles.alive[i] && BeatBubbles.holdLen[i] > 0
         val p = if (slide && BeatBubbles.holding[i]) BeatBubbles.holdProgress(i, now) else 0f
         val c = if (slide) Offset(BeatBubbles.ballX(i, p), BeatBubbles.ballY(i, p)) else Offset(BeatBubbles.xs[i], BeatBubbles.ys[i])
-        if (slide && (BeatBubbles.holding[i] || now - born <= BeatBubbles.LIFE_MS)) drawSlideTrack(i, r)
+        if (slide && (BeatBubbles.holding[i] || now - born <= BeatBubbles.lifeOf(i))) drawSlideTrack(i, r)
         if (BeatBubbles.alive[i]) {
             val age = now - born
             val isHold = BeatBubbles.holdLen[i] > 0
             val held = BeatBubbles.holding[i]
             // Past its life: counted as a miss by sweepExpired, which also takes it off the screen (a held bubble stays).
-            if (!held && age > BeatBubbles.LIFE_MS) continue
+            if (!held && age > BeatBubbles.lifeOf(i)) continue
             // Pops in with a little overshoot, then shrinks away at the end if nobody hit it.
             val grow = (age / BeatBubbles.IN_MS.toFloat()).coerceIn(0f, 1f)
             val pop = grow * (1f + 0.18f * kotlin.math.sin(Math.PI * grow).toFloat())
-            val leave = if (!held && age > BeatBubbles.LIFE_MS - 400L) (BeatBubbles.LIFE_MS - age) / 400f else 1f
+            val leave = if (!held && age > BeatBubbles.lifeOf(i) - 400L) (BeatBubbles.lifeOf(i) - age) / 400f else 1f
             // A ring spreads out from where the bubble is born, so the eye finds it.
             if (age < 360L) {
                 val q = age / 360f
                 drawCircle(accent.copy(alpha = 0.55f * (1f - q)), radius = r * (1f + 1.6f * q), center = c, style = Stroke(3.dp.toPx() * (1f - q)))
             }
             // The approach ring: it closes in on the bubble, and is on it at the moment to hit.
-            val ring = (age / BeatBubbles.RING_MS.toFloat()).coerceIn(0f, 1f)
-            val inWindow = kotlin.math.abs(age - BeatBubbles.RING_MS) <= BeatBubbles.perfectWindowMs
+            val fastBubble = BeatBubbles.rush[i]
+            val ringMs = BeatBubbles.ringOf(i)
+            val ring = (age / ringMs.toFloat()).coerceIn(0f, 1f)
+            val inWindow = kotlin.math.abs(age - ringMs) <= BeatBubbles.perfectWindowMs
             if (ring < 1f) {
                 drawCircle(
                     ringColour.copy(alpha = 0.9f * (1f - ring * 0.35f)),
@@ -1114,6 +1165,16 @@ private fun DrawScope.drawBeatField(
                 if (inWindow) drawCircle(Color.White.copy(alpha = 0.85f), radius = r + 3.dp.toPx(), center = c, style = Stroke(2.5.dp.toPx()))
                 if (fever) drawCircle(gold.copy(alpha = 0.9f), radius = r + 6.dp.toPx(), center = c, style = Stroke(2.dp.toPx()))
                 if (held) drawCircle(Color(0xFFFFB300), radius = r * 1.7f, center = c, style = Stroke(5.dp.toPx()))
+                if (fastBubble) {
+                    // Speed bubble: a gold rim and a chevron, so a stream reads as one quick line.
+                    drawCircle(gold.copy(alpha = 0.85f), radius = r + 2.dp.toPx(), center = c, style = Stroke(2.dp.toPx()))
+                    val a = r * 0.28f
+                    for (k in 0..1) {
+                        val ox = c.x + (k - 0.5f) * a * 1.1f
+                        drawLine(gold, Offset(ox - a * 0.5f, c.y - a), Offset(ox + a * 0.4f, c.y), strokeWidth = 2.2.dp.toPx())
+                        drawLine(gold, Offset(ox + a * 0.4f, c.y), Offset(ox - a * 0.5f, c.y + a), strokeWidth = 2.2.dp.toPx())
+                    }
+                }
                 val label = numberLabels[(BeatBubbles.nums[i] - 1).coerceIn(0, 8)]
                 drawText(label, topLeft = Offset(c.x - label.size.width / 2f, c.y - label.size.height / 2f), alpha = 0.92f)
             }

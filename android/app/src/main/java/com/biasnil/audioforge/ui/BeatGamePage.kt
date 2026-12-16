@@ -15,7 +15,7 @@ import com.biasnil.audioforge.audio.NoteMap
 import com.biasnil.audioforge.data.MinigamePreview
 
 /**
- * Bubbles Beat's start page (the osu!-style game of Clear mode). It is the same screen Tiles Beat opens on
+ * Beat Bubbles's start page (the osu!-style game of Clear mode). It is the same screen Tiles Beat opens on
  * ([GameStartScreen]): the song, the difficulty, what the analysis found, your best, the options, and the test
  * song at the end. Play starts the song (yours, or a shuffle of your library when nothing plays) and the game;
  * the test button does the same with Audacity.
@@ -65,10 +65,10 @@ fun BeatGamePage(onBack: () -> Unit, onOpenTiles: () -> Unit, onCloseAll: () -> 
             val now = container.playback.state.value.current
             if (now == null || now.isRadio) {
                 val songs = tracks.filter { !it.isRadio && it.durationMs in 30_000L..20L * 60_000L }
-                if (songs.isNotEmpty()) container.playback.playShuffled(songs, from = "Bubbles Beat")
+                if (songs.isNotEmpty()) container.playback.playShuffled(songs, from = "Beat Bubbles")
             }
         } else {
-            container.playback.playQueue(listOf(MinigamePreview.track), 0, from = "Bubbles Beat")
+            container.playback.playQueue(listOf(MinigamePreview.track), 0, from = "Beat Bubbles")
         }
         // The song waits at 0:00 behind the intro menu (settings, Start); Start plays it from the very beginning.
         container.playback.pause()

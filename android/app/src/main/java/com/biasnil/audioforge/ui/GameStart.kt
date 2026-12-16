@@ -82,7 +82,7 @@ fun GameStartScreen(
     val white = Color.White
     val soft = Color.White.copy(alpha = 0.72f)
     val card = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = 0.09f)).padding(horizontal = 16.dp, vertical = 12.dp)
-    val gameName = when (mode) { 0 -> "Bubbles Beat"; 1 -> "Tiles Beat"; else -> "Bubbles Crush" }
+    val gameName = when (mode) { 0 -> "Bubbles Beat"; 1 -> "Tiles Beat"; else -> "Bubble Orbit" }
 
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.30f), Color.Black.copy(alpha = 0.55f))))) {
         Column(
@@ -109,7 +109,7 @@ fun GameStartScreen(
                 when (mode) {
                     0 -> "Glass bubbles bloom on the music. Tap each one as its ring closes and build an uninterrupted combo."
                     1 -> "Bubbles fall down four lanes to your song. Tap the lane as the ring reaches the pad; long notes become holds."
-                    else -> "Trace connected bubble chains in order, following the timing rings. Smooth swipes build longer combos and bigger scores."
+                    else -> "Steer a shell around the ring. Bubbles drift in from the edge and reach the ring on the beat: point a finger at where each one lands to catch it. Speed streams are quick sweeps."
                 },
                 color = soft, fontSize = 14.sp, textAlign = TextAlign.Center,
             )

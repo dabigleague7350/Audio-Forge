@@ -225,7 +225,7 @@ private fun ExtrasSettings(onOpenPage: (Page) -> Unit) {
     SettingAnchor("extras.rhythm_games") {
         SettingsLinkRow("Open Bubbles Beat") { onOpenPage(Page.BeatGame) }
         SettingsLinkRow("Open Tiles Beat") { onOpenPage(Page.BeatTiles) }
-        SettingsLinkRow("Open Bubbles Crush") { onOpenPage(Page.BeatCatch) }
+        SettingsLinkRow("Open Bubble Orbit") { onOpenPage(Page.BeatCatch) }
     }
     SettingAnchor("extras.anime_era") {
         SettingsSwitchRow(
@@ -583,10 +583,15 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
             SettingsSwitchRow(
                 label = "Clear mode button",
                 checked = settings.cleanScreenButton,
-                enabled = bubblesAvailable,
-                info = "A small circled button that follows you at the bottom left of the screen. Tap it and every other button, the lists and the tab bar slide away so only the background and its bubbles are left to pop; the circle then shows a line, and tapping the line brings everything back. A small options circle at the bottom right shows the bubble settings. Clear mode is available with the glass looks except Metro; the minigames stay separate.",
+                info = "A small circled button that follows you at the bottom left of the screen. Tap it and every other button, the lists and the tab bar slide away so only the background is left; the circle then shows a line, and tapping the line brings everything back. With a bubble look the bubbles can be popped too. Clear mode works with every look; the minigames stay separate.",
                 onCheckedChange = { on -> store.update { it.copy(cleanScreenButton = on) } },
             )
+            // Clear mode can also be started from here, whatever the button switch says: the way back
+            // (the line at the bottom left) is always shown while Clear mode is on.
+            SettingsLinkRow("Enter Clear mode now") {
+                BeatBubbles.gameEnabled = false
+                UiReveal.cleanScreen = true
+            }
         }
         SettingAnchor("appearance.clean_lyrics") {
             SettingsSwitchRow(
@@ -1006,7 +1011,13 @@ private fun WallpaperSettings() {
             value = settings.videoWallpaperSizePercent.toFloat(),
             onValueChange = { value -> store.update { it.copy(videoWallpaperSizePercent = value.roundToInt().coerceIn(0, 100)) } },
             valueRange = 0f..100f,
-            enabled = settings.videoWallpaperEnabled,
+            // The size applies to the cover and the visualizer too, so it works with the live wallpaper off as well.
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+        Text(
+            text = "100% fills the top of the song screen edge to edge; less shows the cover, wallpaper or visualizer as a smaller rounded card.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 16.dp),
         )
     }

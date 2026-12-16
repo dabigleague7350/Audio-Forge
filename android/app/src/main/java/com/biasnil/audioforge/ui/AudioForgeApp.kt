@@ -144,6 +144,7 @@ fun AudioForgeApp(container: AppContainer) {
             BeatBubbles.bestScore = prefs.beatBestScore
             BeatBubbles.difficulty = prefs.beatDifficulty
             BeatBubbles.approach = prefs.beatApproach
+            BeatBubbles.speedStreams = prefs.beatSpeedStreams
             BeatBubbles.musicOnBeat = false // the song is never silenced: the bubbles are planned from the analysed song
             BeatBubbles.syncMs = prefs.beatSyncMs
             BeatBubbles.bubbleDelayMs = prefs.beatBubbleDelayMs
@@ -519,7 +520,18 @@ private fun AppBackdrop(modifier: Modifier = Modifier) {
             ownColour -> ColourBackdrop(accent, light)
             else -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
         }
-        LivingAccent()
+        LivingAccent(
+            when {
+                !settings.frutigerAero -> ThemeObjectKind.NONE
+                settings.extraLook == 1 && !settings.ecoLook && !settings.aquaLook -> ThemeObjectKind.AURORA
+                settings.extraLook == 2 && !settings.ecoLook && !settings.aquaLook -> ThemeObjectKind.METRO
+                settings.extraLook == 3 && !settings.ecoLook && !settings.aquaLook -> ThemeObjectKind.DARK_AERO
+                settings.extraLook == 4 && !settings.ecoLook && !settings.aquaLook -> ThemeObjectKind.TECHNOZEN
+                settings.ecoLook -> ThemeObjectKind.ECO
+                settings.aquaLook -> ThemeObjectKind.AQUA
+                else -> ThemeObjectKind.AERO
+            },
+        )
         // Beat Bubbles has its own look: on its page, the preview song's cover as a soft blur (like Colours
         // follow the cover); while the game runs, the playing song's cover, blurred, behind the bubbles.
         val gameCover = if (BeatBubbles.gameMode && current != null && !current.isRadio) current else null
@@ -599,7 +611,7 @@ private fun PageContent(page: Page, onOpenPage: (Page) -> Unit, onBack: () -> Un
         Page.Widgets -> WidgetsPage(onBack = onBack)
         Page.BeatGame -> BeatGamePage(onBack = onBack, onOpenTiles = { onOpenPage(Page.BeatTiles) }, onCloseAll = onCloseAll)
         Page.BeatTiles -> BeatCascadePage(onBack = onBack)
-        Page.BeatCatch -> BubbleCatchPage(onBack = onBack)
+        Page.BeatCatch -> BubbleOrbitPage(onBack = onBack)
         Page.ListeningStats -> ListeningStatsPage(onBack = onBack)
         Page.CleanUpNames -> CleanUpNamesPage(onBack = onBack)
         Page.LeftOutByLength -> LeftOutByLengthPage(onBack = onBack)

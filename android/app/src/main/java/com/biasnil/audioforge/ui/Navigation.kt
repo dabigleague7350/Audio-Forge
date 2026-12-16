@@ -45,7 +45,7 @@ sealed interface Page {
     data object BeatGame : Page
     /** Beat Tiles, the four-lane VSRG rhythm mode. */
     data object BeatTiles : Page
-    /** Bubbles Crush: trace rhythm chains through connected bubbles. */
+    /** Bubble Orbit: steer a shell around a ring to catch bubbles on the beat. */
     data object BeatCatch : Page
     data object ListeningStats : Page
     /** Settings -> Library -> Clean up song names. */

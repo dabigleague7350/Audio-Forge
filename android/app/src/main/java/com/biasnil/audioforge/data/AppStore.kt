@@ -150,6 +150,8 @@ data class AppSettings(
     val beatResultCard: Boolean = true,
     /** 0 slow, 1 normal, 2 fast. */
     val beatApproach: Int = 1,
+    /** All three minigames: fast passages of the song become speed streams (quick lines of small bubbles, tiles or shots). */
+    val beatSpeedStreams: Boolean = true,
     /** Beat Bubbles difficulty: 0 Easy (only the main tune, slow rings, big bubbles), 1 Normal, 2 Hard (every beat and note). */
     val beatDifficulty: Int = 0,
     /** Beat Bubbles: in Clean screen the music is silent and plays only on the beats of the bubbles. */
@@ -424,6 +426,7 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 beatShowJudgement = root.optBoolean("beatShowJudgement", true),
                 beatResultCard = root.optBoolean("beatResultCard", true),
                 beatApproach = root.optInt("beatApproach", 1).coerceIn(0, 2),
+                beatSpeedStreams = root.optBoolean("beatSpeedStreams", true),
                 beatDifficulty = root.optInt("beatDifficulty", 0).coerceIn(0, 2),
                 beatMusicGate = root.optBoolean("beatMusicGate", true),
                 beatSyncMs = root.optInt("beatSyncMs", 0).coerceIn(-300, 300),
@@ -567,6 +570,7 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
             .put("beatShowJudgement", settings.beatShowJudgement)
             .put("beatResultCard", settings.beatResultCard)
             .put("beatApproach", settings.beatApproach)
+            .put("beatSpeedStreams", settings.beatSpeedStreams)
             .put("beatDifficulty", settings.beatDifficulty)
             .put("beatMusicGate", settings.beatMusicGate)
             .put("beatSyncMs", settings.beatSyncMs)

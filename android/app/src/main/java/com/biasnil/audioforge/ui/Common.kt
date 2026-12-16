@@ -114,7 +114,10 @@ fun cleanTrackTitle(title: String): String {
 
 /** The see-through fill used for buttons, tiles and chips: a light veil over whatever is behind. */
 @Composable
-fun glassColor(strength: Float = 0.08f): Color = MaterialTheme.colorScheme.onSurface.copy(alpha = strength)
+fun glassColor(strength: Float = 0.08f): Color =
+    // The see-through fill takes a share of the current colour (the cover's, or the theme's), so tiles, chips and
+    // buttons on Home and elsewhere change colour with the song instead of staying a neutral grey.
+    androidx.compose.ui.graphics.lerp(MaterialTheme.colorScheme.onSurface, MaterialTheme.colorScheme.primary, 0.5f).copy(alpha = (strength * 1.3f).coerceAtMost(0.5f))
 
 /** "Artist  •  Album", with the desktop's "Unknown Artist" fallback. */
 @Composable

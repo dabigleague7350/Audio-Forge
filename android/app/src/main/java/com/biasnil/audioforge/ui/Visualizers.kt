@@ -111,16 +111,26 @@ private fun idleLevels(timeMs: Long): FloatArray {
 @Composable
 fun VisualizerView(style: VisualizerStyle, frame: VisualizerFrame, color: Color, cover: ImageBitmap?, modifier: Modifier = Modifier) {
     val particles = remember(style) { if (style == VisualizerStyle.Particles) ParticleField() else null }
+    // The bars rise quickly and fall slowly (and the peak bubbles fall slower still), so motion is smooth, not jittery.
+    val smoothed = remember { FloatArray(VisualizerTap.BANDS) }
+    val peaks = remember { FloatArray(VisualizerTap.BANDS) }
     Canvas(modifier) {
-        val levels = frame.levels
+        val raw = frame.levels
+        val n = minOf(raw.size, smoothed.size)
+        for (k in 0 until n) {
+            val target = raw[k]
+            smoothed[k] = if (target > smoothed[k]) smoothed[k] + (target - smoothed[k]) * 0.65f else smoothed[k] * 0.88f + target * 0.12f
+            peaks[k] = if (smoothed[k] > peaks[k]) smoothed[k] else (peaks[k] - 0.012f).coerceAtLeast(smoothed[k])
+        }
+        val levels = smoothed
         when (style) {
-            VisualizerStyle.ClassicBars -> classicBars(levels, color)
-            VisualizerStyle.Spectrum -> spectrum(levels, color)
-            VisualizerStyle.NeonBars -> neonBars(levels, color)
+            VisualizerStyle.ClassicBars -> classicBars(levels, peaks, color)
+            VisualizerStyle.Spectrum -> spectrum(levels, peaks, color)
+            VisualizerStyle.NeonBars -> neonBars(levels, peaks, color)
             VisualizerStyle.LineWave -> lineWave(levels, frame.timeMs, color)
             VisualizerStyle.RetroWave -> retroWave(levels, frame.timeMs, color)
             VisualizerStyle.FlowingWave -> flowingWave(levels, frame.timeMs, color)
-            VisualizerStyle.Radial -> radial(levels, frame.timeMs, color)
+            VisualizerStyle.Radial -> radial(levels, peaks, frame.timeMs, color)
             VisualizerStyle.Particles -> particles?.draw(this, levels, frame.timeMs, color)
             VisualizerStyle.Geometric -> geometric(levels, frame.timeMs, color)
             VisualizerStyle.Disc -> disc(levels, frame.spinDegrees, color, cover)
@@ -154,55 +164,81 @@ private fun FloatArray.energy(): Float = average().toFloat()
 
 // --- Bars --------------------------------------------------------------------------
 
-private fun DrawScope.classicBars(levels: FloatArray, color: Color) {
-    val count = 18
+/** Glass capsules in two shades of the cover colour, each with a gloss line, a peak bubble above it and a reflection. */
+private fun DrawScope.classicBars(levels: FloatArray, peaks: FloatArray, color: Color) {
+    val count = 20
     val slot = size.width / count
-    val width = slot * 0.7f
-    val brush = Brush.verticalGradient(listOf(color.lighter(0.25f), color.copy(alpha = 0.7f)))
+    val width = slot * 0.62f
+    val floor = size.height * 0.80f
+    val room = floor * 0.94f
+    val low = color.copy(alpha = 0.62f)
+    val high = color.shiftHue(28f).lighter(0.35f)
     for (i in 0 until count) {
-        val height = (size.height * 0.92f * levels.at(i / (count - 1f))).coerceAtLeast(size.height * 0.03f)
+        val x = i / (count - 1f)
+        val height = (room * levels.at(x)).coerceAtLeast(width)
         val left = i * slot + (slot - width) / 2
-        // A soft halo behind each bar, then the bar.
-        drawRect(color.copy(alpha = 0.18f), Offset(left - width * 0.15f, size.height - height - width * 0.15f), Size(width * 1.3f, height + width * 0.15f))
-        drawRect(brush, Offset(left, size.height - height), Size(width, height))
+        val top = floor - height
+        val corner = CornerRadius(width / 2f)
+        // A soft glow, the capsule, its gloss, and its mirror image fading into the floor.
+        drawRoundRect(color.copy(alpha = 0.14f), Offset(left - width * 0.18f, top - width * 0.18f), Size(width * 1.36f, height + width * 0.36f), CornerRadius(width * 0.68f))
+        drawRoundRect(Brush.verticalGradient(listOf(high, low), startY = top, endY = floor), Offset(left, top), Size(width, height), corner)
+        drawRoundRect(Color.White.copy(alpha = 0.38f), Offset(left + width * 0.18f, top + width * 0.28f), Size(width * 0.16f, (height - width * 0.7f).coerceAtLeast(0f)), CornerRadius(width * 0.08f))
+        val mirror = (height * 0.30f).coerceAtMost(size.height - floor)
+        drawRoundRect(Brush.verticalGradient(listOf(low.copy(alpha = 0.28f), Color.Transparent), startY = floor + 4f, endY = floor + 4f + mirror), Offset(left, floor + 4f), Size(width, mirror), corner)
+        // The peak bubble hangs above the bar and falls slowly.
+        val peakY = floor - room * peaks.at(x) - width * 0.9f
+        drawCircle(Color.White.copy(alpha = 0.75f), width * 0.20f, Offset(left + width / 2f, peakY), style = Stroke(1.4f))
+        drawCircle(high.copy(alpha = 0.35f), width * 0.18f, Offset(left + width / 2f, peakY))
     }
 }
 
-/** Many thin columns of LED-like segments, brightest at the bottom. */
-private fun DrawScope.spectrum(levels: FloatArray, color: Color) {
-    val columns = 40
-    val rows = 32
-    val slot = size.width / columns
-    val segment = size.height / rows
+/** Columns of small glass bubbles that light from the cover colour up to a shifted hue; the top one is brightest. */
+private fun DrawScope.spectrum(levels: FloatArray, peaks: FloatArray, color: Color) {
+    val columns = 22
+    val rows = 16
+    val slotW = size.width / columns
+    val slotH = size.height / rows
+    val r = minOf(slotW, slotH) * 0.36f
+    val high = color.shiftHue(50f).lighter(0.3f)
     for (c in 0 until columns) {
-        val lit = (levels.at(c / (columns - 1f)) * rows).toInt().coerceAtLeast(1)
-        for (r in 0 until lit) {
-            val alpha = 0.95f - 0.6f * r / rows
-            drawRect(
-                color.copy(alpha = alpha),
-                Offset(c * slot + slot * 0.12f, size.height - (r + 1) * segment + segment * 0.15f),
-                Size(slot * 0.76f, segment * 0.7f),
-            )
+        val x = c / (columns - 1f)
+        val lit = (levels.at(x) * rows).toInt().coerceIn(1, rows)
+        val peakRow = (peaks.at(x) * rows).toInt().coerceIn(1, rows)
+        val cx = c * slotW + slotW / 2f
+        for (row in 0 until lit) {
+            val f = row / (rows - 1f)
+            val tone = lerp(color, high, f)
+            val cy = size.height - (row + 0.5f) * slotH
+            val top = row == lit - 1
+            drawCircle(tone.copy(alpha = if (top) 0.95f else 0.55f - 0.25f * f), r, Offset(cx, cy))
+            drawCircle(Color.White.copy(alpha = if (top) 0.85f else 0.35f), r * 0.28f, Offset(cx - r * 0.3f, cy - r * 0.35f))
+            drawCircle(tone.lighter(0.4f).copy(alpha = 0.7f), r, Offset(cx, cy), style = Stroke(1.2f))
         }
+        if (peakRow > lit) drawCircle(Color.White.copy(alpha = 0.5f), r * 0.55f, Offset(cx, size.height - (peakRow - 0.5f) * slotH), style = Stroke(1.2f))
     }
 }
 
-/** A few wide, rounded, glowing bars. */
-private fun DrawScope.neonBars(levels: FloatArray, color: Color) {
+/** A few wide glowing pills with a gradient between two hues and a reflection under them. */
+private fun DrawScope.neonBars(levels: FloatArray, peaks: FloatArray, color: Color) {
     val count = 7
     val slot = size.width / count
     val width = slot * 0.55f
-    val core = color.lighter(0.45f)
+    val floor = size.height * 0.84f
+    val a = color.lighter(0.30f)
+    val b = color.shiftHue(40f).lighter(0.45f)
     for (i in 0 until count) {
         val level = (0 until 3).map { levels.at((i * 3 + it) / (count * 3 - 1f)) }.average().toFloat()
-        val height = (size.height * 0.85f * level).coerceAtLeast(width)
+        val height = (floor * 0.88f * level).coerceAtLeast(width)
         val left = i * slot + (slot - width) / 2
-        val top = size.height * 0.95f - height
-        for ((grow, alpha) in listOf(0.6f to 0.08f, 0.35f to 0.16f, 0.15f to 0.3f)) {
+        val top = floor - height
+        for ((grow, alpha) in listOf(0.6f to 0.07f, 0.35f to 0.14f, 0.15f to 0.28f)) {
             val g = width * grow
             drawRoundRect(color.copy(alpha = alpha), Offset(left - g, top - g), Size(width + 2 * g, height + 2 * g), CornerRadius((width + 2 * g) / 2))
         }
-        drawRoundRect(core, Offset(left, top), Size(width, height), CornerRadius(width / 2))
+        drawRoundRect(Brush.verticalGradient(listOf(b, a), startY = top, endY = floor), Offset(left, top), Size(width, height), CornerRadius(width / 2))
+        drawRoundRect(Color.White.copy(alpha = 0.35f), Offset(left + width * 0.2f, top + width * 0.25f), Size(width * 0.14f, (height - width * 0.6f).coerceAtLeast(0f)), CornerRadius(width * 0.07f))
+        val mirror = (height * 0.28f).coerceAtMost(size.height - floor - 6f).coerceAtLeast(0f)
+        if (mirror > 1f) drawRoundRect(Brush.verticalGradient(listOf(a.copy(alpha = 0.25f), Color.Transparent), startY = floor + 6f, endY = floor + 6f + mirror), Offset(left, floor + 6f), Size(width, mirror), CornerRadius(width / 2))
     }
 }
 
@@ -260,36 +296,48 @@ private fun DrawScope.flowingWave(levels: FloatArray, timeMs: Long, color: Color
 
 // --- Circular, particles, geometric ------------------------------------------------
 
-/** Concentric rings that breathe, ringed by a dial of ticks following the spectrum. */
-private fun DrawScope.radial(levels: FloatArray, timeMs: Long, color: Color) {
+/** A glowing core that breathes with the bass, rings of glass, a dial of rounded ticks and a few bubbles orbiting. */
+private fun DrawScope.radial(levels: FloatArray, peaks: FloatArray, timeMs: Long, color: Color) {
     val t = timeMs / 1000f
     val c = center
     val r = size.minDimension / 2
     val bass = levels.bass()
-    for (ring in 0 until 4) {
-        val radius = r * (0.22f + ring * 0.13f) * (1 + 0.08f * bass)
-        drawCircle(color.copy(alpha = 0.12f), radius, c, style = Stroke(width = r * 0.06f))
-        drawCircle(color.lighter(0.3f).copy(alpha = 0.85f - ring * 0.15f), radius, c, style = Stroke(width = r * 0.012f))
+    val other = color.shiftHue(45f).lighter(0.3f)
+    // Core: a soft radial glow with a glossy orb in it.
+    drawCircle(Brush.radialGradient(listOf(color.copy(alpha = 0.40f + 0.25f * bass), Color.Transparent), center = c, radius = r * 0.62f), r * 0.62f, c)
+    val orb = r * (0.20f + 0.05f * bass)
+    drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.85f), color.lighter(0.25f).copy(alpha = 0.75f), color.copy(alpha = 0.5f)), center = c - Offset(orb * 0.3f, orb * 0.35f), radius = orb * 1.4f), orb, c)
+    drawCircle(Color.White.copy(alpha = 0.7f), orb, c, style = Stroke(width = r * 0.01f))
+    for (ring in 0 until 3) {
+        val radius = r * (0.34f + ring * 0.13f) * (1 + 0.06f * bass)
+        drawCircle(color.copy(alpha = 0.10f), radius, c, style = Stroke(width = r * 0.05f))
+        drawCircle(color.lighter(0.3f).copy(alpha = 0.80f - ring * 0.2f), radius, c, style = Stroke(width = r * 0.010f))
     }
-    // Rotating dashed arcs.
-    rotate(t * 20f, c) {
-        for (arc in 0 until 6) {
-            drawArc(color.copy(alpha = 0.6f), arc * 60f, 35f, false, Offset(c.x - r * 0.75f, c.y - r * 0.75f), Size(r * 1.5f, r * 1.5f), style = Stroke(width = r * 0.02f))
-        }
-    }
+    // The dial: rounded ticks, mirrored left and right, shifting from one hue to the other round the circle.
     val ticks = 72
     for (i in 0 until ticks) {
         val angle = i * 2 * PI / ticks - PI / 2
-        val level = levels.at(abs(i - ticks / 2f) / (ticks / 2f))
-        val inner = r * 0.8f
-        val outer = inner + r * (0.03f + 0.17f * level)
+        val x = abs(i - ticks / 2f) / (ticks / 2f)
+        val level = levels.at(x)
+        val inner = r * 0.74f
+        val outer = inner + r * (0.03f + 0.20f * level)
         drawLine(
-            color.lighter(0.2f).copy(alpha = 0.5f + 0.5f * level),
+            lerp(color.lighter(0.2f), other, x).copy(alpha = 0.55f + 0.45f * level),
             Offset(c.x + inner * cos(angle).toFloat(), c.y + inner * sin(angle).toFloat()),
             Offset(c.x + outer * cos(angle).toFloat(), c.y + outer * sin(angle).toFloat()),
-            strokeWidth = r * 0.018f,
+            strokeWidth = r * 0.024f,
             cap = StrokeCap.Round,
         )
+    }
+    // Bubbles orbiting just outside the dial; they swell with the treble.
+    val treble = (levels.size * 2 / 3 until levels.size).map { levels[it] }.average().toFloat()
+    for (k in 0 until 6) {
+        val a = t * (0.4f + 0.07f * k) + k * (2f * PI.toFloat() / 6f)
+        val d = r * (0.95f + 0.02f * sin(t * 1.7f + k))
+        val br = r * (0.035f + 0.03f * treble) * (0.7f + 0.15f * k % 3)
+        val bc = Offset(c.x + d * cos(a), c.y + d * sin(a))
+        drawCircle(other.copy(alpha = 0.30f), br, bc)
+        drawCircle(Color.White.copy(alpha = 0.7f), br, bc, style = Stroke(1.2f))
     }
 }
 

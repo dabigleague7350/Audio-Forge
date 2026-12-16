@@ -131,8 +131,12 @@ fun HomeScreen(
             return@Column
         }
         val data = sections ?: HomeSections()
+        // The list, with the anime characters roaming over it: they walk in now and then, and when you scroll.
+        val homeListState = androidx.compose.foundation.lazy.rememberLazyListState()
+        Box(Modifier.weight(1f)) {
         LazyColumn(
-            modifier = Modifier.weight(1f),
+            state = homeListState,
+            modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -224,6 +228,8 @@ fun HomeScreen(
                     MostPlayedSongRow(data.mostPlayedSongs, index)
                 }
             }
+        }
+            HomeMascotRoamer(scrolling = homeListState.isScrollInProgress, modifier = Modifier.align(Alignment.BottomCenter))
         }
     }
 }
@@ -647,7 +653,7 @@ private fun GameStudioCard(bestScore: Int, bestRank: String, onOpenPage: (Page) 
     val games = listOf(
         GameTile("Bubbles Beat", "TIMING", "Pop each beat", AppIcons.SurroundSound, listOf(Color(0xFF075B77), Color(0xFF163D78)), Page.BeatGame),
         GameTile("Tiles Beat", "LANES", "Catch the falling line", AppIcons.LibraryMusic, listOf(Color(0xFF65428F), Color(0xFF25366F)), Page.BeatTiles),
-        GameTile("Bubbles Crush", "SWIPE", "Trace the rhythm chains", AppIcons.Shuffle, listOf(Color(0xFF8A4B34), Color(0xFF6C286E)), Page.BeatCatch),
+        GameTile("Bubble Orbit", "STEER", "Catch the beat on the ring", AppIcons.Shuffle, listOf(Color(0xFF8A4B34), Color(0xFF6C286E)), Page.BeatCatch),
     )
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {

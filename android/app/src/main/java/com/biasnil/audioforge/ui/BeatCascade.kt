@@ -104,7 +104,15 @@ object BeatCascade {
 }
 
 /** The planned tiles of one song at one difficulty: when each lands, in which lane, and how strong the note was. */
-private class CascadePlan(val times: LongArray, val lanes: IntArray, val strength: FloatArray, val holds: IntArray)
+private class CascadePlan(val times: LongArray, val lanes: IntArray, val strength: FloatArray, val holds: IntArray) {
+    /** Speed tiles (the same speed streams as Bubbles Beat): a tile inside a fast passage, with a neighbour 1..299 ms away. */
+    fun isSpeed(i: Int): Boolean {
+        if (!BeatBubbles.speedStreams || holds[i] > 0) return false
+        val before = if (i > 0) times[i] - times[i - 1] else Long.MAX_VALUE
+        val after = if (i + 1 < times.size) times[i + 1] - times[i] else Long.MAX_VALUE
+        return (before in 1L until BeatBubbles.RUSH_GAP_MS) || (after in 1L until BeatBubbles.RUSH_GAP_MS)
+    }
+}
 
 /** One run: what has been hit or missed so far and the score. */
 private class CascadeRun(val plan: CascadePlan, val level: Int, val title: String) {
@@ -367,7 +375,10 @@ fun BeatCascadePage(onBack: () -> Unit) {
         val off = abs(pos - (r.plan.times[hit] + delayMs))
         val kind = if (off <= BeatCascade.PERFECT_MS) 3 else if (off <= BeatCascade.GOOD_MS) 2 else 1
         val base = when (kind) { 3 -> 300; 2 -> 100; else -> 50 }
-        r.score += base + base * minOf(r.combo, 100) / 25
+        // Speed tiles pay half as much again, and a hit close to the line earns up to 30 more, like a quick bubble.
+        val closeBonus = (30f * (1f - (off / BeatCascade.OK_MS.toFloat()).coerceIn(0f, 1f))).toInt()
+        val basePoints = base + base * minOf(r.combo, 100) / 25 + closeBonus
+        r.score += if (r.plan.isSpeed(hit)) basePoints * 3 / 2 else basePoints
         r.combo++
         if (r.combo > r.maxCombo) r.maxCombo = r.combo
         when (kind) { 3 -> r.n300++; 2 -> r.n100++; else -> r.n50++ }
@@ -478,6 +489,8 @@ fun BeatCascadePage(onBack: () -> Unit) {
                     drawCascade(liveRun, accent, judgeLabels, comboLabel, milestoneLabel, pos, now)
                 }
             }
+            // The song's lyrics at the bottom, like Beat Bubbles (Settings > Lyrics in Clear mode and the minigames).
+            BeatLyricsStrip(forceVisible = true)
             // The score pills and the controls on top.
             CascadeHud(liveRun, accent, track?.title.orEmpty(), paused, settings.beatShowHud, onPause = {
                 if (paused) { paused = false; playback.play() } else { paused = true; playback.pause() }
@@ -664,6 +677,16 @@ private fun DrawScope.drawCascade(
                     drawCircle(accent.copy(alpha = if (inWindow) 0.34f else 0.16f), radius = r, center = c)
                     drawGlassBubble(c, r, now / 1000f, i * 0.17f)
                     drawCircle(accent.copy(alpha = 0.9f), radius = r, center = c, style = Stroke(3.dp.toPx()))
+                    if (run.plan.isSpeed(i)) {
+                        // Speed tile: a gold rim and a double chevron, like a speed bubble.
+                        drawCircle(gold.copy(alpha = 0.85f), radius = r + 2.dp.toPx(), center = c, style = Stroke(2.dp.toPx()))
+                        val a = r * 0.28f
+                        for (k in 0..1) {
+                            val ox = c.x + (k - 0.5f) * a * 1.1f
+                            drawLine(gold, Offset(ox - a * 0.5f, c.y - a), Offset(ox + a * 0.4f, c.y), strokeWidth = 2.2.dp.toPx())
+                            drawLine(gold, Offset(ox + a * 0.4f, c.y), Offset(ox - a * 0.5f, c.y + a), strokeWidth = 2.2.dp.toPx())
+                        }
+                    }
                     if (inWindow) drawCircle(Color.White.copy(alpha = 0.85f), radius = r + 3.dp.toPx(), center = c, style = Stroke(2.5.dp.toPx()))
                     if (fever) drawCircle(gold.copy(alpha = 0.9f), radius = r + 6.dp.toPx(), center = c, style = Stroke(2.dp.toPx()))
                 }

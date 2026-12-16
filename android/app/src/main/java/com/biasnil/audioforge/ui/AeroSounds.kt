@@ -187,12 +187,12 @@ object AeroSounds {
 
     private fun playId(id: Int, volume: Float, rate: Float, gameplay: Boolean = false) {
         if (id <= 0 || id !in loaded || !enabled) return
-        val musicFactor = if (!musicPlaying) 1f else when {
-            gameplay -> 0.35f // the bubble pop/hit is always present, just below the song
-            muteWhilePlaying -> 0.14f
-            else -> 0.42f
-        }
+        // While a song plays every interface sound (taps, pages, tabs, dock, sheets) is silent. Only the
+        // bubbles (background pops and the minigame hits) stay, kept well below the song.
+        if (musicPlaying && !gameplay) return
+        val musicFactor = if (musicPlaying) 0.2f else 1f
         val effective = (volume * musicFactor).coerceIn(0f, 1f)
+        if (effective <= 0.004f) return
         pool?.play(id, effective, effective, 1, 0, rate.coerceIn(0.5f, 2f))
     }
 

@@ -1,5 +1,6 @@
 package com.biasnil.audioforge.audio
 
+import kotlinx.coroutines.async
 import android.content.Context
 import android.net.Uri
 import android.util.Log
@@ -92,28 +93,112 @@ object NoteMap {
     /** Forgets what is known of [uri] and listens to it again (the Analyse button). */
     suspend fun reanalyze(context: Context, uri: String): Notes? {
         synchronized(cache) { cache.remove(uri) }
+        try { diskFile(context.applicationContext, uri).delete() } catch (_: Exception) { }
         return get(context, uri)
     }
 
-    /** Analyzes [uri] (once; later calls take the cache). Null for what cannot be decoded (a radio stream, say). */
+    /** Analyses running right now, so two screens asking for the same song share one analysis. */
+    private val inFlight = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.Deferred<Notes?>>()
+    private val analysisScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + AnalysisDispatcher)
+
+    /**
+     * Analyzes [uri] (once; later calls take the memory cache, then the copy saved on disk, so a song that was
+     * listened to before opens instantly, even after the app was closed). Null for what cannot be decoded.
+     * Leaving the screen does not throw the work away: it finishes in the background and is cached.
+     */
     suspend fun get(context: Context, uri: String): Notes? {
         cached(uri)?.let { return it }
-        val found = withContext(AnalysisDispatcher) {
-            try {
-                val decoded = AudioDecoder.decodeMono(
-                    context.applicationContext, Uri.parse(uri),
-                    sampleRate = SR, startMs = 0, maxMs = AnalysisMath.MAX_ANALYZED_SECONDS * 1000L, lowPass = false,
-                ) ?: return@withContext null
-                currentCoroutineContext().ensureActive()
-                find(decoded.samples)
-            } catch (e: Exception) {
-                if (e is kotlinx.coroutines.CancellationException) throw e
-                Log.w(TAG, "Couldn't analyze $uri", e)
-                null
+        val app = context.applicationContext
+        val job = inFlight[uri] ?: run {
+            val created = analysisScope.async(start = kotlinx.coroutines.CoroutineStart.LAZY) { analyse(app, uri) }
+            val previous = inFlight.putIfAbsent(uri, created)
+            if (previous == null) {
+                created.invokeOnCompletion { inFlight.remove(uri) }
+                created.start()
+                created
+            } else {
+                created.cancel()
+                previous
             }
-        } ?: return null
+        }
+        return job.await()
+    }
+
+    private suspend fun analyse(app: Context, uri: String): Notes? {
+        cached(uri)?.let { return it }
+        val file = diskFile(app, uri)
+        readDisk(file)?.let { saved ->
+            synchronized(cache) { cache[uri] = saved }
+            return saved
+        }
+        var found: Notes? = null
+        try {
+            val decoded = AudioDecoder.decodeMono(
+                app, Uri.parse(uri),
+                sampleRate = SR, startMs = 0, maxMs = AnalysisMath.MAX_ANALYZED_SECONDS * 1000L, lowPass = false,
+            )
+            if (decoded != null) {
+                currentCoroutineContext().ensureActive()
+                found = find(decoded.samples)
+            }
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.w(TAG, "Couldn't analyze $uri", e)
+        }
+        if (found == null) return null
         synchronized(cache) { cache[uri] = found }
+        writeDisk(file, found)
         return found
+    }
+
+    // ---- The copy kept on disk (in the cache folder, so Android may clear it: then the song is listened to again). ----
+
+    private const val DISK_VERSION = 7
+
+    private fun diskFile(app: Context, uri: String): java.io.File =
+        java.io.File(app.cacheDir, "notemap_v${DISK_VERSION}_${uri.hashCode().toUInt().toString(16)}_${uri.length}.bin")
+
+    private fun writeDisk(file: java.io.File, n: Notes) {
+        try {
+            val tmp = java.io.File(file.path + ".tmp")
+            java.io.DataOutputStream(java.io.BufferedOutputStream(tmp.outputStream())).use { d ->
+                d.writeInt(DISK_VERSION)
+                d.writeInt(n.timesMs.size); for (v in n.timesMs) d.writeLong(v)
+                for (arr in listOf(n.lead, n.backing, n.grid, n.phrase)) { d.writeInt(arr.size); for (v in arr) d.writeFloat(v) }
+                d.writeBoolean(n.bpm != null); d.writeDouble(n.bpm ?: 0.0)
+                d.writeLong(n.durationMs)
+                d.writeInt(n.band.size); for (v in n.band) d.writeInt(v)
+                d.writeInt(n.bands.size); for (arr in n.bands) { d.writeInt(arr.size); for (v in arr) d.writeFloat(v) }
+                d.writeInt(n.holdMs.size); for (v in n.holdMs) d.writeInt(v)
+                d.writeInt(n.fill.size); for (v in n.fill) d.writeBoolean(v)
+            }
+            if (!tmp.renameTo(file)) tmp.delete()
+        } catch (e: Exception) {
+            Log.w(TAG, "Couldn't save the notes", e)
+        }
+    }
+
+    private fun readDisk(file: java.io.File): Notes? {
+        if (!file.exists()) return null
+        return try {
+            java.io.DataInputStream(java.io.BufferedInputStream(file.inputStream())).use { d ->
+                if (d.readInt() != DISK_VERSION) return null
+                val times = LongArray(d.readInt()); for (i in times.indices) times[i] = d.readLong()
+                fun floats(): FloatArray { val a = FloatArray(d.readInt()); for (i in a.indices) a[i] = d.readFloat(); return a }
+                val lead = floats(); val backing = floats(); val grid = floats(); val phrase = floats()
+                val hasBpm = d.readBoolean(); val bpmValue = d.readDouble()
+                val duration = d.readLong()
+                val band = IntArray(d.readInt()); for (i in band.indices) band[i] = d.readInt()
+                val bandCount = d.readInt()
+                val bands = Array(bandCount) { floats() }
+                val hold = IntArray(d.readInt()); for (i in hold.indices) hold[i] = d.readInt()
+                val fill = BooleanArray(d.readInt()); for (i in fill.indices) fill[i] = d.readBoolean()
+                Notes(times, lead, backing, grid, phrase, if (hasBpm) bpmValue else null, duration, band, bands, hold, fill)
+            }
+        } catch (e: Exception) {
+            try { file.delete() } catch (_: Exception) { }
+            null
+        }
     }
 
     /** One note while it is being found, before the arrays of [Notes] are made. */
