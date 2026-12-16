@@ -174,6 +174,8 @@ data class AppSettings(
     val homeBeatCard: Boolean = false,
     /** Home: the row of shortcuts to the library tabs. */
     val homeBrowseChips: Boolean = true,
+    /** Home: the redesigned Songs / Genres / Artists blades instead of the row of library shortcuts. */
+    val homeRedesign: Boolean = false,
     /** Frutiger looks: a "Clean screen" button on Home hides every button so only the bubbles are left to pop. */
     val cleanScreenButton: Boolean = true,
     /** Clear mode and the minigames: the song's time-synced lyrics at the bottom (can be hidden). */
@@ -439,6 +441,7 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 lookupMusicBrainz = root.optBoolean("lookupMusicBrainz", true),
                 homeBeatCard = root.optBoolean("homeBeatCardOptIn", false),
                 homeBrowseChips = root.optBoolean("homeBrowseChips", true),
+                homeRedesign = root.optBoolean("homeRedesign", false),
                 cleanScreenButton = root.optBoolean("cleanScreenButton", true),
                 cleanLyrics = root.optBoolean("cleanLyrics", true),
                 popShapes = root.optInt("popShapes", 1).coerceIn(0, 1),
@@ -583,6 +586,7 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
             .put("lookupMusicBrainz", settings.lookupMusicBrainz)
             .put("homeBeatCardOptIn", settings.homeBeatCard)
             .put("homeBrowseChips", settings.homeBrowseChips)
+            .put("homeRedesign", settings.homeRedesign)
             .put("cleanScreenButton", settings.cleanScreenButton)
             .put("cleanLyrics", settings.cleanLyrics)
             .put("popShapes", settings.popShapes)

@@ -310,6 +310,19 @@ private fun ExtrasSettings(onOpenPage: (Page) -> Unit) {
             onCheckedChange = { on -> store.update { it.copy(homeBrowseChips = on) } },
         )
     }
+    SettingAnchor("extras.home_redesign") {
+        SettingsSwitchRow(
+            label = stringResource(R.string.extras_home_redesign),
+            checked = settings.homeRedesign,
+            onCheckedChange = { on -> store.update { it.copy(homeRedesign = on) } },
+        )
+        Text(
+            stringResource(R.string.extras_home_redesign_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+        )
+    }
     }
 }
 

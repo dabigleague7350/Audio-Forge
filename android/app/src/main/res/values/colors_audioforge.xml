@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Audio Forge — home redesign palette.
+
+  Three of these are already in colors.xml and are repeated here only so the
+  redesign can be reviewed on its own; delete the duplicates when merging and
+  keep the names that match the existing theme.
+
+  Surfaces are taken from the shipped app (#1E1F22 / #1B3F66). The single
+  accent is the golden bubble, the 1-in-100 event from Games & extras.
+-->
+<resources>
+    <!-- surfaces -->
+    <color name="af_surface">#1E1F22</color>
+    <color name="af_surface_raised">#26282D</color>
+    <color name="af_surface_glass">#1AFFFFFF</color>
+    <color name="af_hairline">#34373D</color>
+
+    <!-- brand -->
+    <color name="af_brand">#1B3F66</color>
+    <color name="af_brand_lift">#2F6FB2</color>
+    <color name="af_brand_glow">#78B8FF</color>
+
+    <!-- type -->
+    <color name="af_paper">#EDF1F6</color>
+    <color name="af_mist">#A7B1BD</color>
+    <color name="af_mist_dim">#6E7681</color>
+
+    <!-- the single accent: the golden bubble -->
+    <color name="af_gold">#FFC85E</color>
+    <color name="af_gold_ink">#231A04</color>
+
+    <!-- state -->
+    <color name="af_playing">#FFC85E</color>
+    <color name="af_scrim">#E6101216</color>
+</resources>

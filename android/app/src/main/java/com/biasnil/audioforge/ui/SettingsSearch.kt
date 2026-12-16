@@ -134,6 +134,7 @@ private val SETTINGS_CATALOG: List<SettingEntry> = listOf(
     SettingEntry("extras.beat_result", SettingsSection.Extras, R.string.extras_beat_result, aliases = listOf("osu", "rank", "results", "minigame", "beat bubbles")),
     SettingEntry("extras.home_beat", SettingsSection.Extras, R.string.extras_home_beat, aliases = listOf("home", "minigame", "preview", "osu")),
     SettingEntry("extras.home_browse", SettingsSection.Extras, R.string.extras_home_browse, aliases = listOf("home", "chips", "tabs", "shortcuts", "menu")),
+    SettingEntry("extras.home_redesign", SettingsSection.Extras, R.string.extras_home_redesign, aliases = listOf("home", "redesign", "blades", "songs", "genres", "artists", "layout", "new look")),
 
     SettingEntry("about.version", SettingsSection.About, R.string.about_version, aliases = listOf("version", "update")),
     SettingEntry("about.auto_update", SettingsSection.About, R.string.update_auto, aliases = listOf("update", "new version"), available = BuildConfig.UPDATE_CHECK_ENABLED),
