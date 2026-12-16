@@ -34,6 +34,8 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -70,7 +72,7 @@ fun GameStartScreen(
     playable: Boolean,
     status: String,
     analysing: Boolean,
-    onSwitchMode: (Int) -> Unit,
+    onSwitchMode: ((Int) -> Unit)? = null,
     onPlay: () -> Unit,
     onTest: () -> Unit,
     onBack: () -> Unit,
@@ -96,8 +98,10 @@ fun GameStartScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Row(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 IconButton(onClick = onBack) { Icon(AppIcons.Back, contentDescription = "Back", tint = white) }
+                // Tiles Beat is a page of its own: a close button on it leaves the game straight away.
+                if (mode == 1) IconButton(onClick = onBack) { Icon(AppIcons.Close, contentDescription = "Close", tint = white) }
             }
             Text("MINIGAME", color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Text(gameName, color = white, fontSize = 34.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
@@ -107,20 +111,38 @@ fun GameStartScreen(
                 color = soft, fontSize = 14.sp, textAlign = TextAlign.Center,
             )
 
-            // The two games, one tap apart.
+            // Optional switch between the two games (not used any more: each game has its own page).
+            if (onSwitchMode != null) {
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.10f)).padding(4.dp)) {
+                    listOf("Bubbles Beat", "Tiles Beat").forEachIndexed { i, label ->
+                        val on = i == mode
+                        Box(
+                            Modifier.weight(1f).clip(RoundedCornerShape(50))
+                                .background(if (on) accent.copy(alpha = 0.85f) else Color.Transparent)
+                                .clickable { if (!on) { AeroSounds.play(AeroSounds.Kind.Tap); onSwitchMode(i) } }
+                                .padding(vertical = 10.dp),
+                            contentAlignment = Alignment.Center,
+                        ) { Text(label, color = white, fontWeight = FontWeight.Bold, fontSize = 14.sp) }
+                    }
+                }
+            }
+
+            // One page at a time: only the chosen page is built, so nothing long has to scroll and draw at once.
+            var tab by rememberSaveable { mutableIntStateOf(0) }
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.10f)).padding(4.dp)) {
-                listOf("Bubbles Beat", "Tiles Beat").forEachIndexed { i, label ->
-                    val on = i == mode
+                listOf("Play", "Settings", "Info").forEachIndexed { i, label ->
+                    val on = i == tab
                     Box(
                         Modifier.weight(1f).clip(RoundedCornerShape(50))
                             .background(if (on) accent.copy(alpha = 0.85f) else Color.Transparent)
-                            .clickable { if (!on) { AeroSounds.play(AeroSounds.Kind.Tap); onSwitchMode(i) } }
+                            .clickable { if (!on) { AeroSounds.play(AeroSounds.Kind.Tap); tab = i } }
                             .padding(vertical = 10.dp),
                         contentAlignment = Alignment.Center,
                     ) { Text(label, color = white, fontWeight = FontWeight.Bold, fontSize = 14.sp) }
                 }
             }
 
+            if (tab == 0) {
             // The song and what was found in it.
             Column(card, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (!playable) {
@@ -146,6 +168,21 @@ fun GameStartScreen(
                 GameStat("Best rank", settings.beatBestRank.ifEmpty { "\u2013" }, if (settings.beatBestRank.isEmpty()) white else rankColour(settings.beatBestRank), soft)
             }
 
+            // The test song, at the very end: Audacity, with its cover.
+            Spacer(Modifier.height(6.dp))
+            Text("TEST SONG", color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            val coverShape = RoundedCornerShape(26.dp)
+            Box(
+                Modifier.fillMaxWidth(0.5f).aspectRatio(1f).clip(coverShape)
+                    .border(2.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.8f), accent.copy(alpha = 0.6f))), coverShape),
+            ) {
+                Image(painterResource(R.drawable.minigame_cover), contentDescription = "Audacity cover", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            }
+            Text("Audacity \u00B7 Track Fusion", color = white, fontWeight = FontWeight.Bold)
+            Text("A 41 second song that comes with the app, to try $gameName without your own music.", color = soft, fontSize = 13.sp, textAlign = TextAlign.Center)
+            GameButton("Test the game with Audacity", false, accent) { onTest() }
+            }
+            if (tab == 1) {
             // Difficulty: three cards, each with its bubble at the real relative size.
             Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Difficulty", color = white, fontWeight = FontWeight.SemiBold)
@@ -227,6 +264,8 @@ fun GameStartScreen(
                 )
             }
 
+            }
+            if (tab == 2) {
             // How it works.
             Column(card, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("How it works", color = white, fontWeight = FontWeight.SemiBold)
@@ -242,19 +281,7 @@ fun GameStartScreen(
                 SourceLinkButtons(artist = songArtist, title = songTitle)
             }
 
-            // The test song, at the very end: Audacity, with its cover.
-            Spacer(Modifier.height(6.dp))
-            Text("TEST SONG", color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            val coverShape = RoundedCornerShape(26.dp)
-            Box(
-                Modifier.fillMaxWidth(0.5f).aspectRatio(1f).clip(coverShape)
-                    .border(2.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.8f), accent.copy(alpha = 0.6f))), coverShape),
-            ) {
-                Image(painterResource(R.drawable.minigame_cover), contentDescription = "Audacity cover", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             }
-            Text("Audacity \u00B7 Track Fusion", color = white, fontWeight = FontWeight.Bold)
-            Text("A 41 second song that comes with the app, to try $gameName without your own music.", color = soft, fontSize = 13.sp, textAlign = TextAlign.Center)
-            GameButton("Test the game with Audacity", false, accent) { onTest() }
         }
     }
 }

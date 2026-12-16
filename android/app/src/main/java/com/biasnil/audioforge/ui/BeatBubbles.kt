@@ -518,10 +518,12 @@ object BeatBubbles {
         val now = SystemClock.uptimeMillis()
         var slot = (0 until MAX).firstOrNull { born[it] == 0L }
         if (slot == null) slot = (0 until MAX).minByOrNull { born[it] } ?: return
-        val minX = zoneLeft + radiusPx + zw * 0.02f
-        val maxX = zoneRight - radiusPx - zw * 0.02f
-        val minY = height * TOP_FRACTION + radiusPx
-        val maxY = height * BOTTOM_FRACTION - radiusPx
+        // A hold wears a track round it, so it keeps further from the edges (nothing of it may leave the screen).
+        val reach = if (holdMs > 0) radiusPx * 1.45f else radiusPx
+        val minX = zoneLeft + reach + zw * 0.02f
+        val maxX = zoneRight - reach - zw * 0.02f
+        val minY = height * TOP_FRACTION + reach
+        val maxY = height * BOTTOM_FRACTION - reach
         var bestX = width * 0.5f
         var bestY = height * 0.5f
         if (maxX > minX && maxY > minY) {
@@ -553,7 +555,7 @@ object BeatBubbles {
                 var room = Float.MAX_VALUE
                 for (j in 0 until MAX) {
                     if (!alive[j] || born[j] == 0L) continue
-                    val gap = kotlin.math.hypot(x - xs[j], y - ys[j]) - (radiusPx + rs[j]) * 1.12f
+                    val gap = kotlin.math.hypot(x - xs[j], y - ys[j]) - (reach + rs[j]) * 1.12f
                     if (gap < room) room = gap
                 }
                 val score = if (room >= 0f) 10f - kotlin.math.hypot(x - idealX, y - idealY) / height else room / height
@@ -1168,15 +1170,31 @@ internal fun DrawScope.drawHoldMark(c: Offset, r: Float, held: Boolean, progress
     val wide = 5.dp.toPx()
     val topLeft = Offset(c.x - track, c.y - track)
     val box = androidx.compose.ui.geometry.Size(track * 2f, track * 2f)
-    drawCircle(Color.White.copy(alpha = 0.20f), radius = track, center = c, style = Stroke(wide))
+    // An amber body with a thick rim, so a hold is never taken for a plain bubble.
+    val amber = Color(0xFFFFB300)
+    drawCircle(amber.copy(alpha = if (held) 0.60f else 0.40f), radius = r, center = c)
+    drawCircle(amber, radius = r, center = c, style = Stroke(4.dp.toPx()))
+    // The track round it is dashed: the dashes say "keep your finger here".
+    val dashed = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(12.dp.toPx(), 7.dp.toPx()))
+    drawCircle(Color.White.copy(alpha = 0.35f), radius = track, center = c, style = Stroke(wide * 0.6f, pathEffect = dashed))
+    // The hold sign: two bold bars under the number.
+    val barW = r * 0.15f
+    val barH = r * 0.38f
+    val barTop = c.y + r * 0.34f
+    for (dx in floatArrayOf(-r * 0.17f, r * 0.17f)) {
+        drawRoundRect(
+            color = Color.White.copy(alpha = 0.95f),
+            topLeft = Offset(c.x + dx - barW / 2f, barTop),
+            size = androidx.compose.ui.geometry.Size(barW, barH),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(barW / 2f),
+        )
+    }
     if (held) {
         drawArc(gold.copy(alpha = 0.95f), -90f, 360f * progress, false, topLeft, box, style = Stroke(wide, cap = androidx.compose.ui.graphics.StrokeCap.Round))
         drawCircle(Color.White.copy(alpha = 0.30f + 0.20f * kotlin.math.sin(now / 90f)), radius = r * 0.5f, center = c)
-        drawCircle(gold.copy(alpha = 0.9f), radius = r + 2.dp.toPx(), center = c, style = Stroke(2.5.dp.toPx()))
     } else {
         val share = (lengthMs / 2600f).coerceIn(0.18f, 1f)
-        drawArc(colour.copy(alpha = 0.85f), -90f, 360f * share, false, topLeft, box, style = Stroke(wide, cap = androidx.compose.ui.graphics.StrokeCap.Round))
-        drawCircle(colour.copy(alpha = 0.75f), radius = r * 0.62f, center = c, style = Stroke(1.5.dp.toPx()))
+        drawArc(amber.copy(alpha = 0.95f), -90f, 360f * share, false, topLeft, box, style = Stroke(wide, cap = androidx.compose.ui.graphics.StrokeCap.Round))
     }
 }
 

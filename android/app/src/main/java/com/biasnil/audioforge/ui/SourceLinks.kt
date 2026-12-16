@@ -1,18 +1,11 @@
 package com.biasnil.audioforge.ui
 
-import android.content.ActivityNotFoundException
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,58 +41,28 @@ enum class SourceLink(
     private fun query(artist: String, title: String): String =
         URLEncoder.encode("$artist $title".trim(), "UTF-8").replace("+", "%20")
 
-    /** Opens the service's app when it is installed (and has a search link), else its website. */
-    fun intentFor(context: Context, artist: String, title: String): Intent {
-        val q = query(artist, title)
-        val inApp = isInstalled(context)
-        return if (inApp) {
-            val target = appUri?.invoke(q) ?: webUri(q)
-            Intent(Intent.ACTION_VIEW, Uri.parse(target)).setPackage(packageName)
-        } else {
-            Intent(Intent.ACTION_VIEW, Uri.parse(webUri(q)))
-        }
-    }
+    /** The website's search for this song. */
+    fun pageFor(artist: String, title: String): String = webUri(query(artist, title))
 
     fun isInstalled(context: Context): Boolean = runCatching {
         context.packageManager.getPackageInfo(packageName, 0)
     }.isSuccess
 }
 
-/** Buttons for every service, two to a row: the installed apps first, the rest open their website (marked with an arrow). */
+/** Buttons for every service, two to a row. Each opens its website inside the app. */
 @Composable
 fun SourceLinkButtons(artist: String, title: String, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val ordered = SourceLink.entries.sortedByDescending { it.isInstalled(context) }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        ordered.chunked(2).forEach { pair ->
+        SourceLink.entries.chunked(2).forEach { pair ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 pair.forEach { source ->
-                    OutlinedButton(
-                        onClick = { openThirdParty(context, source, artist, title) },
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Icon(AppIcons.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(source.label + if (source.isInstalled(context)) "" else " \u2197", maxLines = 1)
+                    OutlinedButton(onClick = { openLink(context, source.pageFor(artist, title)) }, modifier = Modifier.weight(1f)) {
+                        Text(source.label, maxLines = 1)
                     }
                 }
                 if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
         }
-    }
-}
-
-private fun openThirdParty(context: Context, source: SourceLink, artist: String, title: String) {
-    try {
-        context.startActivity(source.intentFor(context, artist, title))
-    } catch (_: ActivityNotFoundException) {
-        // The app has no search link of that kind: its website instead.
-        try {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + URLEncoder.encode("$artist $title ${source.label}".trim(), "UTF-8"))))
-        } catch (_: Exception) {
-            Toast.makeText(context, "Could not open ${source.label}", Toast.LENGTH_SHORT).show()
-        }
-    } catch (_: SecurityException) {
-        Toast.makeText(context, "Could not open ${source.label}", Toast.LENGTH_SHORT).show()
     }
 }

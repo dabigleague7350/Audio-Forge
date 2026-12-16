@@ -38,132 +38,107 @@ private fun rememberDayClock(label: String): androidx.compose.runtime.State<Floa
 
 private fun wv(t: Float, cycles: Int, phase: Float): Float = sin(2.0 * PI * (t * cycles + phase)).toFloat()
 
-/** Aurora by day: a pale pastel sky with soft curtains of mint, sky blue and lilac, a bright horizon and a still lake. */
+/** Aurora by day: a bright sky of cyan, mint, violet and pink, silky bundles of lines and glass bubbles. */
 @Composable
 fun AuroraDayBackground(modifier: Modifier = Modifier, veil: Color = Color.White.copy(alpha = 0.08f), tint: Color? = null) {
     val animated = LocalBackdropAnimated.current
     val clock = rememberDayClock("auroraDay")
-    val palette = listOf(Color(0xFF9FF0D0), Color(0xFF9ED8FF), Color(0xFFC9B8FF), Color(0xFFFFC6EA))
-    val sparkles = androidx.compose.runtime.remember {
-        val random = Random(23)
-        List(16) { Triple(random.nextFloat(), random.nextFloat() * 0.6f, random.nextInt(3) + 1) }
-    }
     val path = androidx.compose.runtime.remember { Path() }
     Canvas(modifier.fillMaxSize()) {
         val t = if (animated) clock.value else 0f
         val w = size.width
         val h = size.height
-        val hz = h * 0.64f
         fun mix(c: Color): Color = if (tint != null) lerp(c, tint, 0.22f) else c
-        drawRect(
-            Brush.verticalGradient(
-                listOf(mix(Color(0xFFF3FAFF)), mix(Color(0xFFD3F0F5)), mix(Color(0xFFE4E0FB)), mix(Color(0xFFFBF1FA))),
-                startY = 0f, endY = hz,
-            ),
-            size = Size(w, hz),
-        )
-        // Curtains of light that sway very slowly.
-        for (i in 0 until 8) {
-            val cx = w * (i + 0.5f) / 8f + wv(t, 1, i * 0.13f) * w * 0.03f
-            val cw = w * (0.15f + 0.03f * wv(t, 2, i * 0.21f))
-            val col = mix(palette[i % palette.size]).copy(alpha = 0.26f + 0.08f * wv(t, 1, i * 0.3f))
-            drawRect(Brush.verticalGradient(listOf(Color.Transparent, col, Color.Transparent), startY = 0f, endY = hz), topLeft = Offset(cx - cw / 2f, 0f), size = Size(cw, hz))
+        drawRect(Brush.verticalGradient(listOf(mix(Color(0xFF6FCBF7)), mix(Color(0xFFA6F0DA)), mix(Color(0xFFC6B4FF)), mix(Color(0xFFFFB9EC)))))
+        // Curtains of light.
+        for (i in 0 until 7) {
+            val cx = w * (i + 0.5f) / 7f + wv(t, 1, i * 0.13f) * w * 0.05f
+            val cw = w * 0.16f
+            val colour = if (i % 2 == 0) Color.White else mix(Color(0xFF7CFFC9))
+            drawRect(Brush.horizontalGradient(listOf(Color.Transparent, colour.copy(alpha = 0.34f), Color.Transparent), startX = cx - cw / 2f, endX = cx + cw / 2f), topLeft = Offset(cx - cw / 2f, 0f), size = Size(cw, h * 0.75f))
         }
-        // The sun's glow low on the horizon.
-        drawRect(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.95f), Color.White.copy(alpha = 0.0f)), center = Offset(w * 0.5f, hz), radius = w * 0.75f), size = Size(w, hz + 2f))
-        // Two soft ranges of hills on the far shore, pale lilac and pale mint.
-        for (layer in 0..1) {
-            path.reset()
-            path.moveTo(0f, hz)
-            val steps = 40
-            for (s in 0..steps) {
-                val u = s / steps.toFloat()
-                val rise = if (layer == 0) 0.06f + 0.035f * sin(u * 6.2f + 0.6f) + 0.015f * sin(u * 15f)
-                else 0.03f + 0.025f * sin(u * 8.5f + 2f) + 0.01f * sin(u * 21f + 1f)
-                path.lineTo(u * w, hz - h * rise.coerceAtLeast(0.005f))
+        // Silk: three bundles of fine lines that cross the page.
+        for (b in 0 until 3) {
+            val colour = listOf(Color.White, Color(0xFFF4FFB0), Color.White)[b]
+            for (i in 0 until 12) {
+                val f = i / 11f - 0.5f
+                path.reset()
+                for (s in 0..24) {
+                    val u = s / 24f
+                    val y = h * (0.28f + 0.24f * b) + h * 0.07f * wv(t, 1, u * 0.9f + b * 0.3f) + f * h * 0.11f * wv(t, 1, u * 0.5f + b * 0.2f) - u * h * 0.08f
+                    if (s == 0) path.moveTo(u * w, y) else path.lineTo(u * w, y)
+                }
+                drawPath(path, colour.copy(alpha = 0.55f - kotlin.math.abs(f) * 0.6f), style = Stroke(1.2.dp.toPx()))
             }
-            path.lineTo(w, hz)
-            path.close()
-            drawPath(path, mix(if (layer == 0) Color(0xFFD9D3F3) else Color(0xFFCDEBDD)).copy(alpha = 0.85f))
         }
-        // The lake and the mirror of the curtains.
-        drawRect(
-            Brush.verticalGradient(listOf(mix(Color(0xFFEAF8F8)), mix(Color(0xFFD2ECF2)), mix(Color(0xFFEFEAFB))), startY = hz, endY = h),
-            topLeft = Offset(0f, hz), size = Size(w, h - hz),
-        )
-        for (i in 0 until 8) {
-            val cx = w * (i + 0.5f) / 8f + wv(t, 1, i * 0.13f) * w * 0.03f
-            val cw = w * 0.10f
-            drawRect(Brush.verticalGradient(listOf(mix(palette[i % palette.size]).copy(alpha = 0.16f), Color.Transparent), startY = hz, endY = h), topLeft = Offset(cx - cw / 2f, hz), size = Size(cw, h - hz))
-        }
-        drawLine(Color.White.copy(alpha = 0.9f), Offset(0f, hz), Offset(w, hz), strokeWidth = 2.dp.toPx())
-        for (i in 0 until 9) {
-            val f = (i + 1) / 10f
-            val y = hz + (h - hz) * f * f
-            val len = w * (0.12f + 0.2f * f)
-            val x = (w * ((i * 0.37f + t * (1 + i % 2)) % 1f)) - len / 2f
-            drawLine(Color.White.copy(alpha = 0.55f - 0.3f * f), Offset(x, y), Offset(x + len, y), strokeWidth = (1f + 1.5f * f).dp.toPx(), cap = StrokeCap.Round)
-        }
-        // A few sparkles that twinkle.
-        for ((k, sp) in sparkles.withIndex()) {
-            val a = (0.5f + 0.5f * wv(t, sp.third, k * 0.17f)) * 0.7f
-            val c = Offset(sp.first * w, sp.second * h)
-            drawCircle(Color.White.copy(alpha = a), radius = 2.2.dp.toPx(), center = c)
-            drawLine(Color.White.copy(alpha = a * 0.7f), Offset(c.x - 6.dp.toPx(), c.y), Offset(c.x + 6.dp.toPx(), c.y), 1.dp.toPx())
-            drawLine(Color.White.copy(alpha = a * 0.7f), Offset(c.x, c.y - 6.dp.toPx()), Offset(c.x, c.y + 6.dp.toPx()), 1.dp.toPx())
+        // Glass bubbles drifting.
+        for (k in 0 until 8) {
+            val r = (16 + (k * 29) % 46).dp.toPx()
+            val c = Offset(w * ((k * 0.37f + 0.08f) % 1f) + wv(t, 1, k * 0.21f) * r * 0.5f, h * ((k * 0.23f + 0.1f) % 0.95f) + wv(t, 2, k * 0.17f) * r * 0.4f)
+            drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.05f), Color(0xFF8FE9FF).copy(alpha = 0.30f), Color.White.copy(alpha = 0.75f)), center = c, radius = r), radius = r, center = c)
+            drawCircle(Color.White.copy(alpha = 0.9f), radius = r * 0.16f, center = Offset(c.x - r * 0.4f, c.y - r * 0.45f))
         }
         drawRect(veil)
     }
 }
 
-/**
- * Dark Aero by day, "Pearl Aero": a pearl-white page with big glossy glass cubes that tumble slowly, soft silver
- * silk waves, and a faint cyan and pink glow in the corners, all with soft shadows (nothing black).
- */
+/** Dark Aero by day: a white studio with grey silk, glossy silver cubes and two blue and violet glass drops. */
 @Composable
 fun PearlAeroBackground(modifier: Modifier = Modifier, veil: Color = Color.White.copy(alpha = 0.06f), tint: Color? = null) {
     val animated = LocalBackdropAnimated.current
     val clock = rememberDayClock("pearlAero")
-    val cubes = androidx.compose.runtime.remember {
-        val random = Random(41)
-        List(9) { Triple(0.06f + random.nextFloat() * 0.88f, 0.05f + random.nextFloat() * 0.78f, 28f + random.nextFloat() * 46f) }
-    }
     val path = androidx.compose.runtime.remember { Path() }
     Canvas(modifier.fillMaxSize()) {
         val t = if (animated) clock.value else 0f
         val w = size.width
         val h = size.height
         fun mix(c: Color): Color = if (tint != null) lerp(c, tint, 0.20f) else c
-        drawRect(Brush.verticalGradient(listOf(mix(Color(0xFFFAFBFE)), mix(Color(0xFFE6EBF4)), mix(Color(0xFFF3EEF8)))))
-        drawCircle(Brush.radialGradient(listOf(mix(Color(0xFF8FE6FF)).copy(alpha = 0.40f), Color.Transparent), center = Offset(w * 0.05f, h * 0.05f), radius = w * 0.8f), radius = w * 0.8f, center = Offset(w * 0.05f, h * 0.05f))
-        drawCircle(Brush.radialGradient(listOf(mix(Color(0xFFFFA8E0)).copy(alpha = 0.34f), Color.Transparent), center = Offset(w * 0.98f, h * 0.95f), radius = w * 0.85f), radius = w * 0.85f, center = Offset(w * 0.98f, h * 0.95f))
-        // Silver silk: long soft curves across the middle.
-        for (b in 0 until 3) {
-            for (i in 0 until 7) {
-                val f = i / 6f
-                path.reset()
-                for (s in 0..24) {
-                    val u = s / 24f
-                    val y = h * (0.40f + 0.12f * b) + h * 0.05f * wv(t, 1 + b, u * 0.8f + b * 0.2f) + (f - 0.5f) * h * 0.05f * sin(PI * u).toFloat()
-                    if (s == 0) path.moveTo(u * w, y) else path.lineTo(u * w, y)
-                }
-                drawPath(path, mix(Color(0xFF9FB1C8)).copy(alpha = 0.10f + 0.10f * (1f - kotlin.math.abs(f - 0.5f) * 2f)), style = Stroke(1.2.dp.toPx()))
-            }
+        drawRect(Brush.verticalGradient(listOf(Color(0xFFFFFFFF), mix(Color(0xFFDCE3EE)), Color(0xFFF4F6FA), mix(Color(0xFFC9D2E0)))))
+        // Glass drops in two corners.
+        for ((k, drop) in listOf(Offset(w * 0.96f, h * 0.06f) to Color(0xFF1E8CFF), Offset(w * 0.02f, h * 0.90f) to Color(0xFFB04CFF)).withIndex()) {
+            val r = w * 0.36f
+            val c = drop.first + Offset(0f, wv(t, 1, k * 0.5f) * h * 0.012f)
+            drawCircle(Brush.radialGradient(listOf(mix(drop.second).copy(alpha = 0.08f), mix(drop.second).copy(alpha = 0.62f)), center = c + Offset(-r * 0.2f, -r * 0.2f), radius = r * 1.3f), radius = r, center = c)
+            drawCircle(Color.White, radius = r, center = c, style = Stroke(2.dp.toPx()))
+            drawCircle(Color.White.copy(alpha = 0.85f), radius = r * 0.12f, center = c + Offset(-r * 0.45f, -r * 0.45f))
         }
-        // Glass cubes: a soft shadow, a pearl face, a bright rim and a sharp highlight.
-        for ((k, cb) in cubes.withIndex()) {
-            val size0 = cb.third.dp.toPx()
-            val c = Offset(cb.first * w + wv(t, 1, k * 0.11f) * size0 * 0.5f, cb.second * h + wv(t, 2, k * 0.17f) * size0 * 0.4f)
-            val deg = 18f + k * 23f + (if (k % 2 == 0) 1 else -1) * t * 360f * (1 + k % 2)
-            rotate(deg, pivot = c) {
-                drawRoundRect(Color(0xFF7C8CA6).copy(alpha = 0.14f), topLeft = Offset(c.x - size0 / 2f + 3.dp.toPx(), c.y - size0 / 2f + 6.dp.toPx()), size = Size(size0, size0), cornerRadius = CornerRadius(size0 * 0.18f))
-                drawRoundRect(
-                    Brush.linearGradient(listOf(Color.White, mix(Color(0xFFDCE6F4)), mix(Color(0xFFF3E8FA))), start = Offset(c.x - size0 / 2f, c.y - size0 / 2f), end = Offset(c.x + size0 / 2f, c.y + size0 / 2f)),
-                    topLeft = Offset(c.x - size0 / 2f, c.y - size0 / 2f), size = Size(size0, size0), cornerRadius = CornerRadius(size0 * 0.18f),
-                )
-                drawRoundRect(Color.White.copy(alpha = 0.95f), topLeft = Offset(c.x - size0 / 2f, c.y - size0 / 2f), size = Size(size0, size0), cornerRadius = CornerRadius(size0 * 0.18f), style = Stroke(1.6.dp.toPx()))
-                drawRoundRect(mix(if (k % 3 == 0) Color(0xFF7FDFFF) else Color(0xFFFFA3DC)).copy(alpha = 0.30f), topLeft = Offset(c.x - size0 * 0.36f, c.y - size0 * 0.36f), size = Size(size0 * 0.72f, size0 * 0.72f), cornerRadius = CornerRadius(size0 * 0.12f), style = Stroke(1.dp.toPx()))
-                drawLine(Color.White.copy(alpha = 0.9f), Offset(c.x - size0 * 0.34f, c.y - size0 * 0.40f), Offset(c.x + size0 * 0.10f, c.y - size0 * 0.40f), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
+        // Silk waves.
+        for (i in 0 until 16) {
+            val f = i / 15f - 0.5f
+            path.reset()
+            for (s in 0..24) {
+                val u = s / 24f
+                val y = h * 0.54f + h * 0.05f * wv(t, 1, u) + f * h * 0.16f * wv(t, 1, u * 0.7f + 0.2f)
+                if (s == 0) path.moveTo(u * w, y) else path.lineTo(u * w, y)
+            }
+            drawPath(path, Color(0xFF66758F).copy(alpha = 0.34f - kotlin.math.abs(f) * 0.4f), style = Stroke(1.dp.toPx()))
+        }
+        // Glossy cubes, three faces each, gently rocking.
+        for (k in 0 until 9) {
+            val s = (20 + (k * 17) % 30).dp.toPx()
+            val x = w * ((k * 0.39f + 0.10f) % 1f)
+            val y = h * ((k * 0.27f + 0.14f) % 0.92f) + wv(t, 2, k * 0.13f) * s * 0.3f
+            rotate(k * 31f + wv(t, 1, k * 0.11f) * 18f, pivot = Offset(x, y)) {
+                fun face(a: Offset, b: Offset, c: Offset, d: Offset, top: Color, bottom: Color) {
+                    path.reset()
+                    path.moveTo(x + a.x * s, y + a.y * s)
+                    path.lineTo(x + b.x * s, y + b.y * s)
+                    path.lineTo(x + c.x * s, y + c.y * s)
+                    path.lineTo(x + d.x * s, y + d.y * s)
+                    path.close()
+                    drawPath(path, Brush.verticalGradient(listOf(top, bottom), startY = y + a.y * s, endY = y + c.y * s))
+                    drawPath(path, Color.White, style = Stroke(1.2.dp.toPx()))
+                }
+                val up = Offset(0f, -1f)
+                val ur = Offset(0.87f, -0.5f)
+                val lr = Offset(0.87f, 0.5f)
+                val down = Offset(0f, 1f)
+                val ll = Offset(-0.87f, 0.5f)
+                val ul = Offset(-0.87f, -0.5f)
+                val mid = Offset(0f, 0f)
+                face(up, ur, mid, ul, Color.White, Color(0xFFE3EAF4))
+                face(ul, mid, down, ll, Color(0xFFC3CDDD), Color(0xFFF1F4F9))
+                face(mid, ur, lr, down, Color(0xFF7F8DA6), mix(if (k % 3 == 0) Color(0xFF7FDFFF) else Color(0xFFB7C2D4)))
             }
         }
         drawRect(veil)

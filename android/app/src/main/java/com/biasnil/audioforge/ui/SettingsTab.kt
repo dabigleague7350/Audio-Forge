@@ -181,13 +181,19 @@ private fun SettingsSectionContent(section: SettingsSection, onBack: () -> Unit,
             TabBarSettings(Modifier.padding(innerPadding))
             return@Scaffold
         }
-        Column(
-            Modifier
-                .padding(innerPadding)
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(top = 8.dp, bottom = 24.dp)
-        ) {
+        val tabs = settingsTabs(section)
+        val focus = LocalSettingFocus.current
+        var tab by rememberSaveable(section.key) { mutableStateOf(if (tabs.isEmpty()) 0 else settingsTabFor(focus)) }
+        Column(Modifier.padding(innerPadding).fillMaxSize()) {
+            if (tabs.isNotEmpty()) SettingsTabs(tabs, tab) { tab = it }
+            composeKey(tab) {
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(top = 8.dp, bottom = 24.dp)
+                ) {
+                    CompositionLocalProvider(LocalSettingsTab provides tab) {
             when (section) {
                 SettingsSection.Appearance -> AppearanceSettings(onOpenPage)
                 SettingsSection.Playback -> PlaybackSettings()
@@ -201,6 +207,9 @@ private fun SettingsSectionContent(section: SettingsSection, onBack: () -> Unit,
                 SettingsSection.Extras -> ExtrasSettings(onOpenPage)
                 SettingsSection.About -> AboutSection(onOpenPage)
             }
+                    }
+                }
+            }
         }
     }
 }
@@ -211,9 +220,11 @@ private fun ExtrasSettings(onOpenPage: (Page) -> Unit) {
     val store = LocalAppContainer.current.store
     val settings by store.settings.collectAsStateWithLifecycle()
 
+    OnTab(0) {
     SettingsGroupLabel("Rhythm games")
     SettingAnchor("extras.rhythm_games") {
-        SettingsLinkRow("Open Beat Bubbles and Beat Tiles") { onOpenPage(Page.BeatGame) }
+        SettingsLinkRow("Open Bubbles Beat") { onOpenPage(Page.BeatGame) }
+        SettingsLinkRow("Open Tiles Beat") { onOpenPage(Page.BeatTiles) }
     }
     SettingAnchor("extras.anime_era") {
         SettingsSwitchRow(
@@ -280,7 +291,9 @@ private fun ExtrasSettings(onOpenPage: (Page) -> Unit) {
             modifier = Modifier.padding(horizontal = 8.dp),
         ) { Text("Reset best score") }
     }
+    }
 
+    OnTab(1) {
     SettingsGroupLabel("Home")
     SettingAnchor("extras.home_beat") {
         SettingsSwitchRow(
@@ -295,6 +308,7 @@ private fun ExtrasSettings(onOpenPage: (Page) -> Unit) {
             checked = settings.homeBrowseChips,
             onCheckedChange = { on -> store.update { it.copy(homeBrowseChips = on) } },
         )
+    }
     }
 }
 
@@ -420,6 +434,7 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
     val store = LocalAppContainer.current.store
     val settings by store.settings.collectAsStateWithLifecycle()
 
+    OnTab(0) {
     SettingAnchor("appearance.mode") {
         SingleChoiceSegmentedButtonRow(
             modifier = Modifier
@@ -458,7 +473,9 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
     SettingAnchor("appearance.widgets") {
         SettingsLinkRow(stringResource(R.string.widgets_settings_row)) { onOpenPage(Page.Widgets) }
     }
+    }
 
+    OnTab(1) {
     // Look and feel.
     SettingsGroupLabel("Colours")
     val lookIndex = when {
@@ -612,6 +629,8 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
             onCheckedChange = { on -> store.update { it.copy(colourfulBackground = on) } },
         )
     }
+    }
+    OnTab(2) {
     SettingsGroupLabel("Text")
     SettingAnchor("appearance.papyrus") {
         SettingsSwitchRow(
@@ -653,6 +672,7 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
                 ) { Text(label, maxLines = 1) }
             }
         }
+    }
     }
 }
 
@@ -731,6 +751,7 @@ private fun PlaybackSettings() {
     val store = LocalAppContainer.current.store
     val settings by store.settings.collectAsStateWithLifecycle()
 
+    OnTab(0) {
     SettingAnchor("playback.replaygain") {
         SettingsSwitchRow(
             label = stringResource(R.string.settings_replaygain),
@@ -781,6 +802,8 @@ private fun PlaybackSettings() {
             onCheckedChange = { on -> store.update { it.copy(rememberLongTrackPosition = on) } },
         )
     }
+    }
+    OnTab(1) {
     SettingsGroupLabel("Speed")
     SettingAnchor("playback.slowed_reverb") {
         SettingsSwitchRow(
@@ -798,6 +821,7 @@ private fun PlaybackSettings() {
             info = "The screen does not turn off while Now Playing is open (lyrics, visualizer).",
             onCheckedChange = { on -> store.update { it.copy(keepScreenOn = on) } },
         )
+    }
     }
 }
 

@@ -176,6 +176,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
         var showLyrics by rememberSaveable { mutableStateOf(false) }
         var showVisualizer by rememberSaveable { mutableStateOf(false) }
         var showSourceLinks by rememberSaveable { mutableStateOf(false) }
+        var gamePicker by rememberSaveable { mutableStateOf(false) }
         val lyricsAvailable = lyrics is LyricsState.Plain || lyrics is LyricsState.Synced
         val lyricsMode = showLyrics && lyricsAvailable
 
@@ -268,7 +269,6 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 { playback.skipBy(5_000) },
             )
         }
-        val controlsOnWaveform = showWaveform && !track.isRadio
         // The seek bar and the transport buttons keep the same order in every language:
         // previous on the left, next on the right, time played on the left.
         val transport: @Composable (Dp) -> Unit = { waveHeight ->
@@ -286,12 +286,12 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             waveform = waveformResult.data,
                             positionNow = playback::positionMs,
                             waveHeight = waveHeight,
-                            overlay = if (controlsOnWaveform) controls else null,
+                            overlay = null,
                         )
                     }
                     if (state.isLongTrack && !track.isRadio) SkipButtons(onSkip = playback::skipBy)
                     if (container.library.isAudiobook(track.uri)) BookBar(track, positionState.value, onOpenPage)
-                    if (!controlsOnWaveform) controls()
+                    controls()
                 }
             }
         }
@@ -316,15 +316,6 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 counter = counter,
                 slowedReverb = settings.slowedReverb,
             )
-            Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { showSourceLinks = true }) {
-                    Text("Find this song", style = MaterialTheme.typography.labelMedium)
-                }
-                // Bubbles Beat and Tiles Beat start from here too: the page closes this screen when a game begins.
-                TextButton(onClick = { onOpenPage(Page.BeatGame) }, enabled = !track.isRadio) {
-                    Text("\uD83C\uDFAE Minigame", style = MaterialTheme.typography.labelMedium)
-                }
-            }
             }
         }
 
@@ -358,6 +349,10 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 onEqualizer = { onOpenPage(Page.Equalizer) },
                 onAlbum = { onOpenPage(Page.AlbumDetail(track.album)) },
                 onEdit = { onOpenPage(Page.SongEditor(track.uri)) },
+                // The minigames start from the dock now (the page closes this screen when a game begins).
+                gameEnabled = !track.isRadio,
+                onGame = { gamePicker = true },
+                onFind = { showSourceLinks = true },
             )
         }
 
@@ -493,38 +488,17 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             .weight(1f),
                     )
                     modeStrip(false)
-                    transport(96.dp)
+                    transport(56.dp)
                     extrasRow()
                 }
             } else {
                 // The screen is cut in two. The upper half is only the picture: the live
                 // wallpaper (or the cover, or the visualizer), edge to edge. Everything else
                 // lives in the lower half.
-                val stageHeight = maxHeight * 0.5f
-                val lowerHeight = maxHeight - stageHeight
                 val roomWidth = maxWidth
-                val frameShape = RoundedCornerShape(22.dp)
-                val navInset = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }
-                // The seek bar takes whatever the lower half has left over, within reason.
-                val waveHeight = ((lowerHeight - navInset - 190.dp) * 0.8f).coerceIn(90.dp, 160.dp)
-                if (!landscape) {
-                // A black fade over the lower half (the page colour in a light theme), so the
-                // controls always sit on a calm, dark ground whatever the picture is.
-                val fade = if (isDark(settings.appearance)) Color.Black else MaterialTheme.colorScheme.background
-                Box(
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .height(150.dp + navInset)
-                        .background(
-                            Brush.verticalGradient(
-                                0f to Color.Transparent,
-                                0.4f to fade.copy(alpha = 0.7f),
-                                1f to fade.copy(alpha = 0.98f),
-                            )
-                        )
-                )
-                }
+                val frameShape = RoundedCornerShape(28.dp)
+                val deckWave = (maxHeight * 0.09f).coerceIn(48.dp, 80.dp)
+                val deckStage = maxHeight * 0.42f
                 val stage: @Composable (Modifier, Dp, Dp) -> Unit = { outer, roomWidth, stageHeight ->
                 // The picture sits in a rounded frame with a shadow, under the status bar. The frame
                 // takes the cover's own shape (wide, tall or square), not a forced square.
@@ -581,7 +555,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 if (landscape) {
                     // Picture on the left, the whole player on the right.
                     stage(Modifier.align(Alignment.CenterStart).fillMaxHeight().fillMaxWidth(0.44f), maxWidth * 0.44f, maxHeight)
-                    val waveLand = ((maxHeight - 250.dp) * 0.6f).coerceIn(48.dp, 110.dp)
+                    val waveLand = ((maxHeight - 310.dp) * 0.5f).coerceIn(36.dp, 80.dp)
                     Column(
                         modifier = Modifier
                             .align(Alignment.CenterEnd)
@@ -597,23 +571,81 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                         bottomNav()
                     }
                 } else {
-                    stage(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(stageHeight), roomWidth, stageHeight)
+                    // Portrait: a header, the picture as a card, then title, waveform, transport and the dock.
                     Column(
                         modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .height(lowerHeight)
-                            .navigationBarsPadding()
+                            .fillMaxSize()
+                            .systemBarsPadding()
                             .padding(horizontal = 20.dp, vertical = 6.dp),
-                        verticalArrangement = Arrangement.SpaceEvenly,
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        modeStrip(true)
-                        transport(waveHeight)
-                        extrasRow()
+                        val ink = MaterialTheme.colorScheme.onSurface
+                        val accent = MaterialTheme.colorScheme.primary
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = onBack) {
+                                Icon(AppIcons.ChevronRight, contentDescription = stringResource(R.string.back), tint = ink, modifier = Modifier.rotate(90f))
+                            }
+                            Text(
+                                counter ?: "",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = ink.copy(alpha = 0.7f),
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                modifier = Modifier.weight(1f),
+                            )
+                            IconButton(onClick = { onOpenPage(Page.UpNext) }) {
+                                Icon(AppIcons.ListBullet, contentDescription = stringResource(R.string.up_next), tint = ink)
+                            }
+                        }
+                        stage(Modifier.weight(1f).fillMaxWidth(), roomWidth, deckStage)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            AnimatedContent(
+                                targetState = track,
+                                contentKey = { it.uri },
+                                transitionSpec = songChange,
+                                modifier = Modifier.weight(1f).clipToBounds(),
+                                label = "deckTitle",
+                            ) { shown ->
+                                val (title, subtitle) = nowPlayingText(shown, state.liveTitle)
+                                TitleBlock(title, subtitle, large = false, modifier = Modifier.fillMaxWidth())
+                            }
+                            IconButton(onClick = playback::cycleShuffleMode) {
+                                Icon(AppIcons.Shuffle, contentDescription = stringResource(R.string.shuffle), tint = if (state.shuffleMode == ShuffleMode.Off) ink.copy(alpha = 0.6f) else accent)
+                            }
+                            IconButton(onClick = playback::cycleRepeatMode) {
+                                Icon(
+                                    if (state.repeatMode == RepeatMode.One) AppIcons.RepeatOne else AppIcons.Repeat,
+                                    contentDescription = stringResource(R.string.repeat),
+                                    tint = if (state.repeatMode == RepeatMode.Off) ink.copy(alpha = 0.6f) else accent,
+                                )
+                            }
+                            IconButton(onClick = toggleLove) {
+                                Icon(
+                                    if (loved) AppIcons.Heart else AppIcons.HeartOutline,
+                                    contentDescription = stringResource(if (loved) R.string.unlove else R.string.love),
+                                    tint = if (loved) Color(0xFFFF2D55) else ink.copy(alpha = 0.6f),
+                                )
+                            }
+                        }
+                        transport(deckWave)
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { extrasRow() }
                         bottomNav()
                     }
                 }
             }
+        }
+
+        if (gamePicker) {
+            AlertDialog(
+                onDismissRequest = { gamePicker = false },
+                title = { Text("Minigames") },
+                text = {
+                    Column {
+                        TextButton(onClick = { gamePicker = false; onOpenPage(Page.BeatGame) }) { Text("Bubbles Beat") }
+                        TextButton(onClick = { gamePicker = false; onOpenPage(Page.BeatTiles) }) { Text("Tiles Beat") }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { gamePicker = false }) { Text("Close") } },
+            )
         }
 
         if (showSourceLinks) {
@@ -765,7 +797,7 @@ private fun ProgressBar(
                     onSeek = seek,
                     activeColor = MaterialTheme.colorScheme.primary,
                     inactiveColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f),
-                    barAreaHeight = if (overlay != null) waveHeight else 44.dp,
+                    barAreaHeight = waveHeight,
                 )
                 overlay?.invoke()
             }
@@ -960,6 +992,9 @@ private fun BottomNav(
     onEqualizer: () -> Unit,
     onAlbum: () -> Unit,
     onEdit: () -> Unit,
+    gameEnabled: Boolean = true,
+    onGame: () -> Unit = {},
+    onFind: () -> Unit = {},
 ) {
     val content = MaterialTheme.colorScheme.onSurface
     @Composable
@@ -986,6 +1021,8 @@ private fun BottomNav(
         Item(Modifier.weight(1f), AppIcons.Equalizer, stringResource(R.string.tab_equalizer), true, onEqualizer)
         Item(Modifier.weight(1f), AppIcons.Album, stringResource(R.string.tab_albums), albumEnabled, onAlbum)
         Item(Modifier.weight(1f), AppIcons.Cut, stringResource(R.string.editor_title), editEnabled, onEdit)
+        Item(Modifier.weight(1f), AppIcons.Search, "Find", true, onFind)
+        Item(Modifier.weight(1f), AppIcons.Gamepad, "Games", gameEnabled, onGame)
     }
 }
 

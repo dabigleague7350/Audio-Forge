@@ -41,6 +41,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import java.io.File
+import java.security.MessageDigest
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.max
@@ -70,6 +72,32 @@ object Waveforms {
 
     fun cached(uri: String): FloatArray? = cache.get(uri)
 
+    private fun file(context: Context, uri: String): File {
+        val name = MessageDigest.getInstance("MD5").digest(uri.toByteArray()).joinToString("") { "%02x".format(it) }
+        return File(File(context.filesDir, "waveforms"), name)
+    }
+
+    /** Whether this song's waveform is already worked out and saved. */
+    fun stored(context: Context, uri: String): Boolean = cache.get(uri) != null || file(context, uri).exists()
+
+    private suspend fun read(context: Context, uri: String): FloatArray? = withContext(Dispatchers.IO) {
+        runCatching {
+            val bytes = file(context, uri).readBytes()
+            if (bytes.isEmpty()) null else FloatArray(bytes.size) { (bytes[it].toInt() and 0xFF) / 255f }
+        }.getOrNull()
+    }
+
+    private suspend fun keep(context: Context, uri: String, data: FloatArray) {
+        cache.put(uri, data)
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val target = file(context, uri)
+                target.parentFile?.mkdirs()
+                target.writeBytes(ByteArray(data.size) { (data[it] * 255f).toInt().coerceIn(0, 255).toByte() })
+            }
+        }
+    }
+
     /**
      * Null for streams, files the phone can't decode, or songs that are too
      * long. [onFirstPart] gets the start of the song as soon as it's ready
@@ -80,13 +108,14 @@ object Waveforms {
         val parsed = Uri.parse(uri)
         if (parsed.scheme != "content" && parsed.scheme != "file") return null
         val app = context.applicationContext
+        read(app, uri)?.let { cache.put(uri, it); return it }
 
         val first = decode(app, parsed, startMs = 0, maxMs = FIRST_PART_MS) ?: return null
         if (first.durationMs > MAX_MS) return null
         val firstRaw = rawBuckets(first.samples) ?: return null
         if (first.complete) {
             val done = normalised(firstRaw)
-            cache.put(uri, done)
+            keep(app, uri, done)
             return done
         }
         onFirstPart(normalised(firstRaw))
@@ -97,7 +126,7 @@ object Waveforms {
         firstRaw.copyInto(all)
         restRaw.copyInto(all, firstRaw.size)
         val done = normalised(all)
-        cache.put(uri, done)
+        keep(app, uri, done)
         return done
     }
 

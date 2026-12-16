@@ -490,7 +490,6 @@ fun BeatCascadePage(onBack: () -> Unit) {
                 playable = playable,
                 status = picked?.let { "${it.times.size} tiles \u00B7 ${it.holds.count { h -> h > 0 }} holds" } ?: "",
                 analysing = playable && notes == null,
-                onSwitchMode = { onBack() },
                 onPlay = { start() },
                 onTest = {
                     AeroSounds.play(AeroSounds.Kind.Tap)
@@ -735,7 +734,7 @@ private fun CascadeHud(run: CascadeRun, accent: Color, title: String, paused: Bo
     val playback = LocalAppContainer.current.playback
     Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onQuit) { Icon(AppIcons.Back, contentDescription = "Quit", tint = Color.White) }
+            IconButton(onClick = onQuit) { Icon(AppIcons.Close, contentDescription = "Close", tint = Color.White) }
             Text(title, color = Color.White.copy(alpha = 0.8f), fontSize = 14.sp, maxLines = 1, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
             IconButton(onClick = onPause) {
                 Icon(if (paused) AppIcons.Play else AppIcons.Pause, contentDescription = if (paused) "Resume" else "Pause", tint = Color.White)

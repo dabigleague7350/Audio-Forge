@@ -185,6 +185,8 @@ fun AudioForgeApp(container: AppContainer) {
             BubbleIntroOverlay()
             // Clean screen with a song playing: a bubble on every beat, to pop in time (like osu!).
             BeatBubbleOverlay()
+            // Bubbles Beat's intro menu, pause button and pause menu.
+            BeatGameMenu()
         }
     }
 }
@@ -229,6 +231,8 @@ private fun AudioForgeAppContent(container: AppContainer) {
         val currentSong by remember { container.playback.state.map { it.current }.distinctUntilChanged() }
             .collectAsStateWithLifecycle(initialValue = null)
         val requestAudioPermission = rememberAudioPermissionRequest()
+        // The waveform bar of the playing song (and the next) is worked out in the background, kept for next time.
+        WaveformPrewarm()
         val snackbarHostState = remember { SnackbarHostState() }
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
@@ -430,6 +434,9 @@ private fun AudioForgeAppContent(container: AppContainer) {
                         }
                     }
                 }
+
+                // Websites open here, over everything, instead of in another app.
+                if (InAppBrowser.url != null) Box(Modifier.fillMaxSize().zIndex(5f)) { InAppBrowserOverlay() }
 
                 // At the top, like the iOS app's notice banner (clear of the tab bar and mini player).
                 SnackbarHost(

@@ -215,8 +215,12 @@ private fun reportProblem(context: Context, describeLine: String, copiedMessage:
     }
 }
 
-/** Opens [url] in the browser. */
+/** Opens [url] inside the app (see [InAppBrowser]); anything that isn't a web address goes to the app that handles it. */
 internal fun openLink(context: Context, url: String) {
+    if (InAppBrowser.handles(url)) {
+        InAppBrowser.open(url)
+        return
+    }
     try {
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
     } catch (e: ActivityNotFoundException) {

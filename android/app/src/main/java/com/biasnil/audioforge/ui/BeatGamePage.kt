@@ -62,14 +62,20 @@ fun BeatGamePage(onBack: () -> Unit, onOpenTiles: () -> Unit, onCloseAll: () -> 
     fun begin(useOwnMusic: Boolean) {
         AeroSounds.play(AeroSounds.Kind.Tap)
         if (useOwnMusic) {
-            // Whatever is playing keeps playing; with nothing playing, a shuffle of the library starts.
-            if (container.playback.state.value.current == null || !container.playback.state.value.isPlaying) {
+            // The song you are on is the song of the game; with nothing playable, a shuffle of the library is used.
+            val now = container.playback.state.value.current
+            if (now == null || now.isRadio) {
                 val songs = tracks.filter { !it.isRadio && it.durationMs in 30_000L..20L * 60_000L }
                 if (songs.isNotEmpty()) container.playback.playShuffled(songs, from = "Bubbles Beat")
             }
         } else {
             container.playback.playQueue(listOf(MinigamePreview.track), 0, from = "Bubbles Beat")
         }
+        // The song waits at 0:00 behind the intro menu (settings, Start); Start plays it from the very beginning.
+        container.playback.pause()
+        container.playback.seekTo(0L)
+        BubbleGameMenu.paused = false
+        BubbleGameMenu.intro = true
         startingGame[0] = true
         // Every page closes, the Song UI sheet included, so nothing sits under (or over) the game.
         onCloseAll()
@@ -86,7 +92,6 @@ fun BeatGamePage(onBack: () -> Unit, onOpenTiles: () -> Unit, onCloseAll: () -> 
             playable = playable,
             status = status,
             analysing = shown != null && notes == null,
-            onSwitchMode = { startingGame[0] = true; onOpenTiles() },
             onPlay = { begin(useOwnMusic = true) },
             onTest = { begin(useOwnMusic = false) },
             onBack = onBack,
