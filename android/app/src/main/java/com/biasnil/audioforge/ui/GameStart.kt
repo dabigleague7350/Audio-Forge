@@ -1,0 +1,283 @@
+package com.biasnil.audioforge.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.biasnil.audioforge.R
+
+/**
+ * The start screen both minigames share: Bubbles Beat (mode 0) and Tiles Beat (mode 1) open on exactly the
+ * same page. The song, a switch between the two games, the difficulty, what the song's analysis found, your
+ * best run, what the bubbles follow, the sound timing and the lyrics; Play at the top and, at the very end, the
+ * test song (Audacity, which ships with the app) with its cover.
+ */
+@Composable
+fun GameStartScreen(
+    mode: Int,
+    accent: Color,
+    songTitle: String,
+    songArtist: String,
+    playable: Boolean,
+    status: String,
+    analysing: Boolean,
+    onSwitchMode: (Int) -> Unit,
+    onPlay: () -> Unit,
+    onTest: () -> Unit,
+    onBack: () -> Unit,
+) {
+    val container = LocalAppContainer.current
+    val settings by container.store.settings.collectAsStateWithLifecycle()
+    val white = Color.White
+    val soft = Color.White.copy(alpha = 0.72f)
+    val card = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = 0.09f)).padding(horizontal = 16.dp, vertical = 12.dp)
+    val gameName = if (mode == 0) "Bubbles Beat" else "Tiles Beat"
+
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.30f), Color.Black.copy(alpha = 0.55f))))) {
+        Column(
+            Modifier
+                .align(Alignment.TopCenter)
+                .widthIn(max = 560.dp)
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 18.dp)
+                .padding(bottom = 36.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Row(Modifier.fillMaxWidth()) {
+                IconButton(onClick = onBack) { Icon(AppIcons.Back, contentDescription = "Back", tint = white) }
+            }
+            Text("MINIGAME", color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text(gameName, color = white, fontSize = 34.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
+            Text(
+                if (mode == 0) "Bubbles appear on the notes of your song. Tap as the ring closes, hold the long ones."
+                else "Bubbles fall down four lanes to your song. Tap the lane as the ring lands, hold the long ones.",
+                color = soft, fontSize = 14.sp, textAlign = TextAlign.Center,
+            )
+
+            // The two games, one tap apart.
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.10f)).padding(4.dp)) {
+                listOf("Bubbles Beat", "Tiles Beat").forEachIndexed { i, label ->
+                    val on = i == mode
+                    Box(
+                        Modifier.weight(1f).clip(RoundedCornerShape(50))
+                            .background(if (on) accent.copy(alpha = 0.85f) else Color.Transparent)
+                            .clickable { if (!on) { AeroSounds.play(AeroSounds.Kind.Tap); onSwitchMode(i) } }
+                            .padding(vertical = 10.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { Text(label, color = white, fontWeight = FontWeight.Bold, fontSize = 14.sp) }
+                }
+            }
+
+            // The song and what was found in it.
+            Column(card, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (!playable) {
+                    Text("Play a song first", color = white, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("Your own songs need to be at least 20 seconds long (not radio). Or try the test song at the bottom.", color = soft, fontSize = 13.sp, textAlign = TextAlign.Center)
+                } else {
+                    Text(songTitle, color = white, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2, textAlign = TextAlign.Center)
+                    Text(songArtist, color = soft, fontSize = 14.sp, maxLines = 1)
+                    Text(if (analysing) "Listening to the song\u2026" else status, color = lerp(accent, white, 0.6f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+
+            // Play, right where the eye lands.
+            val ready = playable && !analysing
+            Box(Modifier.alpha(if (ready) 1f else 0.4f).fillMaxWidth()) {
+                GameButton("Play $gameName", true, accent) { if (ready) onPlay() }
+            }
+
+            // Your best.
+            Row(card, horizontalArrangement = Arrangement.SpaceEvenly) {
+                GameStat("Best score", if (settings.beatBestScore > 0) "%,d".format(settings.beatBestScore) else "\u2013", white, soft)
+                GameStat("Best combo", if (settings.beatBestCombo > 0) "${settings.beatBestCombo}x" else "\u2013", white, soft)
+                GameStat("Best rank", settings.beatBestRank.ifEmpty { "\u2013" }, if (settings.beatBestRank.isEmpty()) white else rankColour(settings.beatBestRank), soft)
+            }
+
+            // Difficulty: three cards, each with its bubble at the real relative size.
+            Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Difficulty", color = white, fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val names = listOf("Easy", "Normal", "Hard")
+                    val lines = if (mode == 0) listOf("Compact bubbles, calm path", "Bigger bubbles, some surprises", "Biggest bubbles, wild path")
+                    else listOf("Slow fall, calm lanes", "Quicker fall, any lane", "Fast fall, chords")
+                    val sizes = listOf(34, 38, 42)
+                    names.forEachIndexed { i, name ->
+                        val chosen = settings.beatDifficulty == i
+                        val shape = RoundedCornerShape(16.dp)
+                        Column(
+                            Modifier.weight(1f).clip(shape)
+                                .background(if (chosen) accent.copy(alpha = 0.26f) else Color.White.copy(alpha = 0.06f))
+                                .border(if (chosen) 2.dp else 1.dp, if (chosen) accent else Color.White.copy(alpha = 0.2f), shape)
+                                .clickable { AeroSounds.play(AeroSounds.Kind.Tap); container.store.update { it.copy(beatDifficulty = i) } }
+                                .padding(vertical = 10.dp, horizontal = 6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Canvas(Modifier.size(58.dp)) {
+                                val r = sizes[i].dp.toPx() / 2f
+                                val c = Offset(size.width / 2f, size.height / 2f)
+                                drawCircle(accent.copy(alpha = 0.22f), radius = r, center = c)
+                                drawCircle(Color.White.copy(alpha = 0.85f), radius = r, center = c, style = Stroke(2.dp.toPx()))
+                                drawCircle(Color.White.copy(alpha = 0.4f), radius = size.width / 2f - 1.dp.toPx(), center = c, style = Stroke(1.5.dp.toPx()))
+                            }
+                            Text(name, color = if (chosen) accent else white, fontWeight = FontWeight.Bold)
+                            Text(lines[i], color = soft, fontSize = 11.sp, textAlign = TextAlign.Center, minLines = 3)
+                        }
+                    }
+                }
+            }
+
+            // What the notes come from.
+            Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Notes follow", color = white, fontWeight = FontWeight.SemiBold)
+                val sources = listOf("Melody", "Rhythm", "Mix")
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    sources.forEachIndexed { index, label ->
+                        SegmentedButton(
+                            selected = settings.beatTuneFocus == index,
+                            onClick = { container.store.update { it.copy(beatTuneFocus = index) } },
+                            shape = SegmentedButtonDefaults.itemShape(index, sources.size),
+                        ) { Text(label, maxLines = 1) }
+                    }
+                }
+                Text(
+                    "Mix listens to bass, chords, melody and highs separately, so no single instrument takes over, and adds notes where the song plays on quietly. Melody and Rhythm favour one side. This is frequency-band detection, not stem separation.",
+                    color = soft, fontSize = 12.sp,
+                )
+            }
+
+            // Timing.
+            Column(card, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                var sync by remember(settings.beatSyncMs) { mutableFloatStateOf(settings.beatSyncMs.toFloat()) }
+                val shown = sync.toInt()
+                Text("Sound timing: " + (if (shown > 0) "+" else "") + shown + " ms", color = white, fontWeight = FontWeight.SemiBold)
+                Slider(
+                    value = sync,
+                    onValueChange = { sync = (it / 10f).toInt() * 10f },
+                    onValueChangeFinished = { container.store.update { it.copy(beatSyncMs = sync.toInt()) } },
+                    valueRange = -300f..300f,
+                    colors = SliderDefaults.colors(thumbColor = white, activeTrackColor = accent),
+                )
+                Text("Sound before the ring closes: move it later (+). Sound after it: earlier (-). Bluetooth usually needs a later setting.", color = soft, fontSize = 12.sp)
+            }
+
+            // Lyrics.
+            Row(card, verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Show the lyrics", color = white, fontWeight = FontWeight.SemiBold)
+                    Text("Time-synced lyrics while you play, in the game and in Clear mode. Songs without them show nothing.", color = soft, fontSize = 12.sp)
+                }
+                Switch(
+                    checked = settings.cleanLyrics,
+                    onCheckedChange = { on -> container.store.update { it.copy(cleanLyrics = on) } },
+                    colors = SwitchDefaults.colors(checkedTrackColor = accent),
+                )
+            }
+
+            // How it works.
+            Column(card, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("How it works", color = white, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Tap as the ring touches the bubble: 300 on the beat, 100 a little off, 50 barely. A long bubble (it has a track round it, or a long bar in Tiles Beat) is a hold: tap on the beat and keep your finger there until the track is full. Every hit raises the combo and the combo multiplies your points, up to x5. Your rank comes from your accuracy: SS, S, A, B, C or D.",
+                    color = soft, fontSize = 13.sp,
+                )
+            }
+
+            // Find the song elsewhere.
+            Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Find this song on", color = white, fontWeight = FontWeight.SemiBold)
+                SourceLinkButtons(artist = songArtist, title = songTitle)
+            }
+
+            // The test song, at the very end: Audacity, with its cover.
+            Spacer(Modifier.height(6.dp))
+            Text("TEST SONG", color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            val coverShape = RoundedCornerShape(26.dp)
+            Box(
+                Modifier.fillMaxWidth(0.5f).aspectRatio(1f).clip(coverShape)
+                    .border(2.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.8f), accent.copy(alpha = 0.6f))), coverShape),
+            ) {
+                Image(painterResource(R.drawable.minigame_cover), contentDescription = "Audacity cover", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            }
+            Text("Audacity \u00B7 Track Fusion", color = white, fontWeight = FontWeight.Bold)
+            Text("A 41 second song that comes with the app, to try $gameName without your own music.", color = soft, fontSize = 13.sp, textAlign = TextAlign.Center)
+            GameButton("Test the game with Audacity", false, accent) { onTest() }
+        }
+    }
+}
+
+@Composable
+internal fun GameButton(text: String, filled: Boolean, accent: Color, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(50)
+    Box(
+        Modifier.fillMaxWidth().clip(shape)
+            .then(
+                if (filled) Modifier.background(Brush.verticalGradient(listOf(accent, accent.copy(alpha = 0.7f))))
+                else Modifier.background(Color.White.copy(alpha = 0.10f)).border(1.dp, accent.copy(alpha = 0.6f), shape)
+            )
+            .clickable(onClick = onClick)
+            .padding(vertical = 15.dp),
+        contentAlignment = Alignment.Center,
+    ) { Text(text, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center) }
+}
+
+@Composable
+private fun GameStat(label: String, value: String, colour: Color, soft: Color) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = colour)
+        Text(label, fontSize = 12.sp, color = soft)
+    }
+}

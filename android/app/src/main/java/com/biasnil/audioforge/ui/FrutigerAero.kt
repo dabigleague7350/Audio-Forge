@@ -816,6 +816,8 @@ private class TouchTrack(val downX: Float, val downY: Float, val downTime: Long)
     var moved = false
     /** Beat Bubbles already took this touch the moment it landed. */
     var usedByGame = false
+    /** The hold bubble of Beat Bubbles this finger is holding down (-1 for none). */
+    var holdSlot = -1
     var lastTrailMs = 0L
     var lastTrailX = downX
     var lastTrailY = downY
@@ -857,6 +859,7 @@ fun Modifier.bubbleTaps(): Modifier = pointerInput(Unit) {
                     tracks[id] = track
                     if (BeatBubbles.gameMode && !change.isConsumed && BeatBubbles.tap(change.position.x, change.position.y)) {
                         track.usedByGame = true
+                        track.holdSlot = BeatBubbles.lastHoldSlot
                         val golden = AeroBubbles.registerPop(BeatBubbles.lastPopX, BeatBubbles.lastPopY)
                         AeroSounds.playHit(BeatBubbles.lastHitKind, BeatBubbles.combo, BeatBubbles.lastSpeedBonus > 0)
                         if (golden) AeroSounds.playPop(true)
@@ -864,6 +867,7 @@ fun Modifier.bubbleTaps(): Modifier = pointerInput(Unit) {
                     }
                 } else if (change.pressed) {
                     val track = tracks[id] ?: continue
+                    if (track.holdSlot >= 0) BeatBubbles.holdMoved(track.holdSlot, change.position.x, change.position.y, SystemClock.uptimeMillis())
                     if (!track.moved && (change.position - Offset(track.downX, track.downY)).getDistance() > 28f) track.moved = true
                     if (track.moved && !change.isConsumed && BackdropTouch.theme >= 0 &&
                         change.uptimeMillis - track.lastTrailMs > 110L &&
@@ -876,6 +880,7 @@ fun Modifier.bubbleTaps(): Modifier = pointerInput(Unit) {
                     }
                 } else if (change.previousPressed) {
                     val track = tracks.remove(id) ?: continue
+                    if (track.holdSlot >= 0) BeatBubbles.release(track.holdSlot, SystemClock.uptimeMillis())
                     if (!track.moved && !track.usedByGame && change.uptimeMillis - track.downTime < 350L && !change.isConsumed) {
                         handleBubbleTap(track.downX, track.downY)
                     }

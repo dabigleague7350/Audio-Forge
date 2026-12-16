@@ -115,8 +115,18 @@ fun CleanScreenOverlay() {
                                     fontWeight = FontWeight.Black,
                                     color = if (BeatBubbles.fever) Color(0xFFFFE27A) else lerp(accent, Color.White, 0.6f),
                                 )
+                                Spacer(Modifier.width(4.dp))
+                                Text("\u00D7%.1f".format(BeatBubbles.multiplier), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.7f))
                                 Spacer(Modifier.width(12.dp))
                                 Text("%.1f%%".format(BeatBubbles.accuracy * 100f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.85f))
+                                Spacer(Modifier.width(8.dp))
+                                val liveRank = rankFor(BeatBubbles.accuracy, BeatBubbles.misses)
+                                Text(liveRank, fontSize = 16.sp, fontWeight = FontWeight.Black, color = rankColour(liveRank))
+                            }
+                            // The combo meter: it fills towards the next step of the multiplier (every 25 hits) and turns gold on fire.
+                            Box(Modifier.padding(start = 18.dp, end = 18.dp, top = 5.dp).fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.18f))) {
+                                val step = if (BeatBubbles.combo >= 100) 1f else (BeatBubbles.combo % 25) / 25f
+                                Box(Modifier.fillMaxWidth(step).height(4.dp).clip(RoundedCornerShape(50)).background(if (BeatBubbles.fever) Color(0xFFFFE27A) else lerp(accent, Color.White, 0.7f)))
                             }
                             // The song's progress, a thin line in the cover's colour along the bottom of the pill.
                             Box(Modifier.padding(horizontal = 18.dp, vertical = 6.dp).fillMaxWidth().height(3.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.18f))) {
@@ -270,11 +280,11 @@ private fun CleanOptionsPanel(accent: Color, panel: Color) {
                 container.store.update { it.copy(beatDifficulty = i) }
             }
             OptionLabel("Bubbles follow")
-            OptionChips(listOf("Melody", "Backing", "Both"), settings.beatTuneFocus, accent) { i ->
+            OptionChips(listOf("Melody", "Rhythm", "Mix"), settings.beatTuneFocus, accent) { i ->
                 container.store.update { it.copy(beatTuneFocus = i) }
             }
             Text(
-                "Turned on its side, the left half plays the melody and the right half the backing, each with its own bubbles.",
+                "Mix takes bubbles from every instrument. Turned on its side, the left half plays the melody and the right half the rhythm.",
                 fontSize = 11.sp,
                 color = Color.White.copy(alpha = 0.7f),
             )

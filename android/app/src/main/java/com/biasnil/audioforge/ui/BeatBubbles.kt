@@ -100,8 +100,8 @@ object BeatBubbles {
     internal const val POP_MS = 420L
     /** Only a guard against one note being found twice: bubbles otherwise follow the music freely. */
     internal const val MIN_GAP_MS = 110L
-    /** Bubble size by difficulty: Easy is big (easy to hit), Hard is small. */
-    internal val SIZE_SCALE get() = when (level) { 0 -> 1.25f; 1 -> 1.12f; else -> 0.96f }
+    /** Bubble size by difficulty: Easy a little smaller, Hard a little bigger (the steps are small). */
+    internal val SIZE_SCALE get() = when (level) { 0 -> 1.00f; 1 -> 1.10f; else -> 1.20f }
     /** How unpredictable the bubbles are: Easy follows a calm path, Hard jumps around the whole field. */
     internal val RANDOMNESS get() = when (level) { 0 -> 0.1f; 1 -> 0.5f; else -> 1f }
     /** How much each bubble's size varies around the level's size (+- this share). */
@@ -254,6 +254,20 @@ object BeatBubbles {
     internal val poppedAt = LongArray(MAX)
     internal val alive = BooleanArray(MAX)
     internal val slots get() = MAX
+
+    // --- Hold bubbles: tap as the ring closes, then keep the finger on it until the bar has run out. ---
+    /** How long each bubble has to be held, in ms of real time (0 = a plain tap bubble). */
+    internal val holdLen = IntArray(MAX)
+    /** When the finger went down on a hold bubble (0 = not held now). */
+    internal val holdAt = LongArray(MAX)
+    internal val holding = BooleanArray(MAX)
+    /** The slot of the hold the last tap started, or -1 (read by the touch code to follow that finger). */
+    @Volatile internal var lastHoldSlot = -1
+    /** A hold lasts this long after the ring closes: from [born] + [RING_MS] to its end. */
+    internal fun holdEndAt(i: Int): Long = born[i] + RING_MS + holdLen[i]
+    /** 0..1: how much of a held bubble has been held. */
+    internal fun holdProgress(i: Int, now: Long): Float =
+        if (holdLen[i] <= 0) 0f else ((now - born[i] - RING_MS) / holdLen[i].toFloat()).coerceIn(0f, 1f)
     /** Which playfield (0 whole screen, 1 left, 2 right) each bubble belongs to. */
     private val sideOf = IntArray(MAX)
 
@@ -266,13 +280,20 @@ object BeatBubbles {
         var live = 0
         var youngest = Long.MAX_VALUE
         for (j in 0 until MAX) {
-            if (!alive[j] || born[j] == 0L || sideOf[j] != side) continue
+            if (!alive[j] || born[j] == 0L || sideOf[j] != side || holding[j]) continue
             val age = now - born[j]
             if (age >= LIFE_MS) continue
             live++
             if (age < youngest) youngest = age
         }
         return live == 0 || (live == 1 && youngest >= RING_MS / 2)
+    }
+
+    /** A hold may come even while another bubble is still out (the one a hold starts after is nearly done). */
+    fun canSpawnHold(side: Int): Boolean {
+        var live = 0
+        for (j in 0 until MAX) if (alive[j] && born[j] != 0L && sideOf[j] == side && !holding[j]) live++
+        return live <= 1
     }
 
     // Where the last bubble of each playfield was (as a share of the field) and which way the path was heading:
@@ -353,6 +374,7 @@ object BeatBubbles {
         n100 = 0
         n50 = 0
         misses = 0
+        holds = 0
         sessionTitle = title
         sessionActive = true
         for (k in 0..2) { lastXs[k] = 0.5f; lastYs[k] = 0.45f; pathAngles[k] = 0.6f }
@@ -360,6 +382,8 @@ object BeatBubbles {
         for (i in 0 until PARTS) pBorn[i] = 0L
         for (i in 0 until RINGS) ringBorn[i] = 0L
         spawnCount = 0
+        for (i in 0 until MAX) { holding[i] = false; holdLen[i] = 0; holdAt[i] = 0L }
+        lastHoldSlot = -1
         milestoneText = ""
         comboPopAt = 0L
         shakeAt = 0L
@@ -390,7 +414,13 @@ object BeatBubbles {
     /** Bubbles that faded before anybody hit them are misses. Called every frame while the game runs. */
     fun sweepExpired(now: Long) {
         for (i in 0 until MAX) {
-            if (alive[i] && born[i] != 0L && now - born[i] > LIFE_MS) {
+            if (!alive[i] || born[i] == 0L) continue
+            if (holding[i]) {
+                // Held to its end: done, with a bonus.
+                if (now >= holdEndAt(i)) finishHold(i, now)
+                continue
+            }
+            if (now - born[i] > LIFE_MS) {
                 alive[i] = false
                 born[i] = 0L
                 if (combo >= 8) {
@@ -406,6 +436,65 @@ object BeatBubbles {
             }
         }
     }
+
+    /** A hold that was held all the way: it pops with a golden burst and a bonus that grows with its length. */
+    private fun finishHold(i: Int, now: Long) {
+        holding[i] = false
+        alive[i] = false
+        poppedAt[i] = now
+        val bonus = 150 + holdLen[i] / 8
+        score += bonus + bonus * minOf(combo, 100) / 25
+        combo++
+        if (combo > maxCombo) maxCombo = combo
+        comboPopAt = now
+        holds++
+        val said = milestoneFor(combo)
+        if (said.isNotEmpty()) { milestoneText = said; milestoneAt = now; shakeAt = now; shakeAmp = 3.5f }
+        burst(xs[i], ys[i], rs[i], 3, now)
+        flash(xs[i], ys[i] - rs[i] * 0.4f, 3, now)
+        lastPopX = xs[i]
+        lastPopY = ys[i]
+        AeroSounds.playHit(3, combo, true)
+        hitFeedback()
+        version++
+    }
+
+    /**
+     * The finger came off a held bubble. Held for most of it (80 percent): it counts as done. Let go earlier:
+     * the hold breaks and the combo is lost (the first tap keeps its points).
+     */
+    fun release(slot: Int, now: Long) {
+        if (slot < 0 || slot >= MAX || !holding[slot] || !alive[slot]) return
+        if (holdProgress(slot, now) >= 0.8f) {
+            finishHold(slot, now)
+        } else {
+            holding[slot] = false
+            alive[slot] = false
+            poppedAt[slot] = now
+            if (combo >= 8) { shakeAt = now; shakeAmp = 6f }
+            missFlashAt = now
+            combo = 0
+            flash(xs[slot], ys[slot], 0, now)
+            AeroSounds.playMiss()
+            version++
+        }
+    }
+
+    /** A finger that is holding [slot] moved to ([x], [y]): sliding well off the bubble lets go of it. */
+    fun holdMoved(slot: Int, x: Float, y: Float, now: Long) {
+        if (slot < 0 || slot >= MAX || !holding[slot]) return
+        val limit = rs[slot] * 2.4f
+        val dx = x - xs[slot]
+        val dy = y - ys[slot]
+        if (dx * dx + dy * dy > limit * limit) release(slot, now)
+    }
+
+    /** How many holds were held all the way in this run. */
+    var holds by mutableIntStateOf(0)
+        private set
+
+    /** The score's multiplier from the combo (the same sum that scores every hit), shown as x1.0 to x5.0. */
+    val multiplier: Float get() = 1f + minOf(combo, 100) / 25f
 
     /** The play area: below the score pills and above the Show buttons pill. */
     private const val TOP_FRACTION = 0.17f
@@ -423,7 +512,7 @@ object BeatBubbles {
      * [zoneLeft]..[zoneRight] is the part of the screen this bubble may land in (the whole width in portrait; in
      * landscape the left or the right half, each played like a portrait screen of its own, [side] 1 or 2).
      */
-    fun spawn(width: Float, height: Float, radiusPx: Float, zoneLeft: Float = 0f, zoneRight: Float = width, side: Int = 0) {
+    fun spawn(width: Float, height: Float, radiusPx: Float, zoneLeft: Float = 0f, zoneRight: Float = width, side: Int = 0, holdMs: Int = 0) {
         if (width <= 0f || height <= 0f || zoneRight - zoneLeft <= 0f) return
         val zw = zoneRight - zoneLeft
         val now = SystemClock.uptimeMillis()
@@ -484,6 +573,9 @@ object BeatBubbles {
         sideOf[slot] = side
         born[slot] = now
         poppedAt[slot] = 0L
+        holdLen[slot] = holdMs
+        holdAt[slot] = 0L
+        holding[slot] = false
         alive[slot] = true
         spawnCount++
         nums[slot] = (spawnCount - 1) % 9 + 1
@@ -497,7 +589,7 @@ object BeatBubbles {
         var hit = -1
         var hitRatio = Float.MAX_VALUE
         for (i in 0 until MAX) {
-            if (!alive[i] || born[i] == 0L || now - born[i] > LIFE_MS) continue
+            if (!alive[i] || born[i] == 0L || holding[i] || now - born[i] > LIFE_MS) continue
             val reach = rs[i] * REACH // forgiving, like a finger needs (more on Easy)
             val dx = x - xs[i]
             val dy = y - ys[i]
@@ -532,11 +624,20 @@ object BeatBubbles {
         }
         burst(xs[i], ys[i], rs[i], kind, now)
         flash(xs[i], ys[i] - rs[i] * 0.4f, kind, now)
+        lastPopX = xs[i]
+        lastPopY = ys[i]
+        if (holdLen[i] > 0) {
+            // A hold bubble stays: the finger has to stay on it until its bar has run out.
+            holding[i] = true
+            holdAt[i] = now
+            lastHoldSlot = i
+            version++
+            return true
+        }
+        lastHoldSlot = -1
         alive[i] = false
         poppedAt[i] = now
         version++
-        lastPopX = xs[i]
-        lastPopY = ys[i]
         return true
     }
 
@@ -547,7 +648,10 @@ object BeatBubbles {
         for (i in 0 until MAX) {
             born[i] = 0L
             alive[i] = false
+            holding[i] = false
+            holdLen[i] = 0
         }
+        lastHoldSlot = -1
         version++
     }
 }
@@ -837,10 +941,13 @@ private fun BeatBubbleLayer() {
                     for (lane in lanes) {
                         val times = lane.picked.timesMs
                         while (lane.next < times.size && times[lane.next] - leadMs <= pos) {
-                            val radius = with(density) { (32.dp + 22.dp * lane.picked.strength[lane.next]).toPx() } * BeatBubbles.SIZE_SCALE * BeatBubbles.sizeJitterFactor()
+                            val holdSong = lane.picked.hold(lane.next)
+                            val bigger = if (holdSong > 0) 1.12f else 1f
+                            val radius = with(density) { (32.dp + 22.dp * lane.picked.strength[lane.next]).toPx() } * BeatBubbles.SIZE_SCALE * BeatBubbles.sizeJitterFactor() * bigger
                             val (left, right) = fieldOf(lane.side, width, dead)
-                            if (BeatBubbles.canSpawn(lane.side, now)) {
-                                BeatBubbles.spawn(width, areaSize.height.toFloat(), radius, left, right, lane.side)
+                            // A held note keeps sounding for [holdSong] ms of the song, which is that much real time divided by the speed.
+                            if (BeatBubbles.canSpawn(lane.side, now) || holdSong > 0 && BeatBubbles.canSpawnHold(lane.side)) {
+                                BeatBubbles.spawn(width, areaSize.height.toFloat(), radius, left, right, lane.side, (holdSong / rate).toInt())
                             }
                             lane.next++
                         }
@@ -935,12 +1042,14 @@ private fun DrawScope.drawBeatField(
         val r = BeatBubbles.rs[i]
         if (BeatBubbles.alive[i]) {
             val age = now - born
-            // Past its life: counted as a miss by sweepExpired, which also takes it off the screen.
-            if (age > BeatBubbles.LIFE_MS) continue
+            val isHold = BeatBubbles.holdLen[i] > 0
+            val held = BeatBubbles.holding[i]
+            // Past its life: counted as a miss by sweepExpired, which also takes it off the screen (a held bubble stays).
+            if (!held && age > BeatBubbles.LIFE_MS) continue
             // Pops in with a little overshoot, then shrinks away at the end if nobody hit it.
             val grow = (age / BeatBubbles.IN_MS.toFloat()).coerceIn(0f, 1f)
             val pop = grow * (1f + 0.18f * kotlin.math.sin(Math.PI * grow).toFloat())
-            val leave = if (age > BeatBubbles.LIFE_MS - 400L) (BeatBubbles.LIFE_MS - age) / 400f else 1f
+            val leave = if (!held && age > BeatBubbles.LIFE_MS - 400L) (BeatBubbles.LIFE_MS - age) / 400f else 1f
             // A ring spreads out from where the bubble is born, so the eye finds it.
             if (age < 360L) {
                 val q = age / 360f
@@ -964,6 +1073,7 @@ private fun DrawScope.drawBeatField(
                 drawCircle(accent.copy(alpha = 0.9f), radius = r, center = c, style = Stroke(3.dp.toPx()))
                 if (inWindow) drawCircle(Color.White.copy(alpha = 0.85f), radius = r + 3.dp.toPx(), center = c, style = Stroke(2.5.dp.toPx()))
                 if (fever) drawCircle(gold.copy(alpha = 0.9f), radius = r + 6.dp.toPx(), center = c, style = Stroke(2.dp.toPx()))
+                if (isHold) drawHoldMark(c, r, held, if (held) BeatBubbles.holdProgress(i, now) else 0f, BeatBubbles.holdLen[i], ringColour, gold, now)
                 val label = numberLabels[(BeatBubbles.nums[i] - 1).coerceIn(0, 8)]
                 drawText(label, topLeft = Offset(c.x - label.size.width / 2f, c.y - label.size.height / 2f), alpha = 0.92f)
             }
@@ -1017,6 +1127,18 @@ private fun DrawScope.drawBeatField(
         }
     }
 
+    // Fusion Wave: every combo milestone sends three shockwave rings out from the middle of the screen.
+    if (true) {
+        val waveAge = (now - BeatBubbles.milestoneAt) / 900f
+        if (BeatBubbles.milestoneAt != 0L && BeatBubbles.milestoneText.isNotEmpty() && waveAge in 0f..1.4f) {
+            for (k in 0..2) {
+                val q = (waveAge - k * 0.12f).coerceIn(0f, 1f)
+                if (q <= 0f || q >= 1f) continue
+                drawCircle((if (fever) gold else lerp(accent, Color.White, 0.5f)).copy(alpha = 0.55f * (1f - q)), radius = max(w, h) * 0.8f * q, center = centre, style = Stroke(7.dp.toPx() * (1f - q) + 1f))
+            }
+        }
+    }
+
     // A milestone: the word swells in the middle of the screen, holds and fades.
     if (milestoneLabel != null) {
         val age = (now - BeatBubbles.milestoneAt) / 1100f
@@ -1034,6 +1156,27 @@ private fun DrawScope.drawBeatField(
                 )
             }
         }
+    }
+}
+
+/**
+ * What makes a bubble a hold: a second rim with a track round it. Before the finger lands the track shows how long
+ * the hold is (a longer arc is a longer hold); while it is held the arc fills clockwise and the core pulses.
+ */
+internal fun DrawScope.drawHoldMark(c: Offset, r: Float, held: Boolean, progress: Float, lengthMs: Int, colour: Color, gold: Color, now: Long) {
+    val track = r * 1.30f
+    val wide = 5.dp.toPx()
+    val topLeft = Offset(c.x - track, c.y - track)
+    val box = androidx.compose.ui.geometry.Size(track * 2f, track * 2f)
+    drawCircle(Color.White.copy(alpha = 0.20f), radius = track, center = c, style = Stroke(wide))
+    if (held) {
+        drawArc(gold.copy(alpha = 0.95f), -90f, 360f * progress, false, topLeft, box, style = Stroke(wide, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+        drawCircle(Color.White.copy(alpha = 0.30f + 0.20f * kotlin.math.sin(now / 90f)), radius = r * 0.5f, center = c)
+        drawCircle(gold.copy(alpha = 0.9f), radius = r + 2.dp.toPx(), center = c, style = Stroke(2.5.dp.toPx()))
+    } else {
+        val share = (lengthMs / 2600f).coerceIn(0.18f, 1f)
+        drawArc(colour.copy(alpha = 0.85f), -90f, 360f * share, false, topLeft, box, style = Stroke(wide, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+        drawCircle(colour.copy(alpha = 0.75f), radius = r * 0.62f, center = c, style = Stroke(1.5.dp.toPx()))
     }
 }
 

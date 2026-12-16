@@ -125,6 +125,7 @@ fun AuroraBackground(
     veil: Color = Color.Black.copy(alpha = 0.12f),
     tint: Color? = null,
 ) {
+    if (light) { AuroraDayBackground(modifier, veil, tint); return }
     BackdropTouchTimer()
     val curtains = remember {
         val random = Random(5)
@@ -564,6 +565,7 @@ fun DarkAeroBackground(
     veil: Color = Color.Black.copy(alpha = 0.12f),
     tint: Color? = null,
 ) {
+    if (light) { PearlAeroBackground(modifier, veil, tint); return }
     BackdropTouchTimer()
     val cubes = remember {
         val random = Random(77)

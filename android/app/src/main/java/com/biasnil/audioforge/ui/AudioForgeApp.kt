@@ -381,7 +381,7 @@ private fun AudioForgeAppContent(container: AppContainer) {
                         Box(Modifier.fillMaxSize()) {
                             if (ready) {
                                 Box(Modifier.fillMaxSize().graphicsLayer { alpha = contentAlpha }) {
-                                    SeeThroughScreens { PageContent(page, onOpenPage = openPage, onBack = closePage) }
+                                    SeeThroughScreens { PageContent(page, onOpenPage = openPage, onBack = closePage, onCloseAll = { stack = emptyList() }) }
                                 }
                             }
                         }
@@ -486,7 +486,9 @@ private fun AppBackdrop(modifier: Modifier = Modifier) {
         val current = playback.current
         val accent = MaterialTheme.colorScheme.primary
         val tint: androidx.compose.ui.graphics.Color? =
-            if (settings.skyTint && (settings.colourStyle != ColourStyle.AudioForge || (settings.coverColours && !BeatBubbles.gameMode && current != null && !current.isRadio))) accent else null
+            if ((settings.skyTint || settings.colourStyle == ColourStyle.Custom) && (settings.colourStyle != ColourStyle.AudioForge || (settings.coverColours && !BeatBubbles.gameMode && current != null && !current.isRadio))) accent else null
+        // Plain main background: with an own colour (custom, Material You, or the cover's) it is a soft gradient of that colour.
+        val ownColour = settings.colourStyle != ColourStyle.AudioForge || (settings.coverColours && !BeatBubbles.gameMode && current != null && !current.isRadio)
         when {
             settings.extraLook == 1 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> AuroraBackground(light = light, veil = veil, tint = tint)
             settings.extraLook == 2 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> MetroBackground(light = light, veil = veil, tint = tint)
@@ -496,6 +498,7 @@ private fun AppBackdrop(modifier: Modifier = Modifier) {
             settings.aquaLook -> AquaBackground(light = light, veil = veil, tint = tint)
             settings.frutigerAero -> FrutigerAeroBackground(light = light, veil = veil, tint = tint)
             settings.colourfulBackground -> CoverBackdrop(playback.current, Modifier.fillMaxSize())
+            ownColour -> ColourBackdrop(accent, light)
             else -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
         }
         // Beat Bubbles has its own look: on its page, the preview song's cover as a soft blur (like Colours
@@ -534,7 +537,7 @@ private fun SeeThroughScreens(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun PageContent(page: Page, onOpenPage: (Page) -> Unit, onBack: () -> Unit) {
+private fun PageContent(page: Page, onOpenPage: (Page) -> Unit, onBack: () -> Unit, onCloseAll: () -> Unit = onBack) {
     val container = LocalAppContainer.current
     val tracks by container.library.tracks.collectAsStateWithLifecycle()
     when (page) {
@@ -575,7 +578,7 @@ private fun PageContent(page: Page, onOpenPage: (Page) -> Unit, onBack: () -> Un
         is Page.MediaTracks -> MediaTracksPage(page.entryId, page.newUri, onBack = onBack)
         is Page.PodcastShow -> PodcastShowPage(page.name, onBack = onBack)
         Page.Widgets -> WidgetsPage(onBack = onBack)
-        Page.BeatGame -> BeatGamePage(onBack = onBack, onOpenTiles = { onOpenPage(Page.BeatTiles) })
+        Page.BeatGame -> BeatGamePage(onBack = onBack, onOpenTiles = { onOpenPage(Page.BeatTiles) }, onCloseAll = onCloseAll)
         Page.BeatTiles -> BeatCascadePage(onBack = onBack)
         Page.ListeningStats -> ListeningStatsPage(onBack = onBack)
         Page.CleanUpNames -> CleanUpNamesPage(onBack = onBack)

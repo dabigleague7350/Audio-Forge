@@ -100,13 +100,17 @@ object BeatCascade {
 }
 
 /** The planned tiles of one song at one difficulty: when each lands, in which lane, and how strong the note was. */
-private class CascadePlan(val times: LongArray, val lanes: IntArray, val strength: FloatArray)
+private class CascadePlan(val times: LongArray, val lanes: IntArray, val strength: FloatArray, val holds: IntArray)
 
 /** One run: what has been hit or missed so far and the score. */
 private class CascadeRun(val plan: CascadePlan, val level: Int, val title: String) {
     val n = plan.times.size
-    /** 0 waiting, 1 hit, 2 missed. */
+    /** 0 waiting, 1 hit, 2 missed, 3 being held. */
     val state = IntArray(n)
+    /** The tile each lane is holding right now (-1 for none). */
+    val heldIdx = IntArray(BeatCascade.LANES) { -1 }
+    var holds by mutableIntStateOf(0)
+    val multiplier: Float get() = 1f + minOf(combo, 100) / 25f
     val kind = IntArray(n)
     val doneAt = LongArray(n)
     var firstPending = 0
@@ -155,14 +159,17 @@ private fun milestoneFor(c: Int): String = when (c) {
  * Normal uses any lane, Hard keeps nearly every note and adds two-lane chords on the strongest ones. Tiles never
  * start before the first one has had its fall.
  */
-private fun buildPlan(notes: NoteMap.Notes, level: Int, seed: Int): CascadePlan {
-    val picked = NoteMap.pick(notes, 2)
+private fun buildPlan(notes: NoteMap.Notes, level: Int, seed: Int, focus: Int): CascadePlan {
+    val picked = NoteMap.pick(notes, focus.coerceIn(0, 2))
     val gap = when (level) { 0 -> 340L; 1 -> 220L; else -> 145L }
     val earliest = BeatCascade.approachMs(level) + 500L
     val rng = Random(seed)
     val times = ArrayList<Long>()
     val lanes = ArrayList<Int>()
     val strengths = ArrayList<Float>()
+    val holds = ArrayList<Int>()
+    // A lane that is holding a long tile has nothing else in it until the hold is over.
+    val busyUntil = LongArray(BeatCascade.LANES) { -1L }
     var last = -100_000L
     var prevLane = rng.nextInt(BeatCascade.LANES)
     var repeats = 0
@@ -175,20 +182,25 @@ private fun buildPlan(notes: NoteMap.Notes, level: Int, seed: Int): CascadePlan 
         do {
             lane = if (level == 0) (prevLane + rng.nextInt(3) - 1).coerceIn(0, BeatCascade.LANES - 1) else rng.nextInt(BeatCascade.LANES)
             tries++
-        } while (lane == prevLane && repeats >= 1 && tries < 6)
+        } while ((busyUntil[lane] > tm - 120L || (lane == prevLane && repeats >= 1)) && tries < 10)
+        if (busyUntil[lane] > tm - 120L) continue
         repeats = if (lane == prevLane) repeats + 1 else 0
-        times += tm; lanes += lane; strengths += s
-        // A chord on a very strong note (Hard, and rarely Normal), never right after another one.
+        val hold = picked.hold(i)
+        times += tm; lanes += lane; strengths += s; holds += hold
+        if (hold > 0) busyUntil[lane] = tm + hold + 200L
+        // A chord on a very strong note (Hard, and rarely Normal), never right after another one or on a hold.
         val chordAt = if (level == 2) 0.80f else if (level == 1) 0.93f else 2f
-        if (s >= chordAt && tm - last >= gap * 2) {
+        if (hold == 0 && s >= chordAt && tm - last >= gap * 2) {
             var other = rng.nextInt(BeatCascade.LANES)
             if (other == lane) other = (lane + 2) % BeatCascade.LANES
-            times += tm; lanes += other; strengths += s
+            if (busyUntil[other] <= tm - 120L) {
+                times += tm; lanes += other; strengths += s; holds += 0
+            }
         }
         prevLane = lane
         last = tm
     }
-    return CascadePlan(times.toLongArray(), lanes.toIntArray(), strengths.toFloatArray())
+    return CascadePlan(times.toLongArray(), lanes.toIntArray(), strengths.toFloatArray(), holds.toIntArray())
 }
 
 @Composable
@@ -196,7 +208,8 @@ fun BeatCascadePage(onBack: () -> Unit) {
     val container = LocalAppContainer.current
     val playback = container.playback
     val settings by container.store.settings.collectAsStateWithLifecycle()
-    val track = remember { playback.state.value.current }
+    val playState by playback.state.collectAsStateWithLifecycle()
+    val track = playState.current
     val appContext = LocalContext.current.applicationContext
     val view = LocalView.current
     val measurer = rememberTextMeasurer()
@@ -205,12 +218,12 @@ fun BeatCascadePage(onBack: () -> Unit) {
     // A song with no length (radio) or a very short one cannot be played.
     val playable = track != null && !track.isRadio && track.durationMs >= 20_000L
 
-    var level by remember { mutableIntStateOf(settings.beatDifficulty.coerceIn(0, 2)) }
-    var notes by remember { mutableStateOf(track?.let { NoteMap.cached(it.uri) }) }
+    val level = settings.beatDifficulty.coerceIn(0, 2)
+    var notes by remember(track?.uri) { mutableStateOf(track?.let { NoteMap.cached(it.uri) }) }
     LaunchedEffect(track?.uri) {
         if (playable && notes == null && track != null) notes = NoteMap.get(appContext, track.uri)
     }
-    val plan = remember(notes, level) { notes?.let { buildPlan(it, level, track?.uri.hashCode()) } }
+    val plan = remember(notes, level, settings.beatTuneFocus) { notes?.let { buildPlan(it, level, track?.uri.hashCode(), settings.beatTuneFocus) } }
 
     // 0 = ready screen, 1 = playing, 2 = results.
     var phase by remember { mutableIntStateOf(0) }
@@ -218,6 +231,8 @@ fun BeatCascadePage(onBack: () -> Unit) {
     var result by remember { mutableStateOf<BeatResult?>(null) }
     var paused by remember { mutableStateOf(false) }
     var tick by remember { mutableIntStateOf(0) }
+    // The test song was asked for: the game starts as soon as its tiles are planned.
+    var pendingTest by remember { mutableStateOf(false) }
     val areaPx = remember { IntArray(2) }
 
     fun finish(showCard: Boolean) {
@@ -262,6 +277,13 @@ fun BeatCascadePage(onBack: () -> Unit) {
         phase = 1
     }
 
+    LaunchedEffect(pendingTest, plan) {
+        if (pendingTest && plan != null && phase == 0 && com.biasnil.audioforge.data.MinigamePreview.isPreview(track?.uri)) {
+            pendingTest = false
+            start()
+        }
+    }
+
     // Leaving in the middle ends the run quietly (it still counts if it was long enough); the music plays on.
     DisposableEffect(Unit) {
         onDispose {
@@ -279,6 +301,11 @@ fun BeatCascadePage(onBack: () -> Unit) {
             val now = SystemClock.uptimeMillis()
             val pos = playback.positionMs()
             val delayMs = 70L + BeatBubbles.syncMs
+            // Holds that were held to their end are done, with a bonus.
+            for (l in 0 until BeatCascade.LANES) {
+                val h = r.heldIdx[l]
+                if (h >= 0 && pos >= r.plan.times[h] + delayMs + r.plan.holds[h]) finishHold(r, l, now, areaPx)
+            }
             while (r.firstPending < r.n && r.state[r.firstPending] != 0) r.firstPending++
             var i = r.firstPending
             while (i < r.n && r.plan.times[i] + delayMs + BeatCascade.OK_MS < pos) {
@@ -298,9 +325,9 @@ fun BeatCascadePage(onBack: () -> Unit) {
             }
             // Over: every tile is done and the song has run out (or a good while has passed since the last tile).
             val state = playback.state.value
-            val lastTile = if (r.n > 0) r.plan.times[r.n - 1] else 0L
+            val lastTile = if (r.n > 0) maxOf(r.plan.times[r.n - 1], r.plan.times.indices.maxOfOrNull { r.plan.times[it] + r.plan.holds[it] } ?: 0L) else 0L
             val ended = !state.isPlaying && state.durationMs > 0 && pos >= state.durationMs - 1500L
-            if (r.firstPending >= r.n && (ended || pos > lastTile + 2500L)) {
+            if (r.firstPending >= r.n && r.heldIdx.all { it < 0 } && (ended || pos > lastTile + 2500L)) {
                 finish(showCard = true)
                 break
             }
@@ -331,9 +358,15 @@ fun BeatCascadePage(onBack: () -> Unit) {
         r.combo++
         if (r.combo > r.maxCombo) r.maxCombo = r.combo
         when (kind) { 3 -> r.n300++; 2 -> r.n100++; else -> r.n50++ }
-        r.state[hit] = 1
         r.kind[hit] = kind
         r.doneAt[hit] = now
+        if (r.plan.holds[hit] > 0) {
+            // A long tile: it stays, and the finger has to stay on its lane until the bar has run out.
+            r.state[hit] = 3
+            r.heldIdx[lane] = hit
+        } else {
+            r.state[hit] = 1
+        }
         r.comboPopAt = now
         val said = milestoneFor(r.combo)
         if (said.isNotEmpty()) { r.milestone = said; r.milestoneAt = now; r.shakeAt = now }
@@ -342,6 +375,28 @@ fun BeatCascadePage(onBack: () -> Unit) {
         r.flash(w * (lane + 0.5f) / BeatCascade.LANES, h * 0.80f - 40f, kind, now)
         AeroSounds.playHit(kind, r.combo, off <= PERFECT_QUICK)
         view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+    }
+
+    fun releaseLane(lane: Int) {
+        val r = run ?: return
+        val h = r.heldIdx[lane]
+        if (h < 0) return
+        val now = SystemClock.uptimeMillis()
+        val pos = playback.positionMs()
+        val start = r.plan.times[h] + 70L + BeatBubbles.syncMs
+        val progress = ((pos - start) / r.plan.holds[h].toFloat()).coerceIn(0f, 1f)
+        if (progress >= 0.8f) {
+            finishHold(r, lane, now, areaPx)
+        } else {
+            // Let go too early: the hold breaks and the combo with it (the first tap keeps its points).
+            r.state[h] = 2
+            r.heldIdx[lane] = -1
+            r.doneAt[h] = now
+            r.missFlashAt = now
+            if (r.combo >= 8) r.shakeAt = now
+            r.combo = 0
+            AeroSounds.playMiss()
+        }
     }
 
     val judgeLabels = remember(measurer) {
@@ -380,13 +435,20 @@ fun BeatCascadePage(onBack: () -> Unit) {
                     .onSizeChanged { areaPx[0] = it.width; areaPx[1] = it.height }
                     .pointerInput(Unit) {
                         awaitPointerEventScope {
+                            // Every finger is followed, so each lane can hold its own long tile.
+                            val down = HashMap<androidx.compose.ui.input.pointer.PointerId, Int>()
                             while (true) {
                                 val event = awaitPointerEvent()
                                 for (change in event.changes) {
+                                    val w = areaPx[0].coerceAtLeast(1)
                                     if (change.changedToDown()) {
-                                        val w = areaPx[0].coerceAtLeast(1)
-                                        tapLane((change.position.x / w * BeatCascade.LANES).toInt().coerceIn(0, BeatCascade.LANES - 1))
+                                        val lane = (change.position.x / w * BeatCascade.LANES).toInt().coerceIn(0, BeatCascade.LANES - 1)
+                                        down[change.id] = lane
+                                        tapLane(lane)
                                         change.consume()
+                                    } else if (!change.pressed) {
+                                        val lane = down.remove(change.id)
+                                        if (lane != null) releaseLane(lane)
                                     }
                                 }
                             }
@@ -419,18 +481,22 @@ fun BeatCascadePage(onBack: () -> Unit) {
                 }
             }
         } else if (phase == 0) {
-            ReadyScreen(
-                playable = playable,
-                title = track?.title.orEmpty(),
-                artist = track?.artist.orEmpty(),
+            val picked = remember(plan) { plan }
+            GameStartScreen(
+                mode = 1,
                 accent = accent,
-                level = level,
-                onLevel = { level = it },
-                tiles = plan?.times?.size,
+                songTitle = track?.title.orEmpty(),
+                songArtist = track?.artist.orEmpty(),
+                playable = playable,
+                status = picked?.let { "${it.times.size} tiles \u00B7 ${it.holds.count { h -> h > 0 }} holds" } ?: "",
                 analysing = playable && notes == null,
-                bestScore = maxOf(BeatCascade.bestScore, settings.beatBestScore),
-                bestRank = settings.beatBestRank.ifEmpty { "—" },
-                onStart = { start() },
+                onSwitchMode = { onBack() },
+                onPlay = { start() },
+                onTest = {
+                    AeroSounds.play(AeroSounds.Kind.Tap)
+                    playback.playQueue(listOf(com.biasnil.audioforge.data.MinigamePreview.track), 0, from = "Tiles Beat")
+                    pendingTest = true
+                },
                 onBack = onBack,
             )
         }
@@ -452,6 +518,35 @@ fun BeatCascadePage(onBack: () -> Unit) {
             }
         }
     }
+}
+
+/** A long tile that was held to its end (or nearly): a bonus that grows with its length, and the combo goes on. */
+private fun finishHold(r: CascadeRun, lane: Int, now: Long, areaPx: IntArray) {
+    val h = r.heldIdx[lane]
+    if (h < 0) return
+    r.heldIdx[lane] = -1
+    r.state[h] = 1
+    r.doneAt[h] = now
+    val bonus = 150 + r.plan.holds[h] / 8
+    r.score += bonus + bonus * minOf(r.combo, 100) / 25
+    r.combo++
+    if (r.combo > r.maxCombo) r.maxCombo = r.combo
+    r.holds++
+    r.comboPopAt = now
+    val said = milestoneFor(r.combo)
+    if (said.isNotEmpty()) { r.milestone = said; r.milestoneAt = now; r.shakeAt = now }
+    r.flash(areaPx[0] * (lane + 0.5f) / BeatCascade.LANES, areaPx[1] * 0.80f - 40f, 3, now)
+    AeroSounds.playHit(3, r.combo, true)
+}
+
+/** The bar of a long tile, from its tail down to its head, a rounded glass strip. */
+private fun DrawScope.drawHoldBar(cx: Float, yTail: Float, yHead: Float, r: Float, colour: Color, alpha: Float, rim: Color) {
+    val top = minOf(yTail, yHead)
+    val height = kotlin.math.abs(yHead - yTail)
+    if (height < 2f) return
+    val half = r * 0.62f
+    drawRoundRect(colour.copy(alpha = alpha), topLeft = Offset(cx - half, top), size = Size(half * 2f, height), cornerRadius = androidx.compose.ui.geometry.CornerRadius(half))
+    drawRoundRect(rim.copy(alpha = 0.75f), topLeft = Offset(cx - half, top), size = Size(half * 2f, height), cornerRadius = androidx.compose.ui.geometry.CornerRadius(half), style = Stroke(2.dp.toPx()))
 }
 
 /** A hit within this many ms of dead on also gets the bright "quick" cue. */
@@ -541,6 +636,8 @@ private fun DrawScope.drawCascade(
         when (run.state[i]) {
             0 -> {
                 if (y > -r * 2f) {
+                    val holdLen = run.plan.holds[i]
+                    if (holdLen > 0) drawHoldBar(cx, padY - (ahead + holdLen) / approach * (padY + r), y, r, accent, 0.26f, ring)
                     val inWindow = abs(ahead) <= BeatCascade.PERFECT_MS
                     // The ring closes in over the last RING_MS, like a Beat Bubbles bubble.
                     val ringQ = (1f - ahead / BeatCascade.RING_MS.toFloat()).coerceIn(0f, 1f)
@@ -563,6 +660,7 @@ private fun DrawScope.drawCascade(
                     drawCircle(colour.copy(alpha = 0.85f * (1f - p)), radius = r * (1f + 1.5f * (1f - (1f - p) * (1f - p))), center = pc, style = Stroke(4.dp.toPx() * (1f - p) + 1f))
                 }
             }
+            3 -> {} // held: drawn below, on its pad
             else -> {
                 // A missed tile keeps falling, faded and grey, off the bottom.
                 val p = (now - run.doneAt[i]) / 450f
@@ -570,6 +668,19 @@ private fun DrawScope.drawCascade(
             }
         }
         i++
+    }
+
+    // Tiles being held: the bar runs down into the pad while the finger stays on the lane.
+    for (l in 0 until lanes) {
+        val h = run.heldIdx[l]
+        if (h < 0) continue
+        val tailAhead = run.plan.times[h] + delayMs + run.plan.holds[h] - pos
+        val yTail = padY - tailAhead / approach * (padY + r)
+        val cx = laneW * (l + 0.5f)
+        drawHoldBar(cx, yTail, padY, r, gold, 0.50f, Color.White)
+        val pulse = 0.5f + 0.5f * kotlin.math.sin(now / 90f)
+        drawCircle(gold.copy(alpha = 0.30f + 0.25f * pulse), radius = r * 1.12f, center = Offset(cx, padY))
+        drawCircle(gold.copy(alpha = 0.95f), radius = r * 1.12f, center = Offset(cx, padY), style = Stroke(3.dp.toPx()))
     }
 
     // 300 / 100 / 50 / Miss, popping in and floating up.
@@ -583,6 +694,18 @@ private fun DrawScope.drawCascade(
         val at = Offset(run.fxX[k], run.fxY[k] - 40.dp.toPx() * age)
         scale(punch, punch, pivot = at) {
             drawText(label, topLeft = Offset(at.x - label.size.width / 2f, at.y - label.size.height / 2f), alpha = 1f - age * age)
+        }
+    }
+
+    // Fusion Wave: every combo milestone sends three shockwave rings out from the middle of the screen.
+    if (true) {
+        val waveAge = (now - run.milestoneAt) / 900f
+        if (run.milestoneAt != 0L && run.milestone.isNotEmpty() && waveAge in 0f..1.4f) {
+            for (k in 0..2) {
+                val q = (waveAge - k * 0.12f).coerceIn(0f, 1f)
+                if (q <= 0f || q >= 1f) continue
+                drawCircle((if (fever) gold else lerp(accent, Color.White, 0.5f)).copy(alpha = 0.55f * (1f - q)), radius = maxOf(w, h) * 0.8f * q, center = centre, style = Stroke(7.dp.toPx() * (1f - q) + 1f))
+            }
         }
     }
 
@@ -620,8 +743,8 @@ private fun CascadeHud(run: CascadeRun, accent: Color, title: String, paused: Bo
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Pill("%,d".format(run.score), accent, big = true)
-            Pill(if (run.combo > 1) "${run.combo}x" else "", accent, big = false)
-            Pill("%.1f%%".format(run.accuracy * 100f), accent, big = false)
+            Pill(if (run.combo > 1) "${run.combo}x \u00D7%.1f".format(run.multiplier) else "", accent, big = false)
+            Pill(rankFor(run.accuracy, run.misses) + "  %.1f%%".format(run.accuracy * 100f), accent, big = false)
         }
         Spacer(Modifier.height(6.dp))
         // How far into the song.

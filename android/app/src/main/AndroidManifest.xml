@@ -36,6 +36,12 @@
         <package android:name="com.soundcloud.android" />
         <package android:name="com.apple.android.music" />
         <package android:name="com.bandcamp.android" />
+        <package android:name="com.google.android.youtube" />
+        <package android:name="com.aspiro.tidal" />
+        <package android:name="com.amazon.mp3" />
+        <package android:name="com.genius.android" />
+        <package android:name="fm.last.android" />
+        <package android:name="com.discogs.app" />
     </queries>
 
     <application

@@ -316,8 +316,14 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 counter = counter,
                 slowedReverb = settings.slowedReverb,
             )
-            TextButton(onClick = { showSourceLinks = true }) {
-                Text("Find this song in music apps", style = MaterialTheme.typography.labelMedium)
+            Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { showSourceLinks = true }) {
+                    Text("Find this song", style = MaterialTheme.typography.labelMedium)
+                }
+                // Bubbles Beat and Tiles Beat start from here too: the page closes this screen when a game begins.
+                TextButton(onClick = { onOpenPage(Page.BeatGame) }, enabled = !track.isRadio) {
+                    Text("\uD83C\uDFAE Minigame", style = MaterialTheme.typography.labelMedium)
+                }
             }
             }
         }
@@ -409,7 +415,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                     horizontalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
                     Column(
-                        Modifier.weight(0.70f).fillMaxHeight(),
+                        Modifier.weight(0.60f).fillMaxHeight(),
                         verticalArrangement = Arrangement.SpaceBetween,
                     ) {
                         TopBar(
@@ -419,28 +425,32 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             onUpNext = { onOpenPage(Page.UpNext) },
                             onFullLyrics = { onOpenPage(Page.FullLyrics) },
                         )
-                        Column(
-                            Modifier.fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        // The cover and the title side by side, so the left side has no empty corners.
+                        Row(
+                            Modifier.fillMaxWidth().weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(18.dp),
                         ) {
-                            val coverSize = (screenHeight - 340.dp).coerceIn(64.dp, 150.dp)
-                            CoverImage(track, decodeSize = coverSize, modifier = Modifier.size(coverSize), cornerRadius = 18.dp)
+                            val coverSize = (screenHeight - 230.dp).coerceIn(90.dp, 260.dp)
+                            CoverImage(track, decodeSize = coverSize, modifier = Modifier.size(coverSize), cornerRadius = 20.dp)
                             val (title, subtitle) = nowPlayingText(track, state.liveTitle)
-                            TitleBlock(title, subtitle, large = false, modifier = Modifier.fillMaxWidth())
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                TitleBlock(title, subtitle, large = true, modifier = Modifier.fillMaxWidth())
+                                extrasRow()
+                            }
                         }
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             transport(44.dp)
                             modeStrip(false)
                         }
                     }
                     Box(
                         Modifier
-                            .weight(0.30f)
+                            .weight(0.40f)
                             .fillMaxHeight()
                             .clip(RoundedCornerShape(28.dp))
                             .background(Color.Black.copy(alpha = 0.28f))
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
                     ) {
                         LyricsContent(
                             lyrics = lyrics,
@@ -448,7 +458,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             offsetMs = stats[track.uri]?.lyricsOffsetMs ?: 0L,
                             onSeek = playback::seekTo,
                             modifier = Modifier.fillMaxSize(),
-                            large = false,
+                            large = true,
                         )
                     }
                 }
