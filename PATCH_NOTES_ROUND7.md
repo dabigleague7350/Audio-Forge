@@ -64,7 +64,9 @@ under its own name removes that conflict for good.
 * New "Neo" look (Appearance → Look, second row). On Android 13+ the sky is a real AGSL GPU shader:
   three churning pools of the current colour under liquid chrome bands, a violet bloom, grain and a
   vignette. **Android 10, 11 and 12 need nothing special**: the shader code lives in its own
-  `NeoGpu` object that is only ever loaded on 13+, and every other phone draws the same picture with
+  `NeoGpu` object that talks to the platform's own `android.graphics.RuntimeShader` (through a plain
+  `Paint`, so it does not depend on a Compose version either) and is only ever loaded on 13+, and
+  every other phone draws the same picture with
   the ordinary canvas (same pools, bands, bloom, grain and vignette, all animated). If a 13+ driver
   rejects the program it falls back to the canvas too, so the look can never blank out. The app still
   builds with `minSdk = 29` (Android 10).
