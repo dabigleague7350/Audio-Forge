@@ -244,105 +244,98 @@ private fun RunFigureClock(motion: FigureMotion, onTick: (dt: Float) -> Unit = {
 private fun easeOut(t: Float): Float { val u = 1f - t; return 1f - u * u * u }
 
 /**
- * The UI mascot: a whole character of the song's decade who lives on Home. She walks in from the edge of the
- * screen, stays a while (swaying, dancing to the music when it plays, hopping now and then), then walks off
- * the other side; after a short wait the next one walks in. Tapping her makes her jump and say her
- * catchphrase or something else through [onSay] (null once she has finished).
+ * The app's mascot: one anime girl who lives on Home, always there. She does not walk around any more --
+ * she stands in the greeting card, breathing, swaying, with a little hop now and then, and dances on the
+ * spot when music plays. Tapping her makes her jump and say her catchphrase (or a reply), and she changes
+ * to the next of the cast whenever a new song starts, greeting it with a speech bubble.
+ *
+ * It is deliberately cheap: one picture moved by a shader-free transform, one frame clock, and a text
+ * bubble that is only composed while it is showing.
  */
 @Composable
 fun AnimeMascot(modifier: Modifier = Modifier, onSay: (String?) -> Unit = {}) {
     val container = LocalAppContainer.current
     val settings by container.store.settings.collectAsStateWithLifecycle()
-    val year by remember { container.playback.state.map { it.current?.year ?: 0 }.distinctUntilChanged() }
-        .collectAsStateWithLifecycle(initialValue = 0)
+    if (!settings.animeMascot) return
     val playing by remember { container.playback.state.map { it.isPlaying }.distinctUntilChanged() }
         .collectAsStateWithLifecycle(initialValue = false)
-    var visit by remember { mutableIntStateOf(0) }
-    var taps by remember { mutableIntStateOf(0) }
-    val look = mascotFor(year, settings.animeEraStyle, visit)
-    val motion = remember { FigureMotion() }
-    var offsetPx by remember { mutableFloatStateOf(100000f) }
-    val density = LocalDensity.current
+    val songUri by remember { container.playback.state.map { it.current?.uri }.distinctUntilChanged() }
+        .collectAsStateWithLifecycle(initialValue = null)
+    val songTitle by remember { container.playback.state.map { it.current?.title }.distinctUntilChanged() }
+        .collectAsStateWithLifecycle(initialValue = null)
     val playingNow by rememberUpdatedState(playing)
+    // One character per song, so a new track brings a new face; without a song she stays put.
+    val look = remember(songUri) { mascotFor(songUri?.hashCode() ?: 0) }
+    val motion = remember { FigureMotion() }
+    var taps by remember { mutableIntStateOf(0) }
+    var said by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(taps) {
-        if (taps > 0) {
-            onSay(if (taps % 3 == 1) look.line else MASCOT_REPLIES[taps % MASCOT_REPLIES.size])
-            delay(2000)
-            onSay(null)
+    RunFigureClock(motion) { dt ->
+        // In place: no walking, no leaning. She grooves with the music (or hums to herself when it is quiet).
+        val target = if (playingNow) 1f else 0.30f
+        motion.groove += (target - motion.groove) * (dt * 3.0f).coerceAtMost(1f)
+        motion.stride += (0f - motion.stride) * (dt * 6f).coerceAtMost(1f)
+        motion.lean += (0f - motion.lean) * (dt * 6f).coerceAtMost(1f)
+        // A small hop every few seconds keeps her alive without any wandering.
+        if (motion.hop == 0f && motion.clock % 6.5f < dt) motion.hop = 0.001f
+    }
+    // A new song: say something about it for a moment.
+    LaunchedEffect(songUri) {
+        if (songUri != null && songTitle != null) {
+            said = "\u266A " + songTitle!!.take(24)
+            onSay(said)
+            delay(2400)
+            if (said?.startsWith("\u266A") == true) { said = null; onSay(null) }
         }
     }
-
-    BoxWithConstraints(modifier.fillMaxWidth().height(116.dp)) {
-        val figW = with(density) { 132.dp.toPx() }
-        val stageW = with(density) { maxWidth.toPx() }
-        val home = stageW - figW - with(density) { 12.dp.toPx() }
-
-        // The visits: walk in from the right, stay, walk out on the left, wait, and the next one comes.
-        var phase by remember { mutableIntStateOf(0) }
-        var phaseT by remember { mutableFloatStateOf(0f) }
-        var stay by remember { mutableFloatStateOf(14f) }
-        var napT by remember { mutableFloatStateOf(0f) }
-        RunFigureClock(motion) { dt ->
-            phaseT += dt
-            // The music makes her dance; it fades in and out.
-            val grooveTarget = if (playingNow && phase == 1) 1f else 0f
-            motion.groove += (grooveTarget - motion.groove) * (dt * 4f).coerceAtMost(1f)
-            when (phase) {
-                0 -> { // walking in
-                    val k = (phaseT / 2.6f).coerceIn(0f, 1f)
-                    offsetPx = stageW + (home - stageW) * easeOut(k)
-                    motion.stride = 1f - 0.2f * k
-                    motion.lean = -(1f - k)
-                    if (k >= 1f) { phase = 1; phaseT = 0f; stay = 12f + (visit % 3) * 3f }
-                }
-                1 -> { // staying: sways, taps her feet, and hops now and then
-                    motion.stride += (0f - motion.stride) * (dt * 5f).coerceAtMost(1f)
-                    motion.lean += (0f - motion.lean) * (dt * 5f).coerceAtMost(1f)
-                    offsetPx = home + sin(motion.clock * 0.9f) * 6f * (1f + motion.groove)
-                    napT += dt
-                    if (napT > 3.6f && motion.hop == 0f) { napT = 0f; motion.hop = 0.001f }
-                    if (phaseT > stay) { phase = 2; phaseT = 0f }
-                }
-                2 -> { // walking out on the left
-                    val k = (phaseT / 3.6f).coerceIn(0f, 1f)
-                    offsetPx = home + (-figW * 1.3f - home) * k
-                    motion.stride += (1f - motion.stride) * (dt * 6f).coerceAtMost(1f)
-                    motion.lean = 1f
-                    if (k >= 1f) { phase = 3; phaseT = 0f }
-                }
-                else -> { // away from the screen for a while
-                    motion.stride = 0f
-                    offsetPx = 100000f
-                    if (phaseT > 5f) { visit++; phase = 0; phaseT = 0f; napT = 0f }
-                }
-            }
+    LaunchedEffect(taps) {
+        if (taps > 0) {
+            val line = if (taps % 3 == 1) "${look.name}: ${look.line}" else MASCOT_REPLIES[taps % MASCOT_REPLIES.size]
+            said = line
+            onSay(line)
+            delay(2200)
+            if (said == line) { said = null; onSay(null) }
         }
-
+    }
+    Box(modifier.height(96.dp), contentAlignment = Alignment.BottomCenter) {
         Box(
             Modifier
-                .graphicsLayer { translationX = offsetPx }
+                .fillMaxHeight()
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                     AeroSounds.play(AeroSounds.Kind.Tap)
                     taps++
                     motion.hop = 0.001f
                 },
+            contentAlignment = Alignment.BottomCenter,
         ) {
-            AnimeFigure(look, motion, Modifier.width(132.dp))
+            AnimeFigure(look, motion, Modifier.fillMaxHeight())
+        }
+        said?.let { line ->
+            Text(
+                line,
+                color = Color(0xFF16324F),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color.White.copy(alpha = 0.94f))
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
+            )
         }
     }
 }
 
 /**
- * One character of the roster on the minigame's page: she dances in place (each a little out of step with
- * the next) and hops when tapped.
+ * One character of the cast on the minigame's page: she dances in place (each a little out of step with
+ * the next) and hops when tapped. No walking: the cast is a gallery, not a crowd.
  */
 @Composable
 internal fun RosterFigure(look: MascotLook, index: Int) {
     val motion = remember { FigureMotion() }
     LaunchedEffect(motion) { motion.clock = index * 0.37f }
     RunFigureClock(motion) {
-        // A slow dance: bounces and steps, with a rest now and then.
         val t = motion.clock + index * 1.1f
         val dance = 0.5f + 0.5f * sin(t * 0.8f)
         motion.groove = 0.35f + 0.65f * dance
@@ -359,142 +352,5 @@ internal fun RosterFigure(look: MascotLook, index: Int) {
         contentAlignment = Alignment.BottomCenter,
     ) {
         AnimeFigure(look, motion, Modifier.fillMaxHeight())
-    }
-}
-
-// ---------------------------------------------------------------------------------------------------------------------
-// Roaming on Home
-// ---------------------------------------------------------------------------------------------------------------------
-
-/**
- * The anime characters on Home: now and then (every half minute or so, at random) and whenever you keep scrolling for
- * a moment, one of them walks in from a side edge of the screen, dances there for a while with her whole body, and
- * walks off the other side. A tap makes her twirl and say her catchphrase. Settings > Games & extras switches it off.
- * It only takes touches where the character is drawn.
- */
-@Composable
-internal fun HomeMascotRoamer(scrolling: Boolean, modifier: Modifier = Modifier) {
-    val container = LocalAppContainer.current
-    val settings by container.store.settings.collectAsStateWithLifecycle()
-    val year by remember { container.playback.state.map { it.current?.year ?: 0 }.distinctUntilChanged() }
-        .collectAsStateWithLifecycle(initialValue = 0)
-    val playing by remember { container.playback.state.map { it.isPlaying }.distinctUntilChanged() }
-        .collectAsStateWithLifecycle(initialValue = false)
-    val enabled = settings.animeMascot && !UiReveal.hidden
-    var active by remember { mutableStateOf(false) }
-    var visit by remember { mutableIntStateOf(0) }
-    val scrollingNow by rememberUpdatedState(scrolling)
-    val busy by rememberUpdatedState(active)
-    LaunchedEffect(enabled) {
-        if (!enabled) { active = false; return@LaunchedEffect }
-        var sinceLast = 0f
-        var scrolled = 0f
-        var nextRandom = 6f + Random.nextFloat() * 8f
-        while (true) {
-            delay(250)
-            if (busy) { sinceLast = 0f; scrolled = 0f; continue }
-            sinceLast += 0.25f
-            if (scrollingNow) scrolled += 0.25f
-            if ((scrolled >= 1.0f && sinceLast >= 8f) || sinceLast >= nextRandom) {
-                visit++
-                active = true
-                sinceLast = 0f
-                scrolled = 0f
-                nextRandom = 24f + Random.nextFloat() * 30f
-            }
-        }
-    }
-    if (enabled && active) {
-        RoamingVisit(
-            look = mascotFor(year, settings.animeEraStyle, visit),
-            playing = playing,
-            modifier = modifier,
-            onDone = { active = false },
-        )
-    }
-}
-
-@Composable
-private fun RoamingVisit(look: MascotLook, playing: Boolean, modifier: Modifier, onDone: () -> Unit) {
-    val density = LocalDensity.current
-    val motion = remember { FigureMotion() }
-    val playingNow by rememberUpdatedState(playing)
-    val fromLeft = remember { Random.nextBoolean() }
-    val spotShare = remember { 0.12f + Random.nextFloat() * 0.5f }
-    var offsetPx by remember { mutableFloatStateOf(-100000f) }
-    var said by remember { mutableStateOf<String?>(null) }
-    var taps by remember { mutableIntStateOf(0) }
-    var finished by remember { mutableStateOf(false) }
-    LaunchedEffect(finished) { if (finished) onDone() }
-    LaunchedEffect(taps) {
-        if (taps > 0) {
-            said = if (taps % 2 == 1) look.line else MASCOT_REPLIES[taps % MASCOT_REPLIES.size]
-            delay(1800)
-            said = null
-        }
-    }
-    BoxWithConstraints(modifier.fillMaxWidth().height(150.dp)) {
-        val figW = with(density) { 124.dp.toPx() }
-        val stageW = with(density) { maxWidth.toPx() }
-        val spot = (stageW - figW) * spotShare
-        val startX = if (fromLeft) -figW * 1.3f else stageW
-        val endX = if (fromLeft) stageW else -figW * 1.3f
-        val dirSign = if (fromLeft) 1f else -1f
-        var phase by remember { mutableIntStateOf(0) }
-        var phaseT by remember { mutableFloatStateOf(0f) }
-        RunFigureClock(motion) { dt ->
-            phaseT += dt
-            when (phase) {
-                0 -> { // walking in
-                    val k = (phaseT / 2.8f).coerceIn(0f, 1f)
-                    offsetPx = startX + (spot - startX) * easeOut(k)
-                    motion.stride = 1f - 0.15f * k
-                    motion.lean = dirSign * (1f - k)
-                    if (k >= 1f) { phase = 1; phaseT = 0f }
-                }
-                1 -> { // dancing in place: the music (or her own tune) drives the moves
-                    motion.stride += (0f - motion.stride) * (dt * 5f).coerceAtMost(1f)
-                    motion.lean += (0f - motion.lean) * (dt * 5f).coerceAtMost(1f)
-                    val target = if (playingNow) 1f else 0.75f
-                    motion.groove += (target - motion.groove) * (dt * 4f).coerceAtMost(1f)
-                    offsetPx = spot
-                    if (phaseT > 10.2f) { phase = 2; phaseT = 0f }
-                }
-                else -> { // walking off the far side
-                    val k = (phaseT / 3.2f).coerceIn(0f, 1f)
-                    motion.groove += (0f - motion.groove) * (dt * 6f).coerceAtMost(1f)
-                    offsetPx = spot + (endX - spot) * k * k
-                    motion.stride += (1f - motion.stride) * (dt * 6f).coerceAtMost(1f)
-                    motion.lean = dirSign
-                    if (k >= 1f) finished = true
-                }
-            }
-        }
-        Box(
-            Modifier
-                .align(Alignment.BottomStart)
-                .graphicsLayer { translationX = offsetPx }
-                .width(124.dp)
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                    if (motion.hop == 0f) motion.hop = 0.001f
-                    taps++
-                },
-        ) {
-            AnimeFigure(look, motion, Modifier.fillMaxWidth())
-            val line = said
-            if (line != null) {
-                androidx.compose.material3.Text(
-                    line,
-                    color = Color(0xFF16324F),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color.White.copy(alpha = 0.92f))
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                )
-            }
-        }
     }
 }

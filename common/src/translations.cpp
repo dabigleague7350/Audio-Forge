@@ -85,7 +85,6 @@ const QVector<LanguageOption>& LanguageOptions()
         {QStringLiteral("fr"), QStringLiteral("Français")},
         {QStringLiteral("zh_Hans"), QStringLiteral("简体中文")},
         {QStringLiteral("zh_Hant"), QStringLiteral("繁體中文")},
-        {QStringLiteral("ms"), QStringLiteral("Bahasa Melayu")},
     };
     return options;
 }
@@ -118,10 +117,6 @@ QString ResolveLanguage(const QString& setting)
         if (lower.startsWith("fr"))
         {
             return QStringLiteral("fr");
-        }
-        if (lower.startsWith("ms"))
-        {
-            return QStringLiteral("ms");
         }
         if (lower.startsWith("zh"))
         {

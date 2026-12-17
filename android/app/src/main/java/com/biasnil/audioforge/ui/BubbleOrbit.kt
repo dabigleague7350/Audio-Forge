@@ -52,6 +52,7 @@ import com.biasnil.audioforge.audio.NoteMap
 import com.biasnil.audioforge.data.MinigamePreview
 import kotlin.math.abs
 import kotlin.math.atan2
+import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.min
@@ -87,12 +88,12 @@ private class OrbitPlan(
 /**
  * Bubble Orbit plans: every picked note becomes a bubble that drifts in from the edge of the screen along a
  * spoke and reaches the ring on its note. The angles never ask for more than a thumb can sweep in the time between
- * two notes. Notes in a fast passage (when Speed streams is on) form a sweep: small bubbles on neighbouring angles.
+ * two notes. Notes in a fast passage form a sweep: small bubbles on neighbouring angles, tighter on Hard.
  */
-private fun buildOrbitPlan(notes: NoteMap.Notes, difficulty: Int, focus: Int, seed: Int, streams: Boolean): OrbitPlan {
+private fun buildOrbitPlan(notes: NoteMap.Notes, difficulty: Int, focus: Int, seed: Int): OrbitPlan {
     val picked = NoteMap.pick(notes, focus.coerceIn(0, 2))
     val level = difficulty.coerceIn(0, 2)
-    val minGap = if (streams) when (level) { 0 -> 300L; 1 -> 220L; else -> 160L } else when (level) { 0 -> 420L; 1 -> 320L; else -> 260L }
+    val minGap = when (level) { 0 -> 300L; 1 -> 220L; else -> 160L }
     val maxJump = when (level) { 0 -> 1.2f; 1 -> 2.0f; else -> 2.9f }
     val rng = Random(seed)
     val times = ArrayList<Long>()
@@ -105,7 +106,7 @@ private fun buildOrbitPlan(notes: NoteMap.Notes, difficulty: Int, focus: Int, se
         val tm = picked.timesMs[i]
         if (tm - last < minGap) continue
         val gapSec = if (times.isEmpty()) 1.5f else (tm - last) / 1000f
-        if (streams && tm - last < BeatBubbles.RUSH_GAP_MS && times.isNotEmpty()) {
+        if (tm - last < BeatBubbles.rushGap && times.isNotEmpty()) {
             angle = wrapAngle(angle + 0.46f * dir) // a sweep along the ring
         } else {
             if (rng.nextFloat() < 0.55f) dir = -dir
@@ -120,11 +121,10 @@ private fun buildOrbitPlan(notes: NoteMap.Notes, difficulty: Int, focus: Int, se
     }
     val n = times.size
     val speed = BooleanArray(n) { k ->
-        if (!streams) false else {
-            val before = if (k > 0) times[k] - times[k - 1] else Long.MAX_VALUE
-            val after = if (k + 1 < n) times[k + 1] - times[k] else Long.MAX_VALUE
-            before < BeatBubbles.RUSH_GAP_MS || after < BeatBubbles.RUSH_GAP_MS
-        }
+        val gap = BeatBubbles.rushGap
+        val before = if (k > 0) times[k] - times[k - 1] else Long.MAX_VALUE
+        val after = if (k + 1 < n) times[k + 1] - times[k] else Long.MAX_VALUE
+        before < gap || after < gap
     }
     return OrbitPlan(times.toLongArray(), angles.toFloatArray(), speed, BooleanArray(n) { strengths[it] >= 0.92f })
 }
@@ -156,7 +156,7 @@ private class OrbitRun(val plan: OrbitPlan, val title: String) {
 /**
  * Bubble Orbit: steer, don't tap. Bubbles drift in from the edge of the screen and reach a ring around the middle on
  * the beat. Point a finger anywhere and the shell on the ring turns towards it; a bubble that reaches the ring inside
- * the shell is caught, and the closer to the middle of the shell, the better the catch (300 / 100 / 50). Speed streams
+ * the shell is caught, and the closer to the middle of the shell, the better the catch (300 / 100 / 50). Fast passages
  * are quick sweeps of small bubbles. Same menu, options, scoring and result card as the other two games.
  */
 @Composable
@@ -178,8 +178,8 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
         NoteMap.get(context, MinigamePreview.URI)
     }
     // The plan is only rebuilt when something it depends on changes (and is cheap: it never touches the audio).
-    val plan = remember(notes, settings.beatDifficulty, settings.beatTuneFocus, settings.beatSpeedStreams) {
-        notes?.let { buildOrbitPlan(it, settings.beatDifficulty, settings.beatTuneFocus, track?.uri.hashCode(), settings.beatSpeedStreams) }
+    val plan = remember(notes, settings.beatDifficulty, settings.beatTuneFocus) {
+        notes?.let { buildOrbitPlan(it, settings.beatDifficulty, settings.beatTuneFocus, track?.uri.hashCode()) }
     }
 
     var phase by remember { mutableIntStateOf(0) } // 0 ready, 1 playing, 2 result
@@ -382,9 +382,34 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
                 if (live.missFlashAt != 0L && missAge in 0L..280L) {
                     drawCircle(Color(0xFFFF4D6D).copy(alpha = 0.18f * (1f - missAge / 280f)), radius = ringR * 1.8f, center = c)
                 }
-                // The ring, the core, and the spokes' landing marks.
+                // The ring: a bright inner line, a soft outer halo and 24 tick marks that turn slowly with
+                // the song, so the orbit reads as a dial instead of a plain circle.
                 drawCircle(Color.White.copy(alpha = 0.16f), radius = ringR, center = c, style = Stroke(2.dp.toPx()))
                 drawCircle(accent.copy(alpha = 0.35f), radius = ringR + 5.dp.toPx(), center = c, style = Stroke(1.dp.toPx()))
+                val spin = (pos / 1000f) * 0.18f
+                for (k in 0 until 24) {
+                    val a = spin + k * (2.0 * PI / 24)
+                    val near = kotlin.math.abs(((a - live.aim + PI) % (2.0 * PI)) - PI) < 0.5
+                    val inner = ringR + 7.dp.toPx()
+                    val outerTick = inner + if (near) 11.dp.toPx() else 7.dp.toPx()
+                    drawLine(
+                        if (near) ringColour.copy(alpha = 0.95f) else Color.White.copy(alpha = 0.28f),
+                        Offset(c.x + (cos(a) * inner).toFloat(), c.y + (sin(a) * inner).toFloat()),
+                        Offset(c.x + (cos(a) * outerTick).toFloat(), c.y + (sin(a) * outerTick).toFloat()),
+                        strokeWidth = if (near) 2.6.dp.toPx() else 1.4.dp.toPx(),
+                        cap = StrokeCap.Round,
+                    )
+                }
+                // A trail behind the shell, fading the way a shooting star does.
+                for (t in 0 until 6) {
+                    val back = live.aim - half * (0.10f + t * 0.16f)
+                    val rr = ringR - t * 1.6.dp.toPx()
+                    drawCircle(
+                        Color.White.copy(alpha = 0.20f - t * 0.03f),
+                        radius = (5f - t * 0.6f).dp.toPx(),
+                        center = Offset(c.x + cos(back) * rr, c.y + sin(back) * rr),
+                    )
+                }
                 drawGlassBubble(c, ringR * 0.26f * (1f + 0.10f * pulse), now / 1000f, 0.3f)
                 drawCircle(accent.copy(alpha = 0.8f), radius = ringR * 0.26f * (1f + 0.10f * pulse), center = c, style = Stroke(2.dp.toPx()))
 

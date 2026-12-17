@@ -229,7 +229,6 @@ fun HomeScreen(
                 }
             }
         }
-            HomeMascotRoamer(scrolling = homeListState.isScrollInProgress, modifier = Modifier.align(Alignment.BottomCenter))
         }
     }
 }
@@ -262,13 +261,15 @@ private fun Greeting(songs: Int, albums: Int) {
             Text(hello, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Black)
             Text("$songs songs  ·  $albums albums", color = Color.White.copy(alpha = 0.84f), fontSize = 13.sp)
         }
+        // The mascot, always here: tap her and she says something; she changes with the song.
         Box(
-            Modifier.size(82.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.10f))
-                .border(1.dp, Color.White.copy(alpha = 0.42f), CircleShape),
+            Modifier
+                .width(112.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(Color.White.copy(alpha = 0.08f)),
             contentAlignment = Alignment.Center,
         ) {
-            Box(Modifier.size(58.dp).clip(CircleShape).background(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.85f), accent.copy(alpha = 0.45f), Color.Transparent))))
-            Icon(AppIcons.SurroundSound, contentDescription = null, tint = Color.White, modifier = Modifier.size(38.dp))
+            AnimeMascot(Modifier.fillMaxWidth().height(96.dp))
         }
     }
 }

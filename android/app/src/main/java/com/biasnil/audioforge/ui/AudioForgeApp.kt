@@ -144,7 +144,6 @@ fun AudioForgeApp(container: AppContainer) {
             BeatBubbles.bestScore = prefs.beatBestScore
             BeatBubbles.difficulty = prefs.beatDifficulty
             BeatBubbles.approach = prefs.beatApproach
-            BeatBubbles.speedStreams = prefs.beatSpeedStreams
             BeatBubbles.musicOnBeat = false // the song is never silenced: the bubbles are planned from the analysed song
             BeatBubbles.syncMs = prefs.beatSyncMs
             BeatBubbles.bubbleDelayMs = prefs.beatBubbleDelayMs
@@ -375,7 +374,10 @@ private fun AudioForgeAppContent(container: AppContainer) {
                     label = "pages",
                 ) { pages ->
                     val page = pages.lastOrNull()
-                    if (page != null) {
+                    // Clear mode clears every page, not just the library: an open album, artist, genre or
+                    // settings page is hidden (not closed) so only the background is left, and comes back
+                    // exactly as it was when the line at the bottom left is tapped.
+                    if (page != null && !UiReveal.cleanScreen) {
                         // A page that has just been opened starts empty and fades its content in as
                         // soon as the slide has mostly finished, so building a heavy page (a long
                         // album) never steals frames from the animation.

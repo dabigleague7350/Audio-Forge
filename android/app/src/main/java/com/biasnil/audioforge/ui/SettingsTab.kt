@@ -8,6 +8,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.annotation.StringRes
 import android.content.Context
 import android.content.ContextWrapper
@@ -227,14 +228,6 @@ private fun ExtrasSettings(onOpenPage: (Page) -> Unit) {
         SettingsLinkRow("Open Tiles Beat") { onOpenPage(Page.BeatTiles) }
         SettingsLinkRow("Open Bubble Orbit") { onOpenPage(Page.BeatCatch) }
     }
-    SettingAnchor("extras.anime_era") {
-        SettingsSwitchRow(
-            label = "Art style follows the song's year",
-            info = "Each golden bubble brings an Anime Character, drawn in the style of the year of the song that is playing: the 70s (soft faces, sparkling eyes), the 80s (bold lines, winks), the 90s (sharp hair, big grins), the 2000s (big glossy eyes), the 2010s (clean cel shading) or the 2020s (fine lines, bright eyes). Songs without a year use the 2020s style. Off: each character keeps her own decade.",
-            checked = settings.animeEraStyle,
-            onCheckedChange = { on -> store.update { it.copy(animeEraStyle = on) } },
-        )
-    }
     SettingAnchor("extras.anime_mascot") {
         SettingsSwitchRow(
             label = "Anime mascot on Home",
@@ -319,9 +312,9 @@ private fun SettingsGroup(content: @Composable () -> Unit) {
     Column(
         Modifier
             .padding(horizontal = 16.dp, vertical = 8.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(glassColor())
-            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.13f))
     ) { content() }
 }
 
@@ -345,12 +338,16 @@ private fun SettingsCategoryRow(icon: ImageVector, title: String, summary: Strin
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // No coloured disc behind the icon: the artwork stands on the glass by itself.
+        // Each category's icon sits in a soft rounded tile of the accent colour, like a launcher.
         Box(
-            modifier = Modifier.size(40.dp),
+            modifier = Modifier
+                .size(42.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
+                .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f), RoundedCornerShape(14.dp)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(32.dp))
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(23.dp))
         }
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
@@ -583,15 +580,9 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
             SettingsSwitchRow(
                 label = "Clear mode button",
                 checked = settings.cleanScreenButton,
-                info = "A small circled button that follows you at the bottom left of the screen. Tap it and every other button, the lists and the tab bar slide away so only the background is left; the circle then shows a line, and tapping the line brings everything back. With a bubble look the bubbles can be popped too. Clear mode works with every look; the minigames stay separate.",
+                info = "A small circled button that follows you at the bottom left of every page. Tap it and every other button, the lists and the tab bar slide away so only the background is left; the circle then shows a line, and tapping the line brings everything back. With a bubble look the bubbles can be popped too. Clear mode works with every look and is never an option of its own: the button clears whatever page you are on.",
                 onCheckedChange = { on -> store.update { it.copy(cleanScreenButton = on) } },
             )
-            // Clear mode can also be started from here, whatever the button switch says: the way back
-            // (the line at the bottom left) is always shown while Clear mode is on.
-            SettingsLinkRow("Enter Clear mode now") {
-                BeatBubbles.gameEnabled = false
-                UiReveal.cleanScreen = true
-            }
         }
         SettingAnchor("appearance.clean_lyrics") {
             SettingsSwitchRow(
@@ -625,6 +616,14 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
             checked = settings.coverColours,
             info = "Buttons, highlights and tiles take the main colour of the cover of the song that is playing, in every look. Only with the app's own colours (not Material You or a custom accent). Black and white covers keep the app's own colour, and it switches itself off while Beat Bubbles is being played.",
             onCheckedChange = { on -> store.update { it.copy(coverColours = on) } },
+        )
+    }
+    SettingAnchor("appearance.album_vibe") {
+        SettingsSwitchRow(
+            label = "Album vibe",
+            checked = settings.albumVibe,
+            info = "The whole look changes itself with the album that is playing: its main colour becomes the accent, the glow behind the lists and the bubbles take a hint of it, and it all moves on to the next album on its own. Off keeps the colours where they are.",
+            onCheckedChange = { on -> store.update { it.copy(albumVibe = on) } },
         )
     }
     SettingAnchor("appearance.colourful_background") {

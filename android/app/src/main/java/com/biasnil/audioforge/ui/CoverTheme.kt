@@ -84,7 +84,10 @@ private fun ThemedWithCover(
     val ownColours = settings.colourStyle == ColourStyle.AudioForge
     // Switched off by itself while Beat Bubbles is on: a colour that changes with every song would
     // fight the game's own look, and the whole theme would be redrawn behind it for nothing.
-    val useCover = ownColours && settings.coverColours && track != null && !track.isRadio && !BeatBubbles.gameMode
+    // "Album vibe" makes the whole look follow the album by itself; "Colours follow the cover" is the
+    // older, narrower switch for the same thing, so either one turns it on.
+    val useCover = ownColours && (settings.coverColours || settings.albumVibe) &&
+        track != null && !track.isRadio && !BeatBubbles.gameMode
     var accent: Color? = if (ownColours) fallback else null
     if (useCover && track != null) {
         val cover by rememberCoverArt(track, decodeSize = 96.dp)
@@ -97,6 +100,9 @@ private fun ThemedWithCover(
         if (loaded != null) colour[0] = found
         colour[0]?.let { accent = it }
     }
+    // The one colour the background scenery (bubbles, glow, sparkles) tints itself with, so a new
+    // album changes the whole vibe at once, not just the buttons.
+    AeroBubbles.vibe = accent
     // Not animated on purpose: fading the theme colour re-drew the whole app on every frame.
     AudioForgeTheme(
         darkTheme = dark,

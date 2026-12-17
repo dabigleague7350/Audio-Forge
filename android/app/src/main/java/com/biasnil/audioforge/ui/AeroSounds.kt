@@ -38,6 +38,13 @@ object AeroSounds {
     @Volatile
     var musicPlaying: Boolean = false
 
+    /**
+     * True while a minigame is running over a song: its background bubbles keep quiet (their pops
+     * would double every hit cue) and only the hit feedback is heard, quietly under the music.
+     */
+    @Volatile
+    var silenceBubbles: Boolean = false
+
     private var pool: SoundPool? = null
     private val ids = ConcurrentHashMap<Kind, Int>()
     private val popIds = ConcurrentHashMap<Int, Int>()
@@ -122,7 +129,7 @@ object AeroSounds {
                 Kind.HitPerfect, Kind.HitGood, Kind.HitOk, Kind.HitQuick, Kind.Miss,
             )) {
                 try {
-                    val file = File(cacheDir, "aero_${kind.name}_v2.wav")
+                    val file = File(cacheDir, "aero_${kind.name}_v3.wav")
                     if (!file.exists()) file.writeBytes(wav(synth(kind)))
                     ids[kind] = p.load(file.absolutePath, 1)
                 } catch (_: Exception) {
@@ -154,6 +161,8 @@ object AeroSounds {
      */
     fun playPop(rare: Boolean): Boolean {
         if (!allowed(gameplay = BeatBubbles.gameMode)) return rare
+        // A minigame over music: the background bubbles are seen but never heard, so the song stays clean.
+        if (silenceBubbles || (BeatBubbles.gameMode && musicPlaying)) return rare
         if (rare) {
             playId(ids[if (AeroBubbles.lastWasRare) Kind.FanfareRare else Kind.Fanfare] ?: return rare, 0.72f, 1f, gameplay = true)
         } else {
@@ -187,10 +196,10 @@ object AeroSounds {
 
     private fun playId(id: Int, volume: Float, rate: Float, gameplay: Boolean = false) {
         if (id <= 0 || id !in loaded || !enabled) return
-        // While a song plays every interface sound (taps, pages, tabs, dock, sheets) is silent. Only the
-        // bubbles (background pops and the minigame hits) stay, kept well below the song.
+        // The moment a song starts, every interface sound (taps, pages, tabs, dock, sheets) goes quiet at
+        // once instead of trailing over the music. The bubbles are the exception: they stay, quieter.
         if (musicPlaying && !gameplay) return
-        val musicFactor = if (musicPlaying) 0.2f else 1f
+        val musicFactor = if (musicPlaying) 0.34f else 1f
         val effective = (volume * musicFactor).coerceIn(0f, 1f)
         if (effective <= 0.004f) return
         pool?.play(id, effective, effective, 1, 0, rate.coerceIn(0.5f, 2f))
@@ -199,39 +208,81 @@ object AeroSounds {
     private const val RATE = 22050
 
     private fun synth(kind: Kind): ShortArray = when (kind) {
-        // Two glass notes going up / down: a window sliding in and out.
-        Kind.PageOpen -> chime(listOf(659.3, 987.8), step = 0.07, tail = 0.30, gain = 0.40)
-        Kind.PageClose -> chime(listOf(987.8, 659.3), step = 0.06, tail = 0.24, gain = 0.32)
-        // An album is a little richer: a three note arpeggio.
-        Kind.AlbumOpen -> chime(listOf(523.3, 659.3, 784.0), step = 0.06, tail = 0.38, gain = 0.40)
-        Kind.AlbumClose -> chime(listOf(784.0, 587.3, 440.0), step = 0.06, tail = 0.32, gain = 0.32)
-        // Now Playing is the big one: a sparkling run up, and a soft fall back down.
-        Kind.SheetOpen -> chime(listOf(523.3, 659.3, 784.0, 1046.5), step = 0.07, tail = 0.55, gain = 0.42)
-        // The navigation bar: a water droplet.
+        // A soft breath of air with a marimba note inside it: a page sliding in, and the same breath
+        // falling away as it closes. The bubbles keep their own recordings; only these are synthesised.
+        Kind.PageOpen -> airPage(listOf(880.0), rising = true, air = 0.30, tail = 0.24, gain = 0.34)
+        Kind.PageClose -> airPage(listOf(659.3), rising = false, air = 0.26, tail = 0.20, gain = 0.28)
+        // Albums open with two marimba notes riding the same breath.
+        Kind.AlbumOpen -> airPage(listOf(587.3, 880.0), rising = true, air = 0.34, tail = 0.34, gain = 0.36)
+        Kind.AlbumClose -> airPage(listOf(784.0, 493.9), rising = false, air = 0.28, tail = 0.28, gain = 0.30)
+        // Now Playing is the big one: a longer breath and a four note run up (or down, on the way out).
+        Kind.SheetOpen -> airPage(listOf(523.3, 659.3, 784.0, 1046.5), rising = true, air = 0.42, tail = 0.50, gain = 0.38)
+        Kind.SheetClose -> airPage(listOf(1046.5, 784.0, 587.3), rising = false, air = 0.34, tail = 0.36, gain = 0.32)
+        // The navigation bar: a pair of water droplets, the second a fifth up.
         Kind.Dock -> droplet()
-        Kind.HitPerfect -> pluckHit(784.0, decay = 15.0, gain = 0.55, sparkle = true)
-        Kind.HitGood -> pluckHit(659.3, decay = 18.0, gain = 0.48, sparkle = false)
-        Kind.HitOk -> pluckHit(523.3, decay = 22.0, gain = 0.40, sparkle = false)
-        Kind.HitQuick -> pluckHit(1174.7, decay = 24.0, gain = 0.45, sparkle = true)
+        // Game feedback: rounder marimba-and-glass hits with a breath of air, so they sit under the song.
+        Kind.HitPerfect -> marimbaHit(880.0, decay = 13.0, gain = 0.52, sparkle = true)
+        Kind.HitGood -> marimbaHit(740.0, decay = 16.0, gain = 0.44, sparkle = false)
+        Kind.HitOk -> marimbaHit(587.3, decay = 20.0, gain = 0.36, sparkle = false)
+        Kind.HitQuick -> marimbaHit(1318.5, decay = 22.0, gain = 0.40, sparkle = true)
         Kind.Miss -> softMiss()
         Kind.Fanfare -> fanfare(rare = false)
         Kind.FanfareRare -> fanfare(rare = true)
-        else -> chime(listOf(1046.5, 784.0, 523.3), step = 0.06, tail = 0.40, gain = 0.32)
+        else -> airPage(listOf(1046.5, 784.0, 523.3), rising = false, air = 0.26, tail = 0.34, gain = 0.30)
     }
 
-    /** Bright glass pluck with fading partials and an optional second sparkle. */
-    private fun pluckHit(freq: Double, decay: Double, gain: Double, sparkle: Boolean): ShortArray {
-        val n = (RATE * 0.32).toInt()
+    /**
+     * The app's page sound: a breath of filtered air sweeping up (or down) with one or more soft
+     * marimba notes inside it. Warmer and rounder than a bare chime, and it never masks the music.
+     */
+    private fun airPage(notes: List<Double>, rising: Boolean, air: Double, tail: Double, gain: Double): ShortArray {
+        val step = 0.065
+        val seconds = (notes.size - 1) * step + tail + 0.10
+        val out = DoubleArray((seconds * RATE).toInt())
+        notes.forEachIndexed { index, freq -> marimbaInto(out, freq, index * step, tail, 0.9 - index * 0.06) }
+        val random = java.util.Random((notes.first() * 1000).toLong())
+        var low = 0.0
+        for (i in out.indices) {
+            val t = i.toDouble() / RATE
+            val k = (t / seconds).coerceIn(0.0, 1.0)
+            val centre = if (rising) 420.0 + 2400.0 * k else 2600.0 - 2100.0 * k
+            val a = (2.0 * PI * centre / RATE).coerceIn(0.0, 1.0)
+            low += (random.nextDouble() * 2.0 - 1.0 - low) * a
+            val env = sin(PI * k)
+            out[i] += low * env * env * air
+        }
+        return finish(withEcho(out), gain)
+    }
+
+    /** A soft marimba note: a fast wooden attack, the body, and a little air on top. */
+    private fun marimbaInto(out: DoubleArray, freq: Double, start: Double, tail: Double, level: Double) {
+        val startIndex = (start * RATE).toInt()
+        val length = ((tail + 0.12) * RATE).toInt()
+        for (i in 0 until length) {
+            val index = startIndex + i
+            if (index >= out.size) break
+            val t = i.toDouble() / RATE
+            val env = (t / 0.0025).coerceAtMost(1.0) * exp(-t * 7.5)
+            val v = sin(2 * PI * freq * t) +
+                0.30 * sin(2 * PI * freq * 4.0 * t) * exp(-t * 16.0) +
+                0.10 * sin(2 * PI * freq * 9.2 * t) * exp(-t * 26.0)
+            out[index] += v * env * level
+        }
+    }
+
+    /** A game hit: marimba body with a glassy fifth on top, and an optional sparkle a moment later. */
+    private fun marimbaHit(freq: Double, decay: Double, gain: Double, sparkle: Boolean): ShortArray {
+        val n = (RATE * 0.30).toInt()
         val out = DoubleArray(n)
         for (i in 0 until n) {
             val t = i.toDouble() / RATE
-            val env = (t / 0.002).coerceAtMost(1.0) * exp(-t * decay)
-            var v = sin(2 * PI * freq * t) +
-                0.45 * sin(2 * PI * freq * 2.0 * t) * exp(-t * decay * 1.6) +
-                0.22 * sin(2 * PI * freq * 3.01 * t) * exp(-t * decay * 2.5)
-            if (sparkle && t > 0.055) {
-                val t2 = t - 0.055
-                v += 0.55 * sin(2 * PI * freq * 1.5 * t2) * exp(-t2 * decay * 1.3)
+            val env = (t / 0.003).coerceAtMost(1.0) * exp(-t * decay * 0.55)
+            var v = sin(2 * PI * freq * t) * 0.9 +
+                0.34 * sin(2 * PI * freq * 1.5 * t) * exp(-t * decay * 0.8) +
+                0.18 * sin(2 * PI * freq * 2.0 * t) * exp(-t * decay * 1.1)
+            if (sparkle && t > 0.045) {
+                val t2 = t - 0.045
+                v += 0.42 * sin(2 * PI * freq * 3.0 * t2) * exp(-t2 * decay)
             }
             out[i] = v * env
         }
@@ -334,28 +385,6 @@ object AeroSounds {
             out[i] = (v.coerceIn(-1.0, 1.0) * Short.MAX_VALUE).toInt().toShort()
         }
         return out
-    }
-
-    /** Bell-like notes: a sine plus two inharmonic partials, a fast attack, an exponential decay and a soft echo. */
-    private fun chime(notes: List<Double>, step: Double, tail: Double, gain: Double): ShortArray {
-        val seconds = (notes.size - 1) * step + tail
-        val out = DoubleArray((seconds * RATE).toInt() + RATE / 5)
-        notes.forEachIndexed { index, freq ->
-            val start = (index * step * RATE).toInt()
-            val length = ((tail + 0.1) * RATE).toInt()
-            for (i in 0 until length) {
-                val idx = start + i
-                if (idx >= out.size) break
-                val t = i.toDouble() / RATE
-                val attack = (t / 0.004).coerceAtMost(1.0)
-                val env = attack * exp(-t * 9.0)
-                val wave = sin(2 * PI * freq * t) +
-                    0.35 * sin(2 * PI * freq * 2.76 * t) * exp(-t * 6.0) +
-                    0.18 * sin(2 * PI * freq * 5.4 * t) * exp(-t * 14.0)
-                out[idx] += wave * env
-            }
-        }
-        return finish(withEcho(out), gain)
     }
 
     private fun withEcho(dry: DoubleArray): DoubleArray {

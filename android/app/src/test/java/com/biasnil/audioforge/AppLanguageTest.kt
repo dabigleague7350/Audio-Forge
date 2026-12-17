@@ -16,7 +16,6 @@ class AppLanguageTest {
         assertEquals("fr", AppLanguage.supportedTag("fr-FR"))
         assertEquals("fr", AppLanguage.supportedTag("fr-CA"))
         assertEquals("en", AppLanguage.supportedTag("en-GB"))
-        assertEquals("ms", AppLanguage.supportedTag("ms-MY"))
     }
 
     @Test
@@ -32,6 +31,8 @@ class AppLanguageTest {
 
     @Test
     fun otherLanguagesAreUnsupported() {
+        // Bahasa Melayu was removed with its strings: it is no longer a language the app offers.
+        assertNull(AppLanguage.supportedTag("ms-MY"))
         assertNull(AppLanguage.supportedTag("de-DE"))
         assertNull(AppLanguage.supportedTag("ja"))
     }
