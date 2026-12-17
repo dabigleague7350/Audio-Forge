@@ -524,7 +524,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 val roomWidth = maxWidth
                 // The waveform and the art share the screen with the title, the transport and the dock:
                 // both are capped, so tall phones do not get a huge picture and no room for the bars.
-                val deckWave = (maxHeight * 0.10f).coerceIn(56.dp, 86.dp)
+                val deckWave = (maxHeight * 0.09f).coerceIn(52.dp, 76.dp)
                 // The art/video always fills the stage. The size preference now controls only the
                 // floating empty frame, which keeps the source cover's real aspect ratio.
                 // Picture size (Settings > Wallpaper): 100% fills the whole stage edge to edge; less shows the cover, the
@@ -532,7 +532,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 val full = settings.videoWallpaperSizePercent >= 98
                 val frameScale = (0.55f + 0.45f * settings.videoWallpaperSizePercent / 100f).coerceIn(0.55f, 1f)
                 val frameShape = RoundedCornerShape(22.dp)
-                val deckStage = (maxHeight * 0.40f).coerceIn(150.dp, 440.dp)
+                val deckStage = (maxHeight * 0.38f).coerceIn(140.dp, 380.dp)
                 val stage: @Composable (Modifier, Dp, Dp) -> Unit = { outer, roomWidth, stageHeight ->
                 Box(
                     modifier = outer,

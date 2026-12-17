@@ -43,7 +43,10 @@ fun NeoLightOverlay(light: Boolean, accent: Color, strength: Float, modifier: Mo
     if (strength <= 0.01f) return
     val clock = rememberInfiniteTransition(label = "neoLight")
         .animateFloat(0f, 1f, infiniteRepeatable(tween(120_000, easing = LinearEasing)), label = "neoLightSweep")
-    val time = clock.value * 120f
+    // While a page covers the library the backdrop holds still (see LocalBackdropAnimated), so the light
+    // does too: the same frame is redrawn instead of a new one 60 times a second.
+    val moving = LocalBackdropAnimated.current
+    val time = if (moving) clock.value * 120f else 0f
     Canvas(modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
