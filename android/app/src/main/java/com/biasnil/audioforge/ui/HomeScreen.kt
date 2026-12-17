@@ -147,19 +147,7 @@ fun HomeScreen(
                 QuickPlays(tracks, groups.albums, data)
             }
             // 2. Go somewhere: the library's tabs as chips, and the minigame with its preview song.
-            if (settings.homeRedesign) {
-                // Redesigned Home: Songs, Genres and Artists as three blades, built from the real library.
-                item(key = "blades") {
-                    HomeBlades(
-                        tracks = tracks,
-                        genres = groups.genres,
-                        artists = groups.artists,
-                        playback = container.playback,
-                        onOpenTab = onOpen,
-                        onOpenPage = onOpenPage,
-                    )
-                }
-            } else if (settings.homeBrowseChips) {
+            if (settings.homeBrowseChips) {
                 item(key = "browse") {
                     BrowseChips(tabs.filter { it != LibraryTab.Settings }, onOpen)
                 }

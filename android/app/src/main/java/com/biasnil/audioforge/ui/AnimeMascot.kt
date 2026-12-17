@@ -408,8 +408,6 @@ internal fun HomeMascotRoamer(scrolling: Boolean, modifier: Modifier = Modifier)
         RoamingVisit(
             look = mascotFor(year, settings.animeEraStyle, visit),
             playing = playing,
-            size = settings.mascotSize,
-            side = settings.mascotSide,
             modifier = modifier,
             onDone = { active = false },
         )
@@ -417,13 +415,12 @@ internal fun HomeMascotRoamer(scrolling: Boolean, modifier: Modifier = Modifier)
 }
 
 @Composable
-private fun RoamingVisit(look: MascotLook, playing: Boolean, size: Int, side: String, modifier: Modifier, onDone: () -> Unit) {
+private fun RoamingVisit(look: MascotLook, playing: Boolean, modifier: Modifier, onDone: () -> Unit) {
     val density = LocalDensity.current
     val motion = remember { FigureMotion() }
     val playingNow by rememberUpdatedState(playing)
-    val scale = when (size.coerceIn(0, 2)) { 0 -> 0.76f; 2 -> 1.26f; else -> 1f }
-    val fromLeft = side == "left"
-    val spotShare = if (fromLeft) 0.04f else 0.76f
+    val fromLeft = remember { Random.nextBoolean() }
+    val spotShare = remember { 0.12f + Random.nextFloat() * 0.5f }
     var offsetPx by remember { mutableFloatStateOf(-100000f) }
     var said by remember { mutableStateOf<String?>(null) }
     var taps by remember { mutableIntStateOf(0) }
@@ -436,12 +433,12 @@ private fun RoamingVisit(look: MascotLook, playing: Boolean, size: Int, side: St
             said = null
         }
     }
-    BoxWithConstraints(modifier.fillMaxWidth().height((150f * scale).dp)) {
-        val figW = with(density) { (124f * scale).dp.toPx() }
+    BoxWithConstraints(modifier.fillMaxWidth().height(150.dp)) {
+        val figW = with(density) { 124.dp.toPx() }
         val stageW = with(density) { maxWidth.toPx() }
         val spot = (stageW - figW) * spotShare
         val startX = if (fromLeft) -figW * 1.3f else stageW
-        val endX = if (fromLeft) -figW * 1.3f else stageW
+        val endX = if (fromLeft) stageW else -figW * 1.3f
         val dirSign = if (fromLeft) 1f else -1f
         var phase by remember { mutableIntStateOf(0) }
         var phaseT by remember { mutableFloatStateOf(0f) }
@@ -477,7 +474,7 @@ private fun RoamingVisit(look: MascotLook, playing: Boolean, size: Int, side: St
             Modifier
                 .align(Alignment.BottomStart)
                 .graphicsLayer { translationX = offsetPx }
-                .width((124f * scale).dp)
+                .width(124.dp)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                     if (motion.hop == 0f) motion.hop = 0.001f
                     taps++

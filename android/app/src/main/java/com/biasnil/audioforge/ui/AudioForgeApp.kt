@@ -124,19 +124,20 @@ fun AudioForgeApp(container: AppContainer) {
             .collectAsStateWithLifecycle(initialValue = false)
         val uiSounds = prefs.uiSounds
         val muteWhilePlaying = prefs.uiSoundsMuteWhilePlaying
-        // Switching the view's own flag off silences every vibration: taps, holds and the minigames.
-        val hapticView = androidx.compose.ui.platform.LocalView.current
         androidx.compose.runtime.SideEffect {
-            hapticView.isHapticFeedbackEnabled = prefs.haptics
-            AeroSounds.userVolume = prefs.uiSoundsVolume / 100f
-            AeroSounds.hitSoundsEnabled = prefs.hitSounds
             UiPrefs.apply(prefs)
             AeroSounds.enabled = uiSounds
             AeroSounds.muteWhilePlaying = muteWhilePlaying
             AeroSounds.musicPlaying = musicPlaying
             AeroBubbles.rareEnabled = prefs.rareGirlEnabled
             AeroBubbles.bubbleLook = prefs.bubbleLook
-            // BackdropTouch.theme is set by StudioVibeHost, which also follows the playing album's look.
+            BackdropTouch.theme = when {
+                prefs.extraLook > 0 && prefs.frutigerAero && !prefs.ecoLook && !prefs.aquaLook -> 2 + prefs.extraLook // 3 Aurora, 4 Metro, 5 Dark Aero, 6 Technozen
+                prefs.ecoLook -> 2
+                prefs.aquaLook -> 1
+                prefs.frutigerAero -> 0
+                else -> -1
+            }
             BeatBubbles.showJudgement = prefs.beatShowJudgement
             BeatBubbles.showResultCard = prefs.beatResultCard
             BeatBubbles.showHud = prefs.beatShowHud
@@ -175,8 +176,6 @@ fun AudioForgeApp(container: AppContainer) {
                 container.store.update { it.copy(bubblesPopped = total, goldenBubbles = golden) }
             }
         }
-        // "Vibe follows the album": holds a look picked by hand and keeps the touch scenery in step with the look shown.
-        StudioVibeHost()
         Box(Modifier.fillMaxSize()) {
             CoverThemed { AudioForgeAppContent(container) }
             // The golden bubble's fanfare (and its girl) plays over everything and takes no touches.
@@ -451,9 +450,6 @@ private fun AudioForgeAppContent(container: AppContainer) {
                 // Websites open here, over everything, instead of in another app.
                 if (InAppBrowser.url != null) Box(Modifier.fillMaxSize().zIndex(5f)) { InAppBrowserOverlay() }
 
-                // Bubble notifications: a glass bubble drops in from the top for a new song and a new vibe.
-                BubbleNotesHost(onOpenNowPlaying = { openPage(Page.NowPlaying) })
-
                 // At the top, like the iOS app's notice banner (clear of the tab bar and mini player).
                 SnackbarHost(
                     hostState = snackbarHostState,
@@ -498,10 +494,8 @@ private fun AppBackdrop(modifier: Modifier = Modifier) {
         return
     }
     val container = LocalAppContainer.current
-    val savedSettings by container.store.settings.collectAsStateWithLifecycle()
+    val settings by container.store.settings.collectAsStateWithLifecycle()
     val playback by container.playback.state.collectAsStateWithLifecycle()
-    // With "Vibe follows the album" on, the look of the playing album (the saved settings otherwise).
-    val settings = rememberStudioSettings(savedSettings, playback.current)
     Box(modifier) {
         // Every look follows the user's Light / Dark / System appearance, including Aurora and Dark Aero.
         val light = !com.biasnil.audioforge.ui.theme.isDark(settings.appearance)

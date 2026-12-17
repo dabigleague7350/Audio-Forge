@@ -37,11 +37,9 @@ val TechnozenAccent = Color(0xFF9BE03A)
 @Composable
 fun CoverThemed(content: @Composable () -> Unit) {
     val container = LocalAppContainer.current
-    val savedSettings by container.store.settings.collectAsStateWithLifecycle()
+    val settings by container.store.settings.collectAsStateWithLifecycle()
     val playback by container.playback.state.collectAsStateWithLifecycle()
     val track = playback.current
-    // With "Vibe follows the album" on, the look of the playing album (the saved settings otherwise).
-    val settings = rememberStudioSettings(savedSettings, track)
     // 1 Aurora, 2 Metro, 3 Dark Aero, 4 Technozen (0 = none). Aurora and Dark Aero follow
     // Light / Dark / System like the other looks; their scenery has a matching day/night palette.
     val extra = if (settings.frutigerAero && !settings.ecoLook && !settings.aquaLook) settings.extraLook else 0

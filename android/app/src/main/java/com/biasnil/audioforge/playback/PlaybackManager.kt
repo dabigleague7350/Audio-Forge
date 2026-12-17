@@ -308,24 +308,7 @@ class PlaybackManager(
     fun playStation(station: RadioStation) = playQueue(listOf(station.toTrack()), 0)
 
     /** The list in a random order (the iOS album page's Shuffle button). */
-    fun playShuffled(tracks: List<Track>, from: String? = null) =
-        playQueue(spreadArtistOrder(tracks.shuffled(), store.settings.value.spreadArtists), 0, from)
-
-    /** Greedy shuffle: keep the random order unless another artist can break a repeat. */
-    private fun spreadArtistOrder(input: List<Track>, enabled: Boolean): List<Track> {
-        if (!enabled || input.size < 2) return input
-        val remaining = input.toMutableList()
-        val result = ArrayList<Track>(input.size)
-        while (remaining.isNotEmpty()) {
-            val previousArtist = result.lastOrNull()?.artist?.trim()?.takeIf { it.isNotEmpty() }
-            val nextIndex = if (result.isEmpty()) 0 else remaining.indexOfFirst { track ->
-                val candidateArtist = track.artist.trim().takeIf { it.isNotEmpty() }
-                !candidateArtist.equals(previousArtist, ignoreCase = true)
-            }.let { if (it < 0) 0 else it }
-            result += remaining.removeAt(nextIndex)
-        }
-        return result
-    }
+    fun playShuffled(tracks: List<Track>, from: String? = null) = playQueue(tracks.shuffled(), 0, from)
 
     fun togglePlayPause() {
         if (active.player.isPlaying) pause() else play()
@@ -1106,14 +1089,6 @@ class PlaybackManager(
         if (old == null || old.harmonicEnabled != settings.harmonicEnabled) {
             queue.smartOrder = if (settings.harmonicEnabled) {
                 { items, start -> harmonicOrder(items, start, analysisStore::analysisFor) }
-            } else null
-            if (old != null) editQueue { queue.reshuffle() }
-        }
-        if (old == null || old.spreadArtists != settings.spreadArtists) {
-            queue.sameArtist = if (settings.spreadArtists) { first, second ->
-                val a = (first as? Track)?.artist?.trim()?.takeIf { it.isNotEmpty() }
-                val b = (second as? Track)?.artist?.trim()?.takeIf { it.isNotEmpty() }
-                a.equals(b, ignoreCase = true)
             } else null
             if (old != null) editQueue { queue.reshuffle() }
         }

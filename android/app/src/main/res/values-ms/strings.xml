@@ -828,35 +828,4 @@
     <plurals name="length_add_all">
         <item quantity="other">Tambah kesemua %d</item>
     </plurals>
-    <string name="setting_visualizer_sensitivity_title">Kepekaan visualizer</string>
-    <string name="setting_visualizer_smoothing_title">Kelancaran visualizer</string>
-    <string name="setting_game_audio_offset_title">Anjakan audio permainan</string>
-    <string name="setting_spread_artists_info">Semasa rawak, elakkan memainkan artis yang sama berturut-turut jika lagu daripada artis lain tersedia.</string>
-    <string name="setting_no_fail_info">Apabila dimatikan, permainan rentak tamat dengan gred F apabila meter kesihatan mencapai sifar.</string>
-    <string name="setting_hit_sounds_info">Bunyi detik lembut dimainkan bagi setiap pukulan atau tersasar. Bunyi gelembung senyap semasa muzik permainan dimainkan.</string>
-    <string name="setting_visualizer_sensitivity">Kepekaan: %1$d%%</string>
-    <string name="setting_visualizer_smoothing">Kelancaran: %1$d%%</string>
-    <string name="setting_visualizer_colour">Warna visualizer</string>
-    <string name="setting_visualizer_fps">Kadar bingkai visualizer</string>
-    <string name="setting_lyrics_size">Saiz lirik</string>
-    <string name="setting_mascot_size">Saiz maskot</string>
-    <string name="setting_mascot_side">Kedudukan maskot</string>
-    <string name="setting_spread_artists">Pisahkan artis semasa rawak</string>
-    <string name="setting_no_fail">Mod tanpa gagal</string>
-    <string name="setting_hit_sounds">Bunyi detik pukulan</string>
-    <string name="setting_game_audio_offset">Anjakan audio permainan: %1$d ms</string>
-    <string name="setting_wallpaper_fit">Paparan kertas dinding</string>
-    <string name="setting_small">Kecil</string>
-    <string name="setting_medium">Sederhana</string>
-    <string name="setting_large">Besar</string>
-    <string name="setting_left">Kiri</string>
-    <string name="setting_right">Kanan</string>
-    <string name="setting_cover">Kulit album</string>
-    <string name="setting_accent">Warna aksen</string>
-    <string name="setting_rainbow">Pelangi</string>
-    <string name="setting_fill">Penuh</string>
-    <string name="setting_fit">Muat</string>
-    <string name="setting_zoom">Zum</string>
-    <string name="setting_fps_30">30 fps</string>
-    <string name="setting_fps_60">60 fps</string>
 </resources>

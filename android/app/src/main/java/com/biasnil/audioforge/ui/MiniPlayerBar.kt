@@ -20,10 +20,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,12 +38,8 @@ import com.biasnil.audioforge.playback.PlaybackState
 @Composable
 fun MiniPlayerBar(state: PlaybackState, onOpenNowPlaying: () -> Unit, modifier: Modifier = Modifier) {
     val track = state.current ?: return
-    val container = LocalAppContainer.current
-    val playback = container.playback
+    val playback = LocalAppContainer.current.playback
     val position by rememberPlaybackPositionMs()
-    // Redesigned Home (Settings -> Extras): the progress line is gold, like the golden bubble.
-    val redesign by remember { container.store.settings.map { it.redesignMiniPlayer }.distinctUntilChanged() }
-        .collectAsStateWithLifecycle(initialValue = false)
 
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.35f),
@@ -128,7 +120,7 @@ fun MiniPlayerBar(state: PlaybackState, onOpenNowPlaying: () -> Unit, modifier: 
                         .fillMaxWidth(fraction)
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(50))
-                        .background(if (redesign) androidx.compose.ui.graphics.Color(0xFF45E0D0) else MaterialTheme.colorScheme.primary),
+                        .background(MaterialTheme.colorScheme.primary),
                 )
             }
         }

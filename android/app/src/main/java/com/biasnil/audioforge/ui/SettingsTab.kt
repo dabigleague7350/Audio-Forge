@@ -243,46 +243,6 @@ private fun ExtrasSettings(onOpenPage: (Page) -> Unit) {
             onCheckedChange = { on -> store.update { it.copy(animeMascot = on) } },
         )
     }
-    SettingAnchor("extras.mascot_size") {
-        Text(stringResource(R.string.setting_mascot_size), modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-        SettingsChoiceChips(
-            listOf("0" to stringResource(R.string.setting_small), "1" to stringResource(R.string.setting_medium), "2" to stringResource(R.string.setting_large)),
-            settings.mascotSize.toString(),
-        ) { value -> store.update { it.copy(mascotSize = value.toInt()) } }
-    }
-    SettingAnchor("extras.mascot_side") {
-        Text(stringResource(R.string.setting_mascot_side), modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-        SettingsChoiceChips(
-            listOf("left" to stringResource(R.string.setting_left), "right" to stringResource(R.string.setting_right)),
-            settings.mascotSide,
-        ) { value -> store.update { it.copy(mascotSide = value) } }
-    }
-    SettingAnchor("extras.no_fail") {
-        SettingsSwitchRow(
-            label = stringResource(R.string.setting_no_fail),
-            info = stringResource(R.string.setting_no_fail_info),
-            checked = settings.noFail,
-            onCheckedChange = { enabled -> store.update { it.copy(noFail = enabled) } },
-        )
-    }
-    SettingAnchor("extras.hit_sounds") {
-        SettingsSwitchRow(
-            label = stringResource(R.string.setting_hit_sounds),
-            info = stringResource(R.string.setting_hit_sounds_info),
-            checked = settings.hitSounds,
-            onCheckedChange = { enabled -> store.update { it.copy(hitSounds = enabled) } },
-        )
-    }
-    SettingAnchor("extras.game_audio_offset") {
-        Text(stringResource(R.string.setting_game_audio_offset, settings.gameAudioOffsetMs), modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-        Slider(
-            value = settings.gameAudioOffsetMs.toFloat(),
-            onValueChange = { value -> store.update { it.copy(gameAudioOffsetMs = value.roundToInt().coerceIn(-200, 200)) } },
-            valueRange = -200f..200f,
-            steps = 79,
-            modifier = Modifier.padding(horizontal = 16.dp),
-        )
-    }
     SettingAnchor("extras.rare_girl") {
         SettingsSwitchRow(
             label = stringResource(R.string.extras_rare_girl),
@@ -348,19 +308,6 @@ private fun ExtrasSettings(onOpenPage: (Page) -> Unit) {
             label = stringResource(R.string.extras_home_browse),
             checked = settings.homeBrowseChips,
             onCheckedChange = { on -> store.update { it.copy(homeBrowseChips = on) } },
-        )
-    }
-    SettingAnchor("extras.home_redesign") {
-        SettingsSwitchRow(
-            label = stringResource(R.string.extras_home_redesign),
-            checked = settings.homeRedesign,
-            onCheckedChange = { on -> store.update { it.copy(homeRedesign = on) } },
-        )
-        Text(
-            stringResource(R.string.extras_home_redesign_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
         )
     }
     }
@@ -490,59 +437,6 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
     val settings by store.settings.collectAsStateWithLifecycle()
 
     OnTab(0) {
-    SettingsGroupLabel("Track Fusion redesign")
-    SettingsSwitchRow(
-        label = "Enable redesigned experience",
-        checked = settings.redesignEnabled,
-        info = "Turns the Track Fusion oceanic palette, redesigned Home panels, mini-player and startup intro on or off together. You can still customize each part below.",
-        onCheckedChange = { enabled ->
-            store.update { current ->
-                current.copy(
-                    redesignEnabled = enabled,
-                    redesignIntro = enabled,
-                    redesignMiniPlayer = enabled,
-                    homeRedesign = enabled,
-                    pureBlack = !enabled,
-                    accentColor = if (enabled) 0xFF45E0D0.toInt() else 0xFF0A84FF.toInt(),
-                )
-            }
-        },
-    )
-    TextButton(
-        onClick = {
-            store.update { current ->
-                current.copy(
-                    redesignEnabled = false,
-                    redesignIntro = false,
-                    redesignMiniPlayer = false,
-                    homeRedesign = false,
-                    pureBlack = true,
-                    accentColor = 0xFF0A84FF.toInt(),
-                )
-            }
-        },
-        modifier = Modifier.padding(horizontal = 8.dp),
-    ) { Text("Restore original appearance") }
-    SettingsGroupLabel("Customize redesigned parts")
-    SettingsSwitchRow(
-        label = "Redesigned Home — Songs, Genres and Artists",
-        checked = settings.homeRedesign,
-        info = "Shows the expandable Songs, Genres and Artists panels on Home instead of the original browse shortcuts.",
-        onCheckedChange = { enabled -> store.update { it.copy(homeRedesign = enabled, redesignEnabled = enabled || it.redesignIntro || it.redesignMiniPlayer) } },
-    )
-    SettingsSwitchRow(
-        label = "Redesigned mini-player",
-        checked = settings.redesignMiniPlayer,
-        info = "Uses the redesigned cyan progress treatment in the floating song bar.",
-        onCheckedChange = { enabled -> store.update { it.copy(redesignMiniPlayer = enabled, redesignEnabled = enabled || it.homeRedesign || it.redesignIntro) } },
-    )
-    SettingsSwitchRow(
-        label = "Redesigned startup intro",
-        checked = settings.redesignIntro,
-        info = "Enables the refreshed ocean-colour bubble transition when the app starts. Turn it off to skip that transition.",
-        onCheckedChange = { enabled -> store.update { it.copy(redesignIntro = enabled, redesignEnabled = enabled || it.homeRedesign || it.redesignMiniPlayer) } },
-    )
-    SettingsLinkRow("Navigation bar and tab order") { onOpenPage(Page.SettingsSectionPage("tabs")) }
     SettingAnchor("appearance.mode") {
         SingleChoiceSegmentedButtonRow(
             modifier = Modifier
@@ -592,7 +486,6 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
         settings.frutigerAero -> 1
         else -> 0
     }
-    val playbackForLook = LocalAppContainer.current.playback
     SettingAnchor("appearance.look") {
         // The original segmented bar for the four classic looks, and a second one just like it under it for
         // the four Frutiger sub-looks.
@@ -607,7 +500,6 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
                 SegmentedButton(
                     selected = lookIndex == index && settings.extraLook == 0,
                     onClick = {
-                        StudioVibe.hold(playbackForLook.state.value.current)
                         store.update {
                             it.copy(
                                 extraLook = 0,
@@ -631,7 +523,6 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
                     selected = settings.extraLook == index + 1,
                     onClick = {
                         // The sub-looks sit on the Aero glass and have their own scenery.
-                        StudioVibe.hold(playbackForLook.state.value.current)
                         store.update {
                             it.copy(
                                 extraLook = index + 1,
@@ -711,35 +602,6 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
             )
         }
     }
-    SettingAnchor("appearance.vibe_follows_album") {
-        SettingsSwitchRow(
-            label = stringResource(R.string.settings_vibe_follows_album),
-            checked = settings.vibeFollowsAlbum,
-            info = "While a song plays, the whole app takes the look that suits its album: Aqua for ambient and chill, Eco for folk and acoustic, Aurora for classical and jazz, Metro for hip-hop and soul, Dark Aero for rock and metal, Technozen for electronic and Aero for pop. An album with no clear genre always gets the same look. The look you chose above is never changed: it comes back when this is off or nothing is playing, and a look you pick by hand while a song plays stays until the album changes.",
-            onCheckedChange = { on -> store.update { it.copy(vibeFollowsAlbum = on) } },
-        )
-    }
-    SettingAnchor("appearance.bubble_notes") {
-        SettingsSwitchRow(
-            label = stringResource(R.string.settings_bubble_notes),
-            checked = settings.bubbleNotes,
-            info = "A glass bubble drops in from the top, stretches into a capsule with the cover and the name, and pops when a new song starts. Tap it to open Now Playing. It stays away from Now Playing, the minigames, Clear mode and the start-up transition.",
-            onCheckedChange = { on -> store.update { it.copy(bubbleNotes = on) } },
-        )
-        SettingsSwitchRow(
-            label = "Announce new songs",
-            checked = settings.bubbleNotesSong,
-            enabled = settings.bubbleNotes,
-            onCheckedChange = { on -> store.update { it.copy(bubbleNotesSong = on) } },
-        )
-        SettingsSwitchRow(
-            label = "Announce vibe changes",
-            checked = settings.bubbleNotesVibe,
-            enabled = settings.bubbleNotes && settings.vibeFollowsAlbum,
-            info = "When the album brings another look, a second bubble names the new vibe and a ring of light spreads over the screen. Needs \"Vibe follows the album\".",
-            onCheckedChange = { on -> store.update { it.copy(bubbleNotesVibe = on) } },
-        )
-    }
     SettingAnchor("appearance.sky_tint") {
         SettingsSwitchRow(
             label = "Tint the sky with the colours",
@@ -755,22 +617,6 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
             checked = settings.uiSounds,
             info = "Soft glassy chimes when pages, albums and Now Playing open and close, a click on the navigation bar, a bubble intro when the app starts and the pop of a bubble (now and then with a little fanfare). They use the media volume without interrupting music. While a song plays, interface chimes are ducked; gameplay bubble pops and hit sounds stay audible at a quieter level.",
             onCheckedChange = { on -> store.update { it.copy(uiSounds = on) } },
-        )
-        Text(
-            text = "Sound effects volume: ${settings.uiSoundsVolume}%",
-            modifier = Modifier.padding(horizontal = 16.dp),
-        )
-        Slider(
-            value = settings.uiSoundsVolume.toFloat(),
-            onValueChange = { value -> store.update { it.copy(uiSoundsVolume = value.roundToInt().coerceIn(0, 100)) } },
-            valueRange = 0f..100f,
-            enabled = settings.uiSounds,
-            modifier = Modifier.padding(horizontal = 16.dp),
-        )
-        SettingsSwitchRow(
-            label = "Vibration feedback",
-            checked = settings.haptics,
-            onCheckedChange = { on -> store.update { it.copy(haptics = on) } },
         )
     }
     SettingAnchor("appearance.cover_colours") {
@@ -986,31 +832,6 @@ private fun PlaybackSettings() {
     }
 }
 
-/** Small, horizontally scrollable choices used by the ported website settings. */
-@Composable
-internal fun SettingsChoiceChips(
-    options: List<Pair<String, String>>,
-    selected: String,
-    onSelect: (String) -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        options.forEach { (value, label) ->
-            FilterChip(
-                selected = selected == value,
-                onClick = { onSelect(value) },
-                label = { Text(label) },
-            )
-        }
-    }
-}
-
 /**
  * "Analyze Your Songs' Key and BPM" and the Smart Options it unlocks
  * (smart transitions, beat-matched crossfades, harmonic shuffle), as in the
@@ -1102,14 +923,6 @@ private fun SmartSettings() {
             onCheckedChange = { on -> store.update { it.copy(harmonicShuffle = on) } },
         )
     }
-    SettingAnchor("smart.spread_artists") {
-        SettingsSwitchRow(
-            label = stringResource(R.string.setting_spread_artists),
-            info = stringResource(R.string.setting_spread_artists_info),
-            checked = settings.spreadArtists,
-            onCheckedChange = { enabled -> store.update { it.copy(spreadArtists = enabled) } },
-        )
-    }
     Text(
         text = stringResource(R.string.smart_options_footer),
         style = MaterialTheme.typography.bodyMedium,
@@ -1189,13 +1002,6 @@ private fun WallpaperSettings() {
             modifier = Modifier.padding(horizontal = 16.dp),
         )
     }
-    SettingAnchor("wallpaper.fit") {
-        Text(stringResource(R.string.setting_wallpaper_fit), modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-        SettingsChoiceChips(
-            listOf("fill" to stringResource(R.string.setting_fill), "fit" to stringResource(R.string.setting_fit), "zoom" to stringResource(R.string.setting_zoom)),
-            settings.wallpaperFit,
-        ) { value -> store.update { it.copy(wallpaperFit = value) } }
-    }
     SettingAnchor("wallpaper.size") {
         Text(
             text = stringResource(R.string.settings_wallpaper_size, settings.videoWallpaperSizePercent),
@@ -1228,13 +1034,6 @@ private fun LyricsSettings() {
     val savedKey = remember(settings.musixmatchKeyEncrypted) { SecretBox.decrypt(settings.musixmatchKeyEncrypted) }
     var keyText by remember(savedKey) { mutableStateOf(savedKey) }
 
-    SettingAnchor("lyrics.size") {
-        Text(stringResource(R.string.setting_lyrics_size), modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-        SettingsChoiceChips(
-            listOf("0" to stringResource(R.string.setting_small), "1" to stringResource(R.string.setting_medium), "2" to stringResource(R.string.setting_large)),
-            settings.lyricsSize.toString(),
-        ) { value -> store.update { it.copy(lyricsSize = value.toInt()) } }
-    }
     SettingAnchor("lyrics.lock_screen") {
         SettingsSwitchRow(
             label = stringResource(R.string.settings_lyrics_lock_screen),

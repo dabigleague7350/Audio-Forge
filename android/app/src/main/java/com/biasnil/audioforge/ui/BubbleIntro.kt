@@ -4,8 +4,6 @@ import android.os.SystemClock
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -25,8 +23,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -87,15 +83,6 @@ private fun smooth01(x: Float): Float {
  */
 @Composable
 fun BubbleIntroOverlay() {
-    val container = LocalAppContainer.current
-    val redesignIntro by container.store.settings
-        .map { it.redesignIntro }
-        .distinctUntilChanged()
-        .collectAsStateWithLifecycle(initialValue = false)
-    if (!redesignIntro) {
-        SideEffect { UiReveal.introHolding = false }
-        return
-    }
     var done by remember { mutableStateOf(false) }
     var progress by remember { mutableFloatStateOf(0f) }
     val bubbles = remember {
@@ -120,10 +107,10 @@ fun BubbleIntroOverlay() {
     }
     val body = remember {
         Brush.radialGradient(
-            0f to Color(0xFFBDF8FF).copy(alpha = 0.06f),
-            0.70f to Color(0xFFBDF8FF).copy(alpha = 0.10f),
+            0f to Color(0xFFD8F6FF).copy(alpha = 0.06f),
+            0.70f to Color(0xFFD8F6FF).copy(alpha = 0.10f),
             0.90f to Color.White.copy(alpha = 0.26f),
-            1f to Color(0xFF45E0D0).copy(alpha = 0.40f),
+            1f to Color(0xFF9ADFF5).copy(alpha = 0.40f),
             center = Offset.Zero,
             radius = 1f,
         )
@@ -175,8 +162,8 @@ fun BubbleIntroOverlay() {
         drawRect(
             Brush.verticalGradient(
                 0f to Color.Transparent,
-                fade to Color(0xFF45E0D0).copy(alpha = 0.55f),
-                1f - fade to Color(0xFF145B78).copy(alpha = 0.72f),
+                fade to Color(0xFF7FD6FF).copy(alpha = 0.55f),
+                1f - fade to Color(0xFF1C7FD0).copy(alpha = 0.72f),
                 1f to Color.Transparent,
                 startY = top,
                 endY = top + span,

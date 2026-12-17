@@ -67,7 +67,6 @@ fun SyncedLyricsView(
     onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier,
     large: Boolean = false,
-    sizeScale: Float = 1f,
 ) {
     val currentIndex = currentLyricIndex(lines, positionMs)
     val listState = rememberLazyListState()
@@ -104,7 +103,7 @@ fun SyncedLyricsView(
             }
             Text(
                 text = text,
-                style = (if (large) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.headlineSmall).let { it.copy(fontSize = it.fontSize * sizeScale.coerceIn(0.75f, 1.3f)) },
+                style = if (large) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -118,14 +117,14 @@ fun SyncedLyricsView(
 
 /** Unsynced lyrics: just scrollable text. */
 @Composable
-fun PlainLyricsView(lines: List<String>, modifier: Modifier = Modifier, sizeScale: Float = 1f) {
+fun PlainLyricsView(lines: List<String>, modifier: Modifier = Modifier) {
     LazyColumn(
         contentPadding = PaddingValues(vertical = 40.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = modifier.fillMaxSize(),
     ) {
         items(lines) { line ->
-            Text(line, style = MaterialTheme.typography.titleMedium.let { it.copy(fontSize = it.fontSize * sizeScale.coerceIn(0.75f, 1.3f)) }, fontWeight = FontWeight.SemiBold, modifier = Modifier.fillMaxWidth())
+            Text(line, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.fillMaxWidth())
         }
     }
 }
@@ -139,22 +138,19 @@ fun LyricsContent(
     onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier,
     large: Boolean = false,
-    sizeLevel: Int = 1,
 ) {
-    val sizeScale = when (sizeLevel.coerceIn(0, 2)) { 0 -> 0.82f; 2 -> 1.18f; else -> 1f }
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         when (lyrics) {
             LyricsState.None -> Unit
             LyricsState.Loading -> CenteredText(stringResource(R.string.lyrics_loading))
             LyricsState.NotFound -> CenteredText(stringResource(R.string.lyrics_not_found))
-            is LyricsState.Plain -> PlainLyricsView(lyrics.lines, sizeScale = sizeScale)
+            is LyricsState.Plain -> PlainLyricsView(lyrics.lines)
             // "+" offset shows lines later: the lyrics run behind the music by that much.
             is LyricsState.Synced -> SyncedLyricsView(
                 lines = lyrics.lines,
                 positionMs = positionMs - offsetMs,
                 onSeek = { lineTime -> onSeek((lineTime + offsetMs).coerceAtLeast(0)) },
                 large = large,
-                sizeScale = sizeScale,
             )
         }
     }
@@ -181,7 +177,6 @@ private fun Modifier.fadeEdges(): Modifier = this
 @Composable
 fun FullLyricsPage(onBack: () -> Unit) {
     val container = LocalAppContainer.current
-    val settings by container.store.settings.collectAsStateWithLifecycle()
     val playback = container.playback
     val state by playback.state.collectAsStateWithLifecycle()
     val lyrics by container.lyrics.state.collectAsStateWithLifecycle()
@@ -222,7 +217,6 @@ fun FullLyricsPage(onBack: () -> Unit) {
             offsetMs = shownOffsetMs,
             onSeek = playback::seekTo,
             large = true,
-            sizeLevel = settings.lyricsSize,
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()

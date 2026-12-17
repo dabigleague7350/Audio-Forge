@@ -22,12 +22,9 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -149,8 +146,6 @@ private class OrbitRun(val plan: OrbitPlan, val title: String) {
     var n100 = 0
     var n50 = 0
     var misses = 0
-    var health by mutableFloatStateOf(1f)
-    var lastHealthAt = SystemClock.uptimeMillis()
     var lastKind = -1
     var lastAt = 0L
     var missFlashAt = 0L
@@ -194,10 +189,8 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
     var result by remember { mutableStateOf<BeatResult?>(null) }
     var pendingTest by remember { mutableStateOf(false) }
     var tick by remember { mutableIntStateOf(0) }
-    SideEffect { AeroSounds.minigameActive = phase == 1 }
-    DisposableEffect(Unit) { onDispose { AeroSounds.minigameActive = false } }
 
-    fun finish(showCard: Boolean, failed: Boolean = false) {
+    fun finish(showCard: Boolean) {
         val r = run ?: return
         playback.pause()
         run = null
@@ -205,7 +198,7 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
         val qualifies = r.judged >= BeatBubbles.MIN_NOTES
         val done = BeatResult(
             title = r.title, score = r.score, maxCombo = r.maxCombo, accuracy = r.accuracy,
-            rank = if (failed) "F" else rankFor(r.accuracy, r.misses), n300 = r.n300, n100 = r.n100,
+            rank = rankFor(r.accuracy, r.misses), n300 = r.n300, n100 = r.n100,
             n50 = r.n50, misses = r.misses,
             newBest = qualifies && r.score > settings.beatBestScore,
         )
@@ -251,7 +244,6 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
         r.score += points
         r.combo++
         r.maxCombo = maxOf(r.maxCombo, r.combo)
-        r.health = (r.health + 0.035f).coerceAtMost(1f)
         r.state[i] = 1
         r.kind[i] = kind
         r.doneAt[i] = now
@@ -265,7 +257,6 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
     fun missed(r: OrbitRun, i: Int, now: Long) {
         r.misses++
         r.combo = 0
-        r.health = (r.health - 0.14f).coerceAtLeast(0f)
         r.state[i] = 2
         r.doneAt[i] = now
         r.lastKind = 0
@@ -280,12 +271,8 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
         while (run === live && !paused) {
             withFrameNanos { }
             tick++
-            val pos = (playback.positionMs() + settings.gameAudioOffsetMs).coerceAtLeast(0L)
+            val pos = playback.positionMs()
             val now = SystemClock.uptimeMillis()
-            val elapsedHealth = (now - live.lastHealthAt).coerceAtLeast(0L).coerceAtMost(250L)
-            val drain = when (settings.beatDifficulty.coerceIn(0, 3)) { 0 -> 0.010f; 1 -> 0.014f; 2 -> 0.019f; else -> 0.025f }
-            live.health = (live.health - drain * elapsedHealth / 1000f).coerceIn(0f, 1f)
-            live.lastHealthAt = now
             val sync = settings.beatSyncMs
             val half = shellHalf(settings.beatDifficulty)
             var i = live.first
@@ -305,10 +292,6 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
                 i++
             }
             while (live.first < live.n && live.state[live.first] != 0) live.first++
-            if (!settings.noFail && live.health <= 0f) {
-                finish(settings.beatResultCard, failed = true)
-                break
-            }
             val state = playback.state.value
             val lastTime = live.plan.times.lastOrNull() ?: 0L
             if ((state.durationMs > 0 && pos >= state.durationMs - 800L && !state.isPlaying) ||
@@ -379,7 +362,7 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
             ) {
                 tick
                 val now = SystemClock.uptimeMillis()
-                val pos = (playback.positionMs() + settings.gameAudioOffsetMs).coerceAtLeast(0L)
+                val pos = playback.positionMs()
                 val w = size.width
                 val h = size.height
                 val c = Offset(w / 2f, h * CENTRE_Y)
@@ -399,9 +382,6 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
                 if (live.missFlashAt != 0L && missAge in 0L..280L) {
                     drawCircle(Color(0xFFFF4D6D).copy(alpha = 0.18f * (1f - missAge / 280f)), radius = ringR * 1.8f, center = c)
                 }
-                // A slim health indicator so No-fail has readable gameplay feedback.
-                drawLine(Color.White.copy(alpha = 0.14f), Offset(w * 0.18f, 8.dp.toPx()), Offset(w * 0.82f, 8.dp.toPx()), strokeWidth = 4.dp.toPx(), cap = StrokeCap.Round)
-                drawLine(Color(0xFF67E8A5), Offset(w * 0.18f, 8.dp.toPx()), Offset(w * (0.18f + 0.64f * live.health.coerceIn(0f, 1f)), 8.dp.toPx()), strokeWidth = 4.dp.toPx(), cap = StrokeCap.Round)
                 // The ring, the core, and the spokes' landing marks.
                 drawCircle(Color.White.copy(alpha = 0.16f), radius = ringR, center = c, style = Stroke(2.dp.toPx()))
                 drawCircle(accent.copy(alpha = 0.35f), radius = ringR + 5.dp.toPx(), center = c, style = Stroke(1.dp.toPx()))

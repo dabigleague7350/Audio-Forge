@@ -46,14 +46,8 @@ enum class ReverbPreset { Off, SmallRoom, LargeRoom, Hall, Plate }
 /** Everything the app remembers between launches (the desktop's AudioForge.ini). */
 data class AppSettings(
     val appearance: Appearance = Appearance.System,
-    /** Master switch for the optional Track Fusion redesign experience. */
-    val redesignEnabled: Boolean = true,
-    /** Optional redesign of the startup transition. */
-    val redesignIntro: Boolean = true,
-    /** Optional redesigned mini-player treatment. */
-    val redesignMiniPlayer: Boolean = true,
     /** Dark mode on true black (OLED); off = a soft dark grey. On by default: the look until now. */
-    val pureBlack: Boolean = false,
+    val pureBlack: Boolean = true,
     val colourStyle: ColourStyle = ColourStyle.AudioForge,
     /** ColourStyle.Custom's accent (ARGB), one of ui.theme.ACCENT_SWATCHES. */
     val accentColor: Int = DEFAULT_ACCENT,
@@ -180,8 +174,6 @@ data class AppSettings(
     val homeBeatCard: Boolean = false,
     /** Home: the row of shortcuts to the library tabs. */
     val homeBrowseChips: Boolean = true,
-    /** Home: the redesigned Songs / Genres / Artists blades instead of the row of library shortcuts. */
-    val homeRedesign: Boolean = true,
     /** Frutiger looks: a "Clean screen" button on Home hides every button so only the bubbles are left to pop. */
     val cleanScreenButton: Boolean = true,
     /** Clear mode and the minigames: the song's time-synced lyrics at the bottom (can be hidden). */
@@ -194,45 +186,6 @@ data class AppSettings(
     val uiSoundsMuteWhilePlaying: Boolean = true,
     /** The glass looks' sky takes on the chosen accent (a custom colour, Material You or the playing cover's). */
     val skyTint: Boolean = false,
-    /**
-     * Vibe follows the album: while a song plays, the whole app takes the look that suits its album
-     * (see StudioVibe). The look chosen in Settings is not changed and comes back when this is off.
-     */
-    val vibeFollowsAlbum: Boolean = true,
-    /** Bubble notifications: a glass bubble drops in from the top when a new song starts or the vibe changes. */
-    val bubbleNotes: Boolean = true,
-    /** ...announcing each new song. */
-    val bubbleNotesSong: Boolean = true,
-    /** ...announcing a new vibe when the album brings another look. */
-    val bubbleNotesVibe: Boolean = true,
-    /** How loud the app's own sound effects are, 0..100 (100 = as before). */
-    val uiSoundsVolume: Int = 100,
-    /** Vibration feedback on taps, holds and minigame hits. */
-    val haptics: Boolean = true,
-    /** How tall the visualizer reacts; shared website default is 60 (0..100). */
-    val visualizerSensitivity: Int = 60,
-    /** Visualizer palette: cover, accent, or rainbow. */
-    val visualizerColour: String = "cover",
-    /** Visualizer rise/fall smoothing, 0 = immediate and 100 = smoothest. */
-    val visualizerSmoothing: Int = 60,
-    /** Visualizer frame cap: 30 saves battery, 60 is smoother. */
-    val visualizerFps: Int = 60,
-    /** Now Playing lyrics size: 0 small, 1 medium, 2 large. */
-    val lyricsSize: Int = 1,
-    /** Home mascot scale: 0 small, 1 medium, 2 large. */
-    val mascotSize: Int = 1,
-    /** Home mascot side: left or right. */
-    val mascotSide: String = "right",
-    /** Spread consecutive shuffle picks across artists when a different artist is available. */
-    val spreadArtists: Boolean = true,
-    /** Keep a minigame running at zero health when true. */
-    val noFail: Boolean = true,
-    /** Add the soft per-hit game tick; bubble-pop ambience remains independent. */
-    val hitSounds: Boolean = false,
-    /** Gameplay judgement offset, -200..200 ms; positive shifts the judged playhead later. */
-    val gameAudioOffsetMs: Int = 0,
-    /** Video wallpaper scaling: fill, fit, or zoom. */
-    val wallpaperFit: String = "fill",
     /** Below 1x: tape-style slow-down (the pitch drops too) and a reverb that grows the slower it gets. */
     val slowedReverb: Boolean = true,
     /** A cover-coloured glow behind the library screens. */
@@ -308,7 +261,7 @@ data class AppSettings(
     companion object {
         const val EQ_BAND_COUNT = 10
         /** The app's blue (iOS system blue). */
-        const val DEFAULT_ACCENT = 0xFF45E0D0.toInt()
+        const val DEFAULT_ACCENT = 0xFF0A84FF.toInt()
         const val MAX_VOLUME_PERCENT = 200
         const val MAX_STEREO_WIDTH_PERCENT = 200
         const val MAX_KEY_SEMITONES = 12
@@ -359,9 +312,6 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                     ?: if (root.has("darkTheme")) {
                         if (root.optBoolean("darkTheme", true)) Appearance.Dark else Appearance.Light
                     } else Appearance.System,
-                redesignEnabled = root.optBoolean("redesignEnabled", false),
-                redesignIntro = root.optBoolean("redesignIntro", false),
-                redesignMiniPlayer = root.optBoolean("redesignMiniPlayer", false),
                 pureBlack = root.optBoolean("pureBlack", true),
                 colourStyle = ColourStyle.entries.firstOrNull { it.name == root.optString("colourStyle") }
                     ?: ColourStyle.AudioForge,
@@ -386,16 +336,12 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 smartTransitions = root.optBoolean("smartTransitions", false),
                 beatMatchedCrossfade = root.optBoolean("beatMatchedCrossfade", false),
                 harmonicShuffle = root.optBoolean("harmonicShuffle", false),
-                spreadArtists = root.optBoolean("spreadArtists", true),
                 lyricsOnNowPlaying = root.optBoolean("lyricsOnNowPlaying", false),
                 autoUpdateCheck = root.optBoolean("autoUpdateCheck", true),
                 lastUpdateCheckMs = root.optLong("lastUpdateCheckMs", 0),
                 latestKnownVersion = root.optString("latestKnownVersion", ""),
                 visualizerStyle = VisualizerStyle.entries.firstOrNull { it.name == root.optString("visualizerStyle") }
                     ?: VisualizerStyle.ClassicBars,
-                visualizerColour = root.optString("visualizerColour", "cover").takeIf { it in setOf("cover", "accent", "rainbow") } ?: "cover",
-                visualizerSmoothing = root.optInt("visualizerSmoothing", 60).coerceIn(0, 100),
-                visualizerFps = root.optInt("visualizerFps", 60).let { if (it == 30) 30 else 60 },
                 customMedia = root.optJSONArray("customMedia").toObjects().map { obj ->
                     CustomMediaEntry(
                         id = obj.getString("id"),
@@ -484,36 +430,21 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 beatDifficulty = root.optInt("beatDifficulty", 0).coerceIn(0, 2),
                 beatMusicGate = root.optBoolean("beatMusicGate", true),
                 beatSyncMs = root.optInt("beatSyncMs", 0).coerceIn(-300, 300),
-                gameAudioOffsetMs = root.optInt("gameAudioOffsetMs", 0).coerceIn(-200, 200),
-                noFail = root.optBoolean("noFail", true),
-                hitSounds = root.optBoolean("hitSounds", false),
                 beatBubbleDelayMs = root.optInt("beatBubbleDelayMs", 350).coerceIn(0, 800),
                 beatTuneFocus = root.optInt("beatTuneFocus", 2).coerceIn(0, 2),
                 bubbleLook = root.optInt("bubbleLook", 1).coerceIn(0, 2),
                 animeMascot = root.optBoolean("animeMascot", true),
-                mascotSize = root.optInt("mascotSize", 1).coerceIn(0, 2),
-                mascotSide = root.optString("mascotSide", "right").takeIf { it == "left" || it == "right" } ?: "right",
-                lyricsSize = root.optInt("lyricsSize", 1).coerceIn(0, 2),
-                wallpaperFit = root.optString("wallpaperFit", "fill").takeIf { it in setOf("fill", "fit", "zoom") } ?: "fill",
                 lookupApple = root.optBoolean("lookupApple", true),
                 lookupDeezer = root.optBoolean("lookupDeezer", true),
                 lookupMusicBrainz = root.optBoolean("lookupMusicBrainz", true),
                 homeBeatCard = root.optBoolean("homeBeatCardOptIn", false),
                 homeBrowseChips = root.optBoolean("homeBrowseChips", true),
-                homeRedesign = root.optBoolean("homeRedesign", false),
                 cleanScreenButton = root.optBoolean("cleanScreenButton", true),
                 cleanLyrics = root.optBoolean("cleanLyrics", true),
                 popShapes = root.optInt("popShapes", 1).coerceIn(0, 1),
                 uiSounds = root.optBoolean("uiSounds", true),
                 uiSoundsMuteWhilePlaying = root.optBoolean("uiSoundsMuteWhilePlaying", true),
                 skyTint = root.optBoolean("skyTint", false),
-                vibeFollowsAlbum = root.optBoolean("vibeFollowsAlbum", true),
-                bubbleNotes = root.optBoolean("bubbleNotes", true),
-                bubbleNotesSong = root.optBoolean("bubbleNotesSong", true),
-                bubbleNotesVibe = root.optBoolean("bubbleNotesVibe", true),
-                uiSoundsVolume = root.optInt("uiSoundsVolume", 100).coerceIn(0, 100),
-                haptics = root.optBoolean("haptics", true),
-                visualizerSensitivity = root.optInt("visualizerSensitivity", 60).coerceIn(10, 100),
                 slowedReverb = root.optBoolean("slowedReverb", true),
                 colourfulBackground = root.optBoolean("colourfulBackground", true),
                 usePapyrus = root.optBoolean("usePapyrus", true),
@@ -545,9 +476,6 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
         val root = JSONObject()
             .put("version", 1)
             .put("appearance", settings.appearance.name)
-            .put("redesignEnabled", settings.redesignEnabled)
-            .put("redesignIntro", settings.redesignIntro)
-            .put("redesignMiniPlayer", settings.redesignMiniPlayer)
             .put("pureBlack", settings.pureBlack)
             .put("colourStyle", settings.colourStyle.name)
             .put("accentColor", settings.accentColor)
@@ -557,15 +485,11 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
             .put("smartTransitions", settings.smartTransitions)
             .put("beatMatchedCrossfade", settings.beatMatchedCrossfade)
             .put("harmonicShuffle", settings.harmonicShuffle)
-            .put("spreadArtists", settings.spreadArtists)
             .put("lyricsOnNowPlaying", settings.lyricsOnNowPlaying)
             .put("autoUpdateCheck", settings.autoUpdateCheck)
             .put("lastUpdateCheckMs", settings.lastUpdateCheckMs)
             .put("latestKnownVersion", settings.latestKnownVersion)
             .put("visualizerStyle", settings.visualizerStyle.name)
-            .put("visualizerColour", settings.visualizerColour)
-            .put("visualizerSmoothing", settings.visualizerSmoothing)
-            .put("visualizerFps", settings.visualizerFps)
             .put("customMedia", JSONArray(settings.customMedia.map { entry ->
                 JSONObject()
                     .put("id", entry.id)
@@ -650,36 +574,21 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
             .put("beatDifficulty", settings.beatDifficulty)
             .put("beatMusicGate", settings.beatMusicGate)
             .put("beatSyncMs", settings.beatSyncMs)
-            .put("gameAudioOffsetMs", settings.gameAudioOffsetMs)
-            .put("noFail", settings.noFail)
-            .put("hitSounds", settings.hitSounds)
             .put("beatBubbleDelayMs", settings.beatBubbleDelayMs)
             .put("beatTuneFocus", settings.beatTuneFocus)
             .put("bubbleLook", settings.bubbleLook)
             .put("animeMascot", settings.animeMascot)
-            .put("mascotSize", settings.mascotSize)
-            .put("mascotSide", settings.mascotSide)
-            .put("lyricsSize", settings.lyricsSize)
-            .put("wallpaperFit", settings.wallpaperFit)
             .put("lookupApple", settings.lookupApple)
             .put("lookupDeezer", settings.lookupDeezer)
             .put("lookupMusicBrainz", settings.lookupMusicBrainz)
             .put("homeBeatCardOptIn", settings.homeBeatCard)
             .put("homeBrowseChips", settings.homeBrowseChips)
-            .put("homeRedesign", settings.homeRedesign)
             .put("cleanScreenButton", settings.cleanScreenButton)
             .put("cleanLyrics", settings.cleanLyrics)
             .put("popShapes", settings.popShapes)
             .put("uiSounds", settings.uiSounds)
             .put("uiSoundsMuteWhilePlaying", settings.uiSoundsMuteWhilePlaying)
             .put("skyTint", settings.skyTint)
-            .put("vibeFollowsAlbum", settings.vibeFollowsAlbum)
-            .put("bubbleNotes", settings.bubbleNotes)
-            .put("bubbleNotesSong", settings.bubbleNotesSong)
-            .put("bubbleNotesVibe", settings.bubbleNotesVibe)
-            .put("uiSoundsVolume", settings.uiSoundsVolume)
-            .put("haptics", settings.haptics)
-            .put("visualizerSensitivity", settings.visualizerSensitivity)
             .put("slowedReverb", settings.slowedReverb)
             .put("colourfulBackground", settings.colourfulBackground)
             .put("usePapyrus", settings.usePapyrus)
