@@ -25,7 +25,14 @@ object AeroSounds {
     enum class Kind {
         PageOpen, PageClose, AlbumOpen, AlbumClose, SheetOpen, SheetClose, Tab, Tap, Dock,
         HitPerfect, HitGood, HitOk, HitQuick, Miss, Fanfare, FanfareRare,
+        Pop1, Pop2, Pop3,
     }
+
+    /**
+     * Bubbles are deliberately quieter than the rest (Round 7: fourteen percent) — the pops sit under
+     * the music and under the minigame's hit cues instead of in front of them.
+     */
+    private const val BUBBLE_GAIN = 0.86f
 
     @Volatile
     var enabled: Boolean = true
@@ -47,7 +54,6 @@ object AeroSounds {
 
     private var pool: SoundPool? = null
     private val ids = ConcurrentHashMap<Kind, Int>()
-    private val popIds = ConcurrentHashMap<Int, Int>()
     @Volatile
     private var introId = -1
     @Volatile
@@ -117,9 +123,8 @@ object AeroSounds {
             introId = p.load(app, R.raw.bubble_intro, 1)
             tryStartIntro() // handles the unlikely case where SoundPool completed before the ID was assigned
             keypadId = p.load(app, R.raw.ui_keypad, 1)
-            popIds[0] = p.load(app, R.raw.bubble_pop_1, 1)
-            popIds[1] = p.load(app, R.raw.bubble_pop_2, 1)
-            popIds[2] = p.load(app, R.raw.bubble_pop_3, 1)
+            // The three bubble pops are synthesised now (glassy bloops with a tiny water click): the old
+            // MP3 pops were muffled and all sounded the same under a song. The fanfare stays the recording.
             // The golden bubble's fanfare is the original recording again (the synthesised brass is gone).
             ids[Kind.Fanfare] = p.load(app, R.raw.bubble_rare, 1)
             ids[Kind.FanfareRare] = ids[Kind.Fanfare] ?: 0
@@ -127,9 +132,10 @@ object AeroSounds {
             for (kind in listOf(
                 Kind.PageOpen, Kind.PageClose, Kind.AlbumOpen, Kind.AlbumClose, Kind.SheetOpen, Kind.SheetClose, Kind.Dock,
                 Kind.HitPerfect, Kind.HitGood, Kind.HitOk, Kind.HitQuick, Kind.Miss,
+                Kind.Pop1, Kind.Pop2, Kind.Pop3,
             )) {
                 try {
-                    val file = File(cacheDir, "aero_${kind.name}_v3.wav")
+                    val file = File(cacheDir, "aero_${kind.name}_v4.wav")
                     if (!file.exists()) file.writeBytes(wav(synth(kind)))
                     ids[kind] = p.load(file.absolutePath, 1)
                 } catch (_: Exception) {
@@ -164,10 +170,15 @@ object AeroSounds {
         // A minigame over music: the background bubbles are seen but never heard, so the song stays clean.
         if (silenceBubbles || (BeatBubbles.gameMode && musicPlaying)) return rare
         if (rare) {
-            playId(ids[if (AeroBubbles.lastWasRare) Kind.FanfareRare else Kind.Fanfare] ?: return rare, 0.72f, 1f, gameplay = true)
+            // The fanfare is kept exactly as it always was, only a touch quieter like the rest.
+            playId(ids[if (AeroBubbles.lastWasRare) Kind.FanfareRare else Kind.Fanfare] ?: return rare, 0.72f * BUBBLE_GAIN, 1f, gameplay = true)
         } else {
-            val id = popIds[kotlin.random.Random.nextInt(3)] ?: return rare
-            playId(id, 0.78f, 0.92f + kotlin.random.Random.nextFloat() * 0.26f, gameplay = true)
+            val id = when (kotlin.random.Random.nextInt(3)) {
+                0 -> ids[Kind.Pop1]
+                1 -> ids[Kind.Pop2]
+                else -> ids[Kind.Pop3]
+            } ?: return rare
+            playId(id, 0.80f * BUBBLE_GAIN, 0.94f + kotlin.random.Random.nextFloat() * 0.22f, gameplay = true)
         }
         return rare
     }
@@ -185,13 +196,13 @@ object AeroSounds {
             2 -> Kind.HitGood
             else -> Kind.HitOk
         }
-        playId(ids[sound] ?: return, if (kind == 3) 0.82f else 0.68f, rate, gameplay = true)
+        playId(ids[sound] ?: return, (if (kind == 3) 0.82f else 0.68f) * BUBBLE_GAIN, rate, gameplay = true)
     }
 
     /** A missed bubble fades with a quiet descending bloop. */
     fun playMiss() {
         if (!allowed(gameplay = true)) return
-        playId(ids[Kind.Miss] ?: return, 0.42f, 1f, gameplay = true)
+        playId(ids[Kind.Miss] ?: return, 0.42f * BUBBLE_GAIN, 1f, gameplay = true)
     }
 
     private fun playId(id: Int, volume: Float, rate: Float, gameplay: Boolean = false) {
@@ -228,6 +239,9 @@ object AeroSounds {
         Kind.Miss -> softMiss()
         Kind.Fanfare -> fanfare(rare = false)
         Kind.FanfareRare -> fanfare(rare = true)
+        Kind.Pop1 -> bubblePop(0)
+        Kind.Pop2 -> bubblePop(1)
+        Kind.Pop3 -> bubblePop(2)
         else -> airPage(listOf(1046.5, 784.0, 523.3), rising = false, air = 0.26, tail = 0.34, gain = 0.30)
     }
 
@@ -287,6 +301,41 @@ object AeroSounds {
             out[i] = v * env
         }
         return finish(out, gain)
+    }
+
+    /**
+     * A bubble pop: a round glass bloop whose pitch lifts as it bursts, a paper-dry water click at the
+     * front and a bright ring that dies away. Three pitches, so a stream of pops plays like a scale
+     * rather than a stutter, and each one is short enough to stay out of the song's way.
+     */
+    private fun bubblePop(variant: Int): ShortArray {
+        val n = (RATE * 0.24).toInt()
+        val out = DoubleArray(n)
+        val base = when (variant) { 0 -> 392.0; 1 -> 466.2; else -> 311.1 }
+        val noise = java.util.Random((variant + 1).toLong() * 7919L)
+        var phase = 0.0
+        var lastNoise = 0.0
+        for (i in 0 until n) {
+            val t = i.toDouble() / RATE
+            // The cavity of the bubble shrinking as it bursts: the pitch climbs though the bloop.
+            val f = base * (1.0 + 1.25 * (1.0 - exp(-t * 42.0)))
+            phase += 2.0 * PI * f / RATE
+            val body = sin(phase) * exp(-t * 24.0) * (1.0 - exp(-t * 2600.0))
+            // A whisper of air on the very first milliseconds, like the skin giving way.
+            val white = noise.nextDouble() * 2.0 - 1.0
+            lastNoise += 0.55 * (white - lastNoise)
+            val click = lastNoise * exp(-t * 420.0) * 0.55
+            // The bright glass ring afterwards.
+            val ring = sin(2.0 * PI * base * 5.1 * t) * exp(-t * 62.0) * 0.22 +
+                sin(2.0 * PI * base * 7.6 * t) * exp(-t * 95.0) * 0.10
+            // A droplet tail: a quick downward blip under the ring.
+            val tail = if (t > 0.05) {
+                val u = t - 0.05
+                sin(2.0 * PI * (base * 1.9 - 700.0 * u) * u) * exp(-u * 30.0) * 0.14
+            } else 0.0
+            out[i] = body * 0.82 + click + ring + tail
+        }
+        return finish(out, 0.9)
     }
 
     private fun softMiss(): ShortArray {

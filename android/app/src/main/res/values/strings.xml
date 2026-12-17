@@ -248,6 +248,10 @@
     <string name="settings_appearance_system">System</string>
     <string name="settings_appearance_light">Light</string>
     <string name="settings_appearance_dark">Dark</string>
+    <string name="settings_appearance_neo">Neo</string>
+    <string name="replay_song">Play again</string>
+    <string name="visualizer_bubble_rain">Bubble rain</string>
+    <string name="visualizer_orbit_ring">Orbit ring</string>
     <string name="settings_sleep_fade">Fade out sleep timer</string>
     <string name="settings_resume_long">Resume long tracks</string>
     <!-- Multi-select, import, delete -->

@@ -97,9 +97,9 @@ object BeatBubbles {
     @Volatile var approach = 1
     /** Difficulty speeds the rings up: Hard closes them in about two thirds of the time of Easy. */
     internal val ringScale get() = when (level) { 0 -> 1.00f; 1 -> 0.86f; else -> 0.72f }
-    internal val RING_MS: Long get() = (when (approach) { 0 -> 1450L; 1 -> 1150L; else -> 900L } * ringScale).toLong()
+    internal val RING_MS: Long get() = (when (approach) { 0 -> 1180L; 1 -> 930L; else -> 730L } * ringScale).toLong()
     /** How long a bubble stays: the ring's time plus the late side of the hit window and a moment more, so bubbles never pile up. */
-    internal val LIFE_MS: Long get() = RING_MS + GOOD_MS + 320L
+    internal val LIFE_MS: Long get() = RING_MS + GOOD_MS + 250L
     internal const val IN_MS = 170L
     internal const val POP_MS = 420L
     /** Only a guard against one note being found twice: bubbles otherwise follow the music freely. */
@@ -294,7 +294,7 @@ object BeatBubbles {
     /** Notes closer than this to a neighbour are part of a fast passage; Hard packs them tighter still. */
     internal val rushGap get() = when (level) { 0 -> 340L; 1 -> 300L; else -> 260L }
     /** The ring of a fast bubble closes faster than a normal one, and faster again on Hard. */
-    internal val rushRing get() = when (level) { 0 -> 0.88f; 1 -> 0.78f; else -> 0.66f }
+    internal val rushRing get() = when (level) { 0 -> 0.84f; 1 -> 0.74f; else -> 0.62f }
     internal fun ringOf(i: Int): Long = if (rush[i]) (RING_MS * rushRing).toLong() else RING_MS
     internal fun lifeOf(i: Int): Long = ringOf(i) + GOOD_MS + (if (rush[i]) 180L else 320L)
     /** Which playfield (0 whole screen, 1 left, 2 right) each bubble belongs to. */
@@ -1167,17 +1167,20 @@ private fun DrawScope.drawBeatField(
                 if (fever) drawCircle(gold.copy(alpha = 0.9f), radius = r + 6.dp.toPx(), center = c, style = Stroke(2.dp.toPx()))
                 if (held) drawCircle(Color(0xFFFFB300), radius = r * 1.7f, center = c, style = Stroke(5.dp.toPx()))
                 if (fastBubble) {
-                    // Speed bubble: a gold rim and a chevron, so a stream reads as one quick line.
+                    // Speed bubble: a gold rim and a chevron badge near the top, so a stream reads as one
+                    // quick line while the number stays clear in the middle of the glass.
                     drawCircle(gold.copy(alpha = 0.85f), radius = r + 2.dp.toPx(), center = c, style = Stroke(2.dp.toPx()))
-                    val a = r * 0.28f
+                    val a = r * 0.17f
+                    val badgeY = c.y - r * 0.55f
                     for (k in 0..1) {
                         val ox = c.x + (k - 0.5f) * a * 1.1f
-                        drawLine(gold, Offset(ox - a * 0.5f, c.y - a), Offset(ox + a * 0.4f, c.y), strokeWidth = 2.2.dp.toPx())
-                        drawLine(gold, Offset(ox + a * 0.4f, c.y), Offset(ox - a * 0.5f, c.y + a), strokeWidth = 2.2.dp.toPx())
+                        drawLine(gold, Offset(ox - a * 0.5f, badgeY - a), Offset(ox + a * 0.4f, badgeY), strokeWidth = 2.0.dp.toPx())
+                        drawLine(gold, Offset(ox + a * 0.4f, badgeY), Offset(ox - a * 0.5f, badgeY + a), strokeWidth = 2.0.dp.toPx())
                     }
                 }
                 val label = numberLabels[(BeatBubbles.nums[i] - 1).coerceIn(0, 8)]
-                drawText(label, topLeft = Offset(c.x - label.size.width / 2f, c.y - label.size.height / 2f), alpha = 0.92f)
+                val labelY = if (fastBubble) c.y + r * 0.22f else c.y
+                drawText(label, topLeft = Offset(c.x - label.size.width / 2f, labelY - label.size.height / 2f), alpha = 0.92f)
             }
         } else {
             val p = (now - BeatBubbles.poppedAt[i]) / BeatBubbles.POP_MS.toFloat()

@@ -114,6 +114,13 @@ fun AudiobooksTab(onOpenPage: (Page) -> Unit) {
         return
     }
     LazyColumn(Modifier.fillMaxSize()) {
+        item(key = "hero") {
+            PageHero(
+                title = stringResource(R.string.tab_audiobooks),
+                subtitle = "${books.size} books on the shelf",
+                icon = AppIcons.Book,
+            )
+        }
         items(books, key = { it.key }) { book ->
             val progress = bookProgress(
                 book,

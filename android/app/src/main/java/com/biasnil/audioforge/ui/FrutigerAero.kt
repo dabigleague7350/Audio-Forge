@@ -283,6 +283,18 @@ private fun DrawScope.drawOneTouch(c: Offset, progress: Float, power: Float) {
                 drawLine(Color.White.copy(alpha = 0.8f * fade), Offset(c.x + cos(a).toFloat() * radius * 0.9f, c.y + sin(a).toFloat() * radius * 0.9f), Offset(c.x + cos(a).toFloat() * radius * 1.12f, c.y + sin(a).toFloat() * radius * 1.12f), 2.dp.toPx(), cap = StrokeCap.Round)
             }
         }
+        7 -> {
+            // Neo: a chrome shockwave, a ring of lavender light and sparks thrown off the glass.
+            drawCircle(Color(0xFFCFE6FF).copy(alpha = 0.60f * fade), radius = radius, center = c, style = Stroke(1.6.dp.toPx()))
+            drawCircle(Color(0xFF9C8CFF).copy(alpha = 0.50f * fade), radius = radius * 0.66f, center = c, style = Stroke(1.4.dp.toPx()))
+            drawCircle(Color(0xFFFFFFFF).copy(alpha = 0.28f * fade), radius = radius * 0.30f, center = c)
+            for (k in 0 until 10) {
+                val a = k * (2.0 * PI / 10.0) + progress * 1.1
+                val d = radius * (0.45f + 0.85f * progress)
+                val q = Offset(c.x + cos(a).toFloat() * d, c.y + sin(a).toFloat() * d)
+                drawCircle(Color.White.copy(alpha = 0.85f * fade), radius = (1.6f + (k % 3)).dp.toPx(), center = q)
+            }
+        }
         6 -> {
             // Technozen: a lime ring and little white cubes that pop out of the touch and tumble away.
             drawCircle(Color(0xFFB6F23A).copy(alpha = 0.65f * fade), radius = radius * 0.85f, center = c, style = Stroke(3.dp.toPx()))
@@ -714,6 +726,11 @@ internal fun DrawScope.drawPop(c: Offset, r: Float, p: Float, theme: Int = -1) {
             }
             5 -> drawRect(Color.White.copy(alpha = 0.38f * fade), topLeft = Offset(at.x - s * 0.6f, at.y - s * 0.6f), size = Size(s * 1.2f, s * 1.2f)) // Dark Aero: a shard
             6 -> drawRect(Color(0xFFB7F04A).copy(alpha = 0.55f * fade), topLeft = Offset(at.x - s * 0.7f, at.y - s * 0.7f), size = Size(s * 1.4f, s * 1.4f)) // Technozen: a cube
+            7 -> { // Neo: a chrome bead with a lavender halo
+                drawCircle(Color(0xFF9C8CFF).copy(alpha = 0.45f * fade), radius = s * 1.5f, center = at)
+                drawCircle(Color(0xFFE8F2FF).copy(alpha = 0.75f * fade), radius = s * 0.8f, center = at)
+                drawCircle(Color.White.copy(alpha = 0.9f * fade), radius = s * 0.3f, center = Offset(at.x - s * 0.25f, at.y - s * 0.25f))
+            }
             else -> drawCircle(Color.White.copy(alpha = 0.35f * fade), radius = s * 0.5f, center = at)
         }
     }
@@ -870,6 +887,10 @@ private fun handleBubbleTap(x: Float, y: Float) {
     } else if (AeroBubbles.tap(x, y)) {
         AeroSounds.playPop(AeroBubbles.registerPop())
     } else if (BackdropTouch.theme >= 0) {
+        // The scenery's own objects (kites, comets, fish, leaves, cubes...) answer the finger, and
+        // the glass underneath still ripples.
+        ThemeObjects.poke(x, y)
+        AeroSounds.play(AeroSounds.Kind.Tap)
         BackdropTouch.tap(x, y)
     }
 }

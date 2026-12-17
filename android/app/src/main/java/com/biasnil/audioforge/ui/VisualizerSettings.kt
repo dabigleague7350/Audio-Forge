@@ -142,6 +142,8 @@ private val VisualizerStyle.label: Int
         VisualizerStyle.Particles -> R.string.visualizer_particles
         VisualizerStyle.Geometric -> R.string.visualizer_geometric
         VisualizerStyle.Disc -> R.string.visualizer_disc
+        VisualizerStyle.BubbleRain -> R.string.visualizer_bubble_rain
+        VisualizerStyle.OrbitRing -> R.string.visualizer_orbit_ring
     }
 
 /** The global GIF / video, and the ones assigned to chosen songs. */

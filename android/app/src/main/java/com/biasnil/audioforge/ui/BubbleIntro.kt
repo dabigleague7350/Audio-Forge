@@ -29,10 +29,10 @@ import kotlin.random.Random
 
 /** How long the bubble transition runs. Kept a little shorter than the intro sound so the app is
  *  already there, rising, while the last of the sound plays. */
-private const val INTRO_MS = 3000L
+private const val INTRO_MS = 2000L
 
 /** When in the run (0..1) the screen starts rising in from below: as the last bubbles clear the top. */
-private const val REVEAL_AT = 0.66f
+private const val REVEAL_AT = 0.52f
 
 /**
  * Whether the library screen (title bar, lists, mini player, tab bar) is out of the way, below the
@@ -90,36 +90,37 @@ fun BubbleIntroOverlay() {
     var progress by remember { mutableFloatStateOf(0f) }
     val bubbles = remember {
         val random = Random(1999)
-        val list = ArrayList<TransitBubble>(240)
-        // The stream: many small bubbles, fewer big ones (size cubed, so the giants are rare), rising
-        // at slightly different speeds so the column churns instead of moving as one sheet.
-        for (k in 0 until 224) {
+        val list = ArrayList<TransitBubble>(320)
+        // A thick stream: hundreds of bubbles of every size, packed across the whole width, so the
+        // screen fills within a few frames the way the cartoon's bubble wipes do.
+        for (k in 0 until 300) {
             val big = random.nextFloat()
-            val depth = random.nextFloat()
+            val depth = 0.35f + random.nextFloat() * 0.65f
             list.add(
                 TransitBubble(
                     x = random.nextFloat(),
-                    size = 7f + big * big * big * 74f,
-                    amp = 2f + random.nextFloat() * 9f,
-                    freq = 0.7f + random.nextFloat() * 1.6f,
+                    size = 9f + big * big * big * 96f,
+                    amp = 3f + random.nextFloat() * 11f,
+                    freq = 0.9f + random.nextFloat() * 1.8f,
                     phase = random.nextFloat(),
-                    delay = random.nextFloat() * 0.22f,
-                    reach = 1.16f + random.nextFloat() * 0.30f,
+                    // Most start just below the screen; a quarter are already up it, so it is never empty.
+                    delay = 0f,
+                    reach = 0.30f + random.nextFloat() * random.nextFloat() * 0.55f,
                     depth = depth,
                 )
             )
         }
-        // A few heroes: big, slow, glassy bubbles that drift up behind the stream.
-        for (k in 0 until 5) {
+        // A dozen heroes floating slowly through the stream.
+        for (k in 0 until 12) {
             list.add(
                 TransitBubble(
-                    x = 0.08f + random.nextFloat() * 0.84f,
-                    size = 104f + random.nextFloat() * 86f,
-                    amp = 7f + random.nextFloat() * 7f,
-                    freq = 0.28f + random.nextFloat() * 0.22f,
+                    x = 0.04f + random.nextFloat() * 0.92f,
+                    size = 96f + random.nextFloat() * 84f,
+                    amp = 8f + random.nextFloat() * 10f,
+                    freq = 0.25f + random.nextFloat() * 0.3f,
                     phase = random.nextFloat(),
-                    delay = random.nextFloat() * 0.10f,
-                    reach = 0.92f + random.nextFloat() * 0.12f,
+                    delay = 0f,
+                    reach = 0.18f + random.nextFloat() * 0.34f,
                     depth = 1f,
                 )
             )
@@ -182,44 +183,44 @@ fun BubbleIntroOverlay() {
         val w = size.width
         val h = size.height
         val unit = 1.dp.toPx()
-        // The stream keeps a little water haze at the bottom that thins out as everything leaves.
-        val haze = (1f - smooth01(p / 0.72f)) * 0.5f
+        // A breath of clean water at the bottom, gone by the time the stream is up.
+        val haze = (1f - (p / 0.5f)).coerceIn(0f, 1f) * 0.35f
         if (haze > 0.01f) {
             drawRect(
                 Brush.verticalGradient(
                     0f to Color.Transparent,
-                    1f to Color(0xFF2FA8DC).copy(alpha = 0.42f * haze),
-                    startY = h * 0.55f,
+                    1f to Color(0xFF2FA8DC).copy(alpha = 0.30f * haze),
+                    startY = h * 0.60f,
                     endY = h,
                 ),
-                topLeft = Offset(0f, h * 0.55f),
-                size = Size(w, h * 0.45f),
+                topLeft = Offset(0f, h * 0.60f),
+                size = Size(w, h * 0.40f),
             )
         }
         // The whole column boils: a slow sideways sway of everything, like looking up through water.
         val boil = sin(2.0 * PI * p * 2.2).toFloat() * 5f * unit
         bubbles.forEach { b ->
-            val local = ((p - b.delay) / (1f - b.delay)).coerceIn(-1f, 1f)
-            if (local <= 0f) return@forEach
-            val r = (b.size * unit / 2f) * (0.62f + 0.38f * b.depth)
-            // Buoyancy: a slow start, then a steady climb; big hero bubbles float slower.
-            val climb = (local * local * (3f - 2f * local) * 0.55f + local * 0.45f)
-            val travel = (h + 2f * r) * b.reach
-            val y = h + r - travel * climb
+            val local = p
+            val r = (b.size * unit / 2f) * (0.55f + 0.45f * b.depth)
+            // Fast, buoyant climb: everything moves up at once, the whole column reaching the top in
+            // about two thirds of the run, a little faster the further it has come.
+            val climb = (local * 1.55f).coerceIn(0f, 1.6f)
+            val travel = (h + 2f * r)
+            val y = h + r - (b.reach + climb) * travel
             if (y + r < -unit || y - r > h + unit) return@forEach
             val sway = sin(2.0 * PI * (p * b.freq + b.phase)).toFloat() * b.amp * unit * (0.6f + 0.6f * b.depth)
             val x = b.x * w + sway + boil
             if (x + r < 0f || x - r > w) return@forEach
             // Bubbles squish slightly as they rise and wobble, and pop out of sight at the very top.
             val wobble = sin(2.0 * PI * (p * 2.4f + b.phase)).toFloat() * 0.05f
-            val fadeEdge = ((y + r) / (h * 0.16f)).coerceIn(0f, 1f)
-            val alpha = ((0.42f + 0.58f * b.depth) * fadeEdge).coerceIn(0f, 1f)
+            val fadeEdge = ((y + r) / (h * 0.14f)).coerceIn(0f, 1f)
+            val alpha = ((0.82f + 0.18f * b.depth) * fadeEdge).coerceIn(0f, 1f)
             if (alpha <= 0.02f || r < 1.2f) return@forEach
             withTransform({
                 translate(x, y)
                 scale(r * (1f + wobble), r * (1f - wobble), pivot = Offset.Zero)
             }) {
-                drawTransitBubble(body, sheen, alpha, rim = (1.8f * unit / r).coerceAtLeast(0.032f))
+                drawTransitBubble(body, sheen, alpha, rim = (2.6f * unit / r).coerceAtLeast(0.055f))
             }
         }
         // The last bubble pops into a soft ring of foam as the app rises through it.
@@ -248,30 +249,39 @@ fun BubbleIntroOverlay() {
  */
 private fun DrawScope.drawTransitBubble(body: Brush, sheen: Brush, alpha: Float, rim: Float) {
     drawCircle(body, radius = 1f, center = Offset.Zero, alpha = alpha)
-    // The window: a wide, soft oval of light across the upper left.
+    // The thick crescent window of the cartoon bubbles: a bold white arc across the upper left,
+    // tapering at both ends, with a smaller glint on the far side.
+    drawArc(
+        Color.White.copy(alpha = 0.96f * alpha),
+        startAngle = 186f,
+        sweepAngle = 78f,
+        useCenter = false,
+        topLeft = Offset(-0.70f, -0.70f),
+        size = Size(1.40f, 1.40f),
+        style = Stroke(0.20f, cap = StrokeCap.Round),
+    )
     withTransform({
-        translate(-0.30f, -0.34f)
-        scale(0.52f, 0.34f, pivot = Offset.Zero)
+        translate(0.34f, 0.30f)
+        scale(0.26f, 0.15f, pivot = Offset.Zero)
     }) {
-        drawCircle(sheen, radius = 1f, center = Offset.Zero, alpha = 0.85f * alpha)
+        drawCircle(sheen, radius = 1f, center = Offset.Zero, alpha = 0.75f * alpha)
     }
-    // A smaller glint opposite it, and the rim.
-    drawCircle(Color.White.copy(alpha = 0.55f * alpha), radius = 0.11f, center = Offset(0.30f, 0.20f))
-    drawCircle(Color.White.copy(alpha = 0.20f * alpha), radius = 0.055f, center = Offset(0.18f, 0.42f))
+    drawCircle(Color.White.copy(alpha = 0.55f * alpha), radius = 0.055f, center = Offset(0.20f, 0.52f))
+    // The thick rim.
     drawCircle(
-        Color.White.copy(alpha = 0.72f * alpha),
+        Color.White.copy(alpha = 0.92f * alpha),
         radius = 1f - rim / 2f,
         center = Offset.Zero,
         style = Stroke(rim),
     )
-    // Water gathered at the bottom of the glass, like the background bubbles.
+    // Cool water gathered at the bottom of the glass.
     drawArc(
-        Color(0xFF9DEBFF).copy(alpha = 0.38f * alpha),
-        startAngle = 32f,
-        sweepAngle = 56f,
+        Color(0xFF9DEBFF).copy(alpha = 0.34f * alpha),
+        startAngle = 30f,
+        sweepAngle = 60f,
         useCenter = false,
-        topLeft = Offset(-0.84f, -0.84f),
-        size = Size(1.68f, 1.68f),
-        style = Stroke(0.06f, cap = StrokeCap.Round),
+        topLeft = Offset(-0.86f, -0.86f),
+        size = Size(1.72f, 1.72f),
+        style = Stroke(0.05f, cap = StrokeCap.Round),
     )
 }

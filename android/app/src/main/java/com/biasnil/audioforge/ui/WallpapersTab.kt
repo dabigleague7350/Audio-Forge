@@ -126,6 +126,11 @@ fun WallpapersTab(onOpenPage: (Page) -> Unit) {
             Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.wallpaper_add))
         }
+
+        HorizontalDivider(Modifier.padding(vertical = 8.dp))
+        // The level showcase: one look for every song of the album (a game level, a record) that is
+        // playing, found and pinned as each song's own live wallpaper.
+        LevelShowcase()
     }
 
     removingId?.let { id ->
@@ -143,6 +148,64 @@ fun WallpapersTab(onOpenPage: (Page) -> Unit) {
                 TextButton(onClick = { removingId = null }) { Text(stringResource(R.string.cancel)) }
             },
         )
+    }
+}
+
+/**
+ * The Showcase tool. Whatever is playing has an album, and an album's songs are a level of the game
+ * soundtrack: this finds one showcase video for that whole level and pins it as the live wallpaper of
+ * every one of its songs at once (one entry, so it is easy to change or remove later). It also says how
+ * much of the level already has a wallpaper, so a half-dressed level is easy to spot.
+ */
+@Composable
+private fun LevelShowcase() {
+    val container = LocalAppContainer.current
+    val settings by container.store.settings.collectAsStateWithLifecycle()
+    val tracks by container.library.tracks.collectAsStateWithLifecycle()
+    val playback by container.playback.state.collectAsStateWithLifecycle()
+    val level = playback.current?.album.orEmpty()
+    val levelTracks = remember(tracks, level) {
+        if (level.isEmpty()) emptyList() else tracks.filter { it.album == level }
+    }
+    val finder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null && levelTracks.isNotEmpty()) {
+            // One showcase for the level: every song of the album points at the same video.
+            container.wallpapers.addEntry(uri, levelTracks.map { it.uri })
+            AeroSounds.play(AeroSounds.Kind.AlbumOpen)
+        }
+    }
+
+    SectionHeader("Showcase")
+    Text(
+        text = "One live wallpaper for a whole level of the game soundtrack. Start any song of a level " +
+            "(an album) and pick a video here: every song of that level gets it, one after another, " +
+            "the way the game shows the level. Clear mode then plays it full screen.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 16.dp),
+    )
+    if (level.isEmpty()) {
+        Text(
+            text = "Play a song first, and its level appears here.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+        return
+    }
+    val covered = levelTracks.count { container.wallpapers.resolveVideoFor(it.uri, settings) != null }
+    Text(
+        text = "Level: $level \u00B7 ${levelTracks.size} songs \u00B7 $covered with a live wallpaper",
+        style = MaterialTheme.typography.bodyMedium,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+    )
+    Row(Modifier.padding(horizontal = 8.dp)) {
+        TextButton(onClick = { finder.launch(arrayOf("video/*")) }) { Text("Find a showcase for this level") }
+        if (settings.globalWallpaperUri.isNotEmpty()) {
+            TextButton(onClick = {
+                container.wallpapers.addEntry(android.net.Uri.parse(settings.globalWallpaperUri), levelTracks.map { it.uri })
+                AeroSounds.play(AeroSounds.Kind.AlbumOpen)
+            }) { Text("Use the global one") }
+        }
     }
 }
 

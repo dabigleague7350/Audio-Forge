@@ -173,6 +173,15 @@ fun TracksTab(state: SongsTabState, shownSongs: ShownSongs?, onRequestAudioPermi
         } else {
             Box(Modifier.fillMaxSize()) {
                 LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+                    if (!state.selecting) {
+                        item(key = "hero") {
+                            PageHero(
+                                title = stringResource(R.string.tab_songs),
+                                subtitle = "${shown.size} songs \u00B7 ${shown.sumOf { it.durationMs } / 60000} minutes",
+                                icon = AppIcons.MusicNote,
+                            )
+                        }
+                    }
                     itemsIndexed(shown, key = { _, track -> track.uri }) { index, track ->
                         if (state.selecting) {
                             val selected = track.uri in state.selection

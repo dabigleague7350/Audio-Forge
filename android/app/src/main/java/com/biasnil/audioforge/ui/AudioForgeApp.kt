@@ -223,10 +223,11 @@ private fun AudioForgeAppContent(container: AppContainer) {
             stack = stack.dropLast(1)
         }
 
-        // The app stays in portrait, except the Now Playing screen and the minigame (its page and the
-        // game itself in Clean screen), which turn with the phone and have a layout for each way.
+        // The app stays in portrait. Only Now Playing turns with the phone: the minigames (their pages
+        // and the game played in Clean screen) are built around one upright field, and a sideways one
+        // used to squeeze the ring and throw the numbers about, so they stay upright.
         val top = stack.lastOrNull()
-        val rotatable = top == Page.NowPlaying || top == Page.BeatGame || top == Page.BeatTiles || top == Page.BeatCatch || UiReveal.cleanScreen
+        val rotatable = top == Page.NowPlaying && !UiReveal.cleanScreen
         androidx.compose.runtime.SideEffect { UiReveal.fullPage = top == Page.NowPlaying || top == Page.BeatGame || top == Page.BeatTiles || top == Page.BeatCatch }
         val hostContext = androidx.compose.ui.platform.LocalContext.current
         androidx.compose.runtime.DisposableEffect(rotatable) {
@@ -515,6 +516,7 @@ private fun AppBackdrop(modifier: Modifier = Modifier) {
             settings.extraLook == 2 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> MetroBackground(light = light, veil = veil, tint = tint)
             settings.extraLook == 3 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> DarkAeroBackground(light = light, veil = veil, tint = tint)
             settings.extraLook == 4 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> TechnozenBackground(light = light, veil = veil, tint = tint)
+            settings.extraLook == 5 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> NeoShaderBackground(light = light, veil = veil, tint = tint)
             settings.ecoLook -> EcoBackground(light = light, veil = veil, tint = tint)
             settings.aquaLook -> AquaBackground(light = light, veil = veil, tint = tint)
             settings.frutigerAero -> FrutigerAeroBackground(light = light, veil = veil, tint = tint)
@@ -529,6 +531,7 @@ private fun AppBackdrop(modifier: Modifier = Modifier) {
                 settings.extraLook == 2 && !settings.ecoLook && !settings.aquaLook -> ThemeObjectKind.METRO
                 settings.extraLook == 3 && !settings.ecoLook && !settings.aquaLook -> ThemeObjectKind.DARK_AERO
                 settings.extraLook == 4 && !settings.ecoLook && !settings.aquaLook -> ThemeObjectKind.TECHNOZEN
+                settings.extraLook == 5 && !settings.ecoLook && !settings.aquaLook -> ThemeObjectKind.NEO
                 settings.ecoLook -> ThemeObjectKind.ECO
                 settings.aquaLook -> ThemeObjectKind.AQUA
                 else -> ThemeObjectKind.AERO

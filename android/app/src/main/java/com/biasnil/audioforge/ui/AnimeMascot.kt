@@ -2,75 +2,59 @@ package com.biasnil.audioforge.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
-import kotlin.random.Random
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.imageResource
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.cos
-import kotlin.math.max
-import kotlin.math.roundToInt
 import kotlin.math.sin
 
 private val MASCOT_REPLIES = listOf("Hehe!", "Again!", "Pop pop!", "That tickles~", "Music time?", "Nice taste!", "Ganbare!")
 
-/** The sticker is 459 x 307; the picture is a little taller so there is room above her head for the hops. */
-private const val FIG_W = 459f
-private const val FIG_H = 400f
-private const val STICKER_H = 307f
-
-/** What a figure is doing right now. Read only while drawing, so changing it never recomposes anything. */
+/**
+ * What a figure is doing right now. Read only while drawing, so changing it never recomposes anything.
+ */
 internal class FigureMotion {
     /** Seconds, always running: drives every cycle. */
     var clock by mutableFloatStateOf(0f)
-    /** 0 standing (small idle bob), 1 walking (a quick bouncy shuffle). */
+    /** 0 standing (small idle bob), 1 dancing (a quick bouncy shuffle). */
     var stride by mutableFloatStateOf(0f)
     /** 0..1 while she is in the air after a tap; 0 otherwise. */
     var hop by mutableFloatStateOf(0f)
@@ -80,177 +64,360 @@ internal class FigureMotion {
     var groove by mutableFloatStateOf(0f)
 }
 
+// ---------------------------------------------------------------------------------------------
+// The cast, drawn rather than pasted
+// ---------------------------------------------------------------------------------------------
+
 /**
- * A character: the real sticker artwork, brought to life by moving the picture itself. She breathes, sways
- * and tilts her head, squashes and stretches as she bounces (to the music, when she walks, and in a big
- * jump after a tap), leans into the way she moves, throws a soft shadow on the ground and lets little
- * sparkles of her hair colour twinkle around her when she dances. The picture's shape is fixed, so give it a
- * width or a height.
+ * The app's mascots, redrawn from nothing in Round 7. The old artwork was a set of pasted stickers;
+ * now every character is drawn with the canvas itself, in one chibi style, with her own hair shape,
+ * bow, eye colour and outfit worked out from her [MascotLook]. Because they are drawn, they can
+ * blink, breathe, wave, bounce to the beat and squash when they land, and they stay sharp at any
+ * size instead of going soft when they are scaled up.
  */
 @Composable
 internal fun AnimeFigure(look: MascotLook, motion: FigureMotion, modifier: Modifier = Modifier) {
-    val sticker = ImageBitmap.imageResource(look.image)
-    Canvas(modifier.aspectRatio(FIG_W / FIG_H)) {
-        drawFigure(sticker, look, motion)
+    Canvas(modifier.aspectRatio(0.66f)) {
+        drawChibi(look, motion)
     }
 }
 
-private fun DrawScope.drawFigure(sticker: ImageBitmap, look: MascotLook, m: FigureMotion) {
-    val u = size.width / FIG_W
-    val tau = (2.0 * PI).toFloat()
-    val groove = m.groove
-    val stride = m.stride
-    // Bounces: about 2 a second when walking, a calm 1.4 when dancing, a slow breath when standing.
-    val rate = 0.45f + 1.5f * stride + 1.0f * groove
-    val phase = m.clock * rate * tau
-    val bounce = abs(sin(phase * 0.5f)) // 0 on the ground, 1 at the top of the bounce
-    val big = max(stride, groove)
+/** The six hair shapes, picked from the character's own artwork id, so the cast stays distinct. */
+private fun styleOf(look: MascotLook): Int = ((look.image and 0x7fffffff) / 7) % 6
 
-    var lift = bounce * (1.5f + 6f * big) * u
-    var squashY = 1f + 0.010f * sin(m.clock * 2.1f * tau * 0.25f) + big * (0.025f * bounce - 0.012f * (1f - bounce))
-    var tilt = sin(phase * 0.25f) * (0.8f + 1.6f * groove + 1.0f * stride) + m.lean * 5f
+private fun eyeColour(look: MascotLook): Color {
+    val hash = look.name.hashCode()
+    val palette = longArrayOf(0xFF3E7BD6, 0xFFD9455F, 0xFF7A4FD0, 0xFF2FA98A, 0xFFD08A2A, 0xFF3FA0C8, 0xFFE06AB4)
+    val i = (if (hash < 0) -hash else hash) % palette.size
+    return Color(palette[i])
+}
 
-    // The tap: a big hop with a stretch on the way up and a squash on landing.
-    val k = m.hop
-    if (k > 0f) {
-        val air = 4f * k * (1f - k)
-        lift += air * 20f * u
-        val landing = max(0f, 1f - k / 0.16f) + max(0f, (k - 0.84f) / 0.16f)
-        squashY += 0.05f * air - 0.06f * landing
-    }
-    val squashX = 1f - (squashY - 1f) * 0.7f
+private fun skin(look: MascotLook): Color = Color(0xFFFFE2D2)
 
-    val w = size.width
-    val groundY = size.height - 4f * u
-    val pivot = Offset(w / 2f, groundY)
+private fun DrawScope.drawChibi(look: MascotLook, m: FigureMotion) {
+    if (size.width < 4f || size.height < 4f) return
+    // One unit is a hundred-and-fiftieth of the height, so the figure fits whatever box it is given.
+    val u = size.height / 150f
+    val feet = Offset(size.width / 2f, size.height * 0.97f)
+    val clock = m.clock
+    val breathe = sin(clock * 2f) * 0.5f + 0.5f
+    val dance = m.groove.coerceIn(0f, 1f)
+    val hop = m.hop.coerceIn(0f, 1f)
+    val hopUp = sin(hop * PI.toFloat()) * 22f * u
+    val squash = 1f + 0.06f * sin(hop * PI.toFloat()) - 0.02f * breathe * dance
+    val sway = sin(clock * 2.4f) * (2f + 4f * dance)
+    val lean = m.lean.coerceIn(-1f, 1f) * 4f
 
-    // The shadow stays put and shrinks as she rises.
-    val air01 = (lift / (70f * u)).coerceIn(0f, 1f)
-    val shadowW = w * 0.62f * (1f - 0.35f * air01)
+    fun at(x: Float, y: Float) = Offset(feet.x + x * u + sway * (y / -100f), feet.y + y * u)
+
+    // Ground shadow: wider and softer on the way down, small in the air.
     drawOval(
-        Color.Black.copy(alpha = 0.22f * (1f - 0.6f * air01)),
-        topLeft = Offset(w / 2f - shadowW / 2f, groundY - 7f * u),
-        size = Size(shadowW, 14f * u),
+        Color.Black.copy(alpha = 0.20f - 0.10f * hop),
+        topLeft = Offset(feet.x - 30f * u * (1f - 0.3f * hop), feet.y - 5f * u),
+        size = Size(60f * u * (1f - 0.3f * hop), 11f * u),
     )
 
-    // The whole body moves, not just the legs: the picture is drawn in horizontal slices, and each slice (head, shoulders,
-    // waist, hips, feet) moves a little differently, so the body bends, sways and swings as one flowing shape.
-    val t = m.clock
-    val seg = t / 3.4f
-    val move = if (groove > 0.35f) seg.toInt() % 4 else -1
-    val segT = seg - seg.toInt()
-    val env = sin(PI.toFloat() * segT) // eases every dance move in and out
-    val walkPh = t * 6.6f
-    val breathe = t * 1.3f
-    // A tap turns her all the way round once; the twirl dance move does the same.
-    val spin = when {
-        k > 0f -> tau * (k * k * (3f - 2f * k))
-        move == 1 -> tau * (segT * segT * (3f - 2f * segT))
-        else -> 0f
-    }
-    val facing = abs(cos(spin * 0.5f)).coerceAtLeast(0.12f)
-    // f runs from 0 (the top of her head) to 1 (her feet, which stay planted).
-    fun sideways(f: Float): Float {
-        val free = (1f - 0.9f * f)
-        var dx = 3.5f * sin(breathe * 0.7f - f * 1.6f) * (1f - f) // breathing: the upper body drifts a little
-        if (stride > 0.02f) {
-            // Walking: the hips swing with each step, the shoulders swing the other way, the head follows.
-            val step = walkPh * 0.5f
-            dx += stride * (6f * sin(step) * sin(PI.toFloat() * f) - 5f * sin(step - 0.5f) * (1f - f) * (1f - f))
-        }
-        if (groove > 0.02f) {
-            dx += groove * when (move) {
-                0 -> 16f * sin(t * 4.2f - f * 2.4f) * free * free                     // S-shaped sway
-                2 -> 10f * env * (1f - f) * (1f - f)                                   // bow: head and shoulders lean forward
-                3 -> 13f * sin(t * 5f) * (0.4f - f) * 2f * (1f - 0.6f * f)             // hip swing against the shoulders
-                else -> 4f * sin(t * 3f - f * 2f) * free
+    translate(top = -hopUp) {
+        scale(1f, squash, pivot = feet) {
+            rotate(lean, pivot = feet) {
+                // ---- legs and shoes ----
+                val legColour = skin(look)
+                for (side in intArrayOf(-1, 1)) {
+                    drawRoundRect(
+                        legColour,
+                        topLeft = at(side * 9f - 4.5f, -34f),
+                        size = Size(9f * u, 26f * u),
+                        cornerRadius = CornerRadius(4f * u, 4f * u),
+                    )
+                    drawRoundRect(
+                        look.shoe,
+                        topLeft = at(side * 11f - 9f, -10f),
+                        size = Size(18f * u, 9f * u),
+                        cornerRadius = CornerRadius(5f * u, 5f * u),
+                    )
+                }
+
+                // ---- the dress: a sailor top over a flared skirt ----
+                val skirt = Path().apply {
+                    moveTo(at(-17f, -44f).x, at(-17f, -44f).y)
+                    lineTo(at(17f, -44f).x, at(17f, -44f).y)
+                    lineTo(at(29f, -19f).x, at(29f, -19f).y)
+                    quadraticBezierTo(at(0f, -13f).x, at(0f, -13f).y, at(-29f, -19f).x, at(-29f, -19f).y)
+                    close()
+                }
+                drawPath(skirt, look.skirt)
+                // Pleats and the bright hem.
+                for (k in -2..2) {
+                    if (k == 0) continue
+                    drawLine(
+                        Color.White.copy(alpha = 0.12f),
+                        at(k * 6f, -42f),
+                        at(k * 11f, -20f),
+                        strokeWidth = 1.1f * u,
+                        cap = StrokeCap.Round,
+                    )
+                }
+                drawLine(
+                    look.trim.copy(alpha = 0.9f),
+                    at(-27f, -21f),
+                    at(27f, -21f),
+                    strokeWidth = 2.6f * u,
+                    cap = StrokeCap.Round,
+                )
+
+                // The top.
+                drawRoundRect(
+                    Color.White.copy(alpha = 0.94f),
+                    topLeft = at(-14f, -66f),
+                    size = Size(28f * u, 24f * u),
+                    cornerRadius = CornerRadius(8f * u, 8f * u),
+                )
+                // Sailor collar and the chest bow in her ribbon colour.
+                val collar = Path().apply {
+                    moveTo(at(-14f, -66f).x, at(-14f, -66f).y)
+                    lineTo(at(0f, -54f).x, at(0f, -54f).y)
+                    lineTo(at(14f, -66f).x, at(14f, -66f).y)
+                    close()
+                }
+                drawPath(collar, look.trim)
+                val bow = Path().apply {
+                    moveTo(at(0f, -52f).x, at(0f, -52f).y)
+                    lineTo(at(-7f, -57f).x, at(-7f, -57f).y)
+                    lineTo(at(-7f, -47f).x, at(-7f, -47f).y)
+                    close()
+                }
+                drawPath(bow, look.trim)
+                val bowR = Path().apply {
+                    moveTo(at(0f, -52f).x, at(0f, -52f).y)
+                    lineTo(at(7f, -57f).x, at(7f, -57f).y)
+                    lineTo(at(7f, -47f).x, at(7f, -47f).y)
+                    close()
+                }
+                drawPath(bowR, look.trim)
+                drawCircle(look.trim, radius = 2.4f * u, center = at(0f, -52f))
+
+                // ---- arms: one down, one waving to the beat ----
+                val wave = 22f + 16f * sin(clock * (2.2f + dance * 2.2f))
+                drawLine(
+                    skin(look),
+                    at(-13f, -62f),
+                    at(-24f + sway * 0.2f, -44f),
+                    strokeWidth = 7f * u,
+                    cap = StrokeCap.Round,
+                )
+                drawCircle(skin(look), radius = 4f * u, center = at(-25f + sway * 0.2f, -43f))
+                val shoulder = at(13f, -62f)
+                val handAng = (-70f - wave) * PI.toFloat() / 180f
+                val hand = Offset(shoulder.x + cos(handAng) * 26f * u, shoulder.y + sin(handAng) * 26f * u)
+                drawLine(skin(look), shoulder, hand, strokeWidth = 7f * u, cap = StrokeCap.Round)
+                drawCircle(skin(look), radius = 4.4f * u, center = hand)
+
+                // ---- the head ----
+                val headC = at(0f, -90f)
+                val headR = 26f * u
+                drawCircle(skin(look), radius = headR, center = headC)
+                // Ears.
+                drawCircle(skin(look), radius = 4.5f * u, center = Offset(headC.x - headR + 1f * u, headC.y + 2f * u))
+                drawCircle(skin(look), radius = 4.5f * u, center = Offset(headC.x + headR - 1f * u, headC.y + 2f * u))
+
+                // Hair behind the head (and her own style on top of it).
+                drawHairBack(look, styleOf(look), headC, headR, clock, dance)
+
+                // Bangs: a soft fringe with a couple of points.
+                val fringe = Path().apply {
+                    moveTo(headC.x - headR, headC.y - 2f * u)
+                    quadraticBezierTo(headC.x - headR * 0.7f, headC.y - headR * 1.15f, headC.x, headC.y - headR * 1.05f)
+                    quadraticBezierTo(headC.x + headR * 0.75f, headC.y - headR * 1.15f, headC.x + headR, headC.y - 2f * u)
+                    quadraticBezierTo(headC.x + headR * 0.35f, headC.y - headR * 0.55f, headC.x + 2f * u, headC.y - headR * 0.72f)
+                    quadraticBezierTo(headC.x - headR * 0.4f, headC.y - headR * 0.5f, headC.x - headR, headC.y - 2f * u)
+                    close()
+                }
+                drawPath(fringe, look.hair)
+                // The shine along the fringe.
+                drawArc(
+                    Color.White.copy(alpha = 0.45f),
+                    startAngle = 205f,
+                    sweepAngle = 60f,
+                    useCenter = false,
+                    topLeft = Offset(headC.x - headR * 0.86f, headC.y - headR * 0.96f),
+                    size = Size(headR * 1.7f, headR * 1.5f),
+                    style = Stroke(2.2f * u, cap = StrokeCap.Round),
+                )
+
+                // Eyes: big, with two glints. She blinks every few seconds.
+                val blink = (clock % 4.4f) < 0.12f
+                for (side in intArrayOf(-1, 1)) {
+                    val eye = Offset(headC.x + side * 9.5f * u, headC.y + 2f * u)
+                    if (blink) {
+                        drawArc(
+                            Color(0xFF4A3A3A),
+                            if (side < 0) 20f else 160f,
+                            140f,
+                            useCenter = false,
+                            topLeft = Offset(eye.x - 5.4f * u, eye.y - 3f * u),
+                            size = Size(10.8f * u, 7f * u),
+                            style = Stroke(1.8f * u, cap = StrokeCap.Round),
+                        )
+                    } else {
+                        drawOval(Color.White, Offset(eye.x - 5.6f * u, eye.y - 7f * u), Size(11.2f * u, 14f * u))
+                        drawOval(eyeColour(look), Offset(eye.x - 4.3f * u, eye.y - 5.6f * u), Size(8.6f * u, 11.2f * u))
+                        drawOval(Color(0xFF211A22), Offset(eye.x - 2.2f * u, eye.y - 2.6f * u), Size(4.4f * u, 6.2f * u))
+                        drawCircle(Color.White, radius = 2.2f * u, center = Offset(eye.x - 1.4f * u, eye.y - 4f * u))
+                        drawCircle(Color.White.copy(alpha = 0.75f), radius = 1.1f * u, center = Offset(eye.x + 1.8f * u, eye.y + 1.6f * u))
+                        // Lashes.
+                        drawArc(
+                            Color(0xFF2C2030),
+                            200f,
+                            140f,
+                            useCenter = false,
+                            topLeft = Offset(eye.x - 6f * u, eye.y - 7.4f * u),
+                            size = Size(12f * u, 13f * u),
+                            style = Stroke(1.6f * u, cap = StrokeCap.Round),
+                        )
+                    }
+                    // Brows.
+                    drawArc(
+                        look.hair.copy(alpha = 0.85f),
+                        if (side < 0) 200f else 250f,
+                        90f,
+                        useCenter = false,
+                        topLeft = Offset(eye.x - 5f * u, eye.y - 12.5f * u),
+                        size = Size(10f * u, 6f * u),
+                        style = Stroke(1.5f * u, cap = StrokeCap.Round),
+                    )
+                }
+                // Blush and a small open smile.
+                drawCircle(Color(0xFFFF8FA6).copy(alpha = 0.45f), radius = 4.2f * u, center = Offset(headC.x - 16f * u, headC.y + 10f * u))
+                drawCircle(Color(0xFFFF8FA6).copy(alpha = 0.45f), radius = 4.2f * u, center = Offset(headC.x + 16f * u, headC.y + 10f * u))
+                val smile = Path().apply {
+                    moveTo(headC.x - 3.4f * u, headC.y + 12f * u)
+                    quadraticBezierTo(headC.x, headC.y + 16.5f * u, headC.x + 3.4f * u, headC.y + 12f * u)
+                }
+                drawPath(smile, Color(0xFFB4506A), style = Stroke(1.6f * u, cap = StrokeCap.Round))
+
+                // Accessory on the front of the hair, in her ribbon colour.
+                when (styleOf(look)) {
+                    0, 4 -> { // two little ribbons on the twin tails / buns
+                        drawCircle(look.trim, radius = 2.6f * u, center = Offset(headC.x - headR * 0.85f, headC.y - headR * 0.55f))
+                        drawCircle(look.trim, radius = 2.6f * u, center = Offset(headC.x + headR * 0.85f, headC.y - headR * 0.55f))
+                    }
+                    1 -> drawCircle(look.trim, radius = 2.4f * u, center = Offset(headC.x - headR * 0.6f, headC.y - headR * 0.75f))
+                    3 -> drawCircle(look.trim, radius = 3f * u, center = Offset(headC.x + headR * 0.55f, headC.y - headR * 0.8f))
+                    else -> { }
+                }
+
+                // Notes of her colour floating up while she dances.
+                if (dance > 0.35f) {
+                    for (k in 0 until 3) {
+                        val phase = ((clock * 0.5f + k * 0.33f) % 1f)
+                        val a = (1f - phase) * 0.8f * dance
+                        val nx = headC.x + (if (k % 2 == 0) 1f else -1f) * (30f + 8f * k) * u
+                        val ny = headC.y - (6f + 34f * phase) * u
+                        drawCircle(look.hair.copy(alpha = a), radius = (2f + 1.4f * (1f - phase)) * u, center = Offset(nx, ny))
+                        drawLine(
+                            look.hair.copy(alpha = a),
+                            Offset(nx, ny),
+                            Offset(nx, ny - 7f * u),
+                            strokeWidth = 1.4f * u,
+                            cap = StrokeCap.Round,
+                        )
+                    }
+                }
             }
         }
-        return dx
     }
-    fun vertical(f: Float): Float {
-        // Bow: the head dips; walking: the whole body rises and falls with each step.
-        val bow = if (groove > 0.02f && move == 2) groove * 15f * env * (1f - f) * (1f - f) else 0f
-        val step = if (stride > 0.02f) -stride * 2.2f * abs(sin(walkPh * 0.5f)) * (1f - f * 0.5f) else 0f
-        return bow + step
-    }
-    val strips = 24
-    val imgW = sticker.width
-    val imgH = sticker.height
-    val baseTop = size.height - STICKER_H * u - 6f * u
-    val fullH = STICKER_H * u
-    translate(left = 0f, top = -lift) {
-        rotate(degrees = tilt, pivot = pivot) {
-            scale(scaleX = squashX, scaleY = squashY, pivot = pivot) {
-                for (i in 0 until strips) {
-                    val f0 = i / strips.toFloat()
-                    val f1 = (i + 1) / strips.toFloat()
-                    val srcTop = (imgH * f0).toInt()
-                    val srcBottom = if (i == strips - 1) imgH else (imgH * f1).toInt()
-                    if (srcBottom <= srcTop) continue
-                    val top = baseTop + fullH * f0 + vertical(f0) * u
-                    val bottom = baseTop + fullH * f1 + vertical(f1) * u
-                    val width = w * facing
-                    val left = w / 2f - width / 2f + sideways((f0 + f1) / 2f) * u * facing
-                    drawImage(
-                        image = sticker,
-                        srcOffset = IntOffset(0, srcTop),
-                        srcSize = IntSize(imgW, srcBottom - srcTop),
-                        dstOffset = IntOffset(left.roundToInt(), top.roundToInt()),
-                        dstSize = IntSize(width.roundToInt().coerceAtLeast(1), (bottom - top + 1f).roundToInt().coerceAtLeast(1)),
+}
+
+/** The hair that sits behind the head: her own silhouette, swaying a little with the clock. */
+private fun DrawScope.drawHairBack(look: MascotLook, style: Int, head: Offset, r: Float, clock: Float, dance: Float) {
+    val u = r / 26f
+    val sway = sin(clock * 1.6f) * (1.4f + 3.4f * dance) * u
+    val hair = look.hair
+    when (style) {
+        1 -> { // long, straight hair falling down her back
+            val path = Path().apply {
+                moveTo(head.x - r * 1.02f, head.y - r * 0.15f)
+                quadraticBezierTo(head.x - r * 1.25f + sway, head.y + r * 1.4f, head.x - r * 0.9f + sway, head.y + r * 2.1f)
+                lineTo(head.x + r * 0.9f + sway, head.y + r * 2.1f)
+                quadraticBezierTo(head.x + r * 1.25f + sway, head.y + r * 1.4f, head.x + r * 1.02f, head.y - r * 0.15f)
+                close()
+            }
+            drawPath(path, hair)
+        }
+        2 -> { // a round bob that stops at her chin
+            drawCircle(hair, radius = r * 1.16f, center = Offset(head.x + sway * 0.4f, head.y - r * 0.06f))
+            drawRoundRect(
+                hair,
+                topLeft = Offset(head.x - r * 1.1f + sway * 0.4f, head.y - r * 0.2f),
+                size = Size(r * 2.2f, r * 0.95f),
+                cornerRadius = CornerRadius(r * 0.5f, r * 0.5f),
+            )
+        }
+        3 -> { // a high ponytail swinging behind her
+            drawCircle(hair, radius = r * 1.08f, center = Offset(head.x, head.y - r * 0.1f))
+            rotate(-24f + sin(clock * 2.2f) * 6f, pivot = Offset(head.x + r * 0.8f, head.y - r * 0.7f)) {
+                drawRoundRect(
+                    hair,
+                    topLeft = Offset(head.x + r * 0.55f + sway, head.y - r * 0.85f),
+                    size = Size(r * 0.75f, r * 2.1f),
+                    cornerRadius = CornerRadius(r * 0.4f, r * 0.4f),
+                )
+            }
+        }
+        4 -> { // two buns
+            drawCircle(hair, radius = r * 1.05f, center = Offset(head.x, head.y - r * 0.06f))
+            drawCircle(hair, radius = r * 0.42f, center = Offset(head.x - r * 0.78f, head.y - r * 0.82f))
+            drawCircle(hair, radius = r * 0.42f, center = Offset(head.x + r * 0.78f, head.y - r * 0.82f))
+        }
+        5 -> drawCircle(hair, radius = r * 1.07f, center = Offset(head.x, head.y - r * 0.08f))
+        else -> { // twin tails, the liveliest of the lot
+            drawCircle(hair, radius = r * 1.06f, center = Offset(head.x, head.y - r * 0.06f))
+            for (side in intArrayOf(-1, 1)) {
+                rotate(side * (10f + sin(clock * 2.3f + side) * 7f), pivot = Offset(head.x + side * r * 0.85f, head.y - r * 0.45f)) {
+                    drawRoundRect(
+                        hair,
+                        topLeft = Offset(head.x + side * r * 0.95f - (if (side < 0) r * 0.95f else 0f) + sway * side, head.y - r * 0.5f),
+                        size = Size(r * 0.85f, r * 1.7f),
+                        cornerRadius = CornerRadius(r * 0.42f, r * 0.42f),
                     )
                 }
             }
         }
     }
-
-    // Sparkles in her hair colour, twinkling around her while she dances or hops.
-    val sparkle = max(groove, if (k > 0f) 1f else 0f)
-    if (sparkle > 0.05f) {
-        for (i in 0 until 5) {
-            val seed = i * 1.7f
-            val tw = 0.5f + 0.5f * sin(m.clock * (2.2f + i * 0.35f) * tau * 0.5f + seed * 3f)
-            val x = w * (0.12f + 0.76f * ((i * 0.37f + 0.1f) % 1f))
-            val y = size.height * (0.10f + 0.5f * ((i * 0.53f + 0.2f) % 1f)) - lift * 0.4f
-            val r = (4f + 4f * tw) * u * 1.6f
-            val c = look.hair.copy(alpha = 0.85f * sparkle * tw)
-            drawLine(c, Offset(x - r, y), Offset(x + r, y), strokeWidth = 2f * u * 1.4f, cap = StrokeCap.Round)
-            drawLine(c, Offset(x, y - r), Offset(x, y + r), strokeWidth = 2f * u * 1.4f, cap = StrokeCap.Round)
-            drawCircle(Color.White.copy(alpha = 0.9f * sparkle * tw), radius = r * 0.28f, center = Offset(x, y))
-        }
-    }
 }
 
-/** Advances [FigureMotion.clock] every frame, runs a hop (after a tap) on top of whatever else she is doing, and calls [onTick]. */
+// ---------------------------------------------------------------------------------------------
+// Motion clock
+// ---------------------------------------------------------------------------------------------
+
+/** One frame clock per figure: calls [onTick] with the seconds since the last frame, and keeps [motion].clock. */
 @Composable
 private fun RunFigureClock(motion: FigureMotion, onTick: (dt: Float) -> Unit = {}) {
     val tick by rememberUpdatedState(onTick)
     LaunchedEffect(motion) {
-        var last = withFrameNanos { it }
+        var last = 0L
         while (true) {
-            val now = withFrameNanos { it }
-            val dt = ((now - last) / 1_000_000_000f).coerceIn(0f, 0.05f)
-            last = now
-            motion.clock += dt
-            if (motion.hop > 0f) {
-                motion.hop += dt / 0.6f
-                if (motion.hop >= 1f) motion.hop = 0f
+            withFrameNanos { now ->
+                if (last != 0L) {
+                    val dt = ((now - last) / 1_000_000_000.0).toFloat().coerceIn(0f, 0.05f)
+                    motion.clock += dt
+                    tick(dt)
+                    // The hop falls back to the ground on its own.
+                    if (motion.hop > 0f) {
+                        motion.hop += dt * 1.9f
+                        if (motion.hop >= 1f) motion.hop = 0f
+                    }
+                }
+                last = now
             }
-            tick(dt)
         }
     }
 }
 
-private fun easeOut(t: Float): Float { val u = 1f - t; return 1f - u * u * u }
-
 /**
- * The app's mascot: one anime girl who lives on Home, always there. She does not walk around any more --
- * she stands in the greeting card, breathing, swaying, with a little hop now and then, and dances on the
- * spot when music plays. Tapping her makes her jump and say her catchphrase (or a reply), and she changes
- * to the next of the cast whenever a new song starts, greeting it with a speech bubble.
- *
- * It is deliberately cheap: one picture moved by a shader-free transform, one frame clock, and a text
- * bubble that is only composed while it is showing.
+ * The Home screen's mascot: one of the cast, standing in place (she never wanders across the screen).
+ * She breathes, blinks, waves and dances with the music, hops when tapped and says a line about the
+ * song that just started. One character per song, so the cast takes turns.
  */
 @Composable
 fun AnimeMascot(modifier: Modifier = Modifier, onSay: (String?) -> Unit = {}) {
@@ -271,7 +438,7 @@ fun AnimeMascot(modifier: Modifier = Modifier, onSay: (String?) -> Unit = {}) {
     var said by remember { mutableStateOf<String?>(null) }
 
     RunFigureClock(motion) { dt ->
-        // In place: no walking, no leaning. She grooves with the music (or hums to herself when it is quiet).
+        // In place: no walking, no leaning. She grooves with the music (or hums to herself when quiet).
         val target = if (playingNow) 1f else 0.30f
         motion.groove += (target - motion.groove) * (dt * 3.0f).coerceAtMost(1f)
         motion.stride += (0f - motion.stride) * (dt * 6f).coerceAtMost(1f)
@@ -297,7 +464,7 @@ fun AnimeMascot(modifier: Modifier = Modifier, onSay: (String?) -> Unit = {}) {
             if (said == line) { said = null; onSay(null) }
         }
     }
-    Box(modifier.height(96.dp), contentAlignment = Alignment.BottomCenter) {
+    Box(modifier.height(110.dp), contentAlignment = Alignment.BottomCenter) {
         Box(
             Modifier
                 .fillMaxHeight()
@@ -328,8 +495,8 @@ fun AnimeMascot(modifier: Modifier = Modifier, onSay: (String?) -> Unit = {}) {
 }
 
 /**
- * One character of the cast on the minigame's page: she dances in place (each a little out of step with
- * the next) and hops when tapped. No walking: the cast is a gallery, not a crowd.
+ * One character of the cast on the minigame's page: she dances in place (each a little out of step
+ * with the next) and hops when tapped. No walking: the cast is a gallery, not a crowd.
  */
 @Composable
 internal fun RosterFigure(look: MascotLook, index: Int) {

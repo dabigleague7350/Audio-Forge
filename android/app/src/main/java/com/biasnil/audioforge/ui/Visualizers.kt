@@ -47,6 +47,7 @@ import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.min
 import kotlin.math.sin
 import kotlin.random.Random
 
@@ -134,6 +135,8 @@ fun VisualizerView(style: VisualizerStyle, frame: VisualizerFrame, color: Color,
             VisualizerStyle.Particles -> particles?.draw(this, levels, frame.timeMs, color)
             VisualizerStyle.Geometric -> geometric(levels, frame.timeMs, color)
             VisualizerStyle.Disc -> disc(levels, frame.spinDegrees, color, cover)
+            VisualizerStyle.BubbleRain -> bubbleRain(levels, frame.timeMs, color)
+            VisualizerStyle.OrbitRing -> orbitRing(levels, frame.timeMs, color)
         }
     }
 }
@@ -385,6 +388,58 @@ private class ParticleField {
 }
 
 /** A band of sharp triangles whose points jump with the spectrum. */
+/**
+ * Bubbles rising on the bass: each band has its own column, and the louder the band the bigger and
+ * faster the bubbles in it, drawn in the cover's colour with the app's glass rim.
+ */
+private fun DrawScope.bubbleRain(levels: FloatArray, timeMs: Long, color: Color) {
+    val t = timeMs / 1000f
+    val lanes = 9
+    val w = size.width
+    val h = size.height
+    for (lane in 0 until lanes) {
+        val level = levels[(lane * levels.size / lanes).coerceIn(0, levels.lastIndex)]
+        val speed = 0.16f + level * 0.75f
+        for (k in 0 until 3) {
+            val phase = (t * speed + k / 3f + lane * 0.13f) % 1f
+            val r = (2.2f + level * 6.5f) * density * (0.7f + 0.3f * k)
+            val x = w * (0.06f + 0.88f * lane / (lanes - 1f)) + sin(phase * 6.3f + lane) * r * 0.8f
+            val y = h * (1.02f - phase * 1.06f)
+            val a = (0.20f + 0.55f * level) * (1f - phase * 0.35f)
+            drawCircle(color.copy(alpha = a * 0.55f), radius = r, center = Offset(x, y))
+            drawCircle(Color.White.copy(alpha = a), radius = r, center = Offset(x, y), style = Stroke(1.2f * density))
+            drawCircle(Color.White.copy(alpha = a * 0.8f), radius = r * 0.22f, center = Offset(x - r * 0.35f, y - r * 0.35f))
+        }
+    }
+}
+
+/**
+ * A ring of dots that turns with the music: each band owns a dot, and each dot's distance from the
+ * ring and its size follow that band, so the ring breathes with the song like a little orbit.
+ */
+private fun DrawScope.orbitRing(levels: FloatArray, timeMs: Long, color: Color) {
+    val t = timeMs / 1000f
+    val c = Offset(size.width / 2f, size.height / 2f)
+    val base = min(size.width, size.height) * 0.30f
+    val n = levels.size
+    drawCircle(color.copy(alpha = 0.28f), radius = base, center = c, style = Stroke(1.4f * density))
+    drawCircle(color.copy(alpha = 0.14f), radius = base * 1.28f, center = c, style = Stroke(1f * density))
+    for (i in 0 until n) {
+        val level = levels[i]
+        val a = (t * 0.55f + i.toFloat() / n) * 6.2831855f
+        val r = base * (1f + 0.22f * level)
+        val dot = (1.6f + 4.6f * level) * density
+        val x = c.x + cos(a) * r
+        val y = c.y + sin(a) * r
+        drawCircle(color.copy(alpha = 0.30f), radius = dot * 2.1f, center = Offset(x, y))
+        drawCircle(color.copy(alpha = 0.55f + 0.4f * level), radius = dot, center = Offset(x, y))
+        drawCircle(Color.White.copy(alpha = 0.75f), radius = dot * 0.34f, center = Offset(x - dot * 0.3f, y - dot * 0.3f))
+    }
+    // The loudest band flares in the middle.
+    val peak = levels.maxOrNull() ?: 0f
+    drawCircle(color.copy(alpha = 0.25f + 0.4f * peak), radius = base * 0.22f * (0.8f + peak), center = c)
+}
+
 private fun DrawScope.geometric(levels: FloatArray, timeMs: Long, color: Color) {
     val t = timeMs / 1000f
     val count = 7
