@@ -51,13 +51,17 @@ import com.biasnil.audioforge.playback.PlaybackManager
  * Everything is read from the real library; tapping a row, bar or portrait plays or opens the real page.
  */
 
-private val BladePaper = Color(0xFFEDF1F6)
-private val BladeMist = Color(0xFFA7B1BD)
-private val BladeGold = Color(0xFFFFC85E)
-private val BladeGlow = Color(0xFF78B8FF)
+private val BladePaper = Color(0xFFF3F7FC)
+private val BladeMist = Color(0xFF9BAFC4)
+private val BladeGold = Color(0xFF45E0D0)
+private val BladeGlow = Color(0xFF5598FF)
 private const val BLADE_EASE = 300
 
 private enum class HomeBlade { Songs, Genres, Artists }
+
+private val SongsAccent = Color(0xFF45E0D0)
+private val GenresAccent = Color(0xFFA78BFA)
+private val ArtistsAccent = Color(0xFFFF7BB7)
 
 @Composable
 fun HomeBlades(
@@ -91,6 +95,7 @@ fun HomeBlades(
             open = open == HomeBlade.Songs,
             onToggle = { open = if (open == HomeBlade.Songs) null else HomeBlade.Songs },
             onOpenFull = { onOpenTab(LibraryTab.Songs) },
+            accent = SongsAccent,
         ) { SongsExpansion(newest, playback) }
 
         BladeShell(
@@ -100,6 +105,7 @@ fun HomeBlades(
             open = open == HomeBlade.Genres,
             onToggle = { open = if (open == HomeBlade.Genres) null else HomeBlade.Genres },
             onOpenFull = { onOpenTab(LibraryTab.Genres) },
+            accent = GenresAccent,
         ) { GenresExpansion(topGenres, onOpenPage) }
 
         BladeShell(
@@ -109,6 +115,7 @@ fun HomeBlades(
             open = open == HomeBlade.Artists,
             onToggle = { open = if (open == HomeBlade.Artists) null else HomeBlade.Artists },
             onOpenFull = { onOpenTab(LibraryTab.Artists) },
+            accent = ArtistsAccent,
         ) { ArtistsExpansion(topArtists, onOpenPage) }
     }
 }
@@ -121,6 +128,7 @@ private fun BladeShell(
     open: Boolean,
     onToggle: () -> Unit,
     onOpenFull: () -> Unit,
+    accent: Color,
     content: @Composable () -> Unit,
 ) {
     val shape = RoundedCornerShape(18.dp)
@@ -129,7 +137,7 @@ private fun BladeShell(
             .fillMaxWidth()
             .clip(shape)
             .background(Color.White.copy(alpha = if (open) 0.07f else 0.03f))
-            .border(1.dp, if (open) BladeGlow.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.12f), shape),
+            .border(1.dp, if (open) accent.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.12f), shape),
     ) {
         Row(
             Modifier
@@ -143,7 +151,7 @@ private fun BladeShell(
         ) {
             Text(
                 index,
-                color = if (open) BladeGold else BladeMist.copy(alpha = 0.6f),
+                color = if (open) accent else BladeMist.copy(alpha = 0.6f),
                 fontSize = 10.sp,
                 letterSpacing = 1.8.sp,
                 fontWeight = FontWeight.Medium,
@@ -155,7 +163,7 @@ private fun BladeShell(
                 Text(caption, color = BladeMist, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.width(12.dp))
-            Text(if (open) "\u2014" else "+", color = if (open) BladeGlow else BladeMist, fontSize = 16.sp)
+            Text(if (open) "\u2014" else "+", color = if (open) accent else BladeMist, fontSize = 16.sp)
         }
         AnimatedVisibility(
             visible = open,

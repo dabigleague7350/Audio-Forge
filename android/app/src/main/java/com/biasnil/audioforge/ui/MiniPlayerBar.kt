@@ -128,7 +128,7 @@ fun MiniPlayerBar(state: PlaybackState, onOpenNowPlaying: () -> Unit, modifier: 
                         .fillMaxWidth(fraction)
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(50))
-                        .background(if (redesign) androidx.compose.ui.graphics.Color(0xFFFFC85E) else MaterialTheme.colorScheme.primary),
+                        .background(if (redesign) androidx.compose.ui.graphics.Color(0xFF45E0D0) else MaterialTheme.colorScheme.primary),
                 )
             }
         }

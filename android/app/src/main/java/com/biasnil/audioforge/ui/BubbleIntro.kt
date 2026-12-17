@@ -107,10 +107,10 @@ fun BubbleIntroOverlay() {
     }
     val body = remember {
         Brush.radialGradient(
-            0f to Color(0xFFD8F6FF).copy(alpha = 0.06f),
-            0.70f to Color(0xFFD8F6FF).copy(alpha = 0.10f),
+            0f to Color(0xFFBDF8FF).copy(alpha = 0.06f),
+            0.70f to Color(0xFFBDF8FF).copy(alpha = 0.10f),
             0.90f to Color.White.copy(alpha = 0.26f),
-            1f to Color(0xFF9ADFF5).copy(alpha = 0.40f),
+            1f to Color(0xFF45E0D0).copy(alpha = 0.40f),
             center = Offset.Zero,
             radius = 1f,
         )
@@ -162,8 +162,8 @@ fun BubbleIntroOverlay() {
         drawRect(
             Brush.verticalGradient(
                 0f to Color.Transparent,
-                fade to Color(0xFF7FD6FF).copy(alpha = 0.55f),
-                1f - fade to Color(0xFF1C7FD0).copy(alpha = 0.72f),
+                fade to Color(0xFF45E0D0).copy(alpha = 0.55f),
+                1f - fade to Color(0xFF145B78).copy(alpha = 0.72f),
                 1f to Color.Transparent,
                 startY = top,
                 endY = top + span,

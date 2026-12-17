@@ -1,41 +1,21 @@
-# AudioForge UI + Gameplay patch
+# Track Fusion redesign patch
 
-Overlay patch for the `Audio-Forge-main` repository.
+Base: Audio-Forge-main.zip uploaded 2026-12-17
+
+## Included
+- Deep-navy / cyan colour system for dark mode; updated accent default.
+- New-install defaults for the redesigned Songs / Genres / Artists Home panels.
+- Distinct cyan, violet and coral identities for Songs, Genres and Artists; each keeps its existing expand/collapse and full-library navigation behavior.
+- Refreshed intro-water palette and mini-player progress accent.
+- New adaptive launcher foreground + monochrome icon assets for all Android density buckets.
+- Updated launcher background and pre-Compose window background.
+
+## Optionality
+- The redesigned Home panels remain switchable in Settings -> More/Extras -> Home -> Redesigned Home.
+- OLED pure-black mode remains available in Appearance. New installs default to the deep-navy palette; users can switch to pure black.
+- Existing saved settings are respected. The new defaults apply only when a preference has not previously been saved.
 
 ## Apply
+Copy the contents of this patch over the matching paths in the Audio-Forge-main repository, then build using the repository's GitHub Actions workflow or Gradle wrapper.
 
-Extract the ZIP over the repository root, allowing the included files under `android/` to overwrite their existing counterparts. Alternatively, apply `AudioForge-UI-Gameplay.patch` from the repository root with `git apply -p1`.
-
-## Included changes
-
-- Rebuilt Bubbles Crush as a swipe-chain rhythm game with gold targets, combo scoring, hit judgements, pause/restart/quit, and a result card.
-- Made Bubbles Beat easier to read and hit: smaller bubbles, slower approach windows, wider judgement windows, and no long-hold tracking.
-- Added consistent result/restart/done handling across the rhythm games; partial runs can be reviewed without overwriting personal bests.
-- Fixed minigame settings contrast and explicitly styled chips, switches, and menu text.
-- Kept gameplay pop/hit SFX audible at a lower level under music, while ducking interface chimes and restoring full SFX level when music stops.
-- Changed Song UI art/video stage to edge-to-edge with a separate, size-adjustable frame preserving the source cover aspect ratio.
-- Redesigned the Home greeting, quick-play tiles, shuffle hero, and minigame studio; album presentation code was left unchanged.
-- Hid generic Clear-mode counters/options during minigames and clears the game overlay when navigating to another library tab such as Settings.
-- Changed the app intro bubbles to drift upward continuously as soon as they appear.
-
-## Verification
-
-No Kotlin parser-level syntax diagnostics were reported by the local compiler pass. A full Android/Compose compile was not possible here: the Gradle wrapper requires Gradle 8.14.3, which is not cached, and this environment cannot reach the Gradle distribution host. Run the project GitHub Actions workflow to validate against the configured Android toolchain.
-
-## Files
-
-- `android/app/src/main/java/com/biasnil/audioforge/data/AppStore.kt`
-- `android/app/src/main/java/com/biasnil/audioforge/ui/AeroSounds.kt`
-- `android/app/src/main/java/com/biasnil/audioforge/ui/AudioForgeApp.kt`
-- `android/app/src/main/java/com/biasnil/audioforge/ui/BeatBubbles.kt`
-- `android/app/src/main/java/com/biasnil/audioforge/ui/BeatCascade.kt`
-- `android/app/src/main/java/com/biasnil/audioforge/ui/BeatGameMenu.kt`
-- `android/app/src/main/java/com/biasnil/audioforge/ui/BeatGamePage.kt`
-- `android/app/src/main/java/com/biasnil/audioforge/ui/BubbleCatch.kt`
-- `android/app/src/main/java/com/biasnil/audioforge/ui/BubbleIntro.kt`
-- `android/app/src/main/java/com/biasnil/audioforge/ui/CleanScreen.kt`
-- `android/app/src/main/java/com/biasnil/audioforge/ui/GameStart.kt`
-- `android/app/src/main/java/com/biasnil/audioforge/ui/HomeScreen.kt`
-- `android/app/src/main/java/com/biasnil/audioforge/ui/Navigation.kt`
-- `android/app/src/main/java/com/biasnil/audioforge/ui/NowPlayingScreen.kt`
-- `android/app/src/main/java/com/biasnil/audioforge/ui/SettingsTab.kt`
+This is a source patch, not a full APK. The portrait/landscape player, Settings, navigation, mini-player, and intro were also designed as editable Figma concepts; this patch deliberately avoids replacing their working playback/navigation logic.

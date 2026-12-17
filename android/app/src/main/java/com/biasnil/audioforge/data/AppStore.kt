@@ -46,8 +46,9 @@ enum class ReverbPreset { Off, SmallRoom, LargeRoom, Hall, Plate }
 /** Everything the app remembers between launches (the desktop's AudioForge.ini). */
 data class AppSettings(
     val appearance: Appearance = Appearance.System,
-    /** Dark mode on true black (OLED); off = a soft dark grey. On by default: the look until now. */
-    val pureBlack: Boolean = true,
+    /** Dark mode on true black (OLED); off = the Track Fusion deep-navy studio palette. */
+    /** OLED true-black mode remains available as an Appearance preference. */
+    val pureBlack: Boolean = false,
     val colourStyle: ColourStyle = ColourStyle.AudioForge,
     /** ColourStyle.Custom's accent (ARGB), one of ui.theme.ACCENT_SWATCHES. */
     val accentColor: Int = DEFAULT_ACCENT,
@@ -175,7 +176,8 @@ data class AppSettings(
     /** Home: the row of shortcuts to the library tabs. */
     val homeBrowseChips: Boolean = true,
     /** Home: the redesigned Songs / Genres / Artists blades instead of the row of library shortcuts. */
-    val homeRedesign: Boolean = false,
+    /** New distinct Songs / Genres / Artists home panels; can be disabled in Settings -> Extras. */
+    val homeRedesign: Boolean = true,
     /** Frutiger looks: a "Clean screen" button on Home hides every button so only the bubbles are left to pop. */
     val cleanScreenButton: Boolean = true,
     /** Clear mode and the minigames: the song's time-synced lyrics at the bottom (can be hidden). */
@@ -263,7 +265,7 @@ data class AppSettings(
     companion object {
         const val EQ_BAND_COUNT = 10
         /** The app's blue (iOS system blue). */
-        const val DEFAULT_ACCENT = 0xFF0A84FF.toInt()
+        const val DEFAULT_ACCENT = 0xFF45E0D0.toInt()
         const val MAX_VOLUME_PERCENT = 200
         const val MAX_STEREO_WIDTH_PERCENT = 200
         const val MAX_KEY_SEMITONES = 12
@@ -314,7 +316,7 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                     ?: if (root.has("darkTheme")) {
                         if (root.optBoolean("darkTheme", true)) Appearance.Dark else Appearance.Light
                     } else Appearance.System,
-                pureBlack = root.optBoolean("pureBlack", true),
+                pureBlack = root.optBoolean("pureBlack", false),
                 colourStyle = ColourStyle.entries.firstOrNull { it.name == root.optString("colourStyle") }
                     ?: ColourStyle.AudioForge,
                 accentColor = root.optInt("accentColor", AppSettings.DEFAULT_ACCENT),
@@ -441,7 +443,7 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 lookupMusicBrainz = root.optBoolean("lookupMusicBrainz", true),
                 homeBeatCard = root.optBoolean("homeBeatCardOptIn", false),
                 homeBrowseChips = root.optBoolean("homeBrowseChips", true),
-                homeRedesign = root.optBoolean("homeRedesign", false),
+                homeRedesign = root.optBoolean("homeRedesign", true),
                 cleanScreenButton = root.optBoolean("cleanScreenButton", true),
                 cleanLyrics = root.optBoolean("cleanLyrics", true),
                 popShapes = root.optInt("popShapes", 1).coerceIn(0, 1),
