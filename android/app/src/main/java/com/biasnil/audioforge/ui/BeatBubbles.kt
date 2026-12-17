@@ -289,6 +289,8 @@ object BeatBubbles {
     // --- Fast passages (osu! streams): the bubbles come as a quick line of small ones, each with a shorter ring. ---
     /** True for the bubbles of a fast passage. */
     internal val rush = BooleanArray(MAX)
+    /** Which playfields are in the middle of a fast passage (the bubbles then carry on in that line). */
+    private val streamOn = BooleanArray(3)
     /** Notes closer than this to a neighbour are part of a fast passage; Hard packs them tighter still. */
     internal val rushGap get() = when (level) { 0 -> 340L; 1 -> 300L; else -> 260L }
     /** The ring of a fast bubble closes faster than a normal one, and faster again on Hard. */
