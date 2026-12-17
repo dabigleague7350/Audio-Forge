@@ -17,9 +17,12 @@ object ExternalSearch {
     /** The words to search for, waiting to be picked up by the Search page (null when nothing waits). */
     var pending by mutableStateOf<String?>(null)
 
-    /** Hands a query over (trimmed and capped, so a huge shared document can't flood the box). */
+    /**
+     * Hands a query over: the first line that has anything in it (a share is often "Title" and then a
+     * link or a paragraph), trimmed and capped, so a shared document can't flood the box.
+     */
     fun hand(query: String?) {
-        val clean = query?.trim()?.replace('\n', ' ')?.takeIf { it.isNotEmpty() } ?: return
-        pending = clean.take(120)
+        val line = query?.lineSequence()?.map { it.trim() }?.firstOrNull { it.isNotEmpty() } ?: return
+        pending = line.take(120)
     }
 }

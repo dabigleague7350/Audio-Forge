@@ -21,7 +21,7 @@ out left to right (all four of its languages are), so those notes should all be 
 
 **3. The bubbles really were at ~100%.** The synthesiser normalises each sound to a peak, and the pops
 were normalised to 0.90 of full scale — so no playback volume could make them quiet. Pops and hits are
-now normalised to 0.30 and played lower still (about a fifth of the old loudness), with the cache
+now normalised to 0.30 and played lower still (about a quarter of the old loudness), with the cache
 renamed so the old hot files can't be reused. The rare fanfare is untouched, exactly as you asked.
 
 ## Neo
