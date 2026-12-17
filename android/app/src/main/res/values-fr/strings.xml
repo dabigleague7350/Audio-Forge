@@ -868,4 +868,37 @@
         <item quantity="many">Tout ajouter (%d)</item>
         <item quantity="other">Tout ajouter (%d)</item>
     </plurals>
+
+    <!-- Website-to-native settings port -->
+    <string name="setting_visualizer_sensitivity">Sensibilité : %1$d %%</string>
+    <string name="setting_visualizer_smoothing">Lissage : %1$d %%</string>
+    <string name="setting_visualizer_colour">Couleur du visualiseur</string>
+    <string name="setting_visualizer_fps">Fréquence d’images du visualiseur</string>
+    <string name="setting_lyrics_size">Taille des paroles</string>
+    <string name="setting_mascot_size">Taille de la mascotte</string>
+    <string name="setting_mascot_side">Position de la mascotte</string>
+    <string name="setting_spread_artists">Varier les artistes en lecture aléatoire</string>
+    <string name="setting_no_fail">Mode sans échec</string>
+    <string name="setting_hit_sounds">Sons de frappe doux</string>
+    <string name="setting_game_audio_offset">Décalage audio du jeu : %1$d ms</string>
+    <string name="setting_wallpaper_fit">Ajustement du fond d’écran</string>
+    <string name="setting_small">Petit</string>
+    <string name="setting_medium">Moyen</string>
+    <string name="setting_large">Grand</string>
+    <string name="setting_left">Gauche</string>
+    <string name="setting_right">Droite</string>
+    <string name="setting_cover">Pochette</string>
+    <string name="setting_accent">Couleur d’accent</string>
+    <string name="setting_rainbow">Arc-en-ciel</string>
+    <string name="setting_fill">Remplir</string>
+    <string name="setting_fit">Ajuster</string>
+    <string name="setting_zoom">Zoom</string>
+    <string name="setting_fps_30">30 FPS</string>
+    <string name="setting_fps_60">60 FPS</string>
+    <string name="setting_visualizer_sensitivity_title">Sensibilité du visualiseur</string>
+    <string name="setting_visualizer_smoothing_title">Lissage du visualiseur</string>
+    <string name="setting_game_audio_offset_title">Décalage audio du jeu</string>
+    <string name="setting_spread_artists_info">Lors du mélange, évite de jouer deux morceaux du même artiste à la suite lorsqu’un autre artiste est disponible.</string>
+    <string name="setting_no_fail_info">Désactivé, le jeu de rythme se termine avec le rang F lorsque la jauge de santé atteint zéro.</string>
+    <string name="setting_hit_sounds_info">Un léger son retentit à chaque réussite ou erreur. Les bulles restent silencieuses pendant la musique du mini-jeu.</string>
 </resources>

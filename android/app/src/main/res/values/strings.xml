@@ -72,6 +72,8 @@
     <string name="settings_clear_mode_lyrics">Lyrics in Clear mode and minigames</string>
     <string name="settings_interface_sounds">Interface sounds</string>
     <string name="settings_cover_colours">Colours follow the cover</string>
+    <string name="settings_vibe_follows_album">Vibe follows the album</string>
+    <string name="settings_bubble_notes">Bubble notifications</string>
     <string name="settings_sky_tint">Tint the sky with the colours</string>
     <string name="settings_colourful_background">Colourful background</string>
     <string name="settings_papyrus_font">Papyrus font</string>
@@ -882,4 +884,37 @@
     <string name="extras_home_browse">Library shortcuts on Home</string>
     <string name="extras_home_redesign">Redesigned Home (Songs, Genres, Artists)</string>
     <string name="extras_home_redesign_hint">Replaces the library shortcuts with three blades: your newest songs, your biggest genres and your top artists. The song bar progress turns gold.</string>
+
+    <!-- Website-to-native settings port -->
+    <string name="setting_visualizer_sensitivity_title">Visualizer sensitivity</string>
+    <string name="setting_visualizer_smoothing_title">Visualizer smoothing</string>
+    <string name="setting_game_audio_offset_title">Game audio offset</string>
+    <string name="setting_visualizer_sensitivity">Sensitivity: %1$d%%</string>
+    <string name="setting_visualizer_smoothing">Smoothing: %1$d%%</string>
+    <string name="setting_visualizer_colour">Visualizer colour</string>
+    <string name="setting_visualizer_fps">Visualizer frame rate</string>
+    <string name="setting_lyrics_size">Lyrics size</string>
+    <string name="setting_mascot_size">Mascot size</string>
+    <string name="setting_mascot_side">Mascot side</string>
+    <string name="setting_spread_artists">Spread artists in shuffle</string>
+    <string name="setting_no_fail">No-fail mode</string>
+    <string name="setting_hit_sounds">Soft hit ticks</string>
+    <string name="setting_game_audio_offset">Game audio offset: %1$d ms</string>
+    <string name="setting_wallpaper_fit">Wallpaper fit</string>
+    <string name="setting_small">Small</string>
+    <string name="setting_medium">Medium</string>
+    <string name="setting_large">Large</string>
+    <string name="setting_left">Left</string>
+    <string name="setting_right">Right</string>
+    <string name="setting_cover">Cover</string>
+    <string name="setting_accent">Accent</string>
+    <string name="setting_rainbow">Rainbow</string>
+    <string name="setting_fill">Fill</string>
+    <string name="setting_fit">Fit</string>
+    <string name="setting_zoom">Zoom</string>
+    <string name="setting_fps_30">30 FPS</string>
+    <string name="setting_fps_60">60 FPS</string>
+    <string name="setting_spread_artists_info">When shuffling, avoid playing the same artist twice in a row whenever another artist is available.</string>
+    <string name="setting_no_fail_info">When disabled, the rhythm games end with an F rank when the health meter reaches zero.</string>
+    <string name="setting_hit_sounds_info">A quiet tick plays on each hit or miss. Bubble pops stay silent while a minigame is playing music.</string>
 </resources>

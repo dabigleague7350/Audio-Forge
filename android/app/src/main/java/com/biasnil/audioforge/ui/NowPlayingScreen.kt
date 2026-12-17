@@ -462,6 +462,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             onSeek = playback::seekTo,
                             modifier = Modifier.fillMaxSize(),
                             large = true,
+                            sizeLevel = settings.lyricsSize,
                         )
                     }
                 }
@@ -494,6 +495,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f),
+                        sizeLevel = settings.lyricsSize,
                     )
                     modeStrip(false)
                     transport(56.dp)
@@ -560,6 +562,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                         WallpaperStage(
                             videoUri = videoUri,
                             playing = state.isPlaying,
+                            fitMode = settings.wallpaperFit,
                             frames = backdropFrames,
                             onFailed = { failed -> failedVideos = failedVideos + failed },
                             onShowing = { videoShowing = it },
@@ -1306,13 +1309,34 @@ private fun rateText(rate: Float): String =
 private fun NowPlayingVisualizer(track: Track, color: Color, cover: Bitmap?, modifier: Modifier = Modifier) {
     val container = LocalAppContainer.current
     val settings by container.store.settings.collectAsStateWithLifecycle()
-    val frame by rememberVisualizerFrame(active = true)
+    val frame by rememberVisualizerFrame(active = true, fps = settings.visualizerFps)
     val media = container.customMedia.resolveFor(track.uri, settings)
     var mediaFailed by remember(media?.uri) { mutableStateOf(false) }
     if (media != null && !mediaFailed) {
         CustomMediaView(media, frame.spinDegrees, onFailed = { mediaFailed = true }, modifier = modifier)
     } else {
         val image = remember(cover) { cover?.asImageBitmap() }
-        VisualizerView(settings.visualizerStyle, frame, color, image, modifier)
+        val sensitivity = settings.visualizerSensitivity / 60f
+        val shownFrame = VisualizerFrame(
+            FloatArray(frame.levels.size) { index ->
+                // Same frequency weighting as the second prototype: progressively brighter treble bands.
+                val bandGain = 0.8f + (index.toFloat() / frame.levels.size.coerceAtLeast(1)) * 1.5f
+                (frame.levels[index] * sensitivity * bandGain).coerceIn(0f, 1f)
+            },
+            frame.timeMs,
+            frame.spinDegrees,
+        )
+        val accent = MaterialTheme.colorScheme.primary
+        val visualizerBase = if (settings.visualizerColour == "accent") accent else color
+        VisualizerView(
+            settings.visualizerStyle,
+            shownFrame,
+            visualizerBase,
+            image,
+            modifier,
+            rainbow = settings.visualizerColour == "rainbow",
+            coverPalette = settings.visualizerColour == "cover",
+            smoothing = settings.visualizerSmoothing,
+        )
     }
 }

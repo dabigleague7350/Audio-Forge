@@ -828,4 +828,37 @@
     <plurals name="length_add_all">
         <item quantity="other">全部加入（%d）</item>
     </plurals>
+
+    <!-- Website-to-native settings port -->
+    <string name="setting_visualizer_sensitivity">靈敏度：%1$d%%</string>
+    <string name="setting_visualizer_smoothing">平滑度：%1$d%%</string>
+    <string name="setting_visualizer_colour">視覺化顏色</string>
+    <string name="setting_visualizer_fps">視覺化影格率</string>
+    <string name="setting_lyrics_size">歌詞大小</string>
+    <string name="setting_mascot_size">吉祥物大小</string>
+    <string name="setting_mascot_side">吉祥物位置</string>
+    <string name="setting_spread_artists">隨機播放時分散藝人</string>
+    <string name="setting_no_fail">不失敗模式</string>
+    <string name="setting_hit_sounds">輕柔擊打音效</string>
+    <string name="setting_game_audio_offset">遊戲音訊偏移：%1$d 毫秒</string>
+    <string name="setting_wallpaper_fit">桌布縮放方式</string>
+    <string name="setting_small">小</string>
+    <string name="setting_medium">中</string>
+    <string name="setting_large">大</string>
+    <string name="setting_left">左</string>
+    <string name="setting_right">右</string>
+    <string name="setting_cover">封面</string>
+    <string name="setting_accent">強調色</string>
+    <string name="setting_rainbow">彩虹</string>
+    <string name="setting_fill">填滿</string>
+    <string name="setting_fit">符合</string>
+    <string name="setting_zoom">縮放</string>
+    <string name="setting_fps_30">30 FPS</string>
+    <string name="setting_fps_60">60 FPS</string>
+    <string name="setting_visualizer_sensitivity_title">視覺化靈敏度</string>
+    <string name="setting_visualizer_smoothing_title">視覺化平滑度</string>
+    <string name="setting_game_audio_offset_title">遊戲音訊偏移</string>
+    <string name="setting_spread_artists_info">隨機播放時，只要還有其他歌手的歌曲可選，就盡量避免連續播放同一位歌手。</string>
+    <string name="setting_no_fail_info">關閉後，生命值降為零時節奏遊戲會以 F 級結束。</string>
+    <string name="setting_hit_sounds_info">每次擊中或失誤時播放輕柔提示音。迷你遊戲播放音樂時，氣泡彈出音會保持靜音。</string>
 </resources>

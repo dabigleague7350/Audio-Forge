@@ -44,6 +44,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -362,6 +363,21 @@ object BeatBubbles {
         private set
     var misses by mutableIntStateOf(0)
         private set
+    /** Website-style survival meter shared by the native minigames: hits restore it, misses and time drain it. */
+    var health by mutableFloatStateOf(1f)
+        private set
+    private var lastHealthTick = SystemClock.uptimeMillis()
+
+    fun tickHealth(now: Long, level: Int) {
+        val elapsed = (now - lastHealthTick).coerceAtLeast(0L).coerceAtMost(250L)
+        lastHealthTick = now
+        val drain = when (level.coerceIn(0, 2)) { 0 -> 0.010f; 1 -> 0.014f; else -> 0.019f }
+        health = (health - drain * elapsed / 1000f).coerceIn(0f, 1f)
+    }
+
+    private fun damageHealth(amount: Float) { health = (health - amount).coerceIn(0f, 1f) }
+    private fun recoverHealth(amount: Float) { health = (health + amount).coerceIn(0f, 1f) }
+
     /** Whether a run is going (Clean screen is on); the score bar shows while it is. */
     var sessionActive by mutableStateOf(false)
         private set
@@ -411,6 +427,8 @@ object BeatBubbles {
         n100 = 0
         n50 = 0
         misses = 0
+        health = 1f
+        lastHealthTick = SystemClock.uptimeMillis()
         holds = 0
         sessionTitle = title
         sessionActive = true
@@ -428,7 +446,7 @@ object BeatBubbles {
     }
 
     /** Ends the run: a long enough one is kept (best score) and, if [showCard], shown as a card. */
-    fun endSession(showCard: Boolean) {
+    fun endSession(showCard: Boolean, failed: Boolean = false) {
         if (!sessionActive) return
         sessionActive = false
         if (judged == 0) return
@@ -437,7 +455,7 @@ object BeatBubbles {
             score = score,
             maxCombo = maxCombo,
             accuracy = accuracy,
-            rank = rankFor(accuracy, misses),
+            rank = if (failed) "F" else rankFor(accuracy, misses),
             n300 = n300,
             n100 = n100,
             n50 = n50,
@@ -468,6 +486,7 @@ object BeatBubbles {
                 missFlashAt = now
                 combo = 0
                 misses++
+                damageHealth(0.14f)
                 AeroSounds.playMiss()
                 flash(xs[i], ys[i], 0, now)
                 version++
@@ -486,6 +505,7 @@ object BeatBubbles {
         score += bonus + bonus * minOf(combo, 100) / 25
         combo++
         if (combo > maxCombo) maxCombo = combo
+        recoverHealth(0.04f)
         comboPopAt = now
         holds++
         val said = milestoneFor(combo)
@@ -514,6 +534,7 @@ object BeatBubbles {
             if (combo >= 8) { shakeAt = now; shakeAmp = 6f }
             missFlashAt = now
             combo = 0
+            damageHealth(0.14f)
             flash(xs[slot], ys[slot], 0, now)
             AeroSounds.playMiss()
             version++
@@ -683,6 +704,7 @@ object BeatBubbles {
         combo++
         if (combo > maxCombo) maxCombo = combo
         when (kind) { 3 -> n300++; 2 -> n100++; else -> n50++ }
+        recoverHealth(0.035f)
         comboPopAt = now
         val said = milestoneFor(combo)
         if (said.isNotEmpty()) {
@@ -877,15 +899,20 @@ fun BeatBubbleOverlay() {
 
 @Composable
 private fun BeatBubbleLayer() {
-    val playback = LocalAppContainer.current.playback
+    val app = LocalAppContainer.current
+    val playback = app.playback
+    val settings by app.store.settings.collectAsStateWithLifecycle()
     val playing by remember { playback.state.map { it.isPlaying }.distinctUntilChanged() }
         .collectAsStateWithLifecycle(initialValue = false)
     val currentUri by remember { playback.state.map { it.current?.uri }.distinctUntilChanged() }
         .collectAsStateWithLifecycle(initialValue = null)
     val active = UiReveal.cleanScreen && playing && BeatBubbles.gameEnabled
     // The ordinary background bubbles vanish at once while the game is on, and come back when it stops.
-    SideEffect { BeatBubbles.gameMode = active }
-    DisposableEffect(Unit) { onDispose { BeatBubbles.gameMode = false } }
+    SideEffect {
+        BeatBubbles.gameMode = active
+        AeroSounds.minigameActive = active
+    }
+    DisposableEffect(Unit) { onDispose { BeatBubbles.gameMode = false; AeroSounds.minigameActive = false } }
     var areaSize by remember { mutableStateOf(IntSize.Zero) }
     var tick by remember { mutableIntStateOf(0) }
     val density = androidx.compose.ui.platform.LocalDensity.current
@@ -989,7 +1016,13 @@ private fun BeatBubbleLayer() {
                 withFrameNanos { }
                 tick++
                 val now = SystemClock.uptimeMillis()
+                BeatBubbles.tickHealth(now, BeatBubbles.difficulty)
                 BeatBubbles.sweepExpired(now)
+                if (!settings.noFail && BeatBubbles.health <= 0f) {
+                    BeatBubbles.endSession(showCard = settings.beatResultCard, failed = true)
+                    playback.pause()
+                    break
+                }
                 val found = notes
                 if (found != null) {
                     // Plan the bubbles (again when the source changed or the phone was turned).
@@ -1011,7 +1044,7 @@ private fun BeatBubbleLayer() {
                         lastPos = -1L
                     }
                     val rate = playback.state.value.rate.coerceIn(0.25f, 3f)
-                    val pos = playback.positionMs()
+                    val pos = (playback.positionMs() + settings.gameAudioOffsetMs).coerceAtLeast(0L)
                     // The ring starts closing this much of the song before its note: the ring's time, less the
                     // phone's output delay, plus the player's own timing nudge.
                     val leadMs = ((BeatBubbles.RING_MS - OUTPUT_DELAY_MS - BeatBubbles.syncMs) * rate).toLong()
@@ -1089,6 +1122,10 @@ private fun DrawScope.drawBeatField(
 ) {
     val w = size.width
     val h = size.height
+    if (BeatBubbles.sessionActive) {
+        drawRect(Color.White.copy(alpha = 0.14f), topLeft = Offset(0f, 0f), size = Size(w, 4.dp.toPx()))
+        drawRect(Color(0xFF67E8A5), topLeft = Offset(0f, 0f), size = Size(w * BeatBubbles.health.coerceIn(0f, 1f), 4.dp.toPx()))
+    }
     // Landscape: the dead zone down the middle is invisible (nothing appears there and taps do nothing).
     val gold = Color(0xFFFFE27A)
     val fever = BeatBubbles.fever && BeatBubbles.sessionActive

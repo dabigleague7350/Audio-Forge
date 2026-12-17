@@ -74,6 +74,9 @@ class PlaybackQueue<T>(private val random: Random = Random.Default) {
      */
     var smartOrder: ((items: List<T>, start: Int) -> List<Int>)? = null
 
+    /** True when two entries share an artist; null disables artist spreading. */
+    var sameArtist: ((first: T, second: T) -> Boolean)? = null
+
     /** Bumped whenever what's queued changes (not on a mere peek), so the UI knows to re-read it. */
     var version = 0L
         private set
@@ -161,11 +164,11 @@ class PlaybackQueue<T>(private val random: Random = Random.Default) {
         // Repeat All, stop once a full queue's worth has played.
         if (repeatMode != RepeatMode.All && history.size >= queue.size) return null
         if (queue.size <= 1) return playing
-        var pick: QueueEntry<T>
-        do {
-            pick = queue[random.nextInt(queue.size)]
-        } while (pick.id == playing.id)
-        return pick
+        val eligible = queue.filter { it.id != playing.id }
+        val comparator = sameArtist
+        val diverse = if (comparator != null) eligible.filterNot { comparator(playing.item, it.item) } else eligible
+        val pool = diverse.ifEmpty { eligible }
+        return pool[random.nextInt(pool.size)]
     }
 
     /**
@@ -189,18 +192,13 @@ class PlaybackQueue<T>(private val random: Random = Random.Default) {
     /** The next lap's Smart-shuffle order, continuing from [playing]. */
     private fun newSmartLap(playing: QueueEntry<T>): MutableList<Long> {
         val build = smartOrder
-        if (build != null) {
+        val base = if (build != null) {
             // Built from the current song, which then plays last this lap.
-            val built = build(queue.map { it.item }, currentIndex).map { queue[it].id }
-            return (built.drop(1) + playing.id).toMutableList()
+            build(queue.map { it.item }, currentIndex).map { queue[it].id }.drop(1)
+        } else {
+            queue.map { it.id }.filter { it != playing.id }.shuffled(random)
         }
-        return queue.map { it.id }.shuffled(random).toMutableList().also { order ->
-            if (order.size > 1 && order[0] == playing.id) {
-                // avoid an immediate repeat across the lap boundary
-                order[0] = order[1]
-                order[1] = playing.id
-            }
-        }
+        return (spreadIds(base, playing.item) + playing.id).toMutableList()
     }
 
     /** Shuffle off: the entry after the current one (back to the first with Repeat All). */
@@ -490,7 +488,8 @@ class PlaybackQueue<T>(private val random: Random = Random.Default) {
         } else {
             queue.map { it.id }.filter { it != playing.id && it !in firstSet }.shuffled(random)
         }
-        shuffleOrder = (listOf(playing.id) + first + rest).toMutableList()
+        val previous = first.lastOrNull()?.let(::entryFor)?.item ?: playing.item
+        shuffleOrder = (listOf(playing.id) + first + spreadIds(rest, previous)).toMutableList()
         shufflePos = 0
     }
 
@@ -501,6 +500,25 @@ class PlaybackQueue<T>(private val random: Random = Random.Default) {
         clearPending()
         resetSmartShuffle(waiting)
         changed()
+    }
+
+    /** Preserve a preferred order while moving same-artist entries apart when alternatives exist. */
+    private fun spreadIds(ids: List<Long>, initial: T?): List<Long> {
+        val comparator = sameArtist ?: return ids
+        if (ids.size < 2) return ids
+        val remaining = ids.toMutableList()
+        val result = ArrayList<Long>(ids.size)
+        var previous = initial
+        while (remaining.isNotEmpty()) {
+            val nextIndex = if (previous == null) 0 else remaining.indexOfFirst { id ->
+                val item = entryFor(id)?.item
+                item != null && !comparator(previous, item)
+            }.let { if (it < 0) 0 else it }
+            val chosenId = remaining.removeAt(nextIndex)
+            result += chosenId
+            previous = entryFor(chosenId)?.item ?: previous
+        }
+        return result
     }
 
     /** Shuffle off: physically moves [ids] to just after the current entry, in that order. */

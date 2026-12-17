@@ -13,6 +13,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,6 +41,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import androidx.media3.ui.AspectRatioFrameLayout
 import com.biasnil.audioforge.R
 import kotlinx.coroutines.delay
 import kotlin.math.max
@@ -65,6 +67,7 @@ fun WallpaperStage(
     onFailed: (String) -> Unit,
     onShowing: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    fitMode: String = "fill",
 ) {
     var nextId by remember { mutableIntStateOf(0) }
     val layers = remember { mutableStateListOf<WallpaperLayerEntry>() }
@@ -103,7 +106,7 @@ fun WallpaperStage(
         }
     }
 
-    Box(modifier) {
+    Box(modifier.clipToBounds()) {
         for (layer in layers.toList()) {
             key(layer.id) {
                 val isFront = layer === layers.lastOrNull() && videoUri != null
@@ -142,6 +145,7 @@ fun WallpaperStage(
                         onFailed(layer.uri)
                     },
                     onFirstFrame = { if (layer.id !in ready) ready.add(layer.id) },
+                    fitMode = fitMode,
                     modifier = Modifier
                         .fillMaxSize()
                         .graphicsLayer {
@@ -172,6 +176,7 @@ fun VideoWallpaper(
             frames = null,
             onFailed = onFailed,
             onFirstFrame = {},
+            fitMode = "fill", // preserve the visualizer's previous cover scaling
             modifier = Modifier.fillMaxSize(),
         )
     }
@@ -187,6 +192,7 @@ private fun WallpaperLayer(
     onFailed: () -> Unit,
     onFirstFrame: () -> Unit,
     modifier: Modifier = Modifier,
+    fitMode: String = "fill",
 ) {
     val context = LocalContext.current
     val player = remember {
@@ -264,14 +270,24 @@ private fun WallpaperLayer(
         LaunchedEffect(frames, videoUri) { frames.settled = 0 }
     }
 
+    // The website's Fill is object-fit: cover (crop, preserve the video's ratio),
+    // Fit is object-fit: contain, and Zoom is cover plus a 1.25x magnification.
+    val resizeMode = if (fitMode == "fit") AspectRatioFrameLayout.RESIZE_MODE_FIT
+        else AspectRatioFrameLayout.RESIZE_MODE_ZOOM
     AndroidView(
         factory = { viewContext ->
             (LayoutInflater.from(viewContext).inflate(R.layout.video_wallpaper, null) as PlayerView).also {
                 it.player = player
+                it.resizeMode = resizeMode
                 playerView = it
             }
         },
-        modifier = modifier,
+        update = { it.resizeMode = resizeMode },
+        modifier = modifier.graphicsLayer {
+            val scale = if (fitMode == "zoom") 1.25f else 1f
+            scaleX = scale
+            scaleY = scale
+        },
     )
 }
 

@@ -32,6 +32,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -133,6 +134,8 @@ private class CascadeRun(val plan: CascadePlan, val level: Int, val title: Strin
     var n100 = 0
     var n50 = 0
     var misses = 0
+    var health by mutableFloatStateOf(1f)
+    var lastHealthAt = SystemClock.uptimeMillis()
     val judged: Int get() = n300 + n100 + n50 + misses
     val accuracy: Float get() = if (judged == 0) 1f else (300f * n300 + 100f * n100 + 50f * n50) / (300f * judged)
 
@@ -231,6 +234,8 @@ fun BeatCascadePage(onBack: () -> Unit) {
     val playable = track != null && !track.isRadio && track.durationMs >= 20_000L
 
     val level = settings.beatDifficulty.coerceIn(0, 2)
+    SideEffect { AeroSounds.minigameActive = phase == 1 }
+    DisposableEffect(Unit) { onDispose { AeroSounds.minigameActive = false } }
     var notes by remember(track?.uri) { mutableStateOf(track?.let { NoteMap.cached(it.uri) }) }
     LaunchedEffect(track?.uri) {
         if (playable && notes == null && track != null) notes = NoteMap.get(appContext, track.uri)
@@ -248,7 +253,7 @@ fun BeatCascadePage(onBack: () -> Unit) {
     val areaPx = remember { IntArray(2) }
     var intro by remember { mutableStateOf(false) }
 
-    fun finish(showCard: Boolean, forceCard: Boolean = false, stopPlayback: Boolean = false) {
+    fun finish(showCard: Boolean, forceCard: Boolean = false, stopPlayback: Boolean = false, failed: Boolean = false) {
         val r = run ?: return
         if (phase != 1) return
         if (stopPlayback) playback.pause()
@@ -260,7 +265,7 @@ fun BeatCascadePage(onBack: () -> Unit) {
                 score = r.score,
                 maxCombo = r.maxCombo,
                 accuracy = r.accuracy,
-                rank = rankFor(r.accuracy, r.misses),
+                rank = if (failed) "F" else rankFor(r.accuracy, r.misses),
                 n300 = r.n300,
                 n100 = r.n100,
                 n50 = r.n50,
@@ -313,14 +318,19 @@ fun BeatCascadePage(onBack: () -> Unit) {
     }
 
     // The game loop: every frame, notes that slipped past the pad are misses; the run ends with the song.
-    LaunchedEffect(phase, run) {
+    LaunchedEffect(phase, run, paused) {
         val r = run ?: return@LaunchedEffect
-        if (phase != 1) return@LaunchedEffect
-        while (phase == 1) {
+        if (phase != 1 || paused) return@LaunchedEffect
+        r.lastHealthAt = SystemClock.uptimeMillis()
+        while (phase == 1 && !paused) {
             withFrameNanos { }
             tick++
             val now = SystemClock.uptimeMillis()
-            val pos = playback.positionMs()
+            val pos = (playback.positionMs() + settings.gameAudioOffsetMs).coerceAtLeast(0L)
+            val elapsedHealth = (now - r.lastHealthAt).coerceAtLeast(0L).coerceAtMost(250L)
+            val drain = when (settings.beatDifficulty.coerceIn(0, 3)) { 0 -> 0.010f; 1 -> 0.014f; 2 -> 0.019f; else -> 0.025f }
+            r.health = (r.health - drain * elapsedHealth / 1000f).coerceIn(0f, 1f)
+            r.lastHealthAt = now
             val delayMs = 70L + BeatBubbles.syncMs
             // Holds that were held to their end are done, with a bonus.
             for (l in 0 until BeatCascade.LANES) {
@@ -337,12 +347,17 @@ fun BeatCascadePage(onBack: () -> Unit) {
                     r.missFlashAt = now
                     r.combo = 0
                     r.misses++
+                    r.health = (r.health - 0.14f).coerceAtLeast(0f)
                     AeroSounds.playMiss()
                     val w = areaPx[0].toFloat()
                     val h = areaPx[1].toFloat()
                     r.flash(w * (r.plan.lanes[i] + 0.5f) / BeatCascade.LANES, h * 0.80f, 0, now)
                 }
                 i++
+            }
+            if (!settings.noFail && r.health <= 0f) {
+                finish(showCard = settings.beatResultCard, stopPlayback = true, failed = true)
+                break
             }
             // Over: every tile is done and the song has run out (or a good while has passed since the last tile).
             val state = playback.state.value
@@ -359,7 +374,7 @@ fun BeatCascadePage(onBack: () -> Unit) {
         val r = run ?: return
         if (phase != 1 || paused) return
         val now = SystemClock.uptimeMillis()
-        val pos = playback.positionMs()
+        val pos = (playback.positionMs() + settings.gameAudioOffsetMs).coerceAtLeast(0L)
         val delayMs = 70L + BeatBubbles.syncMs
         r.padFlash[lane] = now
         // The earliest waiting tile of this lane that is inside the windows.
@@ -381,6 +396,7 @@ fun BeatCascadePage(onBack: () -> Unit) {
         r.score += if (r.plan.isSpeed(hit)) basePoints * 3 / 2 else basePoints
         r.combo++
         if (r.combo > r.maxCombo) r.maxCombo = r.combo
+        r.health = (r.health + 0.035f).coerceAtMost(1f)
         when (kind) { 3 -> r.n300++; 2 -> r.n100++; else -> r.n50++ }
         r.kind[hit] = kind
         r.doneAt[hit] = now
@@ -406,7 +422,7 @@ fun BeatCascadePage(onBack: () -> Unit) {
         val h = r.heldIdx[lane]
         if (h < 0) return
         val now = SystemClock.uptimeMillis()
-        val pos = playback.positionMs()
+        val pos = (playback.positionMs() + settings.gameAudioOffsetMs).coerceAtLeast(0L)
         val start = r.plan.times[h] + 70L + BeatBubbles.syncMs
         val progress = ((pos - start) / r.plan.holds[h].toFloat()).coerceIn(0f, 1f)
         if (progress >= 0.8f) {
@@ -419,6 +435,11 @@ fun BeatCascadePage(onBack: () -> Unit) {
             r.missFlashAt = now
             if (r.combo >= 8) r.shakeAt = now
             r.combo = 0
+            r.misses++
+            r.health = (r.health - 0.14f).coerceAtLeast(0f)
+            val w = areaPx[0].toFloat()
+            val hPx = areaPx[1].toFloat()
+            r.flash(w * (lane + 0.5f) / BeatCascade.LANES, hPx * 0.80f, 0, now)
             AeroSounds.playMiss()
         }
     }
@@ -481,10 +502,12 @@ fun BeatCascadePage(onBack: () -> Unit) {
             ) {
                 tick
                 val now = SystemClock.uptimeMillis()
-                val pos = playback.positionMs()
+                val pos = (playback.positionMs() + settings.gameAudioOffsetMs).coerceAtLeast(0L)
                 val shakeAge = now - liveRun.shakeAt
                 val shakeLeft = if (liveRun.shakeAt != 0L && shakeAge in 0L..320L) 1f - shakeAge / 320f else 0f
                 val sx = if (shakeLeft > 0f) kotlin.math.sin(now * 0.11f) * 6f * shakeLeft * density else 0f
+                drawRect(Color.White.copy(alpha = 0.14f), topLeft = Offset(0f, 0f), size = Size(size.width, 4.dp.toPx()))
+                drawRect(Color(0xFF67E8A5), topLeft = Offset(0f, 0f), size = Size(size.width * liveRun.health.coerceIn(0f, 1f), 4.dp.toPx()))
                 translate(sx, 0f) {
                     drawCascade(liveRun, accent, judgeLabels, comboLabel, milestoneLabel, pos, now)
                 }

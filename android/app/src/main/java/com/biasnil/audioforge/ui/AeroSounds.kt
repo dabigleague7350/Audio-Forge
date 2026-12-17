@@ -24,7 +24,7 @@ import kotlin.math.sin
 object AeroSounds {
     enum class Kind {
         PageOpen, PageClose, AlbumOpen, AlbumClose, SheetOpen, SheetClose, Tab, Tap, Dock,
-        HitPerfect, HitGood, HitOk, HitQuick, Miss, Fanfare, FanfareRare,
+        HitPerfect, HitGood, HitOk, HitQuick, HitTick, BadTick, Miss, Fanfare, FanfareRare,
     }
 
     @Volatile
@@ -37,6 +37,18 @@ object AeroSounds {
     /** Kept up to date by the app: true while a song is playing. */
     @Volatile
     var musicPlaying: Boolean = false
+
+    /** The "Sound effects volume" setting, 0..1. */
+    @Volatile
+    var userVolume: Float = 1f
+
+    /** Enabled only when the user opts into gameplay hit/miss ticks; bubble ambience is independent. */
+    @Volatile
+    var hitSoundsEnabled: Boolean = false
+
+    /** Set by native minigames so ambient bubble pops stay silent under music. */
+    @Volatile
+    var minigameActive: Boolean = false
 
     private var pool: SoundPool? = null
     private val ids = ConcurrentHashMap<Kind, Int>()
@@ -77,7 +89,7 @@ object AeroSounds {
             introPending = false
             if (enabled && !musicPlaying) {
                 introStartMs = android.os.SystemClock.uptimeMillis()
-                p.play(id, 0.9f, 0.9f, 1, 0, 1f)
+                p.play(id, 0.9f * userVolume, 0.9f * userVolume, 1, 0, 1f)
             }
         }
     }
@@ -119,7 +131,7 @@ object AeroSounds {
             // Game hit and character-find cues are synthesised locally and start without a file's leading silence.
             for (kind in listOf(
                 Kind.PageOpen, Kind.PageClose, Kind.AlbumOpen, Kind.AlbumClose, Kind.SheetOpen, Kind.SheetClose, Kind.Dock,
-                Kind.HitPerfect, Kind.HitGood, Kind.HitOk, Kind.HitQuick, Kind.Miss,
+                Kind.HitPerfect, Kind.HitGood, Kind.HitOk, Kind.HitQuick, Kind.HitTick, Kind.BadTick, Kind.Miss,
             )) {
                 try {
                     val file = File(cacheDir, "aero_${kind.name}_v2.wav")
@@ -154,6 +166,7 @@ object AeroSounds {
      */
     fun playPop(rare: Boolean): Boolean {
         if (!allowed(gameplay = BeatBubbles.gameMode)) return rare
+        if (musicPlaying && (BeatBubbles.gameMode || minigameActive)) return rare
         if (rare) {
             playId(ids[if (AeroBubbles.lastWasRare) Kind.FanfareRare else Kind.Fanfare] ?: return rare, 0.72f, 1f, gameplay = true)
         } else {
@@ -168,30 +181,23 @@ object AeroSounds {
 
     /** A 300/100/50 hit. A quick reaction gets a brighter cue; the combo gently changes pitch. */
     fun playHit(kind: Int, combo: Int, quick: Boolean) {
-        if (!allowed(gameplay = true)) return
-        val semitones = comboScale[combo.coerceAtLeast(0) % comboScale.size]
-        val rate = Math.pow(2.0, semitones / 12.0).toFloat()
-        val sound = if (quick) Kind.HitQuick else when (kind) {
-            3 -> Kind.HitPerfect
-            2 -> Kind.HitGood
-            else -> Kind.HitOk
-        }
-        playId(ids[sound] ?: return, if (kind == 3) 0.82f else 0.68f, rate, gameplay = true)
+        if (!hitSoundsEnabled) return
+        playId(ids[Kind.HitTick] ?: return, 0.72f, 1f, gameplay = true)
     }
 
-    /** A missed bubble fades with a quiet descending bloop. */
+    /** A slightly lower soft tick for a missed note, matching the prototypes' separate game bus. */
     fun playMiss() {
-        if (!allowed(gameplay = true)) return
-        playId(ids[Kind.Miss] ?: return, 0.42f, 1f, gameplay = true)
+        if (!hitSoundsEnabled) return
+        playId(ids[Kind.BadTick] ?: return, 0.62f, 1f, gameplay = true)
     }
 
     private fun playId(id: Int, volume: Float, rate: Float, gameplay: Boolean = false) {
-        if (id <= 0 || id !in loaded || !enabled) return
+        if (id <= 0 || id !in loaded || (!enabled && !gameplay)) return
         // While a song plays every interface sound (taps, pages, tabs, dock, sheets) is silent. Only the
         // bubbles (background pops and the minigame hits) stay, kept well below the song.
         if (musicPlaying && !gameplay) return
-        val musicFactor = if (musicPlaying) 0.2f else 1f
-        val effective = (volume * musicFactor).coerceIn(0f, 1f)
+        val musicFactor = if (musicPlaying) { if (gameplay) 0.55f else 0.2f } else 1f
+        val effective = (volume * musicFactor * userVolume).coerceIn(0f, 1f)
         if (effective <= 0.004f) return
         pool?.play(id, effective, effective, 1, 0, rate.coerceIn(0.5f, 2f))
     }
@@ -213,10 +219,23 @@ object AeroSounds {
         Kind.HitGood -> pluckHit(659.3, decay = 18.0, gain = 0.48, sparkle = false)
         Kind.HitOk -> pluckHit(523.3, decay = 22.0, gain = 0.40, sparkle = false)
         Kind.HitQuick -> pluckHit(1174.7, decay = 24.0, gain = 0.45, sparkle = true)
+        Kind.HitTick -> softTick(1500.0)
+        Kind.BadTick -> softTick(700.0)
         Kind.Miss -> softMiss()
         Kind.Fanfare -> fanfare(rare = false)
         Kind.FanfareRare -> fanfare(rare = true)
         else -> chime(listOf(1046.5, 784.0, 523.3), step = 0.06, tail = 0.40, gain = 0.32)
+    }
+
+    /** A short, quiet sine tick, deliberately much softer than the old musical hit chimes. */
+    private fun softTick(frequency: Double): ShortArray {
+        val n = (RATE * 0.038).toInt()
+        return ShortArray(n) { i ->
+            val t = i.toDouble() / RATE
+            val decay = (1.0 - i.toDouble() / n).coerceAtLeast(0.0)
+            val sample = sin(2.0 * PI * frequency * t) * decay * decay * 0.22
+            (sample * Short.MAX_VALUE).toInt().toShort()
+        }
     }
 
     /** Bright glass pluck with fading partials and an optional second sparkle. */

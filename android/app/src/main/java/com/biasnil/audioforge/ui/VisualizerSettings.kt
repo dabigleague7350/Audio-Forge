@@ -22,6 +22,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -44,6 +45,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.biasnil.audioforge.R
 import com.biasnil.audioforge.data.CustomMediaEntry
 import com.biasnil.audioforge.data.VisualizerStyle
+import kotlin.math.roundToInt
 
 /** What the custom-media picker accepts: GIFs (and animated WebP) and videos. */
 private val MEDIA_TYPES = arrayOf("image/gif", "image/webp", "video/*")
@@ -67,22 +69,63 @@ fun VisualizerSettings(onOpenPage: (Page) -> Unit) {
         )
         StyleGrid(
             selected = settings.visualizerStyle,
+            colour = settings.visualizerColour,
+            smoothing = settings.visualizerSmoothing,
+            fps = settings.visualizerFps,
             onSelect = { style -> container.store.update { it.copy(visualizerStyle = style) } },
         )
+    }
+    SettingAnchor("visualizer.sensitivity") {
+        Text(stringResource(R.string.setting_visualizer_sensitivity, settings.visualizerSensitivity), modifier = Modifier.padding(horizontal = 16.dp))
+        Slider(
+            value = settings.visualizerSensitivity.toFloat(),
+            onValueChange = { value -> container.store.update { it.copy(visualizerSensitivity = value.roundToInt().coerceIn(10, 100)) } },
+            valueRange = 10f..100f,
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+    }
+    SettingAnchor("visualizer.colour") {
+        Text(stringResource(R.string.setting_visualizer_colour), modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        SettingsChoiceChips(
+            listOf("cover" to stringResource(R.string.setting_cover), "accent" to stringResource(R.string.setting_accent), "rainbow" to stringResource(R.string.setting_rainbow)),
+            settings.visualizerColour,
+        ) { value -> container.store.update { it.copy(visualizerColour = value) } }
+    }
+    SettingAnchor("visualizer.smoothing") {
+        Text(stringResource(R.string.setting_visualizer_smoothing, settings.visualizerSmoothing), modifier = Modifier.padding(horizontal = 16.dp))
+        Slider(
+            value = settings.visualizerSmoothing.toFloat(),
+            onValueChange = { value -> container.store.update { it.copy(visualizerSmoothing = value.roundToInt().coerceIn(0, 100)) } },
+            valueRange = 0f..100f,
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+    }
+    SettingAnchor("visualizer.fps") {
+        Text(stringResource(R.string.setting_visualizer_fps), modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        SettingsChoiceChips(
+            listOf("30" to stringResource(R.string.setting_fps_30), "60" to stringResource(R.string.setting_fps_60)),
+            settings.visualizerFps.toString(),
+        ) { value -> container.store.update { it.copy(visualizerFps = value.toInt()) } }
     }
     SettingAnchor("visualizer.custom_media") { CustomMediaSettings(onOpenPage) }
 }
 
 /** Every style as a small live preview, three to a row; the chosen one outlined. */
 @Composable
-private fun StyleGrid(selected: VisualizerStyle, onSelect: (VisualizerStyle) -> Unit) {
+private fun StyleGrid(
+    selected: VisualizerStyle,
+    colour: String,
+    smoothing: Int,
+    fps: Int,
+    onSelect: (VisualizerStyle) -> Unit,
+) {
     val container = LocalAppContainer.current
     val playback by container.playback.state.collectAsStateWithLifecycle()
     val current = playback.current
     val cover = if (current != null) rememberCoverArt(current, decodeSize = 120.dp).value else null
     val coverImage = remember(cover) { cover?.asImageBitmap() }
     val color = remember(cover) { cover?.themeColor() } ?: MaterialTheme.colorScheme.primary
-    val frame by rememberVisualizerFrame(active = true, idleMotion = true)
+    val frame by rememberVisualizerFrame(active = true, idleMotion = true, fps = fps)
 
     Column(
         Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -111,7 +154,16 @@ private fun StyleGrid(selected: VisualizerStyle, onSelect: (VisualizerStyle) -> 
                                     shape = RoundedCornerShape(12.dp),
                                 )
                         ) {
-                            VisualizerView(style, frame, color, coverImage, Modifier.fillMaxSize().padding(8.dp))
+                            VisualizerView(
+                                style,
+                                frame,
+                                if (colour == "accent") MaterialTheme.colorScheme.primary else color,
+                                coverImage,
+                                Modifier.fillMaxSize().padding(8.dp),
+                                rainbow = colour == "rainbow",
+                                coverPalette = colour == "cover",
+                                smoothing = smoothing,
+                            )
                         }
                         Text(
                             text = stringResource(style.label),
