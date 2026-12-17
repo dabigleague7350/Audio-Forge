@@ -13,14 +13,12 @@ import com.biasnil.audioforge.data.AppSettings
 object UiPrefs {
     var stripNumbers by mutableStateOf(true)
     var showTrackNumbers by mutableStateOf(true)
-    var usePapyrus by mutableStateOf(true)
     /** 0 = compact, 1 = comfortable, 2 = large song rows. */
     var rowSize by mutableStateOf(1)
 
     fun apply(s: AppSettings) {
         stripNumbers = s.stripTrackNumbers
         showTrackNumbers = s.showTrackNumbers
-        usePapyrus = s.usePapyrus
         rowSize = s.rowSize
     }
 }

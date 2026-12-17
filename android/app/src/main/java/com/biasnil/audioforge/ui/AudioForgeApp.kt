@@ -259,6 +259,11 @@ private fun AudioForgeAppContent(container: AppContainer) {
                 }
             },
         )
+        // A search handed over by another app: open the search page, with the words already in the box.
+        val handedOver = ExternalSearch.pending
+        LaunchedEffect(handedOver) {
+            if (handedOver != null && stack.lastOrNull() != Page.Search) openPage(Page.Search)
+        }
         // A link shared from another app (GitHub version): open Download from link with it.
         LaunchedEffect(Unit) {
             container.sharedLink.collect { link ->
@@ -516,7 +521,6 @@ private fun AppBackdrop(modifier: Modifier = Modifier) {
             settings.extraLook == 2 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> MetroBackground(light = light, veil = veil, tint = tint)
             settings.extraLook == 3 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> DarkAeroBackground(light = light, veil = veil, tint = tint)
             settings.extraLook == 4 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> TechnozenBackground(light = light, veil = veil, tint = tint)
-            settings.extraLook == 5 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> NeoShaderBackground(light = light, veil = veil, tint = tint)
             settings.ecoLook -> EcoBackground(light = light, veil = veil, tint = tint)
             settings.aquaLook -> AquaBackground(light = light, veil = veil, tint = tint)
             settings.frutigerAero -> FrutigerAeroBackground(light = light, veil = veil, tint = tint)
@@ -531,26 +535,22 @@ private fun AppBackdrop(modifier: Modifier = Modifier) {
                 settings.extraLook == 2 && !settings.ecoLook && !settings.aquaLook -> ThemeObjectKind.METRO
                 settings.extraLook == 3 && !settings.ecoLook && !settings.aquaLook -> ThemeObjectKind.DARK_AERO
                 settings.extraLook == 4 && !settings.ecoLook && !settings.aquaLook -> ThemeObjectKind.TECHNOZEN
-                settings.extraLook == 5 && !settings.ecoLook && !settings.aquaLook -> ThemeObjectKind.NEO
                 settings.ecoLook -> ThemeObjectKind.ECO
                 settings.aquaLook -> ThemeObjectKind.AQUA
                 else -> ThemeObjectKind.AERO
             },
         )
-        // Beat Bubbles has its own look: on its page, the preview song's cover as a soft blur (like Colours
-        // follow the cover); while the game runs, the playing song's cover, blurred, behind the bubbles.
-        val gameCover = if (BeatBubbles.gameMode && current != null && !current.isRadio) current else null
-        val stageTrack = if (BeatBubbles.inSection) com.biasnil.audioforge.data.MinigamePreview.track else gameCover
-        val lastStage = remember { mutableStateOf<com.biasnil.audioforge.data.Track?>(null) }
-        if (stageTrack != null) lastStage.value = stageTrack
-        val stageAlpha by animateFloatAsState(
-            targetValue = if (stageTrack != null) 1f else 0f,
-            animationSpec = tween(650, easing = FastOutSlowInEasing),
-            label = "beatStage",
+        // Round 8: no cover art behind a minigame or in Clear mode any more. The game keeps the look's own
+        // background, so the bubbles sit on the theme and nothing loud is going on behind them.
+        //
+        // Neo: a lighting pass over whatever look is on -- three shafts of light, drifting caustics and one
+        // gliding specular band. It never repaints the screen; it only adds light on top of it.
+        NeoLightOverlay(
+            light = light,
+            accent = accent,
+            strength = if (settings.neoLight) settings.neoLightPercent / 100f else 0f,
+            modifier = Modifier.fillMaxSize(),
         )
-        if (stageAlpha > 0.01f) {
-            CoverBackdrop(lastStage.value, Modifier.fillMaxSize().graphicsLayer { alpha = stageAlpha })
-        }
     }
 }
 

@@ -442,14 +442,9 @@ fun BeatCascadePage(onBack: () -> Unit) {
         if (text.isEmpty()) null else measurer.measure(text, TextStyle(fontSize = 36.sp, fontWeight = FontWeight.Black))
     }
 
-    // The page's backdrop: the song's cover, soft and dark, like the Beat Bubbles stage.
-    val cover = track?.let { rememberCoverArt(it, decodeSize = 96.dp).value }
-    val soft = remember(cover) { cover?.let { SoftBlur.fromCover(it) } }
-
+    // Round 8: the page's backdrop is the theme itself, not the song's cover (the cover behind a game read
+    // as a mistake and fought with the tiles).
     Box(Modifier.fillMaxSize().background(Color(0xFF05060C))) {
-        if (soft != null) {
-            Image(bitmap = soft, contentDescription = null, contentScale = ContentScale.Crop, filterQuality = FilterQuality.Low, modifier = Modifier.fillMaxSize().alpha(0.55f))
-        }
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(lerp(accent, Color.Black, 0.80f).copy(alpha = 0.78f), Color.Black.copy(alpha = 0.88f)))))
 
         if (phase == 1 && liveRun != null) {

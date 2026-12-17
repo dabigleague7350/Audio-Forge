@@ -19,14 +19,6 @@ internal val DarkOutline = Color(0xFF38383A)
 internal val SoftDarkRaised = Color(0xFF1E1E1E)
 internal val SoftDarkRaisedHigh = Color(0xFF2A2A2A)
 
-// "Neo": the app's own theme. Ink-blue paper, magenta-blue neon accent, glassy raised rows.
-internal val NeoWindow = Color(0xFF070A16)
-internal val NeoRaised = Color(0xFF10152B)
-internal val NeoRaisedHigh = Color(0xFF1A2142)
-internal val NeoOutline = Color(0xFF2C3566)
-internal val NeoAccent = Color(0xFF7C8CFF)
-internal val NeoMutedText = Color(0xFF9AA6D6)
-
 internal val LightWindow = Color(0xFFFFFFFF)
 internal val LightBase = Color(0xFFFFFFFF)
 internal val LightRaised = Color(0xFFF2F2F7)

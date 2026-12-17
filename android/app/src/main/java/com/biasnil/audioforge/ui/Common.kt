@@ -738,36 +738,6 @@ fun PageHero(title: String, subtitle: String, icon: ImageVector, modifier: Modif
 }
 
 /**
- * The album's signature ("Amber · Lively") as a small chip: the colour dot is the album's own accent,
- * so the same album always carries the same little badge, and the words change with it.
- */
-@Composable
-fun VibeChip(modifier: Modifier = Modifier) {
-    // Reading the version keeps the chip in step with the song, without recomposing the screen.
-    val version = AlbumVibe.version
-    if (!AlbumVibe.hasSignature) return
-    val dot = AlbumVibe.accent ?: MaterialTheme.colorScheme.primary
-    Row(
-        modifier = modifier
-            .clip(RoundedCornerShape(50))
-            .background(dot.copy(alpha = 0.18f))
-            .border(1.dp, dot.copy(alpha = 0.45f), RoundedCornerShape(50))
-            .padding(horizontal = 9.dp, vertical = 3.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(6.dp).clip(CircleShape).background(dot))
-        Spacer(Modifier.width(6.dp))
-        Text(
-            text = AlbumVibe.label,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
-            maxLines = 1,
-        )
-    }
-}
-
-/**
  * A small (i) next to a setting: tapping it shows the longer explanation
  * ([text], under [title]) in a box, so the screen itself stays short.
  */

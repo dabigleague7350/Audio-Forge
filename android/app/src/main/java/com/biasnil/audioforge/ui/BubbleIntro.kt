@@ -27,12 +27,11 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
 
-/** How long the bubble transition runs. Kept a little shorter than the intro sound so the app is
- *  already there, rising, while the last of the sound plays. */
-private const val INTRO_MS = 2000L
+/** How long the bubble transition runs (Round 8: longer, so the stream really climbs the screen). */
+private const val INTRO_MS = 3400L
 
 /** When in the run (0..1) the screen starts rising in from below: as the last bubbles clear the top. */
-private const val REVEAL_AT = 0.52f
+private const val REVEAL_AT = 0.70f
 
 /**
  * Whether the library screen (title bar, lists, mini player, tab bar) is out of the way, below the
@@ -52,9 +51,10 @@ object UiReveal {
 }
 
 /**
- * One bubble of the transition: where it starts across the screen ([x], 0..1), its size in dp, how
- * much it drifts sideways and how fast it wobbles, how late it joins the stream ([delay], 0..0.3), and
- * how far it travels before it is gone ([reach], a multiple of the screen height).
+ * One bubble of the transition: where it sits across the screen ([x], 0..1), its size in dp, how much
+ * it drifts sideways and how fast it wobbles, how far below the bottom edge it is waiting when the
+ * transition starts ([start], a share of the screen height) and how fast it climbs ([travel], how much
+ * of its own journey it covers by the end).
  */
 private class TransitBubble(
     val x: Float,
@@ -62,8 +62,10 @@ private class TransitBubble(
     val amp: Float,
     val freq: Float,
     val phase: Float,
-    val delay: Float,
-    val reach: Float,
+    /** How far below the bottom edge it waits when the transition starts, as a share of the height. */
+    val start: Float,
+    /** How much of its climb it still has to do: 1 = it only just clears the top by the end. */
+    val travel: Float,
     /** 0 = behind the others (small, hazy), 1 = in front (big, crisp). */
     val depth: Float,
 )
@@ -90,37 +92,39 @@ fun BubbleIntroOverlay() {
     var progress by remember { mutableFloatStateOf(0f) }
     val bubbles = remember {
         val random = Random(1999)
-        val list = ArrayList<TransitBubble>(320)
-        // A thick stream: hundreds of bubbles of every size, packed across the whole width, so the
-        // screen fills within a few frames the way the cartoon's bubble wipes do.
-        for (k in 0 until 300) {
+        val list = ArrayList<TransitBubble>(520)
+        // A thick stream, and every single bubble starts *below* the bottom edge (Round 8: they used to
+        // begin halfway up the screen, so the stream looked like it came out of the middle). Each one waits
+        // its own depth under the screen, so they arrive in a long, steady column instead of all at once.
+        for (k in 0 until 470) {
             val big = random.nextFloat()
             val depth = 0.35f + random.nextFloat() * 0.65f
             list.add(
                 TransitBubble(
                     x = random.nextFloat(),
-                    size = 9f + big * big * big * 96f,
+                    size = 9f + big * big * big * 92f,
                     amp = 3f + random.nextFloat() * 11f,
                     freq = 0.9f + random.nextFloat() * 1.8f,
                     phase = random.nextFloat(),
-                    // Most start just below the screen; a quarter are already up it, so it is never empty.
-                    delay = 0f,
-                    reach = 0.30f + random.nextFloat() * random.nextFloat() * 0.55f,
+                    // Up to two and a half screens of waiting room below the bottom edge.
+                    start = random.nextFloat() * random.nextFloat() * 2.5f,
+                    // Everything has passed the top edge by the time the transition ends.
+                    travel = 1.05f + random.nextFloat() * 0.9f,
                     depth = depth,
                 )
             )
         }
-        // A dozen heroes floating slowly through the stream.
-        for (k in 0 until 12) {
+        // Two dozen heroes floating slowly through the stream, also from below.
+        for (k in 0 until 22) {
             list.add(
                 TransitBubble(
                     x = 0.04f + random.nextFloat() * 0.92f,
-                    size = 96f + random.nextFloat() * 84f,
+                    size = 92f + random.nextFloat() * 86f,
                     amp = 8f + random.nextFloat() * 10f,
                     freq = 0.25f + random.nextFloat() * 0.3f,
                     phase = random.nextFloat(),
-                    delay = 0f,
-                    reach = 0.18f + random.nextFloat() * 0.34f,
+                    start = random.nextFloat() * 1.6f,
+                    travel = 1.15f + random.nextFloat() * 0.5f,
                     depth = 1f,
                 )
             )
@@ -202,11 +206,11 @@ fun BubbleIntroOverlay() {
         bubbles.forEach { b ->
             val local = p
             val r = (b.size * unit / 2f) * (0.55f + 0.45f * b.depth)
-            // Fast, buoyant climb: everything moves up at once, the whole column reaching the top in
-            // about two thirds of the run, a little faster the further it has come.
-            val climb = (local * 1.55f).coerceIn(0f, 1.6f)
-            val travel = (h + 2f * r)
-            val y = h + r - (b.reach + climb) * travel
+            // A buoyant climb from under the bottom edge: each bubble waits its own depth below the screen
+            // and then rises all the way past the top, a little quicker the higher it gets.
+            val rise = local * b.travel
+            val travel = (1f + b.start) * h + 2f * r
+            val y = h + r + b.start * h - rise * travel
             if (y + r < -unit || y - r > h + unit) return@forEach
             val sway = sin(2.0 * PI * (p * b.freq + b.phase)).toFloat() * b.amp * unit * (0.6f + 0.6f * b.depth)
             val x = b.x * w + sway + boil
@@ -224,7 +228,7 @@ fun BubbleIntroOverlay() {
             }
         }
         // The last bubble pops into a soft ring of foam as the app rises through it.
-        val tail = ((p - 0.80f) / 0.20f).coerceIn(0f, 1f)
+        val tail = ((p - 0.84f) / 0.16f).coerceIn(0f, 1f)
         if (tail in 0.001f..0.999f) {
             val fade = (1f - tail).coerceIn(0f, 1f)
             val radius = h * (0.15f + 0.55f * tail)

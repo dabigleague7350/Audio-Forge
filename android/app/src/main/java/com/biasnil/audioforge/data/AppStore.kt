@@ -29,11 +29,7 @@ data class Playlist(
 data class WallpaperEntry(val id: String, val videoUri: String, val trackUris: List<String>)
 
 /** Light/dark: following the phone (System), or fixed. */
-/**
- * Settings -> Appearance. Neo is the app's own "ink and neon" dark theme (Round 7): deep blue-black
- * paper with a lavender accent, instead of the plain black the Dark theme uses.
- */
-enum class Appearance { System, Light, Dark, Neo }
+enum class Appearance { System, Light, Dark }
 
 /** Settings -> Appearance -> Colours: the app's blue, the wallpaper's (Material You), or a chosen accent. */
 enum class ColourStyle { AudioForge, MaterialYou, Custom }
@@ -124,7 +120,6 @@ data class AppSettings(
      * Album vibe: the whole look changes itself with the album that is playing -- its accent, the glow
      * behind the lists and the tint of the background bubbles -- with no setting to touch per song.
      */
-    val albumVibe: Boolean = true,
     /** The Frutiger Aero look: a glossy sky behind the app with floating bubbles and sparkles. */
     val frutigerAero: Boolean = true,
     /** The Aqua look: an underwater world. */
@@ -193,8 +188,14 @@ data class AppSettings(
     val slowedReverb: Boolean = true,
     /** A cover-coloured glow behind the library screens. */
     val colourfulBackground: Boolean = true,
-    /** Papyrus everywhere, if the font file was added (assets/fonts/papyrus.ttf). */
-    val usePapyrus: Boolean = true,
+    /**
+     * Round 8: Neo, done properly. Not a theme and not a background any more -- a lighting pass drawn
+     * over the look that is on: soft volumetric shafts, drifting caustics and a slow specular sweep.
+     * One GPU shader on Android 13+, the same light drawn on the canvas on Android 10 to 12.
+     */
+    val neoLight: Boolean = true,
+    /** How strong the Neo light is, 0..100 (a slider in Settings -> Appearance). */
+    val neoLightPercent: Int = 60,
     /** Song rows: 0 compact, 1 comfortable, 2 large. */
     val rowSize: Int = 1,
     /** Album pages: the song's number in front of each row. */
@@ -409,12 +410,11 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 videoWallpaperEnabled = root.optBoolean("videoWallpaperEnabled", true),
                 waveformSeekBar = root.optBoolean("waveformSeekBar", true),
                 coverColours = root.optBoolean("coverColours", true),
-                albumVibe = root.optBoolean("albumVibe", true),
                 clearLiveWallpaper = root.optBoolean("clearLiveWallpaper", true),
                 frutigerAero = root.optBoolean("frutigerAero", true) ||
                     root.optBoolean("windows7Look", false) || root.optBoolean("aeroSeven", false),
                 aquaLook = root.optBoolean("aquaLook", false),
-                extraLook = when (val saved = root.optInt("extraLook", 0)) { 4 -> 0; 5 -> 4; else -> saved.coerceIn(0, 4) }, // the old DORFic (4) is gone and Technozen moved from 5 to 4
+                extraLook = when (val saved = root.optInt("extraLook", 0)) { 3 -> 2; 5 -> 1; 4 -> 4; in 0..2 -> saved; else -> 0 }, // Neo (5) and Dark Aero (3) are gone: fall back to Aurora / Metro
                 ecoLook = root.optBoolean("ecoLook", false),
                 bubblesPopped = root.optInt("bubblesPopped", 0).coerceAtLeast(0),
                 goldenBubbles = root.optInt("goldenBubbles", 0).coerceAtLeast(0),
@@ -445,7 +445,8 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 skyTint = root.optBoolean("skyTint", false),
                 slowedReverb = root.optBoolean("slowedReverb", true),
                 colourfulBackground = root.optBoolean("colourfulBackground", true),
-                usePapyrus = root.optBoolean("usePapyrus", true),
+                neoLight = root.optBoolean("neoLight", true),
+                neoLightPercent = root.optInt("neoLightPercent", 60).coerceIn(0, 100),
                 rowSize = root.optInt("rowSize", 1).coerceIn(0, 2),
                 showTrackNumbers = root.optBoolean("showTrackNumbers", true),
                 stripTrackNumbers = root.optBoolean("stripTrackNumbers", true),
@@ -550,7 +551,6 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
             .put("videoWallpaperEnabled", settings.videoWallpaperEnabled)
             .put("waveformSeekBar", settings.waveformSeekBar)
             .put("coverColours", settings.coverColours)
-            .put("albumVibe", settings.albumVibe)
             .put("clearLiveWallpaper", settings.clearLiveWallpaper)
             .put("frutigerAero", settings.frutigerAero)
             .put("aquaLook", settings.aquaLook)
@@ -585,7 +585,8 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
             .put("skyTint", settings.skyTint)
             .put("slowedReverb", settings.slowedReverb)
             .put("colourfulBackground", settings.colourfulBackground)
-            .put("usePapyrus", settings.usePapyrus)
+            .put("neoLight", settings.neoLight)
+            .put("neoLightPercent", settings.neoLightPercent)
             .put("rowSize", settings.rowSize)
             .put("showTrackNumbers", settings.showTrackNumbers)
             .put("stripTrackNumbers", settings.stripTrackNumbers)

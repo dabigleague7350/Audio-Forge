@@ -453,7 +453,6 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
                                 Appearance.System -> R.string.settings_appearance_system
                                 Appearance.Light -> R.string.settings_appearance_light
                                 Appearance.Dark -> R.string.settings_appearance_dark
-                                Appearance.Neo -> R.string.settings_appearance_neo
                             }
                         )
                     )
@@ -488,7 +487,9 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
         // The original segmented bar for the four classic looks, and a second one just like it under it for
         // the four Frutiger sub-looks.
         val looks = listOf("Classic", "Aero", "Aqua", "Eco")
-        val subLooks = listOf("Aurora", "Metro", "Dark Aero", "Technozen", "Neo")
+        // Round 8: Neo and Dark Aero are gone. Neo is a lighting pass now (see below), not a look.
+        val subLooks = listOf("Aurora", "Metro", "Technozen")
+        val subLookValues = listOf(1, 2, 4)
         SingleChoiceSegmentedButtonRow(
             modifier = Modifier
                 .fillMaxWidth()
@@ -517,13 +518,14 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
                 .padding(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 8.dp),
         ) {
             subLooks.forEachIndexed { index, label ->
+                val value = subLookValues[index]
                 SegmentedButton(
-                    selected = settings.extraLook == index + 1,
+                    selected = settings.extraLook == value,
                     onClick = {
                         // The sub-looks sit on the Aero glass and have their own scenery.
                         store.update {
                             it.copy(
-                                extraLook = index + 1,
+                                extraLook = value,
                                 frutigerAero = true,
                                 aquaLook = false,
                                 ecoLook = false,
@@ -539,7 +541,6 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
                 1 -> "Frutiger Aurora: a night lake under the Vista Aurora sky. Curtains of light fall over dark mountains and pines that mirror in the water, silky bundles of glowing lines sweep across, shooting stars streak by and the colours drift between green, teal, blue and violet. Touch paints a moving aurora flare and a ripple; set Appearance to Light or Dark for either palette."
                 2 -> "Metro: a flat vector garden. A flat sun and hills, drifting clouds, a row of flowers and vines swaying, rings, a halftone patch, stars, birds and butterflies. Pastel by day, black and neon blue at night. Touch grows a flower, and a second touch adds ripples around it. No gloss and no bubbles."
                 3 -> "Dark Aero: a black glass hall. Glossy black cubes tumble over grey silk waves, searchlights sweep down onto a mirror floor with a cyan grid, motes drift up and glass bubbles float by. Touch sends a cyan shockwave and a spinning glass diamond; Light and Dark appearance both have tuned palettes."
-                5 -> "Neo: the app's own new look, made of shaders. Three pools of the current colour churn under liquid chrome bands, a violet bloom drifts across the sky, fine grain and a vignette keep the text crisp, and glass orbs and rings float over it. On Android 13 and newer the whole background is one GPU shader; Android 10, 11 and 12 draw the very same picture on the canvas instead, so the look is there on every phone the app supports (Android 10 and up). Light and Dark appearance both work, and touching it still ripples and throws its own ornaments."
                 4 -> "Technozen: the lime-and-white futuristic room. A curved white wall, a round window with rising bubbles, a glossy floor with a swaying potted plant, a glass globe turning, round lamps, drifting cubes and green butterflies. Touch pops little cubes and sends a soft pulse through the globe. Deep green at night."
                 else -> when (lookIndex) {
                     1 -> "Frutiger Aero (with a touch of Windows 7): a glossy blue-to-aqua sky with sun rays and a rising burst of light, drifting clouds, seven big glass bubbles you can pop by tapping the background, twinkling sparkles, glass panels with a diagonal glare and a floating glass tab bar with a glossy Home orb."
@@ -552,6 +553,29 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
         )
+        // Neo: a lighting pass over the look, not a look of its own.
+        SettingAnchor("appearance.neo_light") {
+            SettingsSwitchRow(
+                label = "Neo light",
+                checked = settings.neoLight,
+                info = "Neo, the way it was meant to be: light, not a theme. Soft volumetric shafts sweep across the screen, a caustic lattice drifts like sunlight through water and one wide specular band glides over the glass. It is drawn on top of whatever look is on -- Aero, Aqua, Eco, Aurora, Metro, Technozen or Classic -- and never changes its colours, so text stays as readable as before. On Android 13 and newer the whole pass is one shader; on Android 10 to 12 the same light is drawn on the canvas.",
+                onCheckedChange = { on -> store.update { it.copy(neoLight = on) } },
+            )
+        }
+        if (settings.neoLight) {
+            SettingAnchor("appearance.neo_light_strength") {
+                Text(
+                    text = "Neo light strength: ${settings.neoLightPercent}%",
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+                Slider(
+                    value = settings.neoLightPercent.toFloat(),
+                    onValueChange = { value -> store.update { it.copy(neoLightPercent = value.roundToInt().coerceIn(0, 100)) } },
+                    valueRange = 0f..100f,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
+        }
         val bubblesAvailable = lookIndex != 0 && settings.extraLook != 2
         SettingAnchor("appearance.bubbles") {
             Row(
@@ -584,14 +608,6 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
                 checked = settings.cleanScreenButton,
                 info = "A small circled button that follows you at the bottom left of every page. Tap it and every other button, the lists and the tab bar slide away so only the background is left; the circle then shows a line, and tapping the line brings everything back. With a bubble look the bubbles can be popped too. Clear mode works with every look and is never an option of its own: the button clears whatever page you are on.",
                 onCheckedChange = { on -> store.update { it.copy(cleanScreenButton = on) } },
-            )
-        }
-        SettingAnchor("appearance.clear_wallpaper") {
-            SettingsSwitchRow(
-                label = "Live wallpaper in Clear mode",
-                checked = settings.clearLiveWallpaper,
-                info = "Clear mode plays the live wallpaper of the song that is playing instead of the look's own background: its video when it has one (Wallpaper), or its cover drifting slowly when it has not. The song keeps playing, and the one line in the corner brings the app back.",
-                onCheckedChange = { on -> store.update { it.copy(clearLiveWallpaper = on) } },
             )
         }
         SettingAnchor("appearance.clean_lyrics") {
@@ -628,14 +644,6 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
             onCheckedChange = { on -> store.update { it.copy(coverColours = on) } },
         )
     }
-    SettingAnchor("appearance.album_vibe") {
-        SettingsSwitchRow(
-            label = "Album vibe",
-            checked = settings.albumVibe,
-            info = "The whole look changes itself with the album that is playing: its main colour becomes the accent, the glow behind the lists and the bubbles take a hint of it, and it all moves on to the next album on its own. Off keeps the colours where they are.",
-            onCheckedChange = { on -> store.update { it.copy(albumVibe = on) } },
-        )
-    }
     SettingAnchor("appearance.colourful_background") {
         SettingsSwitchRow(
             label = "Colourful background",
@@ -648,14 +656,6 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
     }
     OnTab(2) {
     SettingsGroupLabel("Text")
-    SettingAnchor("appearance.papyrus") {
-        SettingsSwitchRow(
-            label = "Papyrus font",
-            checked = settings.usePapyrus,
-            info = "Uses the Papyrus font throughout the interface. Switch it off to return to the standard font.",
-            onCheckedChange = { on -> store.update { it.copy(usePapyrus = on) } },
-        )
-    }
     SettingAnchor("appearance.strip_track_numbers") {
         SettingsSwitchRow(
             label = "Hide numbers in song names",
@@ -695,11 +695,16 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
 /** A small heading that groups the settings under it. */
 @Composable
 private fun SettingsGroupLabel(text: String) {
+    // Round 8: a full-width heading with room above it, so it can never be clipped to its first letter
+    // or hidden behind the row under it.
     Text(
         text = text,
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 2.dp),
+        maxLines = 1,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 4.dp),
     )
 }
 
@@ -1112,15 +1117,19 @@ internal fun SettingsSwitchRow(
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // The label (with its (i) right after it) takes all the room the switch doesn't,
-        // so every switch lines up at the end and labels only wrap when they must.
+        // Round 8: the (i) has a column of its own at the start of the row, so every label begins on the
+        // same line and every (i) and every switch lines up down the page, whether a label wraps or not.
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            if (info != null) {
+                InfoButton(info, title = label)
+            } else {
+                Spacer(Modifier.width(40.dp))
+            }
             Text(
                 text = label,
                 color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f, fill = info == null),
+                modifier = Modifier.weight(1f),
             )
-            if (info != null) InfoButton(info, title = label)
         }
         Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
     }

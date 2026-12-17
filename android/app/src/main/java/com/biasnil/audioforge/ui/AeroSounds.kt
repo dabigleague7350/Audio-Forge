@@ -29,10 +29,19 @@ object AeroSounds {
     }
 
     /**
-     * Bubbles are deliberately quieter than the rest (Round 7: fourteen percent) — the pops sit under
-     * the music and under the minigame's hit cues instead of in front of them.
+     * Bubbles are deliberately quieter than the rest. Round 8 halved them again: the pops are built hot
+     * (the synthesiser normalises its own peaks) and were still landing at what felt like full volume on
+     * a phone speaker, so the whole bubble family now sits well under the music and the hit cues.
      */
     private const val BUBBLE_GAIN = 0.86f
+
+    /**
+     * Every synthesised sound is normalised to a peak, so the peak *is* its loudness. Bubble pops are
+     * kept at 0.30 of full scale (they used to be 0.90, which is why they sounded like 100%), hits at
+     * about 0.30, and only the rare fanfare recording stays as loud as it always was.
+     */
+    private const val POP_PEAK = 0.30
+    private const val HIT_PEAK = 0.30
 
     @Volatile
     var enabled: Boolean = true
@@ -135,7 +144,7 @@ object AeroSounds {
                 Kind.Pop1, Kind.Pop2, Kind.Pop3,
             )) {
                 try {
-                    val file = File(cacheDir, "aero_${kind.name}_v4.wav")
+                    val file = File(cacheDir, "aero_${kind.name}_v5.wav")
                     if (!file.exists()) file.writeBytes(wav(synth(kind)))
                     ids[kind] = p.load(file.absolutePath, 1)
                 } catch (_: Exception) {
@@ -178,7 +187,7 @@ object AeroSounds {
                 1 -> ids[Kind.Pop2]
                 else -> ids[Kind.Pop3]
             } ?: return rare
-            playId(id, 0.80f * BUBBLE_GAIN, 0.94f + kotlin.random.Random.nextFloat() * 0.22f, gameplay = true)
+            playId(id, 0.62f * BUBBLE_GAIN, 0.94f + kotlin.random.Random.nextFloat() * 0.22f, gameplay = true)
         }
         return rare
     }
@@ -196,13 +205,13 @@ object AeroSounds {
             2 -> Kind.HitGood
             else -> Kind.HitOk
         }
-        playId(ids[sound] ?: return, (if (kind == 3) 0.82f else 0.68f) * BUBBLE_GAIN, rate, gameplay = true)
+        playId(ids[sound] ?: return, (if (kind == 3) 0.70f else 0.56f) * BUBBLE_GAIN, rate, gameplay = true)
     }
 
     /** A missed bubble fades with a quiet descending bloop. */
     fun playMiss() {
         if (!allowed(gameplay = true)) return
-        playId(ids[Kind.Miss] ?: return, 0.42f * BUBBLE_GAIN, 1f, gameplay = true)
+        playId(ids[Kind.Miss] ?: return, 0.40f * BUBBLE_GAIN, 1f, gameplay = true)
     }
 
     private fun playId(id: Int, volume: Float, rate: Float, gameplay: Boolean = false) {
@@ -232,10 +241,10 @@ object AeroSounds {
         // The navigation bar: a pair of water droplets, the second a fifth up.
         Kind.Dock -> droplet()
         // Game feedback: rounder marimba-and-glass hits with a breath of air, so they sit under the song.
-        Kind.HitPerfect -> marimbaHit(880.0, decay = 13.0, gain = 0.52, sparkle = true)
-        Kind.HitGood -> marimbaHit(740.0, decay = 16.0, gain = 0.44, sparkle = false)
-        Kind.HitOk -> marimbaHit(587.3, decay = 20.0, gain = 0.36, sparkle = false)
-        Kind.HitQuick -> marimbaHit(1318.5, decay = 22.0, gain = 0.40, sparkle = true)
+        Kind.HitPerfect -> marimbaHit(880.0, decay = 13.0, gain = HIT_PEAK, sparkle = true)
+        Kind.HitGood -> marimbaHit(740.0, decay = 16.0, gain = HIT_PEAK * 0.88, sparkle = false)
+        Kind.HitOk -> marimbaHit(587.3, decay = 20.0, gain = HIT_PEAK * 0.76, sparkle = false)
+        Kind.HitQuick -> marimbaHit(1318.5, decay = 22.0, gain = HIT_PEAK * 0.82, sparkle = true)
         Kind.Miss -> softMiss()
         Kind.Fanfare -> fanfare(rare = false)
         Kind.FanfareRare -> fanfare(rare = true)
@@ -335,7 +344,7 @@ object AeroSounds {
             } else 0.0
             out[i] = body * 0.82 + click + ring + tail
         }
-        return finish(out, 0.9)
+        return finish(out, POP_PEAK)
     }
 
     private fun softMiss(): ShortArray {
@@ -347,7 +356,7 @@ object AeroSounds {
             phase += 2.0 * PI * (200.0 - 80.0 * (t / 0.20)) / RATE
             out[i] = sin(phase) * exp(-t * 14.0) * (1.0 - exp(-t * 1200.0))
         }
-        return finish(out, 0.30)
+        return finish(out, 0.20)
     }
 
     private fun brass(out: DoubleArray, freq: Double, start: Double, duration: Double, level: Double) {

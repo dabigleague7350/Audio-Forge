@@ -271,16 +271,21 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 onNext = { slideDir = 1; playback.next() },
                 onBack5 = { playback.skipBy(-5_000) },
                 onForward5 = { playback.skipBy(5_000) },
-                // Round 7: start the track over, from the transport itself.
+                // Start the track over (Round 7), now a small button under the transport (Round 8).
                 onReplay = {
                     AeroSounds.play(AeroSounds.Kind.Tap)
                     playback.seekTo(0L)
                     if (!playback.state.value.isPlaying) playback.togglePlayPause()
                 },
+                loved = loved,
+                onToggleLove = toggleLove,
+                onShuffle = playback::cycleShuffleMode,
+                onRepeat = playback::cycleRepeatMode,
                 dense = compact,
             )
         }
-        val controlsOnWaveform = showWaveform && !track.isRadio
+        // Round 8: the transport is its own block, so the buttons are never drawn on top of the waveform.
+        val controlsOnWaveform = false
         // The seek bar and the transport buttons keep the same order in every language:
         // previous on the left, next on the right, time played on the left.
         val transport: @Composable (Dp) -> Unit = { waveHeight ->
@@ -519,7 +524,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 val roomWidth = maxWidth
                 // The waveform and the art share the screen with the title, the transport and the dock:
                 // both are capped, so tall phones do not get a huge picture and no room for the bars.
-                val deckWave = (maxHeight * 0.10f).coerceIn(56.dp, 86.dp)
+                val deckWave = (maxHeight * 0.09f).coerceIn(52.dp, 76.dp)
                 // The art/video always fills the stage. The size preference now controls only the
                 // floating empty frame, which keeps the source cover's real aspect ratio.
                 // Picture size (Settings > Wallpaper): 100% fills the whole stage edge to edge; less shows the cover, the
@@ -527,7 +532,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 val full = settings.videoWallpaperSizePercent >= 98
                 val frameScale = (0.55f + 0.45f * settings.videoWallpaperSizePercent / 100f).coerceIn(0.55f, 1f)
                 val frameShape = RoundedCornerShape(22.dp)
-                val deckStage = (maxHeight * 0.40f).coerceIn(150.dp, 440.dp)
+                val deckStage = (maxHeight * 0.38f).coerceIn(140.dp, 380.dp)
                 val stage: @Composable (Modifier, Dp, Dp) -> Unit = { outer, roomWidth, stageHeight ->
                 Box(
                     modifier = outer,
@@ -613,13 +618,20 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                         bottomNav()
                     }
                 } else {
-                    // Portrait: a header, the picture as a card, then title, waveform, transport and the dock.
+                    // Portrait (Round 8): a slim header, the picture as a rounded card with air round it,
+                    // then the song centred under it with its cover ribbon, the transport, the extra buttons
+                    // and the dock. Nothing bleeds off the edges and nothing sits where it hides a control.
                     val ink = MaterialTheme.colorScheme.onSurface
-                    val accent = MaterialTheme.colorScheme.primary
-                    Column(Modifier.fillMaxSize().navigationBarsPadding()) {
-                        Box(Modifier.weight(1f).fillMaxWidth()) {
-                            stage(Modifier.fillMaxSize(), roomWidth, deckStage)
-                        Row(Modifier.statusBarsPadding().padding(horizontal = 8.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.45f)), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.fillMaxSize().navigationBarsPadding().statusBarsPadding()) {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 2.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.42f))
+                                .padding(horizontal = 4.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             IconButton(onClick = onBack) {
                                 Icon(AppIcons.ChevronRight, contentDescription = stringResource(R.string.back), tint = ink, modifier = Modifier.rotate(90f))
                             }
@@ -634,67 +646,36 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                                 Icon(AppIcons.ListBullet, contentDescription = stringResource(R.string.up_next), tint = ink)
                             }
                         }
-                        }
-                        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        // The song's slab: a glass plate that takes the cover's colour, with a bright
-                        // bar down its left edge, the title and the three song switches beside it.
-                        Row(
-                            modifier = Modifier
+                        // The picture: a card with room round it instead of a cover torn off at the edges.
+                        Box(
+                            Modifier
+                                .weight(1f)
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(26.dp))
-                                .background(
-                                    androidx.compose.ui.graphics.Brush.horizontalGradient(
-                                        listOf(accent.copy(alpha = 0.26f), accent.copy(alpha = 0.04f), Color.Transparent),
-                                    )
-                                )
-                                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.35f))
-                                .border(1.dp, ink.copy(alpha = 0.13f), RoundedCornerShape(26.dp))
-                                .padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                                .padding(horizontal = 18.dp, vertical = 6.dp),
                         ) {
-                            Box(
-                                Modifier
-                                    .width(3.dp)
-                                    .height(34.dp)
-                                    .clip(RoundedCornerShape(2.dp))
-                                    .background(accent),
-                            )
-                            Spacer(Modifier.width(10.dp))
+                            stage(Modifier.fillMaxSize(), roomWidth, deckStage)
+                        }
+                        Column(
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            // The song, centred, and the album's own colours in a thin ribbon under it.
                             AnimatedContent(
                                 targetState = track,
                                 contentKey = { it.uri },
                                 transitionSpec = songChange,
-                                modifier = Modifier.weight(1f).clipToBounds(),
+                                modifier = Modifier.fillMaxWidth().clipToBounds(),
                                 label = "deckTitle",
                             ) { shown ->
                                 val (title, subtitle) = nowPlayingText(shown, state.liveTitle)
-                                Column(Modifier.fillMaxWidth()) {
-                                    TitleBlock(title, subtitle, large = false, modifier = Modifier.fillMaxWidth())
-                                    // The album's signature, worked out from its cover and its name.
-                                    VibeChip(Modifier.padding(top = 5.dp))
+                                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    TitleBlock(title, subtitle, large = true, modifier = Modifier.fillMaxWidth())
+                                    CoverRibbonBar(cover, Modifier.padding(top = 7.dp).width(132.dp), thicknessDp = 6)
                                 }
                             }
-                            IconButton(onClick = playback::cycleShuffleMode) {
-                                Icon(AppIcons.Shuffle, contentDescription = stringResource(R.string.shuffle), tint = if (state.shuffleMode == ShuffleMode.Off) ink.copy(alpha = 0.6f) else accent)
-                            }
-                            IconButton(onClick = playback::cycleRepeatMode) {
-                                Icon(
-                                    if (state.repeatMode == RepeatMode.One) AppIcons.RepeatOne else AppIcons.Repeat,
-                                    contentDescription = stringResource(R.string.repeat),
-                                    tint = if (state.repeatMode == RepeatMode.Off) ink.copy(alpha = 0.6f) else accent,
-                                )
-                            }
-                            IconButton(onClick = toggleLove) {
-                                Icon(
-                                    if (loved) AppIcons.Heart else AppIcons.HeartOutline,
-                                    contentDescription = stringResource(if (loved) R.string.unlove else R.string.love),
-                                    tint = if (loved) Color(0xFFFF2D55) else ink.copy(alpha = 0.6f),
-                                )
-                            }
-                        }
-                        transport(deckWave)
-                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { extrasRow() }
-                        bottomNav()
+                            transport(deckWave)
+                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { extrasRow() }
+                            bottomNav()
                         }
                     }
                 }
@@ -934,50 +915,102 @@ private fun Controls(
     onForward5: () -> Unit,
     /** Starts the song again from its first second. */
     onReplay: () -> Unit,
+    loved: Boolean,
+    onToggleLove: () -> Unit,
+    onShuffle: () -> Unit,
+    onRepeat: () -> Unit,
     /** Small screens (and phones on their side): one step smaller everywhere, so the bars fit. */
     dense: Boolean = false,
 ) {
-    val ring = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
+    val ink = MaterialTheme.colorScheme.onSurface
+    val accent = MaterialTheme.colorScheme.primary
+    val ghost = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)
+
+    // A small round button: the switches that used to crowd the title now sit in one quiet row.
+    @Composable
+    fun Ghost(icon: ImageVector, description: String, tint: Color, onClick: () -> Unit) {
+        Box(
+            modifier = Modifier
+                .size(if (dense) 34.dp else 38.dp)
+                .clip(CircleShape)
+                .background(ghost)
+                .clickable(onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size(if (dense) 18.dp else 20.dp))
+        }
+    }
+
+    // A bigger round button for the two that step between songs.
     @Composable
     fun Round(size: Dp, icon: ImageVector, description: String, iconSize: Dp, onClick: () -> Unit) {
         Box(
             modifier = Modifier
                 .size(size)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.72f))
-                .border(1.5.dp, ring, CircleShape)
+                .background(ghost)
+                .border(1.dp, ink.copy(alpha = 0.18f), CircleShape)
                 .clickable(onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = description, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(iconSize))
+            Icon(icon, contentDescription = description, tint = ink, modifier = Modifier.size(iconSize))
         }
     }
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Round(if (dense) 34.dp else 38.dp, AppIcons.Replay, stringResource(R.string.replay_song), if (dense) 19.dp else 21.dp, onReplay)
-        Round(if (dense) 36.dp else 40.dp, AppIcons.FastRewind, "-5 s", if (dense) 20.dp else 22.dp, onBack5)
-        Round(if (dense) 42.dp else 46.dp, AppIcons.SkipPrevious, stringResource(R.string.previous), if (dense) 24.dp else 26.dp, onPrevious)
-        // White circle with a dark symbol, like play.circle.fill.
-        Box(
-            modifier = Modifier
-                .size(if (dense) 56.dp else 62.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.onSurface)
-                .clickable(onClick = onPlayPause),
-            contentAlignment = Alignment.Center,
+
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        // The three that move the song: previous, the big white play/pause, next. Centred, with air.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(if (dense) 16.dp else 26.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                imageVector = if (state.isPlaying) AppIcons.Pause else AppIcons.Play,
-                contentDescription = stringResource(if (state.isPlaying) R.string.pause else R.string.play),
-                tint = MaterialTheme.colorScheme.background,
-                modifier = Modifier.size(if (dense) 30.dp else 34.dp),
+            Round(if (dense) 44.dp else 52.dp, AppIcons.SkipPrevious, stringResource(R.string.previous), if (dense) 24.dp else 28.dp, onPrevious)
+            // White circle with a dark symbol, like play.circle.fill.
+            Box(
+                modifier = Modifier
+                    .size(if (dense) 64.dp else 74.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.onSurface)
+                    .clickable(onClick = onPlayPause),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = if (state.isPlaying) AppIcons.Pause else AppIcons.Play,
+                    contentDescription = stringResource(if (state.isPlaying) R.string.pause else R.string.play),
+                    tint = MaterialTheme.colorScheme.background,
+                    modifier = Modifier.size(if (dense) 30.dp else 36.dp),
+                )
+            }
+            Round(if (dense) 44.dp else 52.dp, AppIcons.SkipNext, stringResource(R.string.next), if (dense) 24.dp else 28.dp, onNext)
+        }
+        // The switches, in one row under the transport: start over, -5 s, +5 s, shuffle, repeat, love.
+        Row(
+            modifier = Modifier.padding(top = if (dense) 6.dp else 9.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (dense) 6.dp else 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Ghost(AppIcons.Replay, stringResource(R.string.replay_song), ink.copy(alpha = 0.8f), onReplay)
+            Ghost(AppIcons.FastRewind, "-5 s", ink.copy(alpha = 0.8f), onBack5)
+            Ghost(AppIcons.FastForward, "+5 s", ink.copy(alpha = 0.8f), onForward5)
+            Ghost(
+                AppIcons.Shuffle,
+                stringResource(R.string.shuffle),
+                if (state.shuffleMode == ShuffleMode.Off) ink.copy(alpha = 0.5f) else accent,
+                onShuffle,
+            )
+            Ghost(
+                if (state.repeatMode == RepeatMode.One) AppIcons.RepeatOne else AppIcons.Repeat,
+                stringResource(R.string.repeat),
+                if (state.repeatMode == RepeatMode.Off) ink.copy(alpha = 0.5f) else accent,
+                onRepeat,
+            )
+            Ghost(
+                if (loved) AppIcons.Heart else AppIcons.HeartOutline,
+                stringResource(if (loved) R.string.unlove else R.string.love),
+                if (loved) Color(0xFFFF2D55) else ink.copy(alpha = 0.5f),
+                onToggleLove,
             )
         }
-        Round(if (dense) 42.dp else 46.dp, AppIcons.SkipNext, stringResource(R.string.next), if (dense) 24.dp else 26.dp, onNext)
-        Round(if (dense) 36.dp else 40.dp, AppIcons.FastForward, "+5 s", if (dense) 20.dp else 22.dp, onForward5)
     }
 }
 
@@ -1075,22 +1108,21 @@ private fun BottomNav(
         val tint = if (enabled) content else content.copy(alpha = 0.35f)
         Column(
             modifier = modifier
-                .clip(RoundedCornerShape(14.dp))
+                .clip(RoundedCornerShape(12.dp))
                 .clickable(enabled = enabled, onClick = onClick)
-                .padding(vertical = 11.dp),
+                .padding(vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(30.dp))
-            Text(label, style = MaterialTheme.typography.labelMedium, color = tint, maxLines = 1)
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(21.dp))
+            Text(label, style = MaterialTheme.typography.labelSmall, color = tint, maxLines = 1)
         }
     }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.6f))
-            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f))
-            .padding(horizontal = 6.dp, vertical = 2.dp),
+            .clip(RoundedCornerShape(18.dp))
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.42f))
+            .padding(horizontal = 4.dp, vertical = 1.dp),
     ) {
         Item(Modifier.weight(1f), AppIcons.Equalizer, stringResource(R.string.tab_equalizer), true, onEqualizer)
         Item(Modifier.weight(1f), AppIcons.Album, stringResource(R.string.tab_albums), albumEnabled, onAlbum)
@@ -1145,13 +1177,14 @@ private fun ExtraSlot(
 ) {
     Box(
         modifier = modifier
-            .height(56.dp)
+            .height(42.dp)
             .padding(horizontal = 2.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
+            .clip(RoundedCornerShape(21.dp))
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.45f))
+            .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f), RoundedCornerShape(21.dp))
             .combinedClickable(enabled = enabled, onClick = onClick, onLongClick = onLongClick),
         contentAlignment = Alignment.Center,
-    ) { Box(Modifier.graphicsLayer { scaleX = 1.2f; scaleY = 1.2f }, contentAlignment = Alignment.Center) { content() } }
+    ) { content() }
 }
 
 /**

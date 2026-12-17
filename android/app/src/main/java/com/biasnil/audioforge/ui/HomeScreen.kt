@@ -620,29 +620,22 @@ private fun ShuffleHero(songs: Int, onShuffleAll: () -> Unit) {
 /** The library's tabs as a scrolling row of glass chips (Albums, Artists, Genres, Folders, ...). */
 @Composable
 private fun BrowseChips(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit) {
-    val accent = MaterialTheme.colorScheme.primary
-    val shape = RoundedCornerShape(50)
+    // Round 8: the same tiles as the quick buttons above them, so the two rows read as one family instead
+    // of a row of plain pills under a row of coloured tiles.
     LazyRow(
         contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         items(tabs, key = { it.name }) { tab ->
-            Row(
-                Modifier
-                    .clip(shape)
-                    .background(glassColor(0.10f))
-                    .border(1.dp, Color.White.copy(alpha = 0.18f), shape)
-                    .clickable {
-                        AeroSounds.play(AeroSounds.Kind.Tap)
-                        onOpen(tab)
-                    }
-                    .padding(horizontal = 14.dp, vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(tab.icon, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(tab.title), style = MaterialTheme.typography.labelLarge, maxLines = 1)
-            }
+            OrbTile(
+                icon = tab.icon,
+                label = stringResource(tab.title),
+                onClick = {
+                    AeroSounds.play(AeroSounds.Kind.Tap)
+                    onOpen(tab)
+                },
+                modifier = Modifier.width(79.dp),
+            )
         }
     }
 }

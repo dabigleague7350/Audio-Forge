@@ -29,6 +29,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -245,56 +246,97 @@ private fun DrawScope.drawChibi(look: MascotLook, m: FigureMotion) {
                     style = Stroke(2.2f * u, cap = StrokeCap.Round),
                 )
 
-                // Eyes: big, with two glints. She blinks every few seconds.
+                // Eyes (Round 8: taller almonds, a two-tone iris, a heavy lash line and one lash flick),
+                // a tiny nose, a soft blush and a small smile. She blinks every few seconds.
                 val blink = (clock % 4.4f) < 0.12f
+                val irisRim = Color(0xFF2A2030)
                 for (side in intArrayOf(-1, 1)) {
-                    val eye = Offset(headC.x + side * 9.5f * u, headC.y + 2f * u)
+                    val eye = Offset(headC.x + side * 9.6f * u, headC.y + 3f * u)
                     if (blink) {
+                        // Closed: a soft downward curl, the way a happy eye closes.
                         drawArc(
-                            Color(0xFF4A3A3A),
+                            Color(0xFF3B2B33),
                             if (side < 0) 20f else 160f,
                             140f,
                             useCenter = false,
-                            topLeft = Offset(eye.x - 5.4f * u, eye.y - 3f * u),
-                            size = Size(10.8f * u, 7f * u),
-                            style = Stroke(1.8f * u, cap = StrokeCap.Round),
+                            topLeft = Offset(eye.x - 5.4f * u, eye.y - 3.4f * u),
+                            size = Size(10.8f * u, 7.4f * u),
+                            style = Stroke(1.9f * u, cap = StrokeCap.Round),
                         )
                     } else {
-                        drawOval(Color.White, Offset(eye.x - 5.6f * u, eye.y - 7f * u), Size(11.2f * u, 14f * u))
-                        drawOval(eyeColour(look), Offset(eye.x - 4.3f * u, eye.y - 5.6f * u), Size(8.6f * u, 11.2f * u))
-                        drawOval(Color(0xFF211A22), Offset(eye.x - 2.2f * u, eye.y - 2.6f * u), Size(4.4f * u, 6.2f * u))
-                        drawCircle(Color.White, radius = 2.2f * u, center = Offset(eye.x - 1.4f * u, eye.y - 4f * u))
-                        drawCircle(Color.White.copy(alpha = 0.75f), radius = 1.1f * u, center = Offset(eye.x + 1.8f * u, eye.y + 1.6f * u))
-                        // Lashes.
+                        // The eye white: an almond, taller than it is wide.
+                        drawOval(Color(0xFFFFFBFF), Offset(eye.x - 5.8f * u, eye.y - 8f * u), Size(11.6f * u, 15.4f * u))
+                        // The iris: a deep outline, the colour inside, and a lighter pool at the bottom.
+                        drawOval(irisRim, Offset(eye.x - 4.7f * u, eye.y - 6.4f * u), Size(9.4f * u, 12.6f * u))
+                        drawOval(eyeColour(look), Offset(eye.x - 4.2f * u, eye.y - 6.1f * u), Size(8.4f * u, 11.8f * u))
+                        drawOval(
+                            lerp(eyeColour(look), Color.White, 0.45f),
+                            Offset(eye.x - 3.4f * u, eye.y + 1f * u),
+                            Size(6.8f * u, 4.4f * u),
+                        )
+                        // The pupil, and the light in it.
+                        drawOval(Color(0xFF1A1420), Offset(eye.x - 2.3f * u, eye.y - 2.4f * u), Size(4.6f * u, 6.8f * u))
+                        drawCircle(Color.White, radius = 2.5f * u, center = Offset(eye.x - 1.7f * u, eye.y - 4.2f * u))
+                        drawCircle(Color.White.copy(alpha = 0.55f), radius = 1.3f * u, center = Offset(eye.x + 1.9f * u, eye.y + 2.3f * u))
+                        // The upper lash line, heavier at the outer corner, with one lash flick.
+                        val lash = Path().apply {
+                            moveTo(eye.x - side * 5.9f * u, eye.y - 3.2f * u)
+                            quadraticBezierTo(eye.x, eye.y - 9.6f * u, eye.x + side * 6.1f * u, eye.y - 2.4f * u)
+                        }
+                        drawPath(lash, Color(0xFF2A1F27), style = Stroke(2.1f * u, cap = StrokeCap.Round))
+                        drawLine(
+                            Color(0xFF2A1F27),
+                            Offset(eye.x + side * 5.6f * u, eye.y - 2.8f * u),
+                            Offset(eye.x + side * 8.2f * u, eye.y - 5.4f * u),
+                            strokeWidth = 1.7f * u,
+                            cap = StrokeCap.Round,
+                        )
+                        // The lid crease, a hairline above the lash.
                         drawArc(
-                            Color(0xFF2C2030),
-                            200f,
-                            140f,
+                            look.hair.copy(alpha = 0.35f),
+                            if (side < 0) 205f else 285f,
+                            70f,
                             useCenter = false,
-                            topLeft = Offset(eye.x - 6f * u, eye.y - 7.4f * u),
-                            size = Size(12f * u, 13f * u),
-                            style = Stroke(1.6f * u, cap = StrokeCap.Round),
+                            topLeft = Offset(eye.x - 6.2f * u, eye.y - 10.4f * u),
+                            size = Size(12.4f * u, 9f * u),
+                            style = Stroke(1f * u, cap = StrokeCap.Round),
                         )
                     }
-                    // Brows.
+                    // Brows: a thin, high arc.
                     drawArc(
-                        look.hair.copy(alpha = 0.85f),
-                        if (side < 0) 200f else 250f,
-                        90f,
+                        look.hair.copy(alpha = 0.75f),
+                        if (side < 0) 195f else 265f,
+                        70f,
                         useCenter = false,
-                        topLeft = Offset(eye.x - 5f * u, eye.y - 12.5f * u),
-                        size = Size(10f * u, 6f * u),
-                        style = Stroke(1.5f * u, cap = StrokeCap.Round),
+                        topLeft = Offset(eye.x - 5.2f * u, eye.y - 14.6f * u),
+                        size = Size(10.4f * u, 5.6f * u),
+                        style = Stroke(1.3f * u, cap = StrokeCap.Round),
                     )
                 }
-                // Blush and a small open smile.
-                drawCircle(Color(0xFFFF8FA6).copy(alpha = 0.45f), radius = 4.2f * u, center = Offset(headC.x - 16f * u, headC.y + 10f * u))
-                drawCircle(Color(0xFFFF8FA6).copy(alpha = 0.45f), radius = 4.2f * u, center = Offset(headC.x + 16f * u, headC.y + 10f * u))
-                val smile = Path().apply {
-                    moveTo(headC.x - 3.4f * u, headC.y + 12f * u)
-                    quadraticBezierTo(headC.x, headC.y + 16.5f * u, headC.x + 3.4f * u, headC.y + 12f * u)
+                // A soft blush with a little shine, a tiny nose and a small smiling mouth.
+                for (side in intArrayOf(-1, 1)) {
+                    val cheek = Offset(headC.x + side * 15.5f * u, headC.y + 10.5f * u)
+                    drawOval(Color(0xFFFF8FA6).copy(alpha = 0.38f), Offset(cheek.x - 5.4f * u, cheek.y - 3.1f * u), Size(10.8f * u, 6.2f * u))
+                    drawLine(
+                        Color(0xFFFFC2CE).copy(alpha = 0.7f),
+                        Offset(cheek.x - 2.4f * u, cheek.y - 1.4f * u),
+                        Offset(cheek.x - 0.6f * u, cheek.y + 1.6f * u),
+                        strokeWidth = 0.9f * u,
+                        cap = StrokeCap.Round,
+                    )
                 }
-                drawPath(smile, Color(0xFFB4506A), style = Stroke(1.6f * u, cap = StrokeCap.Round))
+                drawLine(
+                    Color(0xFFD79A9A).copy(alpha = 0.55f),
+                    Offset(headC.x + 0.6f * u, headC.y + 6.2f * u),
+                    Offset(headC.x + 1.6f * u, headC.y + 8.4f * u),
+                    strokeWidth = 1f * u,
+                    cap = StrokeCap.Round,
+                )
+                val smile = Path().apply {
+                    moveTo(headC.x - 3.2f * u, headC.y + 11.6f * u)
+                    quadraticBezierTo(headC.x, headC.y + 15.6f * u, headC.x + 3.2f * u, headC.y + 11.6f * u)
+                }
+                drawPath(smile, Color(0xFFB4506A), style = Stroke(1.7f * u, cap = StrokeCap.Round))
 
                 // Accessory on the front of the hair, in her ribbon colour.
                 when (styleOf(look)) {
