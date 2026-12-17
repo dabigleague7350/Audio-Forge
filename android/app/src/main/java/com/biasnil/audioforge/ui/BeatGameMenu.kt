@@ -157,7 +157,6 @@ internal fun GameMenuCard(title: String, intro: Boolean, onStart: () -> Unit, on
                 Choices(listOf("Slow", "Normal", "Fast"), settings.beatApproach) { i ->
                     container.store.update { it.copy(beatApproach = i) }
                 }
-                Toggle("Speed streams", settings.beatSpeedStreams) { on -> container.store.update { it.copy(beatSpeedStreams = on) } }
                 Toggle("Score display", settings.beatShowHud) { on -> container.store.update { it.copy(beatShowHud = on) } }
                 Toggle("300 / 100 / 50 labels", settings.beatShowJudgement) { on -> container.store.update { it.copy(beatShowJudgement = on) } }
                 Toggle("Result card", settings.beatResultCard) { on -> container.store.update { it.copy(beatResultCard = on) } }

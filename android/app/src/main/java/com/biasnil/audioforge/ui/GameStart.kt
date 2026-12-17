@@ -109,7 +109,7 @@ fun GameStartScreen(
                 when (mode) {
                     0 -> "Glass bubbles bloom on the music. Tap each one as its ring closes and build an uninterrupted combo."
                     1 -> "Bubbles fall down four lanes to your song. Tap the lane as the ring reaches the pad; long notes become holds."
-                    else -> "Steer a shell around the ring. Bubbles drift in from the edge and reach the ring on the beat: point a finger at where each one lands to catch it. Speed streams are quick sweeps."
+                    else -> "Steer a shell around the ring. Bubbles drift in from the edge and reach the ring on the beat: point a finger at where each one lands to catch it. Fast passages come as a quick sweep around the ring."
                 },
                 color = soft, fontSize = 14.sp, textAlign = TextAlign.Center,
             )

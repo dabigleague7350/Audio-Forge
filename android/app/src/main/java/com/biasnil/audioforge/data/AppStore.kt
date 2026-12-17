@@ -116,12 +116,13 @@ data class AppSettings(
     val waveformSeekBar: Boolean = true,
     /** The app's colours follow the cover of the song that is playing. */
     val coverColours: Boolean = true,
+    /**
+     * Album vibe: the whole look changes itself with the album that is playing -- its accent, the glow
+     * behind the lists and the tint of the background bubbles -- with no setting to touch per song.
+     */
+    val albumVibe: Boolean = true,
     /** The Frutiger Aero look: a glossy sky behind the app with floating bubbles and sparkles. */
     val frutigerAero: Boolean = true,
-    /** A Windows 7 look instead of Frutiger Aero: blue glass, a taskbar-style tab bar and light streaks. */
-    val windows7Look: Boolean = false,
-    /** Both looks at once: the Windows 7 desktop and glass with Frutiger Aero's bubbles, sparkles and aqua. Wins over the two above. */
-    val aeroSeven: Boolean = false,
     /** The Aqua look: an underwater world. */
     val aquaLook: Boolean = false,
     /** One of the four extra Frutiger looks on top of Aero: 0 none, 1 Aurora, 2 Metro, 3 Dark Aero, 4 Technozen. */
@@ -134,8 +135,6 @@ data class AppSettings(
     val goldenBubbles: Int = 0,
     /** Golden bubbles that turned out to be the rare character (about 1 in 30). */
     val rareFinds: Int = 0,
-    /** The Anime Characters are drawn in the art style of the song's year (80s, 90s, 2000s, 2010s). */
-    val animeEraStyle: Boolean = true,
     /** Lets the rare Anime Character show up in the golden fanfare (1 in 30). */
     val rareGirlEnabled: Boolean = true,
     /** Beat Bubbles (the osu!-style minigame): the best score, the longest combo and the best rank so far. */
@@ -150,12 +149,8 @@ data class AppSettings(
     val beatResultCard: Boolean = true,
     /** 0 slow, 1 normal, 2 fast. */
     val beatApproach: Int = 1,
-    /** All three minigames: fast passages of the song become speed streams (quick lines of small bubbles, tiles or shots). */
-    val beatSpeedStreams: Boolean = true,
     /** Beat Bubbles difficulty: 0 Easy (only the main tune, slow rings, big bubbles), 1 Normal, 2 Hard (every beat and note). */
     val beatDifficulty: Int = 0,
-    /** Beat Bubbles: in Clean screen the music is silent and plays only on the beats of the bubbles. */
-    val beatMusicGate: Boolean = true,
     /** Beat Bubbles: nudges the music against the ring, in ms (+ = later), for phones and headphones with a lag of their own. */
     val beatSyncMs: Int = 0,
     /** Extra wait before a Beat Bubbles bubble appears, in ms (0..800). */
@@ -178,8 +173,6 @@ data class AppSettings(
     val cleanScreenButton: Boolean = true,
     /** Clear mode and the minigames: the song's time-synced lyrics at the bottom (can be hidden). */
     val cleanLyrics: Boolean = true,
-    /** What the background pops into: 0 bubbles only, 1 bubbles mixed with stars, hearts, petals and fish. */
-    val popShapes: Int = 1,
     /** Soft glassy sound effects: pages opening and closing, tabs, popping bubbles. */
     val uiSounds: Boolean = true,
     /** Duck interface chimes while a song is playing; gameplay feedback has its own quieter mix. */
@@ -406,18 +399,15 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 videoWallpaperEnabled = root.optBoolean("videoWallpaperEnabled", true),
                 waveformSeekBar = root.optBoolean("waveformSeekBar", true),
                 coverColours = root.optBoolean("coverColours", true),
+                albumVibe = root.optBoolean("albumVibe", true),
                 frutigerAero = root.optBoolean("frutigerAero", true) ||
                     root.optBoolean("windows7Look", false) || root.optBoolean("aeroSeven", false),
-                // Windows 7 and the Aero 7 mix are gone: they are now part of the one Aero look.
-                windows7Look = false,
-                aeroSeven = false,
                 aquaLook = root.optBoolean("aquaLook", false),
                 extraLook = when (val saved = root.optInt("extraLook", 0)) { 4 -> 0; 5 -> 4; else -> saved.coerceIn(0, 4) }, // the old DORFic (4) is gone and Technozen moved from 5 to 4
                 ecoLook = root.optBoolean("ecoLook", false),
                 bubblesPopped = root.optInt("bubblesPopped", 0).coerceAtLeast(0),
                 goldenBubbles = root.optInt("goldenBubbles", 0).coerceAtLeast(0),
                 rareFinds = root.optInt("rareFinds", 0).coerceAtLeast(0),
-                animeEraStyle = root.optBoolean("animeEraStyle", true),
                 rareGirlEnabled = root.optBoolean("rareGirlEnabled", true),
                 beatBestScore = root.optInt("beatBestScore", 0).coerceAtLeast(0),
                 beatBestCombo = root.optInt("beatBestCombo", 0).coerceAtLeast(0),
@@ -426,9 +416,7 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 beatShowJudgement = root.optBoolean("beatShowJudgement", true),
                 beatResultCard = root.optBoolean("beatResultCard", true),
                 beatApproach = root.optInt("beatApproach", 1).coerceIn(0, 2),
-                beatSpeedStreams = root.optBoolean("beatSpeedStreams", true),
                 beatDifficulty = root.optInt("beatDifficulty", 0).coerceIn(0, 2),
-                beatMusicGate = root.optBoolean("beatMusicGate", true),
                 beatSyncMs = root.optInt("beatSyncMs", 0).coerceIn(-300, 300),
                 beatBubbleDelayMs = root.optInt("beatBubbleDelayMs", 350).coerceIn(0, 800),
                 beatTuneFocus = root.optInt("beatTuneFocus", 2).coerceIn(0, 2),
@@ -441,7 +429,6 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 homeBrowseChips = root.optBoolean("homeBrowseChips", true),
                 cleanScreenButton = root.optBoolean("cleanScreenButton", true),
                 cleanLyrics = root.optBoolean("cleanLyrics", true),
-                popShapes = root.optInt("popShapes", 1).coerceIn(0, 1),
                 uiSounds = root.optBoolean("uiSounds", true),
                 uiSoundsMuteWhilePlaying = root.optBoolean("uiSoundsMuteWhilePlaying", true),
                 skyTint = root.optBoolean("skyTint", false),
@@ -552,16 +539,14 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
             .put("videoWallpaperEnabled", settings.videoWallpaperEnabled)
             .put("waveformSeekBar", settings.waveformSeekBar)
             .put("coverColours", settings.coverColours)
+            .put("albumVibe", settings.albumVibe)
             .put("frutigerAero", settings.frutigerAero)
-            .put("windows7Look", settings.windows7Look)
-            .put("aeroSeven", settings.aeroSeven)
             .put("aquaLook", settings.aquaLook)
             .put("extraLook", settings.extraLook)
             .put("ecoLook", settings.ecoLook)
             .put("bubblesPopped", settings.bubblesPopped)
             .put("goldenBubbles", settings.goldenBubbles)
             .put("rareFinds", settings.rareFinds)
-            .put("animeEraStyle", settings.animeEraStyle)
             .put("rareGirlEnabled", settings.rareGirlEnabled)
             .put("beatBestScore", settings.beatBestScore)
             .put("beatBestCombo", settings.beatBestCombo)
@@ -570,9 +555,7 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
             .put("beatShowJudgement", settings.beatShowJudgement)
             .put("beatResultCard", settings.beatResultCard)
             .put("beatApproach", settings.beatApproach)
-            .put("beatSpeedStreams", settings.beatSpeedStreams)
             .put("beatDifficulty", settings.beatDifficulty)
-            .put("beatMusicGate", settings.beatMusicGate)
             .put("beatSyncMs", settings.beatSyncMs)
             .put("beatBubbleDelayMs", settings.beatBubbleDelayMs)
             .put("beatTuneFocus", settings.beatTuneFocus)
@@ -585,7 +568,6 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
             .put("homeBrowseChips", settings.homeBrowseChips)
             .put("cleanScreenButton", settings.cleanScreenButton)
             .put("cleanLyrics", settings.cleanLyrics)
-            .put("popShapes", settings.popShapes)
             .put("uiSounds", settings.uiSounds)
             .put("uiSoundsMuteWhilePlaying", settings.uiSoundsMuteWhilePlaying)
             .put("skyTint", settings.skyTint)

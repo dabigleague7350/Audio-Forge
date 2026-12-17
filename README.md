@@ -33,11 +33,12 @@ It plays the music already on your device and lets you organise it: songs, album
 - Also Android only: home-screen widgets, Android Auto, listening stats with a yearly recap, and key/BPM analysis for beat-matched crossfades and harmonic shuffle.
 - Windows only: media keys, the Windows media overlay, taskbar controls and a tray icon.
 - Discord Rich Presence on desktop.
-- Android, Frutiger Aero look: pop the background bubbles; one in 100 is golden and brings an anime girl, and about one golden bubble in 30 brings the rare one.
-- Android, **Beat Bubbles** (Clean screen, the osu!-style minigame): a bubble on every beat with a closing ring, scored 300 / 100 / 50 / Miss with a combo, accuracy, a rank (SS to D), a results card and a saved best score. Home has a card with a preview song and cover (Audacity) to try it.
+- Android, Frutiger Aero look: pop the background bubbles; one in 100 is golden and brings an anime girl, and about one golden bubble in 30 brings the rare one. Each look pops into its own objects (fish, leaves, petals, sparks, shards, cubes), and a permanent anime mascot lives in Home's greeting card.
+- Android, a SpongeBob-style bubble transition when the app starts, a Clear button on every page, and "Album vibe": the whole look follows the playing album on its own.
+- Android, **Beat Bubbles** (Clean screen, the osu!-style minigame): a bubble on every beat with a closing ring, scored 300 / 100 / 50 / Miss with a combo, accuracy, a rank (SS to D), a results card and a saved best score. Difficulty speeds the rings and the fast passages up; background bubbles stay silent over the song. Home has a card with a preview song and cover (Audacity) to try it.
 - Android Home: Shuffle all, eight quick-play orbs (including Decades and the Sleep timer), shortcuts to the library tabs, and the Beat Bubbles card. The rare girl, the score bar and the Home extras are under Settings -> Games & extras.
 
-The interface is in English, Français, 简体中文, 繁體中文 and Bahasa Melayu.
+The interface is in English, Français, 简体中文 and 繁體中文.
 
 ## Repository layout
 

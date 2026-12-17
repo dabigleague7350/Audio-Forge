@@ -163,6 +163,16 @@ fun TrackRow(
             modifier = Modifier.padding(start = 16.dp, end = 12.dp, top = if (large) 9.dp else 8.dp, bottom = if (large) 9.dp else 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // The song that is playing gets a little accent bar: quick to spot while scrolling.
+            if (isCurrent && selected == null && number == null) {
+                Box(
+                    Modifier
+                        .padding(end = 8.dp)
+                        .size(width = 3.dp, height = if (large) 40.dp else 30.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(MaterialTheme.colorScheme.primary),
+                )
+            }
             if (selected != null) {
                 Icon(
                     imageVector = if (selected) AppIcons.CheckCircle else AppIcons.Circle,
@@ -296,7 +306,14 @@ fun TabHeader(
                     Icon(AppIcons.Back, contentDescription = stringResource(R.string.back))
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 100.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .padding(horizontal = 92.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.28f))
+                    .padding(horizontal = 14.dp, vertical = 2.dp),
+            ) {
                 if (icon != null) {
                     Icon(icon, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
                 }
@@ -315,7 +332,7 @@ fun TabHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = if (onBack != null) 4.dp else 16.dp, end = 4.dp, top = 8.dp, bottom = 4.dp),
+            .padding(start = if (onBack != null) 4.dp else 16.dp, end = 4.dp, top = 8.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) {
@@ -606,11 +623,22 @@ fun CenteredText(text: String, modifier: Modifier = Modifier) {
 @Composable
 fun SectionHeader(text: String, modifier: Modifier = Modifier, info: String? = null) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        // A short accent tick in front of every section title: the same mark on Home, Songs, Artists,
+        // Genres, Playlists and Settings, so the pages read as one app.
+        Box(
+            Modifier
+                .padding(start = 16.dp, end = 10.dp, top = 14.dp, bottom = 14.dp)
+                .size(width = 3.dp, height = 15.dp)
+                .clip(RoundedCornerShape(50))
+                .background(MaterialTheme.colorScheme.primary),
+        )
         Text(
             text = text,
             style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(start = 16.dp, end = if (info != null) 0.dp else 16.dp, top = 12.dp, bottom = 12.dp),
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.3.sp,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
+            modifier = Modifier.padding(end = if (info != null) 0.dp else 16.dp, top = 12.dp, bottom = 12.dp),
         )
         if (info != null) InfoButton(info, title = text)
     }

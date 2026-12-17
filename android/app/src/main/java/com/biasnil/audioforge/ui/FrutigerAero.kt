@@ -357,7 +357,7 @@ internal fun DrawScope.drawBubbleField(bubbles: List<Bubble>, tb: Float, animate
             }
             age < AeroBubbles.POP_MS -> {
                 AeroBubbles.alive[index] = false
-                drawPop(c, r, age.toFloat() / AeroBubbles.POP_MS)
+                drawPop(c, r, age.toFloat() / AeroBubbles.POP_MS, BackdropTouch.theme)
             }
             age < AeroBubbles.POP_MS + AeroBubbles.GONE_MS -> AeroBubbles.alive[index] = false
             else -> {
@@ -595,6 +595,8 @@ private fun bounce(u: Float): Float = 1f - abs(2f * (u - floor(u)) - 1f)
  * film and the wobble, [phase] makes each bubble's wobble different.
  */
 internal fun DrawScope.drawGlassBubble(c: Offset, r: Float, seconds: Float, phase: Float) {
+    // The album vibe: a hint of the playing album's colour in the glass, strongest on the rim.
+    val vibe = AeroBubbles.vibe
     val wobble = 0.03f * sin(2.0 * PI * (seconds / 7f + phase)).toFloat()
     scale(1f + wobble, 1f - wobble, pivot = c) {
         // The body: almost clear, a little more cloudy towards the rim (the glass is thicker where you look along it).
@@ -659,7 +661,7 @@ internal fun DrawScope.drawGlassBubble(c: Offset, r: Float, seconds: Float, phas
     }
 }
 
-internal fun DrawScope.drawPop(c: Offset, r: Float, p: Float) {
+internal fun DrawScope.drawPop(c: Offset, r: Float, p: Float, theme: Int = -1) {
     val fade = 1f - p
     drawCircle(Color.White.copy(alpha = 0.45f * fade), radius = r * (1f + 0.30f * p), center = c, style = Stroke(3.dp.toPx() * fade + 0.5f))
     drawCircle(Color.White.copy(alpha = 0.28f * fade), radius = r * (0.7f + 0.9f * p), center = c, style = Stroke(2.dp.toPx() * fade + 0.5f))
@@ -685,7 +687,40 @@ internal fun DrawScope.drawPop(c: Offset, r: Float, p: Float) {
         val dot = Offset(c.x + cos(angle).toFloat() * dist, c.y + sin(angle).toFloat() * dist)
         drawCircle(Color.White.copy(alpha = 0.8f * fade), radius = (3f + (k % 3) * 2f).dp.toPx() * fade, center = dot)
     }
+    // Each look pops into something of its own, not only water: fish and weed in the lagoon, leaves in
+    // the hills, light sparks in Aurora, petals in Metro, glass shards in Dark Aero, cubes in Technozen.
+    val count = 5
+    for (k in 0 until count) {
+        val angle = 2.0 * PI * (k / count.toDouble()) + 0.6 + p * 1.2
+        val dx = cos(angle).toFloat()
+        val dy = sin(angle).toFloat()
+        val dist = r * (0.55f + 1.15f * p)
+        val at = Offset(c.x + dx * dist, c.y + dy * dist)
+        val s = (3.4f + (k % 3) * 2.2f).dp.toPx() * (1f - 0.55f * p)
+        when (theme) {
+            1 -> { // Aqua: a quick little fish, a tail and a body
+                drawLine(Color.White.copy(alpha = 0.55f * fade), Offset(at.x - s, at.y), Offset(at.x - s * 2.1f, at.y - s * 0.7f), strokeWidth = 1.6.dp.toPx())
+                drawLine(Color.White.copy(alpha = 0.55f * fade), Offset(at.x - s, at.y), Offset(at.x - s * 2.1f, at.y + s * 0.7f), strokeWidth = 1.6.dp.toPx())
+                drawCircle(Color.White.copy(alpha = 0.42f * fade), radius = s, center = at, style = Stroke(1.4.dp.toPx()))
+            }
+            2 -> drawOval(Color(0xFFB9F18B).copy(alpha = 0.55f * fade), topLeft = Offset(at.x - s, at.y - s * 0.55f), size = Size(s * 2f, s * 1.1f)) // Eco: a leaf
+            3 -> { // Aurora: a four point spark
+                drawLine(Color.White.copy(alpha = 0.6f * fade), Offset(at.x - s, at.y), Offset(at.x + s, at.y), strokeWidth = 1.5.dp.toPx(), cap = StrokeCap.Round)
+                drawLine(Color.White.copy(alpha = 0.6f * fade), Offset(at.x, at.y - s), Offset(at.x, at.y + s), strokeWidth = 1.5.dp.toPx(), cap = StrokeCap.Round)
+            }
+            4 -> { // Metro: a flat petal
+                drawCircle(ThemePetal.copy(alpha = 0.5f * fade), radius = s * 0.9f, center = at)
+                drawCircle(Color.White.copy(alpha = 0.35f * fade), radius = s * 0.4f, center = at)
+            }
+            5 -> drawRect(Color.White.copy(alpha = 0.38f * fade), topLeft = Offset(at.x - s * 0.6f, at.y - s * 0.6f), size = Size(s * 1.2f, s * 1.2f)) // Dark Aero: a shard
+            6 -> drawRect(Color(0xFFB7F04A).copy(alpha = 0.55f * fade), topLeft = Offset(at.x - s * 0.7f, at.y - s * 0.7f), size = Size(s * 1.4f, s * 1.4f)) // Technozen: a cube
+            else -> drawCircle(Color.White.copy(alpha = 0.35f * fade), radius = s * 0.5f, center = at)
+        }
+    }
 }
+
+/** Metro's petals: the flat look's magenta, kept here so the pop effect does not need a theme lookup. */
+private val ThemePetal = Color(0xFFE8368F)
 
 /** The fanfare of the rare pop: a golden ring, confetti thrown up that falls back, and twinkling stars. [p] runs 0..1. */
 private fun DrawScope.drawFanfare(c: Offset, p: Float) {
@@ -750,6 +785,8 @@ object AeroBubbles {
     var rareEnabled = true
     /** Background bubbles: 0 off, 1 calm, 2 classic. */
     var bubbleLook by mutableIntStateOf(1)
+    /** The album vibe's colour, set from the playing cover: the bubbles and their pops take a hint of it. */
+    var vibe by mutableStateOf<Color?>(null)
     /** Set by the app: saves the rare count. */
     var onRareChanged: ((rare: Int) -> Unit)? = null
     /** The time of the last pop, for the counter's little toast. */

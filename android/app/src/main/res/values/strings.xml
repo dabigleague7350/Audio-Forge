@@ -71,6 +71,7 @@
     <string name="settings_clear_mode">Clear mode button</string>
     <string name="settings_clear_mode_lyrics">Lyrics in Clear mode and minigames</string>
     <string name="settings_interface_sounds">Interface sounds</string>
+    <string name="settings_album_vibe">Album vibe</string>
     <string name="settings_cover_colours">Colours follow the cover</string>
     <string name="settings_sky_tint">Tint the sky with the colours</string>
     <string name="settings_colourful_background">Colourful background</string>
@@ -82,7 +83,6 @@
     <string name="settings_slowed_reverb">Slowed + reverb</string>
     <string name="settings_keep_screen_on">Keep the screen on</string>
     <string name="settings_rhythm_games">Beat Bubbles and Beat Tiles</string>
-    <string name="settings_anime_era">Art style follows the song\'s year</string>
     <string name="settings_anime_mascot">Anime mascot on Home</string>
     <string name="settings_music_services">Music services</string>
 

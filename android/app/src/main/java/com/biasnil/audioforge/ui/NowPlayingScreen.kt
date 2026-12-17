@@ -35,6 +35,7 @@ import androidx.compose.runtime.State
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -260,13 +261,17 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
         // With the waveform on, the transport buttons sit on top of it (the playhead is
         // behind the play button); otherwise they go below the slider as before.
         val controls: @Composable () -> Unit = {
+            // A short screen (or a phone on its side) gets one size smaller everything, so the picture,
+            // the waveform and the buttons all fit instead of the bars being squashed.
+            val compact = LocalConfiguration.current.screenHeightDp < 700
             Controls(
-                state,
-                { slideDir = -1; playback.previous() },
-                playback::togglePlayPause,
-                { slideDir = 1; playback.next() },
-                { playback.skipBy(-5_000) },
-                { playback.skipBy(5_000) },
+                state = state,
+                onPrevious = { slideDir = -1; playback.previous() },
+                onPlayPause = playback::togglePlayPause,
+                onNext = { slideDir = 1; playback.next() },
+                onBack5 = { playback.skipBy(-5_000) },
+                onForward5 = { playback.skipBy(5_000) },
+                dense = compact,
             )
         }
         val controlsOnWaveform = showWaveform && !track.isRadio
@@ -504,7 +509,9 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 // wallpaper (or the cover, or the visualizer), edge to edge. Everything else
                 // lives in the lower half.
                 val roomWidth = maxWidth
-                val deckWave = (maxHeight * 0.105f).coerceIn(72.dp, 96.dp)
+                // The waveform and the art share the screen with the title, the transport and the dock:
+                // both are capped, so tall phones do not get a huge picture and no room for the bars.
+                val deckWave = (maxHeight * 0.10f).coerceIn(56.dp, 86.dp)
                 // The art/video always fills the stage. The size preference now controls only the
                 // floating empty frame, which keeps the source cover's real aspect ratio.
                 // Picture size (Settings > Wallpaper): 100% fills the whole stage edge to edge; less shows the cover, the
@@ -512,7 +519,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 val full = settings.videoWallpaperSizePercent >= 98
                 val frameScale = (0.55f + 0.45f * settings.videoWallpaperSizePercent / 100f).coerceIn(0.55f, 1f)
                 val frameShape = RoundedCornerShape(22.dp)
-                val deckStage = maxHeight * 0.42f
+                val deckStage = (maxHeight * 0.40f).coerceIn(150.dp, 440.dp)
                 val stage: @Composable (Modifier, Dp, Dp) -> Unit = { outer, roomWidth, stageHeight ->
                 Box(
                     modifier = outer,
@@ -581,13 +588,13 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 }
                 if (landscape) {
                     // Picture on the left, the whole player on the right.
-                    stage(Modifier.align(Alignment.CenterStart).statusBarsPadding().fillMaxHeight().fillMaxWidth(0.44f), maxWidth * 0.44f, maxHeight)
-                    val waveLand = ((maxHeight - 280.dp) * 0.7f).coerceIn(80.dp, 110.dp)
+                    stage(Modifier.align(Alignment.CenterStart).statusBarsPadding().fillMaxHeight().fillMaxWidth(0.42f), maxWidth * 0.42f, maxHeight)
+                    val waveLand = ((maxHeight - 300.dp) * 0.62f).coerceIn(60.dp, 96.dp)
                     Column(
                         modifier = Modifier
                             .align(Alignment.CenterEnd)
                             .fillMaxHeight()
-                            .fillMaxWidth(0.56f)
+                            .fillMaxWidth(0.58f)
                             .systemBarsPadding()
                             .padding(horizontal = 20.dp, vertical = 6.dp),
                         verticalArrangement = Arrangement.SpaceEvenly,
@@ -890,6 +897,8 @@ private fun Controls(
     onNext: () -> Unit,
     onBack5: () -> Unit,
     onForward5: () -> Unit,
+    /** Small screens (and phones on their side): one step smaller everywhere, so the bars fit. */
+    dense: Boolean = false,
 ) {
     val ring = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
     @Composable
@@ -911,12 +920,12 @@ private fun Controls(
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Round(40.dp, AppIcons.FastRewind, "-5 s", 22.dp, onBack5)
-        Round(46.dp, AppIcons.SkipPrevious, stringResource(R.string.previous), 26.dp, onPrevious)
+        Round(if (dense) 36.dp else 40.dp, AppIcons.FastRewind, "-5 s", if (dense) 20.dp else 22.dp, onBack5)
+        Round(if (dense) 42.dp else 46.dp, AppIcons.SkipPrevious, stringResource(R.string.previous), if (dense) 24.dp else 26.dp, onPrevious)
         // White circle with a dark symbol, like play.circle.fill.
         Box(
             modifier = Modifier
-                .size(62.dp)
+                .size(if (dense) 56.dp else 62.dp)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.onSurface)
                 .clickable(onClick = onPlayPause),
@@ -926,11 +935,11 @@ private fun Controls(
                 imageVector = if (state.isPlaying) AppIcons.Pause else AppIcons.Play,
                 contentDescription = stringResource(if (state.isPlaying) R.string.pause else R.string.play),
                 tint = MaterialTheme.colorScheme.background,
-                modifier = Modifier.size(34.dp),
+                modifier = Modifier.size(if (dense) 30.dp else 34.dp),
             )
         }
-        Round(46.dp, AppIcons.SkipNext, stringResource(R.string.next), 26.dp, onNext)
-        Round(40.dp, AppIcons.FastForward, "+5 s", 22.dp, onForward5)
+        Round(if (dense) 42.dp else 46.dp, AppIcons.SkipNext, stringResource(R.string.next), if (dense) 24.dp else 26.dp, onNext)
+        Round(if (dense) 36.dp else 40.dp, AppIcons.FastForward, "+5 s", if (dense) 20.dp else 22.dp, onForward5)
     }
 }
 

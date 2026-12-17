@@ -90,14 +90,16 @@ object BeatBubbles {
     private val level get() = difficulty.coerceIn(0, 2)
 
     /** Hit windows, measured from the moment the ring closes on the bubble (the same on every level). */
-    private const val PERFECT_MS = 175L
-    private const val GOOD_MS = 360L
+    private const val PERFECT_MS = 165L
+    private const val GOOD_MS = 340L
     /** How long the approach ring takes to close (quick: the bubbles are planned from the analysed song). */
     /** 0 slow, 1 normal, 2 fast: how early a bubble shows before its note. */
     @Volatile var approach = 1
-    internal val RING_MS: Long get() = when (approach) { 0 -> 1550L; 1 -> 1250L; else -> 980L }
+    /** Difficulty speeds the rings up: Hard closes them in about two thirds of the time of Easy. */
+    internal val ringScale get() = when (level) { 0 -> 1.00f; 1 -> 0.86f; else -> 0.72f }
+    internal val RING_MS: Long get() = (when (approach) { 0 -> 1450L; 1 -> 1150L; else -> 900L } * ringScale).toLong()
     /** How long a bubble stays: the ring's time plus the late side of the hit window and a moment more, so bubbles never pile up. */
-    internal val LIFE_MS: Long get() = RING_MS + GOOD_MS + 360L
+    internal val LIFE_MS: Long get() = RING_MS + GOOD_MS + 320L
     internal const val IN_MS = 170L
     internal const val POP_MS = 420L
     /** Only a guard against one note being found twice: bubbles otherwise follow the music freely. */
@@ -284,18 +286,17 @@ object BeatBubbles {
     /** 0..1: how much of a held bubble has been held. */
     internal fun holdProgress(i: Int, now: Long): Float =
         if (holdLen[i] <= 0) 0f else ((now - born[i] - RING_MS) / holdLen[i].toFloat()).coerceIn(0f, 1f)
-    // --- Speed bubbles (osu! streams): in a fast passage the bubbles come as a quick line of small ones, each with a shorter ring. ---
-    /** Settings > minigames > Speed streams. */
-    @Volatile var speedStreams = true
-    /** True for the bubbles of a speed stream. */
+    // --- Fast passages (osu! streams): the bubbles come as a quick line of small ones, each with a shorter ring. ---
+    /** True for the bubbles of a fast passage. */
     internal val rush = BooleanArray(MAX)
+    /** Which playfields are in the middle of a fast passage (the bubbles then carry on in that line). */
     private val streamOn = BooleanArray(3)
-    /** Notes closer than this to a neighbour belong to a speed stream. */
-    internal const val RUSH_GAP_MS = 300L
-    /** The ring of a speed bubble closes faster than a normal one. */
-    internal const val RUSH_RING = 0.72f
-    internal fun ringOf(i: Int): Long = if (rush[i]) (RING_MS * RUSH_RING).toLong() else RING_MS
-    internal fun lifeOf(i: Int): Long = ringOf(i) + GOOD_MS + (if (rush[i]) 200L else 360L)
+    /** Notes closer than this to a neighbour are part of a fast passage; Hard packs them tighter still. */
+    internal val rushGap get() = when (level) { 0 -> 340L; 1 -> 300L; else -> 260L }
+    /** The ring of a fast bubble closes faster than a normal one, and faster again on Hard. */
+    internal val rushRing get() = when (level) { 0 -> 0.88f; 1 -> 0.78f; else -> 0.66f }
+    internal fun ringOf(i: Int): Long = if (rush[i]) (RING_MS * rushRing).toLong() else RING_MS
+    internal fun lifeOf(i: Int): Long = ringOf(i) + GOOD_MS + (if (rush[i]) 180L else 320L)
     /** Which playfield (0 whole screen, 1 left, 2 right) each bubble belongs to. */
     private val sideOf = IntArray(MAX)
 
@@ -847,12 +848,12 @@ private const val DEAD_ZONE_DP = 48
 /** The planned notes of one playfield, and how far through them the song is. [side] 0 whole screen, 1 left half, 2 right half. */
 private class BeatLane(val picked: NoteMap.Picked, val side: Int) { var next = 0 }
 
-/** A note inside a fast passage (a neighbour closer than [BeatBubbles.RUSH_GAP_MS]) is part of a speed stream. */
+/** A note inside a fast passage (a neighbour closer than [BeatBubbles.rushGap]) is part of a stream. */
 private fun isRushNote(times: LongArray, k: Int): Boolean {
-    if (!BeatBubbles.speedStreams) return false
+    val gap = BeatBubbles.rushGap
     val before = if (k > 0) times[k] - times[k - 1] else Long.MAX_VALUE
     val after = if (k + 1 < times.size) times[k + 1] - times[k] else Long.MAX_VALUE
-    return before < BeatBubbles.RUSH_GAP_MS || after < BeatBubbles.RUSH_GAP_MS
+    return before < gap || after < gap
 }
 
 /** The left and right edge (px) of playfield [side]: the whole width, or a half either side of the dead zone. */
@@ -1020,7 +1021,7 @@ private fun BeatBubbleLayer() {
                     }
                     lastPos = pos
                     // A speed bubble's ring is shorter, so it appears later (but still closes on its note).
-                    val rushLeadMs = ((BeatBubbles.RING_MS * BeatBubbles.RUSH_RING - OUTPUT_DELAY_MS - BeatBubbles.syncMs) * rate).toLong()
+                    val rushLeadMs = ((BeatBubbles.RING_MS * BeatBubbles.rushRing - OUTPUT_DELAY_MS - BeatBubbles.syncMs) * rate).toLong()
                     for (lane in lanes) {
                         val times = lane.picked.timesMs
                         while (lane.next < times.size &&

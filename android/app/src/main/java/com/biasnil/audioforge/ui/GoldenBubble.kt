@@ -86,15 +86,10 @@ fun GoldenFanfareOverlay() {
     val version = AeroBubbles.goldenVersion
     val progress = remember { Animatable(1f) }
     val measurer = rememberTextMeasurer()
-    val container = LocalAppContainer.current
-    // The style of the song's year, fixed for this pop (the song may change while she is on screen).
-    val era = remember(version) {
-        if (container.store.settings.value.animeEraStyle) eraOf(container.playback.state.value.current?.year ?: 0) else null
-    }
     val number = AeroBubbles.goldenCount
     val rare = AeroBubbles.lastWasRare
-    val who = if (rare) RARE_CHARACTER else if (era != null) CAST.firstOrNull { it.home == era } ?: CAST[(number - 1).coerceAtLeast(0) % CAST.size]
-        else CAST[(number - 1).coerceAtLeast(0) % CAST.size]
+    // The cast, one after another, every golden bubble: no art-style-by-year any more.
+    val who = if (rare) RARE_CHARACTER else CAST[(number - 1).coerceAtLeast(0) % CAST.size]
     val characterImage = ImageBitmap.imageResource(stickerResource(who))
     LaunchedEffect(version) {
         if (version > 0) {
@@ -113,7 +108,7 @@ fun GoldenFanfareOverlay() {
     }
     val sub = remember(version) {
         measurer.measure(
-            if (rare) "${who.name} \u00B7 ${(era ?: who.home).label} \u00B7 about 1 in ${AeroBubbles.RARE_ONE_IN} golden bubbles" else "${who.name} \u00B7 ${(era ?: who.home).label} \u00B7 ${AeroBubbles.total} pops in all",
+            if (rare) "${who.name} \u00B7 rare find \u00B7 about 1 in ${AeroBubbles.RARE_ONE_IN} golden bubbles" else "${who.name} \u00B7 anime character \u00B7 ${AeroBubbles.total} pops in all",
             TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
         )
     }
@@ -354,38 +349,36 @@ private class Character(
     val holo: Boolean = false,
     /** A different colour for the right eye, if she has one. */
     val eyes2: Color? = null,
-    /** The decade she comes from: how she is drawn in the roster and when the song has no year. */
-    val home: Era = Era.E20,
     val pose: Pose = Pose.None,
     /** Winks with the eye on the viewer's right. */
     val winkRight: Boolean = false,
 )
 
-/** The six of the decade chart, oldest first: golden bubble #1 is Hikari, #2 Aoi, and so on, round and round. */
+/** The six, in order: golden bubble #1 is Hikari, #2 Aoi, and so on, round and round. */
 private val CAST = listOf(
     Character(
         "Hikari", "Pop pop pop!", Color(0xFFF59A23), Color(0xFFC8433F), Color(0xFFF8F0E6), Color(0xFFD9453F), Color(0xFFEE6F8E),
-        Hair.TwinTails, Gear.Bow, home = Era.E70, pose = Pose.Clasp,
+        Hair.TwinTails, Gear.Bow, pose = Pose.Clasp,
     ),
     Character(
         "Aoi", "Nice pop!", Color(0xFF1F2E55), Color(0xFF3A7BC8), Color(0xFF22305A), Color(0xFF2C3E70), Color(0xFFD93A3A),
-        Hair.Long, Gear.Hairpin, home = Era.E80, pose = Pose.PeaceLeft, winkRight = true,
+        Hair.Long, Gear.Hairpin, pose = Pose.PeaceLeft, winkRight = true,
     ),
     Character(
         "Mizuki", "Magic!", Color(0xFF6B3FB0), Color(0xFFE0A93A), Color(0xFF2A2433), Color(0xFFF0C23A), Color(0xFFF0C23A),
-        Hair.Long, Gear.WitchHat, home = Era.E90, pose = Pose.HatTip,
+        Hair.Long, Gear.WitchHat, pose = Pose.HatTip,
     ),
     Character(
         "Yuki", "Beat drop!", Color(0xFFBCD0EC), Color(0xFF4A86D8), Color(0xFF8DB5EC), Color(0xFF6FA2E6), Color(0xFF5E8FE0),
-        Hair.Long, Gear.Headphones, home = Era.E00, pose = Pose.HeadphoneWave,
+        Hair.Long, Gear.Headphones, pose = Pose.HeadphoneWave,
     ),
     Character(
         "Akari", "Kon kon!", Color(0xFFD83A56), Color(0xFFD9A63B), Color(0xFFF6F6F8), Color(0xFF24305C), Color(0xFFD2384C),
-        Hair.Bob, Gear.Beret, home = Era.E10, pose = Pose.PeaceBoth, winkRight = true,
+        Hair.Bob, Gear.Beret, pose = Pose.PeaceBoth, winkRight = true,
     ),
     Character(
         "Rin", "Nyaa~!", Color(0xFF3A2B2B), Color(0xFF4DB87A), Color(0xFFF2B6C8), Color(0xFFE88AA9), Color(0xFFE56A8F),
-        Hair.Ponytail, Gear.CatEars, home = Era.E20, pose = Pose.Paw, winkRight = true,
+        Hair.Ponytail, Gear.CatEars, pose = Pose.Paw, winkRight = true,
     ),
 )
 
@@ -393,7 +386,7 @@ private val CAST = listOf(
 private val RARE_CHARACTER = Character(
     "Hoshi", "You found me~!",
     Color(0xFFB69CFF), Color(0xFFFFD54F), Color(0xFF1B1F4B), Color(0xFFFFE27A), Color(0xFFFF7BD5),
-    Hair.Long, Gear.Halo, holo = true, home = Era.E20, pose = Pose.Wave,
+    Hair.Long, Gear.Halo, holo = true, pose = Pose.Wave,
 )
 
 private fun stickerResource(character: Character): Int = when (character.name) {
@@ -406,12 +399,11 @@ private fun stickerResource(character: Character): Int = when (character.name) {
     else -> R.drawable.anime_hoshi
 }
 
-/** Which character sits on Home as the mascot: the song's decade when it has a year, else round and round by [index]. */
+/** Which character sits on Home as the mascot: round and round the cast, one after another. */
 internal class MascotLook(
     val image: Int,
     val name: String,
     val line: String,
-    val decade: String,
     /** The colours of the lower body that is drawn under the sticker (skirt, hem trim, socks, shoes, her hair for the sparkles). */
     val skirt: Color = Color(0xFF24305C),
     val trim: Color = Color(0xFFD2384C),
@@ -419,13 +411,10 @@ internal class MascotLook(
     val hair: Color = Color(0xFFD83A56),
 )
 
-internal fun mascotFor(year: Int, followYear: Boolean, index: Int): MascotLook {
-    val ch = if (followYear && year > 0) CAST.firstOrNull { it.home == eraOf(year) } ?: CAST[0] else CAST[index.mod(CAST.size)]
-    return lookOf(ch)
-}
+internal fun mascotFor(index: Int): MascotLook = lookOf(CAST[index.mod(CAST.size)])
 
 private fun lookOf(ch: Character) = MascotLook(
-    image = stickerResource(ch), name = ch.name, line = ch.line, decade = ch.home.label,
+    image = stickerResource(ch), name = ch.name, line = ch.line,
     skirt = darker(ch.trim, 0.9f), trim = ch.ribbon, shoe = darker(ch.hair, 0.55f), hair = ch.hair,
 )
 
@@ -457,19 +446,12 @@ private fun DrawScope.drawSpeech(tip: Offset, text: androidx.compose.ui.text.Tex
     if (size > 0.85f) drawText(text, topLeft = Offset(left + padX, top + padY))
 }
 
-/** The character decade selected from the year of the song that is playing. */
+/**
+ * The palette a character is drawn with. Every character now uses the same clean modern style; the enum
+ * stays only because the drawing code keys a few details (sheen, blush) off it.
+ */
 private enum class Era(val label: String) {
     E70("1970s"), E80("1980s"), E90("1990s"), E00("2000s"), E10("2010s"), E20("2020s")
-}
-
-/** Years 1–1979 use the earliest character; unknown years and anything from 2020 on use Rin. */
-private fun eraOf(year: Int): Era = when {
-    year in 1..1979 -> Era.E70
-    year in 1980..1989 -> Era.E80
-    year in 1990..1999 -> Era.E90
-    year in 2000..2009 -> Era.E00
-    year in 2010..2019 -> Era.E10
-    else -> Era.E20
 }
 
 /**
@@ -926,8 +908,7 @@ fun AnimeRoster() {
 @Composable
 private fun RosterCard(ch: Character, t: Float, scratch: Path, shown: Boolean, index: Int = 0) {
     val shape = RoundedCornerShape(18.dp)
-    // Paper like the chart's panels: warm cream for the oldest two decades, white after.
-    val paper = if (ch.home == Era.E70 || ch.home == Era.E80) Color(0xFFFBF1DE) else Color.White
+    val paper = Color.White
     Column(
         Modifier
             .width(112.dp)
@@ -951,7 +932,7 @@ private fun RosterCard(ch: Character, t: Float, scratch: Path, shown: Boolean, i
             fontSize = 15.sp,
         )
         Text(
-            if (shown) ch.home.label else "1 in ${AeroBubbles.RARE_ONE_IN}",
+            if (shown) "Anime character" else "1 in ${AeroBubbles.RARE_ONE_IN}",
             color = Color(0xFF55505E),
             fontSize = 12.sp,
             textAlign = TextAlign.Center,

@@ -105,12 +105,13 @@ object BeatCascade {
 
 /** The planned tiles of one song at one difficulty: when each lands, in which lane, and how strong the note was. */
 private class CascadePlan(val times: LongArray, val lanes: IntArray, val strength: FloatArray, val holds: IntArray) {
-    /** Speed tiles (the same speed streams as Bubbles Beat): a tile inside a fast passage, with a neighbour 1..299 ms away. */
+    /** Speed tiles (the same fast passages as Bubbles Beat): a tile with a neighbour inside the difficulty's gap. */
     fun isSpeed(i: Int): Boolean {
-        if (!BeatBubbles.speedStreams || holds[i] > 0) return false
+        if (holds[i] > 0) return false
+        val gap = BeatBubbles.rushGap
         val before = if (i > 0) times[i] - times[i - 1] else Long.MAX_VALUE
         val after = if (i + 1 < times.size) times[i + 1] - times[i] else Long.MAX_VALUE
-        return (before in 1L until BeatBubbles.RUSH_GAP_MS) || (after in 1L until BeatBubbles.RUSH_GAP_MS)
+        return (before in 1L until gap) || (after in 1L until gap)
     }
 }
 

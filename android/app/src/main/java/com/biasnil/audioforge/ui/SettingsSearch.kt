@@ -7,6 +7,7 @@ import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -79,6 +80,7 @@ private val SETTINGS_CATALOG: List<SettingEntry> = listOf(
     SettingEntry("appearance.clean_lyrics", SettingsSection.Appearance, R.string.settings_clear_mode_lyrics, aliases = listOf("lyrics", "minigame", "beat bubbles", "beat tiles", "clear screen")),
     SettingEntry("appearance.ui_sounds", SettingsSection.Appearance, R.string.settings_interface_sounds, aliases = listOf("sound effects", "chimes", "click sounds")),
     SettingEntry("appearance.cover_colours", SettingsSection.Appearance, R.string.settings_cover_colours, aliases = listOf("color", "colour", "album art", "accent")),
+    SettingEntry("appearance.album_vibe", SettingsSection.Appearance, R.string.settings_album_vibe, aliases = listOf("vibe", "mood", "dynamic colour", "album", "automatic", "theme")),
     SettingEntry("appearance.sky_tint", SettingsSection.Appearance, R.string.settings_sky_tint, aliases = listOf("tint", "accent", "background", "sky")),
     SettingEntry("appearance.colourful_background", SettingsSection.Appearance, R.string.settings_colourful_background, aliases = listOf("colorful", "colourful", "glow", "cover")),
     SettingEntry("appearance.papyrus", SettingsSection.Appearance, R.string.settings_papyrus_font, aliases = listOf("font", "typeface")),
@@ -126,7 +128,6 @@ private val SETTINGS_CATALOG: List<SettingEntry> = listOf(
     SettingEntry("tabs.bar", SettingsSection.Tabs, R.string.tabbar_section, R.string.settings_tabs_summary, listOf("tabs", "tab bar", "more", "hide", "reorder", "menu")),
     // About
     SettingEntry("extras.rhythm_games", SettingsSection.Extras, R.string.settings_rhythm_games, aliases = listOf("minigame", "osu", "vsrg", "magic tiles", "beat bubbles", "beat tiles", "game")),
-    SettingEntry("extras.anime_era", SettingsSection.Extras, R.string.settings_anime_era, aliases = listOf("anime", "decade", "year", "character style")),
     SettingEntry("extras.anime_mascot", SettingsSection.Extras, R.string.settings_anime_mascot, aliases = listOf("anime", "home", "character", "mascot")),
     SettingEntry("extras.rare_girl", SettingsSection.Extras, R.string.extras_rare_girl, aliases = listOf("anime", "anime characters", "girl", "golden bubble", "rare", "character")),
     SettingEntry("extras.beat_hud", SettingsSection.Extras, R.string.extras_beat_hud, aliases = listOf("osu", "score", "combo", "minigame", "beat bubbles", "game")),
@@ -271,8 +272,9 @@ fun SettingAnchor(id: String, content: @Composable () -> Unit) {
 @Composable
 private fun settingCard(): Modifier = Modifier
     .padding(horizontal = 10.dp, vertical = 4.dp)
-    .clip(RoundedCornerShape(18.dp))
-    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+    .clip(RoundedCornerShape(22.dp))
+    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
+    .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.10f), RoundedCornerShape(22.dp))
     .padding(vertical = 4.dp)
 
 private const val FOCUS_DELAY_MS = 250L
