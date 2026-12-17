@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlin.math.PI
 import kotlin.math.sin
+import kotlin.math.cos
 
 /** Which theme's objects [LivingAccent] draws over the background (0 none, for Classic and the plain colour backdrops). */
 object ThemeObjectKind {
