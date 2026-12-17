@@ -47,12 +47,30 @@ jobs:
 
       - name: Build APK
         working-directory: android
+        shell: bash
         run: |
+          set -o pipefail
           chmod +x gradlew
           if [ "${{ inputs.variant }}" = "debug" ]; then
-            ./gradlew assembleGithubDebug --no-daemon
+            ./gradlew assembleGithubDebug --no-daemon --console=plain 2>&1 | tee /tmp/build.log
           else
-            ./gradlew assembleGithubRelease --no-daemon
+            ./gradlew assembleGithubRelease --no-daemon --console=plain 2>&1 | tee /tmp/build.log
+          fi
+
+      # When the build fails, the error lines are posted on the pull request (the run log itself is
+      # only downloadable from a browser). Harmless on a branch with no pull request.
+      - name: Report build errors
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -f /tmp/build.log ]; then
+            tail -c 52000 /tmp/build.log > /tmp/tail.txt
+            { echo '```'; cat /tmp/tail.txt; echo '```'; } > /tmp/body.txt
+            PR=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$GITHUB_REF_NAME" --json number --jq '.[0].number')
+            if [ -n "$PR" ] && [ "$PR" != "null" ]; then
+              gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file /tmp/body.txt || true
+            fi
           fi
 
       - uses: actions/upload-artifact@v4
