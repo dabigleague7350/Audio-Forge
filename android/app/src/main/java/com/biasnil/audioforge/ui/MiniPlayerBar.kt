@@ -46,7 +46,7 @@ fun MiniPlayerBar(state: PlaybackState, onOpenNowPlaying: () -> Unit, modifier: 
     val playback = container.playback
     val position by rememberPlaybackPositionMs()
     // Redesigned Home (Settings -> Extras): the progress line is gold, like the golden bubble.
-    val redesign by remember { container.store.settings.map { it.homeRedesign }.distinctUntilChanged() }
+    val redesign by remember { container.store.settings.map { it.redesignMiniPlayer }.distinctUntilChanged() }
         .collectAsStateWithLifecycle(initialValue = false)
 
     Surface(

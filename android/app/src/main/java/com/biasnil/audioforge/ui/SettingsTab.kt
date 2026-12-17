@@ -450,6 +450,59 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
     val settings by store.settings.collectAsStateWithLifecycle()
 
     OnTab(0) {
+    SettingsGroupLabel("Track Fusion redesign")
+    SettingsSwitchRow(
+        label = "Enable redesigned experience",
+        checked = settings.redesignEnabled,
+        info = "Turns the Track Fusion oceanic palette, redesigned Home panels, mini-player and startup intro on or off together. You can still customize each part below.",
+        onCheckedChange = { enabled ->
+            store.update { current ->
+                current.copy(
+                    redesignEnabled = enabled,
+                    redesignIntro = enabled,
+                    redesignMiniPlayer = enabled,
+                    homeRedesign = enabled,
+                    pureBlack = !enabled,
+                    accentColor = if (enabled) 0xFF45E0D0.toInt() else 0xFF0A84FF.toInt(),
+                )
+            }
+        },
+    )
+    TextButton(
+        onClick = {
+            store.update { current ->
+                current.copy(
+                    redesignEnabled = false,
+                    redesignIntro = false,
+                    redesignMiniPlayer = false,
+                    homeRedesign = false,
+                    pureBlack = true,
+                    accentColor = 0xFF0A84FF.toInt(),
+                )
+            }
+        },
+        modifier = Modifier.padding(horizontal = 8.dp),
+    ) { Text("Restore original appearance") }
+    SettingsGroupLabel("Customize redesigned parts")
+    SettingsSwitchRow(
+        label = "Redesigned Home — Songs, Genres and Artists",
+        checked = settings.homeRedesign,
+        info = "Shows the expandable Songs, Genres and Artists panels on Home instead of the original browse shortcuts.",
+        onCheckedChange = { enabled -> store.update { it.copy(homeRedesign = enabled, redesignEnabled = enabled || it.redesignIntro || it.redesignMiniPlayer) } },
+    )
+    SettingsSwitchRow(
+        label = "Redesigned mini-player",
+        checked = settings.redesignMiniPlayer,
+        info = "Uses the redesigned cyan progress treatment in the floating song bar.",
+        onCheckedChange = { enabled -> store.update { it.copy(redesignMiniPlayer = enabled, redesignEnabled = enabled || it.homeRedesign || it.redesignIntro) } },
+    )
+    SettingsSwitchRow(
+        label = "Redesigned startup intro",
+        checked = settings.redesignIntro,
+        info = "Enables the refreshed ocean-colour bubble transition when the app starts. Turn it off to skip that transition.",
+        onCheckedChange = { enabled -> store.update { it.copy(redesignIntro = enabled, redesignEnabled = enabled || it.homeRedesign || it.redesignMiniPlayer) } },
+    )
+    SettingsLinkRow("Navigation bar and tab order") { onOpenPage(Page.SettingsSectionPage("tabs")) }
     SettingAnchor("appearance.mode") {
         SingleChoiceSegmentedButtonRow(
             modifier = Modifier

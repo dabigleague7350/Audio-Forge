@@ -4,6 +4,8 @@ import android.os.SystemClock
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -23,6 +25,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -83,6 +87,15 @@ private fun smooth01(x: Float): Float {
  */
 @Composable
 fun BubbleIntroOverlay() {
+    val container = LocalAppContainer.current
+    val redesignIntro by container.store.settings
+        .map { it.redesignIntro }
+        .distinctUntilChanged()
+        .collectAsStateWithLifecycle(initialValue = false)
+    if (!redesignIntro) {
+        SideEffect { UiReveal.introHolding = false }
+        return
+    }
     var done by remember { mutableStateOf(false) }
     var progress by remember { mutableFloatStateOf(0f) }
     val bubbles = remember {
