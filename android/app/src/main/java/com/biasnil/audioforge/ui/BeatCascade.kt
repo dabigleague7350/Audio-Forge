@@ -29,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -234,7 +235,6 @@ fun BeatCascadePage(onBack: () -> Unit) {
     val playable = track != null && !track.isRadio && track.durationMs >= 20_000L
 
     val level = settings.beatDifficulty.coerceIn(0, 2)
-    SideEffect { AeroSounds.minigameActive = phase == 1 }
     DisposableEffect(Unit) { onDispose { AeroSounds.minigameActive = false } }
     var notes by remember(track?.uri) { mutableStateOf(track?.let { NoteMap.cached(it.uri) }) }
     LaunchedEffect(track?.uri) {
@@ -244,6 +244,7 @@ fun BeatCascadePage(onBack: () -> Unit) {
 
     // 0 = ready screen, 1 = playing, 2 = results.
     var phase by remember { mutableIntStateOf(0) }
+    SideEffect { AeroSounds.minigameActive = phase == 1 }
     var run by remember { mutableStateOf<CascadeRun?>(null) }
     var result by remember { mutableStateOf<BeatResult?>(null) }
     var paused by remember { mutableStateOf(false) }

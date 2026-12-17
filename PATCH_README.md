@@ -14,3 +14,7 @@ The patch archive already contains paths relative to the repository root (for ex
 ## Scope
 
 The patch keeps the existing native app and its existing games, themes, equalizer, widgets, mascot artwork, and intro. It combines the supplied test-patch work (album-following vibe and bubble notifications) with the additional native settings/behavior described in `PORTING_AUDIT.md`.
+
+## Build correction (17 December 2026)
+
+This refreshed archive also fixes the first GitHub Actions compile errors in `BeatCascade.kt` and `BubbleOrbit.kt`: it adds the missing Compose effect imports and ensures `BeatCascade` declares its `phase` state before using it in `SideEffect`.
