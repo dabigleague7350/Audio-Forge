@@ -9,6 +9,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
@@ -18,7 +19,10 @@ import androidx.media3.session.SessionToken
 import com.biasnil.audioforge.data.Track
 import com.biasnil.audioforge.linkdownload.LinkDownloadFeature
 import com.biasnil.audioforge.playback.PlaybackService
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import com.biasnil.audioforge.ui.AudioForgeApp
+import com.biasnil.audioforge.ui.ExternalSearch
 import com.biasnil.audioforge.ui.theme.AudioForgeTheme
 import com.biasnil.audioforge.ui.theme.isDark
 import com.biasnil.audioforge.ui.theme.themeStyle
@@ -64,11 +68,18 @@ class MainActivity : ComponentActivity() {
             }
 
             AudioForgeTheme(darkTheme = darkTheme, style = settings.themeStyle) {
-                AudioForgeApp(container)
+                // The app is written left to right, and its four languages (English, French, Simplified
+                // and Traditional Chinese) are all left to right too. Without this, a phone set to Arabic
+                // or Hebrew mirrored every screen -- buttons on the wrong side, chips in reverse order,
+                // numbers torn out of the middle of a sentence -- while the words stayed English.
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    AudioForgeApp(container)
+                }
             }
         }
         if (savedInstanceState == null) {
             shareLink(intent)
+            incomingSearch(intent)
             pendingShortcut.value = shortcutOf(intent)
         }
     }
@@ -76,7 +87,28 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         shareLink(intent)
+        incomingSearch(intent)
         shortcutOf(intent)?.let { pendingShortcut.value = it }
+    }
+
+    /**
+     * Text another app sends across, put into Search: the Share sheet, "Process text", the system
+     * search box (`ACTION_SEARCH`) and the assistant (`MEDIA_PLAY_FROM_SEARCH`). A shared web link is
+     * left to [shareLink] (Download from link); anything else is treated as something to look up in the
+     * library, so the words arrive in the search box with the matches already under them.
+     */
+    private fun incomingSearch(intent: Intent?) {
+        if (intent == null) return
+        val text = when (intent.action) {
+            Intent.ACTION_SEARCH -> intent.getStringExtra(android.app.SearchManager.QUERY)
+            ACTION_MEDIA_SEARCH -> intent.getStringExtra(android.app.SearchManager.QUERY)
+                ?: intent.getStringExtra(Intent.EXTRA_TEXT)
+            Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { LINK.find(it) == null }
+            Intent.ACTION_PROCESS_TEXT -> intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
+            Intent.ACTION_VIEW -> intent.data?.getQueryParameter("q") ?: intent.data?.lastPathSegment
+            else -> null
+        }
+        ExternalSearch.hand(text)
     }
 
     private fun shortcutOf(intent: Intent?): String? = intent?.action?.takeIf { it in SHORTCUT_ACTIONS }
@@ -143,6 +175,8 @@ private const val ACTION_SHUFFLE_ALL = "com.biasnil.audioforge.SHUFFLE_ALL"
 private const val ACTION_SHUFFLE_LOVED = "com.biasnil.audioforge.SHUFFLE_LOVED"
 private const val ACTION_PLAY_NEWEST = "com.biasnil.audioforge.PLAY_NEWEST"
 private const val ACTION_PLAY_MOST_PLAYED = "com.biasnil.audioforge.PLAY_MOST_PLAYED"
+/** The assistant's "play <song>" intent: the words come in QUERY, like a search. */
+private const val ACTION_MEDIA_SEARCH = "android.media.action.MEDIA_PLAY_FROM_SEARCH"
 private val SHORTCUT_ACTIONS = setOf(ACTION_SHUFFLE_ALL, ACTION_SHUFFLE_LOVED, ACTION_PLAY_NEWEST, ACTION_PLAY_MOST_PLAYED)
 
 /** The first web link in shared text (apps often share "Title https://..."). */

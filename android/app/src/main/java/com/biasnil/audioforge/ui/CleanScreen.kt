@@ -1,8 +1,8 @@
 package com.biasnil.audioforge.ui
 
+import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -20,18 +20,20 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.runtime.remember
-import androidx.compose.ui.draw.alpha
+import kotlinx.coroutines.delay
 
 /**
  * The Clear button: one small circled button that follows you on every page of the app, bottom left.
@@ -50,8 +52,22 @@ fun CleanScreenOverlay() {
     val accent = rememberStageAccent()
     val container = LocalAppContainer.current
     val settings by container.store.settings.collectAsStateWithLifecycle()
-    // The button waits for the storage prompt and the intro, then it is always available.
-    val shown = settings.cleanScreenButton && !UiReveal.permissionPending && !UiReveal.introHolding
+    // The button waits for the storage prompt and the intro, then it is available on every page that has
+    // a screen of its own. Round 8: it keeps off the full-screen pages (Now Playing restyled its own dock,
+    // the minigames their own controls) instead of sitting on top of their buttons.
+    val shown = settings.cleanScreenButton && !UiReveal.permissionPending && !UiReveal.introHolding &&
+        (on || !UiReveal.fullPage)
+    // Round 8: it also stops hovering over the page. A few seconds after the last touch it fades out, and
+    // the next touch anywhere brings it straight back -- so it never covers a row or a label for long.
+    var lastTouch by remember { mutableStateOf(SystemClock.uptimeMillis()) }
+    var idle by remember { mutableStateOf(false) }
+    LaunchedEffect(shown, on, lastTouch) {
+        idle = false
+        if (!shown) return@LaunchedEffect
+        delay(if (on) 2600L else 4800L)
+        idle = true
+    }
+    val touchClock = remember { longArrayOf(0L) }
     // It keeps out of the way: above the mini player and the tab bar while those are on screen, above
     // a full page's own controls, and down in the corner once the screen is clear and there is nothing
     // left to cover.
@@ -62,12 +78,26 @@ fun CleanScreenOverlay() {
     }
     val bottom by animateDpAsState(clearance, tween(380), label = "clearButtonY")
     val side by animateDpAsState(if (on) 16.dp else 10.dp, tween(380), label = "clearButtonX")
-    Box(Modifier.fillMaxSize()) {
-        // The cleared screen can be the song itself: its live wallpaper (video, or the cover drifting),
-        // so Clear mode becomes a little stage for whatever is playing.
-        if (on && settings.clearLiveWallpaper) ClearLiveWallpaper()
+    Box(
+        Modifier
+            .fillMaxSize()
+            // Watch touches without using them: anything on the screen counts, and the circle comes back.
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        awaitPointerEvent(PointerEventPass.Initial)
+                        val now = SystemClock.uptimeMillis()
+                        if (now - touchClock[0] > 250L) {
+                            touchClock[0] = now
+                            lastTouch = now
+                        }
+                    }
+                }
+            },
+    ) {
+        // Round 8: Clear mode is the look's own screen again -- no cover, no live wallpaper behind it.
         AnimatedVisibility(
-            visible = shown,
+            visible = shown && !idle,
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .navigationBarsPadding()
@@ -114,76 +144,6 @@ fun CleanScreenOverlay() {
                 }
             }
         }
-    }
-}
-
-/**
- * What Clear mode shows behind its one line: the playing song's live wallpaper. A song with a video
- * (or the global one) plays it edge to edge; a song without one shows its cover, drifting slowly on
- * a glow of its own colour, with the song's bubbles still floating in front of it.
- */
-@Composable
-private fun ClearLiveWallpaper() {
-    val container = LocalAppContainer.current
-    val settings by container.store.settings.collectAsStateWithLifecycle()
-    val state by container.playback.state.collectAsStateWithLifecycle()
-    val track = state.current
-    val vignette = rememberStageAccent()
-    if (track == null) {
-        Box(Modifier.fillMaxSize().background(vignette.copy(alpha = 0.35f)))
-        return
-    }
-    val cover by rememberCoverArt(track, decodeSize = 720.dp)
-    val wantedVideo = remember(track.uri, settings.videoWallpaperEnabled) {
-        if (settings.videoWallpaperEnabled) container.wallpapers.resolveVideoFor(track.uri, settings) else null
-    }
-    var failed by remember(track.uri) { androidx.compose.runtime.mutableStateOf<Set<String>>(emptySet()) }
-    val frames = remember { BackdropFrames() }
-    val drift = androidx.compose.animation.core.rememberInfiniteTransition(label = "clearWallpaper")
-    val zoom by drift.animateFloat(
-        initialValue = 1.04f,
-        targetValue = 1.14f,
-        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-            androidx.compose.animation.core.tween(26_000, easing = androidx.compose.animation.core.LinearEasing),
-            androidx.compose.animation.core.RepeatMode.Reverse,
-        ),
-        label = "clearZoom",
-    )
-    Box(Modifier.fillMaxSize()) {
-        val shot = cover
-        if (shot != null) {
-            androidx.compose.foundation.Image(
-                bitmap = shot.asImageBitmap(),
-                contentDescription = null,
-                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { scaleX = zoom; scaleY = zoom },
-            )
-        } else {
-            Box(Modifier.fillMaxSize().background(vignette.copy(alpha = 0.35f)))
-        }
-        val video = wantedVideo?.takeIf { it !in failed }
-        if (video != null) {
-            WallpaperStage(
-                videoUri = video,
-                playing = state.isPlaying,
-                frames = frames,
-                onFailed = { bad -> failed = failed + bad },
-                onShowing = { },
-                modifier = Modifier.fillMaxSize().alpha(settings.videoWallpaperOpacityPercent / 100f),
-            )
-        }
-        // A soft dark edge top and bottom, so the white line reads on any cover.
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(
-                    androidx.compose.ui.graphics.Brush.verticalGradient(
-                        listOf(Color.Black.copy(alpha = 0.28f), Color.Transparent, Color.Black.copy(alpha = 0.42f)),
-                    )
-                ),
-        )
     }
 }
 

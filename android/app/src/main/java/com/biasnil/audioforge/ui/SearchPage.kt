@@ -63,6 +63,10 @@ fun SearchPage(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
+    // Words handed over by another app (Share, the system search box, the assistant) land in the box.
+    LaunchedEffect(ExternalSearch.pending) {
+        ExternalSearch.pending?.let { words -> query = words; ExternalSearch.pending = null }
+    }
 
     val results by produceState<SearchResults?>(null, query, groups) {
         val needle = query.trim()

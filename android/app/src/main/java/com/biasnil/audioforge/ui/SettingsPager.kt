@@ -28,7 +28,7 @@ internal fun settingsTabFor(focus: String?): Int = when (focus) {
     "appearance.look", "appearance.bubbles", "appearance.clear_mode", "appearance.clean_lyrics",
     "appearance.sky_tint", "appearance.ui_sounds", "appearance.cover_colours", "appearance.colourful_background",
     "playback.slowed_reverb", "playback.keep_screen_on", "extras.home_beat", "extras.home_browse" -> 1
-    "appearance.papyrus", "appearance.strip_track_numbers", "appearance.track_numbers", "appearance.row_size" -> 2
+    "appearance.strip_track_numbers", "appearance.track_numbers", "appearance.row_size" -> 2
     else -> 0
 }
 

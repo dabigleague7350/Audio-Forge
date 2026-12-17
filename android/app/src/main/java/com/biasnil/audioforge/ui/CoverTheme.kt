@@ -86,7 +86,7 @@ private fun ThemedWithCover(
     // fight the game's own look, and the whole theme would be redrawn behind it for nothing.
     // "Album vibe" makes the whole look follow the album by itself; "Colours follow the cover" is the
     // older, narrower switch for the same thing, so either one turns it on.
-    val useCover = ownColours && (settings.coverColours || settings.albumVibe) &&
+    val useCover = ownColours && settings.coverColours &&
         track != null && !track.isRadio && !BeatBubbles.gameMode
     var accent: Color? = if (ownColours) fallback else null
     if (useCover && track != null) {
@@ -99,16 +99,6 @@ private fun ThemedWithCover(
         // instead of keeping the last song's colour.
         if (loaded != null) colour[0] = found
         colour[0]?.let { accent = it }
-        // Album vibe: the album's own signature nudges the accent round the wheel, so two albums with
-        // similar covers still feel like two different places. "Colours follow the cover" keeps the
-        // cover's colour exactly as it is.
-        if (settings.albumVibe && !settings.coverColours && track != null) {
-            AlbumVibe.accentFor(colour[0], track.album)?.let { accent = it }
-        }
-    }
-    val vibeAlbum = if (settings.albumVibe && track != null && !track.isRadio) track.album else ""
-    androidx.compose.runtime.SideEffect {
-        AlbumVibe.update(if (vibeAlbum.isEmpty()) null else accent, vibeAlbum)
     }
     // The one colour the background scenery (bubbles, glow, sparkles) tints itself with, so a new
     // album changes the whole vibe at once, not just the buttons.

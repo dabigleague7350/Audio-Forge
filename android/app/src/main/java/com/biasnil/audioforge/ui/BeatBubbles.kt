@@ -106,8 +106,11 @@ object BeatBubbles {
     internal const val MIN_GAP_MS = 110L
     /** Bubble size by difficulty: Easy a little smaller, Hard a little bigger (the steps are small). */
     internal val SIZE_SCALE get() = when (level) { 0 -> 0.94f; 1 -> 1.00f; else -> 1.06f }
-    /** How unpredictable the bubbles are: Easy follows a calm path, Hard jumps around the whole field. */
-    internal val RANDOMNESS get() = when (level) { 0 -> 0.1f; 1 -> 0.5f; else -> 1f }
+    /**
+     * How unpredictable the bubbles are: Easy follows a calm path, Hard jumps around the whole field.
+     * Round 8: a little more scatter on every level, so a run never looks like the same path twice.
+     */
+    internal val RANDOMNESS get() = when (level) { 0 -> 0.28f; 1 -> 0.68f; else -> 1f }
     /** How much each bubble's size varies around the level's size (+- this share). */
     internal val SIZE_JITTER get() = when (level) { 0 -> 0.02f; 1 -> 0.05f; else -> 0.08f }
     /** How far from a bubble's edge a tap still counts (the same on every level). */
@@ -291,10 +294,15 @@ object BeatBubbles {
     internal val rush = BooleanArray(MAX)
     /** Which playfields are in the middle of a fast passage (the bubbles then carry on in that line). */
     private val streamOn = BooleanArray(3)
-    /** Notes closer than this to a neighbour are part of a fast passage; Hard packs them tighter still. */
-    internal val rushGap get() = when (level) { 0 -> 340L; 1 -> 300L; else -> 260L }
-    /** The ring of a fast bubble closes faster than a normal one, and faster again on Hard. */
-    internal val rushRing get() = when (level) { 0 -> 0.84f; 1 -> 0.74f; else -> 0.62f }
+    /**
+     * Round 8: the "fast passage" bubbles are gone. They closed almost as soon as they appeared, which
+     * read as unfair rather than fast. Every bubble now has the same ring time; the pace comes from how
+     * often they come instead (see [canSpawn]). Kept as a never-matching gap so the rest of the code
+     * needs no change.
+     */
+    internal val rushGap get() = -1L
+    /** Unused now that no note is a fast one (kept so saved levels and callers stay valid). */
+    internal val rushRing get() = 1f
     internal fun ringOf(i: Int): Long = if (rush[i]) (RING_MS * rushRing).toLong() else RING_MS
     internal fun lifeOf(i: Int): Long = ringOf(i) + GOOD_MS + (if (rush[i]) 180L else 320L)
     /** Which playfield (0 whole screen, 1 left, 2 right) each bubble belongs to. */
@@ -322,7 +330,9 @@ object BeatBubbles {
             live++
             if (age < youngest) youngest = age
         }
-        return live == 0 || (live == 1 && youngest >= 230L)
+        // Round 8: the next bubble comes sooner (the gap is a third shorter) and a third may join while two
+        // are still out, so the screen keeps bubbling instead of waiting for each one to clear.
+        return live == 0 || (live == 1 && youngest >= 150L) || (live == 2 && youngest >= 420L)
     }
 
     /** A hold may come even while another bubble is still out (the one a hold starts after is nearly done). */

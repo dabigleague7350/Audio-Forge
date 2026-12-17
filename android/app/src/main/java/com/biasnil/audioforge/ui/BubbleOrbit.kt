@@ -63,7 +63,7 @@ private const val PI_F = 3.1415927f
 private const val TAU_F = 6.2831855f
 
 /** Where the middle of the orbit sits on the screen, as a share of the height. */
-private const val CENTRE_Y = 0.47f
+private const val CENTRE_Y = 0.50f
 
 private fun wrapAngle(a: Float): Float {
     var x = a
@@ -302,18 +302,8 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
         }
     }
 
-    val cover = track?.let { rememberCoverArt(it, decodeSize = 96.dp).value }
-    val soft = remember(cover) { cover?.let { SoftBlur.fromCover(it) } }
+    // Round 8: the song's cover is not used as a backdrop here any more -- the ring sits on the theme.
     Box(Modifier.fillMaxSize().background(Color(0xFF05060C))) {
-        if (soft != null) {
-            Image(
-                bitmap = soft,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                filterQuality = FilterQuality.Low,
-                modifier = Modifier.fillMaxSize().alpha(0.54f),
-            )
-        }
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF071426).copy(alpha = 0.76f), Color(0xFF090D1D).copy(alpha = 0.90f)))))
         LivingAccent()
         val live = run
@@ -366,7 +356,8 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
                 val w = size.width
                 val h = size.height
                 val c = Offset(w / 2f, h * CENTRE_Y)
-                val ringR = min(w, h) * 0.235f
+                // Round 8: centred on the screen and a size smaller, so the whole orbit is in view at once.
+                val ringR = min(w, h) * 0.185f
                 val outer = hypot(w, h) * 0.5f + 60.dp.toPx()
                 val gold = Color(0xFFFFE27A)
                 val ringColour = lerp(accent, Color.White, 0.55f)
@@ -508,12 +499,14 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
                     Icon(AppIcons.Pause, contentDescription = "Pause", tint = Color.White)
                 }
             }
-            Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("POINT TO STEER THE SHELL", color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                if (settings.beatShowHud) {
-                    Spacer(Modifier.height(4.dp))
-                    Text("${live.judged} / ${live.n}  \u00B7  ${live.n300 + live.n100 + live.n50} caught", color = Color.White.copy(alpha = 0.65f), fontSize = 12.sp)
-                }
+            // Round 8: one quiet line of numbers at the bottom, instead of the shouting instruction block.
+            if (settings.beatShowHud) {
+                Text(
+                    "${live.judged} / ${live.n}  \u00B7  ${live.n300 + live.n100 + live.n50} caught",
+                    color = Color.White.copy(alpha = 0.55f),
+                    fontSize = 11.sp,
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp),
+                )
             }
             if (paused) {
                 GameMenuCard(

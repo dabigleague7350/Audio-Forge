@@ -6,10 +6,6 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.remember
-import com.biasnil.audioforge.ui.UiPrefs
-import androidx.compose.ui.text.font.FontFamily
-import android.content.Context
-import android.graphics.Typeface
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -78,12 +74,10 @@ data class ThemeStyle(
     val colours: ColourStyle = ColourStyle.AudioForge,
     val accent: Int = AppSettings.DEFAULT_ACCENT,
     val pureBlack: Boolean = true,
-    /** The app's own Neo theme (Appearance.Neo): ink-blue paper and a neon accent. */
-    val neo: Boolean = false,
 )
 
 val AppSettings.themeStyle: ThemeStyle
-    get() = ThemeStyle(colourStyle, accentColor, pureBlack, appearance == Appearance.Neo)
+    get() = ThemeStyle(colourStyle, accentColor, pureBlack)
 
 /** Whether [appearance] means dark right now (System follows the phone). */
 @Composable
@@ -91,7 +85,6 @@ fun isDark(appearance: Appearance): Boolean = when (appearance) {
     Appearance.System -> isSystemInDarkTheme()
     Appearance.Light -> false
     Appearance.Dark -> true
-    Appearance.Neo -> true
 }
 
 @Composable
@@ -103,12 +96,11 @@ fun AudioForgeTheme(
     content: @Composable () -> Unit,
 ) {
     val scheme = colorScheme(darkTheme, style)
-    val context = LocalContext.current
-    val papyrus = UiPrefs.usePapyrus
-    val typography = remember(context, papyrus) { if (papyrus) appTypography(context) else Typography() }
     MaterialTheme(
         colorScheme = if (accent != null) scheme.withAccent(accent, darkTheme) else scheme,
-        typography = typography,
+        // Round 8: the phone's own font, always. The bundled Papyrus face is gone -- it made every
+        // heading look like broken lettering on the phone, and a font is not a theme.
+        typography = Typography(),
         content = content,
     )
 }
@@ -138,39 +130,6 @@ private fun ColorScheme.withAccent(accent: Color, dark: Boolean): ColorScheme {
  * Text is always plain white on a dark theme and plain black on a light one (whatever the
  * accent or Material You colours), with the secondary text a softer version of the same.
  */
-/**
- * Neo: the app's own dark theme. Deep ink-blue paper with raised glass rows, a lavender accent and
- * text in cool white; the accent the user picked (or the cover's colour) still wins.
- */
-private fun neoScheme(style: ThemeStyle): ColorScheme {
-    val argb = if (style.colours == ColourStyle.AudioForge) 0xFF7C8CFF.toInt() else style.accent
-    val tones = accentTones(argb, dark = true)
-    val accent = Color(if (style.colours == ColourStyle.AudioForge) 0xFF7C8CFF.toInt() else argb)
-    return darkColorScheme(
-        primary = accent,
-        onPrimary = Color.White,
-        primaryContainer = Color(tones.container),
-        onPrimaryContainer = Color(tones.onContainer),
-        secondary = accent,
-        onSecondary = Color.White,
-        secondaryContainer = Color(tones.container),
-        onSecondaryContainer = Color(tones.onContainer),
-        background = NeoWindow,
-        onBackground = Color(0xFFEAF0FF),
-        surface = NeoWindow,
-        onSurface = Color(0xFFEAF0FF),
-        surfaceVariant = NeoRaised,
-        onSurfaceVariant = NeoMutedText,
-        surfaceContainerLowest = NeoWindow,
-        surfaceContainerLow = NeoRaised,
-        surfaceContainer = NeoRaised,
-        surfaceContainerHigh = NeoRaisedHigh,
-        surfaceContainerHighest = NeoRaisedHigh,
-        outline = NeoOutline,
-        outlineVariant = NeoOutline,
-    )
-}
-
 private fun ColorScheme.withReadableText(dark: Boolean): ColorScheme {
     val text = if (dark) Color.White else Color.Black
     return copy(
@@ -180,40 +139,8 @@ private fun ColorScheme.withReadableText(dark: Boolean): ColorScheme {
     )
 }
 
-/**
- * The app's text styles in Papyrus. Papyrus is a commercial font that can't be
- * bundled here: put your own copy at app/src/main/assets/fonts/papyrus.ttf
- * and it is used everywhere; without the file the normal font stays.
- */
-private fun appTypography(context: Context): Typography {
-    val family = try {
-        FontFamily(Typeface.createFromAsset(context.assets, "fonts/papyrus.ttf"))
-    } catch (e: Exception) {
-        return Typography()
-    }
-    val t = Typography()
-    return t.copy(
-        displayLarge = t.displayLarge.copy(fontFamily = family),
-        displayMedium = t.displayMedium.copy(fontFamily = family),
-        displaySmall = t.displaySmall.copy(fontFamily = family),
-        headlineLarge = t.headlineLarge.copy(fontFamily = family),
-        headlineMedium = t.headlineMedium.copy(fontFamily = family),
-        headlineSmall = t.headlineSmall.copy(fontFamily = family),
-        titleLarge = t.titleLarge.copy(fontFamily = family),
-        titleMedium = t.titleMedium.copy(fontFamily = family),
-        titleSmall = t.titleSmall.copy(fontFamily = family),
-        bodyLarge = t.bodyLarge.copy(fontFamily = family),
-        bodyMedium = t.bodyMedium.copy(fontFamily = family),
-        bodySmall = t.bodySmall.copy(fontFamily = family),
-        labelLarge = t.labelLarge.copy(fontFamily = family),
-        labelMedium = t.labelMedium.copy(fontFamily = family),
-        labelSmall = t.labelSmall.copy(fontFamily = family),
-    )
-}
-
 @Composable
 private fun colorScheme(dark: Boolean, style: ThemeStyle): ColorScheme {
-    if (dark && style.neo) return neoScheme(style)
     val base = when (style.colours) {
         ColourStyle.AudioForge -> if (dark) DarkColors else LightColors
         // Dynamic colour needs Android 12+; older versions use the app's own colours.
