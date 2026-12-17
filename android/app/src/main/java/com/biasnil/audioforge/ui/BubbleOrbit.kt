@@ -93,7 +93,7 @@ private class OrbitPlan(
 private fun buildOrbitPlan(notes: NoteMap.Notes, difficulty: Int, focus: Int, seed: Int): OrbitPlan {
     val picked = NoteMap.pick(notes, focus.coerceIn(0, 2))
     val level = difficulty.coerceIn(0, 2)
-    val minGap = when (level) { 0 -> 300L; 1 -> 220L; else -> 160L }
+    val minGap = when (level) { 0 -> 205L; 1 -> 150L; else -> 105L }
     val maxJump = when (level) { 0 -> 1.2f; 1 -> 2.0f; else -> 2.9f }
     val rng = Random(seed)
     val times = ArrayList<Long>()
@@ -366,7 +366,7 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
                 val w = size.width
                 val h = size.height
                 val c = Offset(w / 2f, h * CENTRE_Y)
-                val ringR = min(w, h) * 0.30f
+                val ringR = min(w, h) * 0.235f
                 val outer = hypot(w, h) * 0.5f + 60.dp.toPx()
                 val gold = Color(0xFFFFE27A)
                 val ringColour = lerp(accent, Color.White, 0.55f)
@@ -478,7 +478,7 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
                 val sweepDeg = Math.toDegrees((2f * half).toDouble()).toFloat()
                 val topLeft = Offset(c.x - ringR, c.y - ringR)
                 val box = Size(ringR * 2f, ringR * 2f)
-                drawArc(accent.copy(alpha = 0.30f), startDeg, sweepDeg, false, topLeft, box, style = Stroke(22.dp.toPx(), cap = StrokeCap.Round))
+                drawArc(accent.copy(alpha = 0.30f), startDeg, sweepDeg, false, topLeft, box, style = Stroke(18.dp.toPx(), cap = StrokeCap.Round))
                 drawArc(ringColour, startDeg, sweepDeg, false, topLeft, box, style = Stroke(10.dp.toPx(), cap = StrokeCap.Round))
                 drawArc(Color.White.copy(alpha = 0.75f), startDeg + sweepDeg * 0.12f, sweepDeg * 0.76f, false, topLeft + Offset(2.dp.toPx(), 2.dp.toPx()), Size(box.width - 4.dp.toPx(), box.height - 4.dp.toPx()), style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
                 val handle = Offset(c.x + cos(live.aim) * ringR, c.y + sin(live.aim) * ringR)

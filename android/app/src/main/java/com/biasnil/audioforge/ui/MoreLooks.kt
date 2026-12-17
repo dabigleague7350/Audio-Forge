@@ -125,7 +125,8 @@ fun AuroraBackground(
     veil: Color = Color.Black.copy(alpha = 0.12f),
     tint: Color? = null,
 ) {
-    if (light) { AuroraDayBackground(modifier, veil, tint); return }
+    // Light and dark are the same scene now (Round 7): the same curtains, ridges, lake, silk and
+    // bubbles, only recoloured for daylight. Switching Appearance no longer jumps to a different place.
     BackdropTouchTimer()
     val curtains = remember {
         val random = Random(5)
@@ -172,12 +173,20 @@ fun AuroraBackground(
         }
         // The glow above the horizon, the line itself and its mirror image.
         drawRect(
-            Brush.verticalGradient(listOf(Color.Transparent, Color(0xFF7FE9FF).copy(alpha = 0.45f)), startY = horizon - h * 0.10f, endY = horizon),
+            Brush.verticalGradient(
+                listOf(Color.Transparent, (if (light) Color(0xFF35A7E0) else Color(0xFF7FE9FF)).copy(alpha = 0.45f)),
+                startY = horizon - h * 0.10f,
+                endY = horizon,
+            ),
             topLeft = Offset(0f, horizon - h * 0.10f),
             size = Size(w, h * 0.10f),
         )
         drawRect(
-            Brush.verticalGradient(listOf(Color(0xFF1AA0F0).copy(alpha = 0.55f), Color(0xFF031A4A).copy(alpha = 0f)), startY = horizon, endY = h),
+            Brush.verticalGradient(
+                listOf((if (light) Color(0xFFCFEFFF) else Color(0xFF1AA0F0)).copy(alpha = 0.55f), Color.Transparent),
+                startY = horizon,
+                endY = h,
+            ),
             topLeft = Offset(0f, horizon),
             size = Size(w, h - horizon),
         )
@@ -199,8 +208,12 @@ fun AuroraBackground(
             up.close()
             down.lineTo(w, horizon)
             down.close()
-            drawPath(down, Color(0xFF020A1E).copy(alpha = if (layer == 0) 0.30f else 0.45f))
-            drawPath(up, if (layer == 0) Color(0xFF05193A) else Color(0xFF020B1E))
+            drawPath(down, (if (light) Color(0xFF6FA3C8) else Color(0xFF020A1E)).copy(alpha = if (layer == 0) 0.30f else 0.45f))
+            drawPath(
+                up,
+                if (light) (if (layer == 0) Color(0xFF7FB6D9) else Color(0xFF4C7FA8))
+                else (if (layer == 0) Color(0xFF05193A) else Color(0xFF020B1E)),
+            )
         }
         // A fringe of pines on the shore.
         val pine = Path()
@@ -212,7 +225,7 @@ fun AuroraBackground(
             pine.lineTo(x + ph * 0.30f, horizon)
             pine.lineTo(x - ph * 0.30f, horizon)
             pine.close()
-            drawPath(pine, Color(0xFF010712))
+            drawPath(pine, if (light) Color(0xFF2C5D3E) else Color(0xFF010712))
         }
         if (tint != null) drawRect(tint.copy(alpha = 0.14f))
     }
@@ -253,9 +266,15 @@ fun AuroraBackground(
             drawCircle(Color.White.copy(alpha = 0.20f + 0.65f * tw), radius = s.size.dp.toPx() * 0.55f, center = Offset(s.x * w, s.y * h))
         }
         // The silky bundles: one low and bright, one across the middle, one high and violet.
-        silk(path, t, h * 0.70f, h * 0.045f, h * 0.10f, 16, 0.00f, 1, Color(0xFFD8FF5A), Color(0xFF3CF0FF), 0.55f, 1.dp.toPx())
-        silk(path, t, h * 0.56f, h * 0.05f, h * 0.12f, 14, 0.35f, 2, Color(0xFFFFFFFF), Color(0xFF8AB4FF), 0.42f, 1.dp.toPx())
-        silk(path, t, h * 0.40f, h * 0.045f, h * 0.09f, 12, 0.70f, 1, Color(0xFFFF7BE0), Color(0xFF7A6BFF), 0.40f, 1.dp.toPx())
+        if (light) {
+            silk(path, t, h * 0.70f, h * 0.045f, h * 0.10f, 16, 0.00f, 1, Color(0xFF2FA35A), Color(0xFF1E9BE0), 0.50f, 1.dp.toPx())
+            silk(path, t, h * 0.56f, h * 0.05f, h * 0.12f, 14, 0.35f, 2, Color(0xFF1B6FA8), Color(0xFF4A63D8), 0.38f, 1.dp.toPx())
+            silk(path, t, h * 0.40f, h * 0.045f, h * 0.09f, 12, 0.70f, 1, Color(0xFFB03A9A), Color(0xFF5A48C8), 0.34f, 1.dp.toPx())
+        } else {
+            silk(path, t, h * 0.70f, h * 0.045f, h * 0.10f, 16, 0.00f, 1, Color(0xFFD8FF5A), Color(0xFF3CF0FF), 0.55f, 1.dp.toPx())
+            silk(path, t, h * 0.56f, h * 0.05f, h * 0.12f, 14, 0.35f, 2, Color(0xFFFFFFFF), Color(0xFF8AB4FF), 0.42f, 1.dp.toPx())
+            silk(path, t, h * 0.40f, h * 0.045f, h * 0.09f, 12, 0.70f, 1, Color(0xFFFF7BE0), Color(0xFF7A6BFF), 0.40f, 1.dp.toPx())
+        }
         // Shooting stars: four a minute, each a short bright streak that fades.
         for (k in 0 until 4) {
             val p = (t * 4f + k * 0.25f) % 1f

@@ -44,6 +44,7 @@ object ThemeObjectKind {
     const val ECO = 5
     const val AQUA = 6
     const val AERO = 7
+    const val NEO = 8
 }
 
 private fun Color.hueShifted(degrees: Float): Color {
@@ -97,6 +98,27 @@ private fun DrawScope.drawThemeObjects(kind: Int, t: Float, shades: List<Color>,
     val w = size.width
     val h = size.height
     val tau = (2.0 * PI).toFloat()
+    if (kind == ThemeObjectKind.NEO) {
+        // Neo: chrome orbs with a bright rim and a colour ring, sliding slowly over the shader.
+        for (i in 0 until 5) {
+            val f = cyc(t, 1, i * 0.19f)
+            val x = w * (0.10f + 0.20f * i) + sin(tau * (f + i * 0.12f)) * w * 0.03f
+            val y = h * (0.16f + 0.17f * (i % 4)) + cos(tau * (f * 1.3f + i)) * h * 0.035f
+            val r = w * (0.030f + 0.011f * (i % 3))
+            drawCircle(
+                Brush.radialGradient(
+                    listOf(shades[3].copy(alpha = 0.55f), shades[0].copy(alpha = 0.30f), Color.Transparent),
+                    center = Offset(x - r * 0.35f, y - r * 0.4f),
+                    radius = r * 1.9f,
+                ),
+                radius = r,
+                center = Offset(x, y),
+            )
+            drawCircle(shades[3].copy(alpha = 0.55f), radius = r, center = Offset(x, y), style = Stroke(1.2f * density))
+            drawCircle(shades[1].copy(alpha = 0.35f), radius = r * 1.9f, center = Offset(x, y), style = Stroke(1f * density))
+        }
+        return
+    }
     when (kind) {
         ThemeObjectKind.AQUA -> {
             // Fish swimming across at different depths, each in another shade of the colour.

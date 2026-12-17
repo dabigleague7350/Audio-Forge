@@ -13,6 +13,8 @@ enum class VisualizerStyle {
     LineWave, RetroWave, FlowingWave,
     Radial, Particles, Geometric,
     Disc,
+    /** Round 7: bubbles rising with the bass, and dots racing round a ring on the beat. */
+    BubbleRain, OrbitRing,
 }
 
 /**

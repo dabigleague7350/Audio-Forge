@@ -29,7 +29,11 @@ data class Playlist(
 data class WallpaperEntry(val id: String, val videoUri: String, val trackUris: List<String>)
 
 /** Light/dark: following the phone (System), or fixed. */
-enum class Appearance { System, Light, Dark }
+/**
+ * Settings -> Appearance. Neo is the app's own "ink and neon" dark theme (Round 7): deep blue-black
+ * paper with a lavender accent, instead of the plain black the Dark theme uses.
+ */
+enum class Appearance { System, Light, Dark, Neo }
 
 /** Settings -> Appearance -> Colours: the app's blue, the wallpaper's (Material You), or a chosen accent. */
 enum class ColourStyle { AudioForge, MaterialYou, Custom }
@@ -171,6 +175,12 @@ data class AppSettings(
     val homeBrowseChips: Boolean = true,
     /** Frutiger looks: a "Clean screen" button on Home hides every button so only the bubbles are left to pop. */
     val cleanScreenButton: Boolean = true,
+    /**
+     * Clear mode (the Clear button) plays the playing song's live wallpaper instead of the look's own
+     * background, so the cleared screen is the song itself: its video when it has one, its cover with
+     * a slow drift when it has not.
+     */
+    val clearLiveWallpaper: Boolean = true,
     /** Clear mode and the minigames: the song's time-synced lyrics at the bottom (can be hidden). */
     val cleanLyrics: Boolean = true,
     /** Soft glassy sound effects: pages opening and closing, tabs, popping bubbles. */
@@ -400,6 +410,7 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 waveformSeekBar = root.optBoolean("waveformSeekBar", true),
                 coverColours = root.optBoolean("coverColours", true),
                 albumVibe = root.optBoolean("albumVibe", true),
+                clearLiveWallpaper = root.optBoolean("clearLiveWallpaper", true),
                 frutigerAero = root.optBoolean("frutigerAero", true) ||
                     root.optBoolean("windows7Look", false) || root.optBoolean("aeroSeven", false),
                 aquaLook = root.optBoolean("aquaLook", false),
@@ -540,6 +551,7 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
             .put("waveformSeekBar", settings.waveformSeekBar)
             .put("coverColours", settings.coverColours)
             .put("albumVibe", settings.albumVibe)
+            .put("clearLiveWallpaper", settings.clearLiveWallpaper)
             .put("frutigerAero", settings.frutigerAero)
             .put("aquaLook", settings.aquaLook)
             .put("extraLook", settings.extraLook)

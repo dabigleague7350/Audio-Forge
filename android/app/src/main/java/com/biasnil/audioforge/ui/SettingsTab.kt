@@ -453,6 +453,7 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
                                 Appearance.System -> R.string.settings_appearance_system
                                 Appearance.Light -> R.string.settings_appearance_light
                                 Appearance.Dark -> R.string.settings_appearance_dark
+                                Appearance.Neo -> R.string.settings_appearance_neo
                             }
                         )
                     )
@@ -487,7 +488,7 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
         // The original segmented bar for the four classic looks, and a second one just like it under it for
         // the four Frutiger sub-looks.
         val looks = listOf("Classic", "Aero", "Aqua", "Eco")
-        val subLooks = listOf("Aurora", "Metro", "Dark Aero", "Technozen")
+        val subLooks = listOf("Aurora", "Metro", "Dark Aero", "Technozen", "Neo")
         SingleChoiceSegmentedButtonRow(
             modifier = Modifier
                 .fillMaxWidth()
@@ -538,6 +539,7 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
                 1 -> "Frutiger Aurora: a night lake under the Vista Aurora sky. Curtains of light fall over dark mountains and pines that mirror in the water, silky bundles of glowing lines sweep across, shooting stars streak by and the colours drift between green, teal, blue and violet. Touch paints a moving aurora flare and a ripple; set Appearance to Light or Dark for either palette."
                 2 -> "Metro: a flat vector garden. A flat sun and hills, drifting clouds, a row of flowers and vines swaying, rings, a halftone patch, stars, birds and butterflies. Pastel by day, black and neon blue at night. Touch grows a flower, and a second touch adds ripples around it. No gloss and no bubbles."
                 3 -> "Dark Aero: a black glass hall. Glossy black cubes tumble over grey silk waves, searchlights sweep down onto a mirror floor with a cyan grid, motes drift up and glass bubbles float by. Touch sends a cyan shockwave and a spinning glass diamond; Light and Dark appearance both have tuned palettes."
+                5 -> "Neo: the app's own new look, made of shaders. Three pools of the current colour churn under liquid chrome bands, a violet bloom drifts across the sky, fine grain and a vignette keep the text crisp, and glass orbs and rings float over it. On Android 13 and newer the whole background is one GPU shader; Android 10, 11 and 12 draw the very same picture on the canvas instead, so the look is there on every phone the app supports (Android 10 and up). Light and Dark appearance both work, and touching it still ripples and throws its own ornaments."
                 4 -> "Technozen: the lime-and-white futuristic room. A curved white wall, a round window with rising bubbles, a glossy floor with a swaying potted plant, a glass globe turning, round lamps, drifting cubes and green butterflies. Touch pops little cubes and sends a soft pulse through the globe. Deep green at night."
                 else -> when (lookIndex) {
                     1 -> "Frutiger Aero (with a touch of Windows 7): a glossy blue-to-aqua sky with sun rays and a rising burst of light, drifting clouds, seven big glass bubbles you can pop by tapping the background, twinkling sparkles, glass panels with a diagonal glare and a floating glass tab bar with a glossy Home orb."
@@ -582,6 +584,14 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
                 checked = settings.cleanScreenButton,
                 info = "A small circled button that follows you at the bottom left of every page. Tap it and every other button, the lists and the tab bar slide away so only the background is left; the circle then shows a line, and tapping the line brings everything back. With a bubble look the bubbles can be popped too. Clear mode works with every look and is never an option of its own: the button clears whatever page you are on.",
                 onCheckedChange = { on -> store.update { it.copy(cleanScreenButton = on) } },
+            )
+        }
+        SettingAnchor("appearance.clear_wallpaper") {
+            SettingsSwitchRow(
+                label = "Live wallpaper in Clear mode",
+                checked = settings.clearLiveWallpaper,
+                info = "Clear mode plays the live wallpaper of the song that is playing instead of the look's own background: its video when it has one (Wallpaper), or its cover drifting slowly when it has not. The song keeps playing, and the one line in the corner brings the app back.",
+                onCheckedChange = { on -> store.update { it.copy(clearLiveWallpaper = on) } },
             )
         }
         SettingAnchor("appearance.clean_lyrics") {

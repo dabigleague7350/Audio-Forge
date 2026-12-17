@@ -8,8 +8,12 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
+import android.os.SystemClock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -38,9 +42,65 @@ import kotlin.random.Random
  * Theme keys follow AppBackdrop: 0 Aero, 1 Aurora, 2 Metro, 3 Dark Aero, 4 Technozen, 5 Eco,
  * 6 Aqua, 7 any other (Classic and cover-coloured screens get quiet accent orbs).
  */
+/**
+ * Touches on the scenery itself. Round 7: the theme's objects (kites, comets, butterflies, cubes,
+ * globes, leaves, fish) are alive to the finger the way the glass bubbles are — a tap on one makes
+ * it flash and throw out a burst of its own shape, so the background is something to play with
+ * rather than a picture. The last few taps are kept, each with its own short life.
+ */
+object ThemeObjects {
+    const val SLOTS = 4
+    const val LIFE_MS = 900L
+
+    internal val xs = FloatArray(SLOTS)
+    internal val ys = FloatArray(SLOTS)
+    internal val born = LongArray(SLOTS)
+    private var next = 0
+
+    /** Bumped on every touch, so the scenery redraws. */
+    var version by mutableIntStateOf(0)
+        private set
+    /** When the newest touch happened; 0 once they have played out. */
+    var atMs by mutableStateOf(0L)
+        private set
+
+    fun poke(x: Float, y: Float) {
+        val now = SystemClock.uptimeMillis()
+        val i = next
+        next = (next + 1) % SLOTS
+        xs[i] = x
+        ys[i] = y
+        born[i] = now
+        atMs = if (now > atMs) now else atMs + 1L
+        version++
+    }
+
+    internal fun invalidate() { version++ }
+
+    internal fun expire(startedAt: Long) {
+        if (atMs == startedAt) {
+            atMs = 0L
+            version++
+        }
+    }
+}
+
 @Composable
 fun AccentThemeObjects(theme: Int, accent: Color, light: Boolean = false, modifier: Modifier = Modifier) {
     val animated = LocalBackdropAnimated.current
+    // Keep redrawing for the life of the newest touch, then stop, so an idle screen costs nothing.
+    val touchedAt = ThemeObjects.atMs
+    androidx.compose.runtime.LaunchedEffect(touchedAt) {
+        if (touchedAt > 0L) {
+            val until = android.os.SystemClock.uptimeMillis() + ThemeObjects.LIFE_MS
+            while (android.os.SystemClock.uptimeMillis() < until) {
+                ThemeObjects.invalidate()
+                kotlinx.coroutines.delay(16L)
+            }
+            ThemeObjects.expire(touchedAt)
+        }
+    }
+    ThemeObjects.version
     val transition = rememberInfiniteTransition(label = "accentThemeObjects")
     val clock by transition.animateFloat(
         initialValue = 0f,
@@ -50,6 +110,24 @@ fun AccentThemeObjects(theme: Int, accent: Color, light: Boolean = false, modifi
     )
     Canvas(modifier.fillMaxSize()) {
         drawAccentObjects(theme, accent, if (animated) clock else 0.27f, light)
+        // What a touch on the scenery leaves behind: a ring of light and a burst in the theme's shape.
+        if (ThemeObjects.atMs > 0L) {
+            val accentHi = lerp(accent, Color.White, if (light) 0.58f else 0.40f)
+            val now = android.os.SystemClock.uptimeMillis()
+            for (i in 0 until ThemeObjects.SLOTS) {
+                val started = ThemeObjects.born[i]
+                if (started <= 0L) continue
+                val age = (now - started).coerceAtLeast(0L)
+                if (age >= ThemeObjects.LIFE_MS) continue
+                val q = age / ThemeObjects.LIFE_MS.toFloat()
+                val c = Offset(ThemeObjects.xs[i], ThemeObjects.ys[i])
+                val fade = 1f - q
+                drawCircle(accentHi.copy(alpha = 0.55f * fade), radius = (20f + 96f * q) * density, center = c, style = Stroke(2.2f * density))
+                drawCircle(Color.White.copy(alpha = 0.35f * fade), radius = (10f + 46f * q) * density, center = c, style = Stroke(1.2f * density))
+                // The theme's own shape, thrown out of the object that was touched.
+                drawPop(c, (14f + 10f * (1f - q)) * density, q, theme)
+            }
+        }
     }
 }
 

@@ -80,6 +80,13 @@ fun PlaylistsTab(onOpenPage: (Page) -> Unit) {
 
     val smartLists = SmartPlaylist.BUILT_IN + settings.smartPlaylists
     LazyColumn(Modifier.fillMaxSize()) {
+        item(key = "hero") {
+            PageHero(
+                title = stringResource(R.string.tab_playlists),
+                subtitle = "${settings.playlists.size} of your own \u00B7 ${smartLists.size} smart lists",
+                icon = AppIcons.Bookmark,
+            )
+        }
         item(key = "smartHeader") { GroupedHeader(stringResource(R.string.smart_lists)) }
         itemsIndexed(smartLists, key = { _, smart -> "smart:" + smart.id }) { index, smart ->
             GroupedRow(

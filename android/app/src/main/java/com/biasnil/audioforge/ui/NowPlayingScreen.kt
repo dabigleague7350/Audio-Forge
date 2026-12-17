@@ -271,6 +271,12 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 onNext = { slideDir = 1; playback.next() },
                 onBack5 = { playback.skipBy(-5_000) },
                 onForward5 = { playback.skipBy(5_000) },
+                // Round 7: start the track over, from the transport itself.
+                onReplay = {
+                    AeroSounds.play(AeroSounds.Kind.Tap)
+                    playback.seekTo(0L)
+                    if (!playback.state.value.isPlaying) playback.togglePlayPause()
+                },
                 dense = compact,
             )
         }
@@ -280,12 +286,14 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
         val transport: @Composable (Dp) -> Unit = { waveHeight ->
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 val panel = MaterialTheme.colorScheme.primary
+                val ink = MaterialTheme.colorScheme.onSurface
                 Column(
                     Modifier
-                        .clip(RoundedCornerShape(26.dp))
-                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.55f))
-                        .background(panel.copy(alpha = 0.18f))
-                        .padding(horizontal = 6.dp, vertical = 6.dp),
+                        .clip(RoundedCornerShape(30.dp))
+                        .background(Brush.verticalGradient(listOf(panel.copy(alpha = 0.26f), panel.copy(alpha = 0.06f))))
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.62f))
+                        .border(1.dp, ink.copy(alpha = 0.14f), RoundedCornerShape(30.dp))
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
                 ) {
                     if (track.isRadio) {
                         LiveBadge()
@@ -627,8 +635,31 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             }
                         }
                         }
-                        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        // The song's slab: a glass plate that takes the cover's colour, with a bright
+                        // bar down its left edge, the title and the three song switches beside it.
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(26.dp))
+                                .background(
+                                    androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                        listOf(accent.copy(alpha = 0.26f), accent.copy(alpha = 0.04f), Color.Transparent),
+                                    )
+                                )
+                                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.35f))
+                                .border(1.dp, ink.copy(alpha = 0.13f), RoundedCornerShape(26.dp))
+                                .padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
+                                Modifier
+                                    .width(3.dp)
+                                    .height(34.dp)
+                                    .clip(RoundedCornerShape(2.dp))
+                                    .background(accent),
+                            )
+                            Spacer(Modifier.width(10.dp))
                             AnimatedContent(
                                 targetState = track,
                                 contentKey = { it.uri },
@@ -637,7 +668,11 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                                 label = "deckTitle",
                             ) { shown ->
                                 val (title, subtitle) = nowPlayingText(shown, state.liveTitle)
-                                TitleBlock(title, subtitle, large = false, modifier = Modifier.fillMaxWidth())
+                                Column(Modifier.fillMaxWidth()) {
+                                    TitleBlock(title, subtitle, large = false, modifier = Modifier.fillMaxWidth())
+                                    // The album's signature, worked out from its cover and its name.
+                                    VibeChip(Modifier.padding(top = 5.dp))
+                                }
                             }
                             IconButton(onClick = playback::cycleShuffleMode) {
                                 Icon(AppIcons.Shuffle, contentDescription = stringResource(R.string.shuffle), tint = if (state.shuffleMode == ShuffleMode.Off) ink.copy(alpha = 0.6f) else accent)
@@ -897,6 +932,8 @@ private fun Controls(
     onNext: () -> Unit,
     onBack5: () -> Unit,
     onForward5: () -> Unit,
+    /** Starts the song again from its first second. */
+    onReplay: () -> Unit,
     /** Small screens (and phones on their side): one step smaller everywhere, so the bars fit. */
     dense: Boolean = false,
 ) {
@@ -920,6 +957,7 @@ private fun Controls(
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Round(if (dense) 34.dp else 38.dp, AppIcons.Replay, stringResource(R.string.replay_song), if (dense) 19.dp else 21.dp, onReplay)
         Round(if (dense) 36.dp else 40.dp, AppIcons.FastRewind, "-5 s", if (dense) 20.dp else 22.dp, onBack5)
         Round(if (dense) 42.dp else 46.dp, AppIcons.SkipPrevious, stringResource(R.string.previous), if (dense) 24.dp else 26.dp, onPrevious)
         // White circle with a dark symbol, like play.circle.fill.

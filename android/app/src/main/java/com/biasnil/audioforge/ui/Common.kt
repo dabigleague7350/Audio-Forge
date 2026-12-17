@@ -49,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.Canvas
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
@@ -306,20 +307,44 @@ fun TabHeader(
                     Icon(AppIcons.Back, contentDescription = stringResource(R.string.back))
                 }
             }
+            // The page's name in a glass pill that takes the accent colour, with a bright tick in
+            // front of it and a hairline of the accent around it: every page wears the same crown.
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
-                    .padding(horizontal = 92.dp)
+                    .padding(horizontal = 78.dp)
                     .clip(RoundedCornerShape(50))
-                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.28f))
-                    .padding(horizontal = 14.dp, vertical = 2.dp),
+                    .background(
+                        androidx.compose.ui.graphics.Brush.horizontalGradient(
+                            listOf(
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.34f),
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
+                            )
+                        )
+                    )
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.22f))
+                    .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f), RoundedCornerShape(50))
+                    .padding(start = 10.dp, end = 18.dp, top = 2.dp, bottom = 2.dp),
             ) {
                 if (icon != null) {
-                    Icon(icon, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
+                    Icon(
+                        icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(end = 8.dp).size(24.dp),
+                    )
+                } else {
+                    Box(
+                        Modifier
+                            .padding(end = 9.dp)
+                            .size(width = 3.dp, height = 18.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(MaterialTheme.colorScheme.primary),
+                    )
                 }
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.headlineMedium,
+                    style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     textAlign = TextAlign.Center,
@@ -641,6 +666,103 @@ fun SectionHeader(text: String, modifier: Modifier = Modifier, info: String? = n
             modifier = Modifier.padding(end = if (info != null) 0.dp else 16.dp, top = 12.dp, bottom = 12.dp),
         )
         if (info != null) InfoButton(info, title = text)
+    }
+}
+
+/**
+ * The banner at the top of a library page: the page's name, a line about what is in it, its icon in
+ * a glass medallion and two bubbles drifting behind, all on a card of the accent colour. It gives
+ * every list a head of its own instead of starting straight into rows.
+ */
+@Composable
+fun PageHero(title: String, subtitle: String, icon: ImageVector, modifier: Modifier = Modifier) {
+    val accent = MaterialTheme.colorScheme.primary
+    val ink = MaterialTheme.colorScheme.onSurface
+    Box(
+        modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .clip(RoundedCornerShape(26.dp))
+            .background(
+                androidx.compose.ui.graphics.Brush.horizontalGradient(
+                    listOf(accent.copy(alpha = 0.55f), accent.copy(alpha = 0.18f), accent.copy(alpha = 0.05f)),
+                )
+            )
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.30f))
+            .border(1.dp, accent.copy(alpha = 0.30f), RoundedCornerShape(26.dp))
+            .height(96.dp),
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            drawCircle(Color.White.copy(alpha = 0.10f), radius = h * 0.62f, center = Offset(w * 0.90f, h * 0.10f))
+            drawCircle(Color.White.copy(alpha = 0.07f), radius = h * 0.34f, center = Offset(w * 0.72f, h * 0.98f))
+            drawCircle(accent.copy(alpha = 0.30f), radius = h * 0.26f, center = Offset(w * 0.83f, h * 0.76f))
+        }
+        Row(
+            Modifier
+                .fillMaxSize()
+                .padding(start = 18.dp, end = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Black,
+                    color = ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ink.copy(alpha = 0.72f),
+                    maxLines = 2,
+                )
+            }
+            Box(
+                Modifier
+                    .size(52.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.22f))
+                    .border(1.5.dp, Color.White.copy(alpha = 0.55f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
+            }
+        }
+    }
+}
+
+/**
+ * The album's signature ("Amber · Lively") as a small chip: the colour dot is the album's own accent,
+ * so the same album always carries the same little badge, and the words change with it.
+ */
+@Composable
+fun VibeChip(modifier: Modifier = Modifier) {
+    // Reading the version keeps the chip in step with the song, without recomposing the screen.
+    val version = AlbumVibe.version
+    if (!AlbumVibe.hasSignature) return
+    val dot = AlbumVibe.accent ?: MaterialTheme.colorScheme.primary
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(dot.copy(alpha = 0.18f))
+            .border(1.dp, dot.copy(alpha = 0.45f), RoundedCornerShape(50))
+            .padding(horizontal = 9.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(6.dp).clip(CircleShape).background(dot))
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = AlbumVibe.label,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+            maxLines = 1,
+        )
     }
 }
 
