@@ -77,6 +77,7 @@ import com.biasnil.audioforge.R
 import com.biasnil.audioforge.data.Track
 import com.biasnil.audioforge.data.formatTime
 import kotlinx.coroutines.delay
+import androidx.compose.ui.geometry.Offset
 
 val LocalAppContainer = staticCompositionLocalOf<AppContainer> { error("AppContainer not provided") }
 

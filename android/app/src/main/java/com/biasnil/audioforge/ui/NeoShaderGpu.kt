@@ -1,42 +1,48 @@
 package com.biasnil.audioforge.ui
 
+import android.graphics.Paint
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RuntimeShader
-import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 
 /**
  * The GPU half of the Neo look.
  *
- * This object is the only place in the app that touches AGSL / `RuntimeShader`, and it is only ever
- * loaded on Android 13 (API 33) and newer: the caller checks the version first, so on Android 10 the
- * class is never initialised and neither it nor the platform's shader classes are ever looked up.
- * That keeps the app shipping down to Android 10 without a shader-compatibility risk.
+ * This object is the only place in the app that touches AGSL, and it is only ever loaded on Android 13
+ * (API 33) and newer: the caller checks the version first, so on Android 10 the class is never
+ * initialised and no shader class is ever looked up. It talks to the platform's own
+ * `android.graphics.RuntimeShader` through a plain `Paint`, so it does not depend on any particular
+ * Compose version either.
  *
  * Everything here is wrapped: a phone whose driver rejects the program simply returns false and the
  * canvas version of the same picture is drawn instead.
  */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 internal object NeoGpu {
-    private var shader: RuntimeShader? = null
+    private var shader: android.graphics.RuntimeShader? = null
+    private var brush: Paint? = null
     private var unusable = false
 
     /** Draws the shader over the whole canvas. False means "use the canvas fallback instead". */
-    fun paint(there: DrawScope, width: Float, height: Float, time: Float, accent: Color, light: Boolean): Boolean {
+    fun paint(into: DrawScope, width: Float, height: Float, time: Float, accent: Color, light: Boolean): Boolean {
         if (unusable) return false
-        val program = shader ?: runCatching { RuntimeShader(NEO_PROGRAM) }
+        val program = shader ?: runCatching { android.graphics.RuntimeShader(NEO_PROGRAM) }
             .onFailure { unusable = true }
             .getOrNull()
             ?: return false
         shader = program
+        val paint = brush ?: Paint(Paint.ANTI_ALIAS_FLAG).also { brush = it }
         return runCatching {
             program.setFloatUniform("uSize", width, height)
             program.setFloatUniform("uTime", time)
             program.setFloatUniform("uLight", if (light) 1f else 0f)
-            program.setColorUniform("uAccent", accent)
-            there.drawRect(ShaderBrush(program))
+            program.setColorUniform("uAccent", accent.toArgb())
+            paint.shader = program
+            into.drawIntoCanvas { canvas -> canvas.nativeCanvas.drawRect(0f, 0f, width, height, paint) }
             true
         }.getOrDefault(false)
     }
