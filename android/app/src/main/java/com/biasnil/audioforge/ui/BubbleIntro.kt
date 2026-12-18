@@ -27,11 +27,18 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
 
-/** How long the bubble transition runs (Round 8: longer, so the stream really climbs the screen). */
-private const val INTRO_MS = 3400L
+/**
+ * How long the bubble transition runs. Round 10 took it from 3.4 s to 2.2 s: it is the first thing
+ * anybody sees, and the first second of it was a still, empty screen while the app waited for the
+ * sound to load. The stream now starts moving on the first frame and is gone in a little over two.
+ */
+private const val INTRO_MS = 2200L
 
 /** When in the run (0..1) the screen starts rising in from below: as the last bubbles clear the top. */
-private const val REVEAL_AT = 0.70f
+private const val REVEAL_AT = 0.58f
+
+/** The longest the run waits for its own sound; past this the bubbles go without it. */
+private const val SOUND_WAIT_MS = 900
 
 /**
  * Whether the library screen (title bar, lists, mini player, tab bar) is out of the way, below the
@@ -163,19 +170,22 @@ fun BubbleIntroOverlay() {
             return@LaunchedEffect
         }
         var waited = 0
-        while (AeroSounds.introStartMs == 0L && waited < 4000) {
+        while (AeroSounds.introStartMs == 0L && waited < SOUND_WAIT_MS) {
             delay(50)
             waited += 50
         }
-        val started = AeroSounds.introStartMs
-        if (started != 0L) {
-            while (true) {
-                withFrameNanos { }
-                val elapsed = SystemClock.uptimeMillis() - started
-                if (elapsed >= INTRO_MS) break
-                progress = (elapsed.toFloat() / INTRO_MS).coerceIn(0f, 1f)
-                if (progress >= REVEAL_AT) UiReveal.introHolding = false
-            }
+        // If the sound is late (or never comes) the bubbles still run, from this moment: a quieter
+        // intro is better than an empty screen that waits for one.
+        val started = AeroSounds.introStartMs.takeIf { it != 0L } ?: SystemClock.uptimeMillis()
+        while (true) {
+            withFrameNanos { }
+            val elapsed = SystemClock.uptimeMillis() - started
+            if (elapsed >= INTRO_MS) break
+            // Eased out: the stream is already climbing in the first frames instead of easing in from
+            // a standstill, which is what made the start feel slow.
+            val raw = (elapsed.toFloat() / INTRO_MS).coerceIn(0f, 1f)
+            progress = 1f - (1f - raw) * (1f - raw)
+            if (raw >= REVEAL_AT) UiReveal.introHolding = false
         }
         UiReveal.introHolding = false
         done = true

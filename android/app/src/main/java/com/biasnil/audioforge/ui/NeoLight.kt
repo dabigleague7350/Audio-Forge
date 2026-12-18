@@ -47,12 +47,17 @@ fun NeoLightOverlay(light: Boolean, accent: Color, strength: Float, modifier: Mo
     // does too: the same frame is redrawn instead of a new one 60 times a second.
     val moving = LocalBackdropAnimated.current
     val time = if (moving) clock.value * 120f else 0f
+    // Round 10: at 100% the pass used to paint a bright veil right over the look, and Aurora, Metro and
+    // Technozen -- the palest of the eight -- came out looking like plain Classic. The light now grows on
+    // a curve (a quarter of the way at 50%, a bit over a half at 100%) and it is *added* to the picture
+    // with a Screen blend instead of being laid on top of it, so the look keeps its own colour.
+    val lit = (strength.coerceIn(0f, 1f) * strength.coerceIn(0f, 1f) * 0.62f)
     Canvas(modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
         val gpu = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            NeoLightGpu.paint(this, w, h, time, accent, light, strength)
-        if (!gpu) drawNeoLight(w, h, time, accent, light, strength)
+            NeoLightGpu.paint(this, w, h, time, accent, light, lit)
+        if (!gpu) drawNeoLight(w, h, time, accent, light, lit)
     }
 }
 
@@ -73,7 +78,11 @@ internal object NeoLightGpu {
             .getOrNull()
             ?: return false
         shader = program
-        val brush = paint ?: Paint(Paint.ANTI_ALIAS_FLAG).also { paint = it }
+        val brush = paint ?: Paint(Paint.ANTI_ALIAS_FLAG).also {
+            // Light, not paint: Screen adds the pass to what is under it, so the look's own colours stay.
+            runCatching { it.blendMode = android.graphics.BlendMode.SCREEN }
+            paint = it
+        }
         return runCatching {
             program.setFloatUniform("uSize", width, height)
             program.setFloatUniform("uTime", time)

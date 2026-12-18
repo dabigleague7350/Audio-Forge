@@ -816,3 +816,30 @@ fun <T : Any> rememberInBackground(vararg keys: Any?, debounceMs: Long = 0, comp
     }
     return result.value
 }
+
+/**
+ * Round 10: "Find a showcase for this level".
+ *
+ * A level in the bubble games is a song, and the thing people want to see before or after playing it is
+ * somebody else playing it -- so this hands the song and the level to whatever the phone already has
+ * (YouTube, or a browser) with a search already made. Nothing is bundled and nothing is fetched by the
+ * app itself: it is a search, opened in the user's own app.
+ */
+fun openShowcaseSearch(
+    context: android.content.Context,
+    level: String = "",
+    songTitle: String = "",
+    songArtist: String = "",
+) {
+    val query = listOf(songTitle, songArtist, level, "gameplay showcase")
+        .filter { it.isNotBlank() }
+        .joinToString(" ")
+    val encoded = runCatching { java.net.URLEncoder.encode(query, "UTF-8") }.getOrNull() ?: return
+    val view = android.content.Intent(
+        android.content.Intent.ACTION_VIEW,
+        android.net.Uri.parse("https://www.youtube.com/results?search_query=$encoded"),
+    )
+    runCatching {
+        context.startActivity(android.content.Intent.createChooser(view, "Find a showcase"))
+    }
+}

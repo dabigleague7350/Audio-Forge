@@ -33,6 +33,9 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
@@ -154,6 +157,7 @@ fun GroupPage(title: String, tracks: List<Track>, onBack: () -> Unit, onOpenPage
                 LaunchedEffect(Unit) { onBack() }
                 return@Scaffold
             }
+            val rows = remember(tracks) { albumRows(tracks) }
             LazyColumn(Modifier.padding(innerPadding)) {
                 item(key = "header") {
                     Column(
@@ -163,7 +167,33 @@ fun GroupPage(title: String, tracks: List<Track>, onBack: () -> Unit, onOpenPage
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         AlbumCover(tracks.firstOrNull { it.folderCoverUri != null } ?: tracks.first())
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(10.dp))
+                        // Round 10: the album says more about itself than a song count -- who made it, what
+                        // it is, when, and how many discs it runs to -- and it ends on the cover's own five
+                        // colours, read off the artwork, so every album gets a header of its own.
+                        val lead = tracks.first()
+                        if (lead.artist.isNotBlank() && !lead.artist.equals(title, ignoreCase = true)) {
+                            Text(
+                                text = lead.artist,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                        val facts = remember(tracks) { albumFacts(tracks) }
+                        if (facts.isNotEmpty()) {
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = facts,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        val cover by rememberCoverArt(lead, 200.dp)
+                        CoverRibbonBar(cover, Modifier.fillMaxWidth(0.56f).padding(bottom = 10.dp), thicknessDp = 6)
                         Text(
                             text = pluralStringResource(R.plurals.song_count, tracks.size, tracks.size),
                             style = MaterialTheme.typography.bodyMedium,
@@ -177,15 +207,22 @@ fun GroupPage(title: String, tracks: List<Track>, onBack: () -> Unit, onOpenPage
                         )
                     }
                 }
-                itemsIndexed(tracks, key = { _, track -> track.uri }) { index, track ->
-                    TrackRow(
-                        track = track,
-                        isCurrent = track.uri == state.current?.uri,
-                        onClick = { playback.playQueue(tracks, index, from = title) },
-                        onLongClick = { trackActions.showMenu(track) },
-                        large = true,
-                        number = if (UiPrefs.showTrackNumbers) ((track.trackNumber % 1000).takeIf { it > 0 } ?: (index + 1)) else null,
-                    )
+                // Round 10: a boxed set is one album with two (or five) discs, and it used to arrive as one
+                // long list numbered 1..n twice over, which read like a mistake. Discs with more than one
+                // disc in the file tags are grouped under a small "CD 1 / CD 2" header, and each disc's
+                // songs count from 1 again, the way the sleeve prints them.
+                items(rows, key = { row -> row.key }) { row ->
+                    when (row) {
+                        is AlbumRow.Disc -> DiscHeader(row.disc, row.count, row.durationMs)
+                        is AlbumRow.Song -> TrackRow(
+                            track = row.track,
+                            isCurrent = row.track.uri == state.current?.uri,
+                            onClick = { playback.playQueue(tracks, row.index, from = title) },
+                            onLongClick = { trackActions.showMenu(row.track) },
+                            large = true,
+                            number = if (UiPrefs.showTrackNumbers) row.number.takeIf { it > 0 } else null,
+                        )
+                    }
                 }
             }
         }
@@ -519,4 +556,119 @@ private fun unavailableTrackLabel(uri: String): String {
     // Document URIs end in e.g. "primary:Music/Song.mp3"; MediaStore ones in a numeric id.
     val name = Uri.parse(uri).lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':')
     return if (name != null && '.' in name) name else stringResource(R.string.playlist_unknown_track)
+}
+
+/**
+ * One line of an album's song list: a disc header, or a song with the number it is played as (its own
+ * track number, or its place on the disc when the tags do not carry one).
+ */
+internal sealed class AlbumRow {
+    abstract val key: String
+
+    data class Disc(val disc: Int, val count: Int, val durationMs: Long) : AlbumRow() {
+        override val key: String get() = "disc-$disc"
+    }
+
+    data class Song(val index: Int, val track: Track, val number: Int) : AlbumRow() {
+        override val key: String get() = "song-${track.uri}"
+    }
+}
+
+/**
+ * The album's songs as rows. A single-disc album is a plain list; a multi-disc one gets a header before
+ * each disc and numbers its songs from one again -- unless the tags carry no track numbers at all, in
+ * which case nobody has told us where the discs break and the list stays as it is.
+ */
+internal fun albumRows(tracks: List<Track>): List<AlbumRow> {
+    val discs = tracks.map { it.trackNumber / 1000 }.distinct()
+    if (discs.size <= 1) {
+        return tracks.mapIndexed { index, track ->
+            val tagged = track.trackNumber % 1000
+            AlbumRow.Song(index, track, if (tagged > 0) tagged else index + 1)
+        }
+    }
+    val out = ArrayList<AlbumRow>(tracks.size + discs.size)
+    var headerIndex = -1
+    var current = Int.MIN_VALUE
+    var onDisc = 0
+    var discStart = 0
+    tracks.forEachIndexed { index, track ->
+        val disc = track.trackNumber / 1000
+        if (disc != current) {
+            if (headerIndex >= 0) {
+                out[headerIndex] = AlbumRow.Disc(
+                    disc = current,
+                    count = index - discStart,
+                    durationMs = tracks.subList(discStart, index).sumOf { it.durationMs },
+                )
+            }
+            current = disc
+            onDisc = 0
+            discStart = index
+            out += AlbumRow.Disc(disc, 0, 0L)
+            headerIndex = out.lastIndex
+        }
+        onDisc++
+        val tagged = track.trackNumber % 1000
+        out += AlbumRow.Song(index, track, if (tagged > 0) tagged else onDisc)
+    }
+    if (headerIndex >= 0) {
+        out[headerIndex] = AlbumRow.Disc(
+            disc = current,
+            count = tracks.size - discStart,
+            durationMs = tracks.subList(discStart, tracks.size).sumOf { it.durationMs },
+        )
+    }
+    return out
+}
+
+/**
+ * "1987 · Rock · 2 CDs · 1 h 14 min" -- whatever the album actually knows about itself, in that order,
+ * with anything missing simply left out. Empty when the files carry nothing.
+ */
+internal fun albumFacts(tracks: List<Track>): String {
+    val lead = tracks.firstOrNull() ?: return ""
+    val parts = ArrayList<String>(4)
+    if (lead.year > 0) parts += lead.year.toString()
+    if (lead.genre.isNotBlank()) parts += lead.genre
+    val discs = tracks.map { it.trackNumber / 1000 }.distinct().size
+    if (discs > 1) parts += "$discs CDs"
+    val total = tracks.sumOf { it.durationMs }
+    if (total > 0) {
+        val minutes = total / 60_000
+        parts += if (minutes >= 60) "${minutes / 60} h ${minutes % 60} min" else "$minutes min"
+    }
+    return parts.joinToString("  \u00B7  ")
+}
+
+/** The small "CD 1" rule between two discs of the same album. */
+@Composable
+private fun DiscHeader(disc: Int, count: Int, durationMs: Long) {
+    val minutes = durationMs / 60_000
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = if (disc > 0) "CD $disc" else "Songs",
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f),
+        )
+        Spacer(Modifier.width(10.dp))
+        Box(
+            Modifier
+                .weight(1f)
+                .height(1.dp)
+                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)),
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = if (minutes > 0) "$count \u00B7 $minutes min" else "$count",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }
