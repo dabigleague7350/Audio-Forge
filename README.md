@@ -74,13 +74,7 @@ Home opens with a greeting and Shuffle all, then quick-play mixes (Quick mix, Su
 
 ## Installing
 
-APKs come from the **Build APK** GitHub Actions workflow, not from releases.
-
-1. In the repository, open Actions -> Build APK -> Run workflow.
-2. Choose `release` (smoother and faster, the default) or `debug` (a fallback if release fails).
-3. When the run finishes, download the `AudioForge-android10-release` (or `-debug`) artifact, unzip it and install the APK.
-
-Without `android/keystore.properties`, release builds are signed with the debug key so they still install. The in-app update check is switched off in this fork, so install new builds by hand.
+Coming soon!
 
 ### Applying a patch
 
