@@ -127,7 +127,7 @@ fun ThemeSettings() {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            ACCENT_SWATCHES.forEachIndexed { index, argb ->
+            themeSwatches(nativeAccentOf(settings)).forEachIndexed { index, argb ->
                 val selected = settings.colourStyle == ColourStyle.Custom &&
                     (settings.accentColor and 0x00FFFFFF) == (argb and 0x00FFFFFF)
                 val label = stringResource(R.string.theme_colour_number, index + 1)
@@ -232,7 +232,12 @@ fun ThemeSettings() {
             if (kotlin.math.abs(now[0] - hsv[0]) > 1f || kotlin.math.abs(now[1] - hsv[1]) > 0.02f) hsv = now
             opacity = android.graphics.Color.alpha(settings.accentColor) / 255f
         }
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.62f))
+                .padding(12.dp),
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier
@@ -306,13 +311,37 @@ private fun ThemeGroupLabel(text: String) {
 private class ThemePack(val name: String, val accent: Int, val second: Int, val look: Int, val extraLook: Int, val pureBlack: Boolean)
 
 private val THEME_PACKS = listOf(
-    ThemePack("Blue glass", 0xFF0A84FF.toInt(), 0xFF63D2FF.toInt(), look = 1, extraLook = 0, pureBlack = true),
-    ThemePack("Sunset", 0xFFFF7A45.toInt(), 0xFFFFC46B.toInt(), look = 1, extraLook = 1, pureBlack = false),
-    ThemePack("Deep sea", 0xFF00A9A5.toInt(), 0xFF7BE0D6.toInt(), look = 2, extraLook = 0, pureBlack = true),
-    ThemePack("Canopy", 0xFF3FA45B.toInt(), 0xFFB7E36A.toInt(), look = 3, extraLook = 0, pureBlack = false),
-    ThemePack("Neon", 0xFFFF3D8B.toInt(), 0xFFB14BFF.toInt(), look = 1, extraLook = 4, pureBlack = true),
-    ThemePack("Arctic", 0xFF8FD3FF.toInt(), 0xFFDDF1FF.toInt(), look = 1, extraLook = 2, pureBlack = false),
+    // One pack per look, each with that look's own accent, so a pack never paints one scene in another's colour.
+    ThemePack("Aero", 0xFF5FD9F0.toInt(), 0xFF63D2FF.toInt(), look = 1, extraLook = 0, pureBlack = true),
+    ThemePack("Aurora", 0xFF4FD6C8.toInt(), 0xFFB48CFF.toInt(), look = 1, extraLook = 1, pureBlack = false),
+    ThemePack("Metro", 0xFFE8368F.toInt(), 0xFFFFC2DE.toInt(), look = 1, extraLook = 2, pureBlack = true),
+    ThemePack("Dark Aero", 0xFF3AA0FF.toInt(), 0xFFC0C8D8.toInt(), look = 1, extraLook = 3, pureBlack = true),
+    ThemePack("Technozen", 0xFF9BE03A.toInt(), 0xFFF2FFD6.toInt(), look = 1, extraLook = 4, pureBlack = false),
+    ThemePack("Aqua", 0xFF2FD3E6.toInt(), 0xFFB5F3FA.toInt(), look = 2, extraLook = 0, pureBlack = true),
+    ThemePack("Eco", 0xFF8DE04B.toInt(), 0xFFD9F5B0.toInt(), look = 3, extraLook = 0, pureBlack = false),
 )
+
+/** The accent the current look brings with it (what the app uses before any colour is chosen). */
+private fun nativeAccentOf(settings: com.biasnil.audioforge.data.AppSettings): Int = when {
+    settings.ecoLook -> 0xFF8DE04B.toInt()
+    settings.aquaLook -> 0xFF2FD3E6.toInt()
+    settings.frutigerAero && settings.extraLook == 1 -> 0xFF4FD6C8.toInt()
+    settings.frutigerAero && settings.extraLook == 2 -> 0xFFE8368F.toInt()
+    settings.frutigerAero && settings.extraLook == 3 -> 0xFF3AA0FF.toInt()
+    settings.frutigerAero && settings.extraLook == 4 -> 0xFF9BE03A.toInt()
+    settings.frutigerAero -> 0xFF5FD9F0.toInt()
+    else -> 0xFF0A84FF.toInt()
+}
+
+/** Ten swatches that belong to the look: its own accent first, then neighbours and a contrasting few on the wheel. */
+private fun themeSwatches(base: Int): List<Int> {
+    val hsv = FloatArray(3).also { android.graphics.Color.colorToHSV(base, it) }
+    return listOf(0f, -25f, 25f, -50f, 50f, -80f, 80f, 140f, 180f, 220f).mapIndexed { i, shift ->
+        if (i == 0) base else android.graphics.Color.HSVToColor(
+            floatArrayOf((hsv[0] + shift + 360f) % 360f, hsv[1].coerceIn(0.45f, 0.9f), hsv[2].coerceIn(0.7f, 1f)),
+        )
+    }
+}
 
 /** A colour as hue / saturation / value, for the wheel. */
 private fun hsvOf(argb: Int): FloatArray = FloatArray(3).also { android.graphics.Color.colorToHSV(argb, it) }

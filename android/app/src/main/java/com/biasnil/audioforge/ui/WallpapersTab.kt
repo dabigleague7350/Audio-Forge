@@ -192,13 +192,37 @@ private fun LevelShowcase() {
         }
     }
 
-    SectionHeader("Showcase finder")
-    Text(
-        text = "Search videos for the current song or album. Edit the search terms if the first results miss the level; previews stay in Track Fusion.",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 16.dp),
-    )
+    var testing by remember { mutableStateOf(false) }
+    var routes by remember { mutableStateOf<List<Pair<String, Boolean>>?>(null) }
+    // Same look as Music services (Settings -> Library): plain title, one-line explanation, status ticks.
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Text("Showcase finder", style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+        Text(
+            "Finds videos for the song or level that is playing and previews them here. No account, no key: they just work.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        androidx.compose.material3.FilledTonalButton(
+            onClick = {
+                testing = true
+                routes = null
+                scope.launch {
+                    routes = com.biasnil.audioforge.data.ShowcaseSearchRepository.ping()
+                    testing = false
+                }
+            },
+            enabled = !testing,
+            modifier = Modifier.padding(top = 6.dp),
+        ) { Text(if (testing) "Connecting\u2026" else "Connect and test") }
+        if (testing) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
+        routes?.forEach { (name, ok) ->
+            Text(
+                if (ok) "\u2713 $name is connected" else "\u2717 $name could not be reached. Check your internet connection and try again.",
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+    }
     if (current == null) {
         Text("Play a song first to find a matching level showcase.", color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))

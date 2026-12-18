@@ -48,6 +48,14 @@ object ShowcaseSearchRepository {
         return emptyList()
     }
 
+    /** Checks each video route once, for the finder's Connect and test button. */
+    suspend fun ping(): List<Pair<String, Boolean>> = withContext(Dispatchers.IO) {
+        val out = ArrayList<Pair<String, Boolean>>()
+        out += "YouTube" to runCatching { searchYoutube("test", 1).isNotEmpty() }.getOrDefault(false)
+        out += "Piped mirrors" to PIPED_HOSTS.any { host -> runCatching { searchPiped(host, "test", 1).isNotEmpty() }.getOrDefault(false) }
+        out
+    }
+
     private val PIPED_HOSTS = listOf("https://pipedapi.kavin.rocks", "https://pipedapi.adminforge.de", "https://api.piped.private.coffee")
 
     private suspend fun searchPiped(host: String, clean: String, limit: Int): List<ShowcaseVideo> = withContext(Dispatchers.IO) {
