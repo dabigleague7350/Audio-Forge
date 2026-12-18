@@ -76,6 +76,7 @@ private val SETTINGS_CATALOG: List<SettingEntry> = listOf(
     SettingEntry("appearance.waveform", SettingsSection.Appearance, R.string.settings_waveform_seekbar, aliases = listOf("seek bar", "seekbar", "progress", "slider", "poweramp")),
     SettingEntry("appearance.look", SettingsSection.Appearance, R.string.settings_theme_look, aliases = listOf("theme", "aqua", "aurora", "metro", "dark aero", "technozen", "classic", "eco")),
     SettingEntry("appearance.bubbles", SettingsSection.Appearance, R.string.settings_background_bubbles, aliases = listOf("bubbles", "pop", "background effects")),
+    SettingEntry("appearance.mirror_layout", SettingsSection.Appearance, R.string.settings_mirror_layout, aliases = listOf("rtl", "right to left", "flip", "mirror", "arabic layout", "hebrew")),
     SettingEntry("appearance.clear_mode", SettingsSection.Appearance, R.string.settings_clear_mode, aliases = listOf("clear screen", "clean screen", "hide controls", "bubbles")),
     SettingEntry("appearance.clean_lyrics", SettingsSection.Appearance, R.string.settings_clear_mode_lyrics, aliases = listOf("lyrics", "minigame", "beat bubbles", "beat tiles", "clear screen")),
     SettingEntry("appearance.ui_sounds", SettingsSection.Appearance, R.string.settings_interface_sounds, aliases = listOf("sound effects", "chimes", "click sounds")),

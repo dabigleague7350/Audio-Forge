@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
+import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -68,11 +69,18 @@ class MainActivity : ComponentActivity() {
             }
 
             AudioForgeTheme(darkTheme = darkTheme, style = settings.themeStyle) {
-                // The app is written left to right, and its four languages (English, French, Simplified
-                // and Traditional Chinese) are all left to right too. Without this, a phone set to Arabic
-                // or Hebrew mirrored every screen -- buttons on the wrong side, chips in reverse order,
-                // numbers torn out of the middle of a sentence -- while the words stayed English.
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                // The app is laid out left to right unless Settings -> Appearance -> Mirror layout is on.
+                // Arabic and Hebrew phones used to mirror every screen by themselves -- buttons on the
+                // wrong side, chips in reverse order, numbers torn out of a sentence while the words
+                // stayed English -- so the direction is now the app's own decision, language or not
+                // (Round 9: Arabic is translated, and still reads left to right until this is turned on).
+                val direction = if (settings.mirrorLayout) LayoutDirection.Rtl else LayoutDirection.Ltr
+                // The window too, so the keyboard, the status bar and Android's own dialogs agree.
+                LaunchedEffect(direction) {
+                    window.decorView.layoutDirection =
+                        if (direction == LayoutDirection.Rtl) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+                }
+                CompositionLocalProvider(LocalLayoutDirection provides direction) {
                     AudioForgeApp(container)
                 }
             }

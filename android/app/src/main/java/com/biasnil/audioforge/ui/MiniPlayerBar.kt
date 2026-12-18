@@ -23,6 +23,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.border
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -41,15 +44,26 @@ fun MiniPlayerBar(state: PlaybackState, onOpenNowPlaying: () -> Unit, modifier: 
     val playback = LocalAppContainer.current.playback
     val position by rememberPlaybackPositionMs()
 
+    // Round 9: the floating player is the same glass as the tab bar under it -- the sky, the cover or
+    // the wallpaper shows straight through, with one hairline of light on top instead of a grey slab.
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.35f),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.12f),
         shape = RoundedCornerShape(50),
         shadowElevation = 0.dp,
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 10.dp, vertical = 4.dp),
+            .padding(horizontal = 14.dp, vertical = 4.dp),
     ) {
-        Box(Modifier.clip(RoundedCornerShape(50)).aeroGloss(36.dp, strength = 0.6f)) {
+        Box(
+            Modifier
+                .clip(RoundedCornerShape(50))
+                .aeroGloss(36.dp, strength = 0.55f)
+                .border(
+                    1.dp,
+                    brush = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.42f), Color.White.copy(alpha = 0.06f))),
+                    shape = RoundedCornerShape(50),
+                )
+        ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

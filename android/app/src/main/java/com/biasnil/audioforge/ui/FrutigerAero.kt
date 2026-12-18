@@ -609,16 +609,48 @@ private fun bounce(u: Float): Float = 1f - abs(2f * (u - floor(u)) - 1f)
 internal fun DrawScope.drawGlassBubble(c: Offset, r: Float, seconds: Float, phase: Float) {
     // The album vibe: a hint of the playing album's colour in the glass, strongest on the rim.
     val vibe = AeroBubbles.vibe
+    val skin = AeroBubbles.skin
     val wobble = 0.03f * sin(2.0 * PI * (seconds / 7f + phase)).toFloat()
+    // Each look's own glass: the clear, the mint, the flat, the chrome, the lime, the leaf, the water.
+    val tint = when (skin) {
+        1 -> Color(0xFFE8DCFF)
+        2 -> Color(0xFFD9E6FF)
+        3 -> Color(0xFFCFE2F2)
+        4 -> Color(0xFFEAFBD0)
+        5 -> Color(0xFFDFF7D6)
+        6 -> Color(0xFFD6FAFF)
+        7 -> Color(0xFFEFF3F8)
+        else -> Color(0xFFD8F6FF)
+    }
+    val rim = when (skin) {
+        1 -> Color(0xFF8CF0CE)
+        2 -> Color(0xFF6C86D8)
+        3 -> Color(0xFF6FE3FF)
+        4 -> Color(0xFFB6F23A)
+        5 -> Color(0xFF8FE07B)
+        6 -> Color(0xFF63D8F5)
+        7 -> Color(0xFFB9C4D4)
+        else -> Color(0xFF9ADFF5)
+    }
+    val line = when (skin) {
+        1 -> Color(0xFF5B4B9E)
+        2 -> Color(0xFF243B63)
+        3 -> Color(0xFF0B2A45)
+        4 -> Color(0xFF4C7A10)
+        5 -> Color(0xFF2E6B2E)
+        6 -> Color(0xFF146A8C)
+        7 -> Color(0xFF6B7787)
+        else -> Color(0xFF2A7FB5)
+    }
     scale(1f + wobble, 1f - wobble, pivot = c) {
         // The body: almost clear, a little more cloudy towards the rim (the glass is thicker where you look along it).
         drawCircle(
             Brush.radialGradient(
-                0f to Color(0xFFD8F6FF).copy(alpha = 0.03f),
-                0.68f to Color(0xFFD8F6FF).copy(alpha = 0.05f),
+                0f to tint.copy(alpha = 0.03f),
+                0.68f to tint.copy(alpha = 0.05f),
                 0.88f to Color.White.copy(alpha = 0.16f),
                 0.97f to Color.White.copy(alpha = 0.36f),
-                1f to Color(0xFF9ADFF5).copy(alpha = 0.22f),
+                1f to rim.copy(alpha = 0.22f),
                 center = c,
                 radius = r,
             ),
@@ -629,16 +661,15 @@ internal fun DrawScope.drawGlassBubble(c: Offset, r: Float, seconds: Float, phas
         val focus = Offset(c.x + r * 0.34f, c.y + r * 0.40f)
         drawCircle(
             Brush.radialGradient(
-                listOf(Color.White.copy(alpha = 0.30f), Color(0xFFBDF3FF).copy(alpha = 0.12f), Color.Transparent),
+                listOf(Color.White.copy(alpha = 0.30f), rim.copy(alpha = 0.12f), Color.Transparent),
                 center = focus,
                 radius = r * 0.62f,
             ),
             radius = r * 0.62f,
             center = focus,
         )
-        // (no rainbow film: the glass is clear, with white and pale blue only)
-        // A faint dark-blue line just outside the rim and a bright one on it: the edge of the glass.
-        drawCircle(Color(0xFF2A7FB5).copy(alpha = 0.16f), radius = r + 1.dp.toPx(), center = c, style = Stroke(1.dp.toPx()))
+        // A faint line just outside the rim and a bright one on it: the edge of the glass.
+        drawCircle(line.copy(alpha = 0.16f), radius = r + 1.dp.toPx(), center = c, style = Stroke(1.dp.toPx()))
         drawCircle(Color.White.copy(alpha = 0.50f), radius = r, center = c, style = Stroke(1.2.dp.toPx()))
         // The reflection of the window: a long curved highlight at the top left with a thinner one beside it.
         drawArc(
@@ -670,6 +701,119 @@ internal fun DrawScope.drawGlassBubble(c: Offset, r: Float, seconds: Float, phas
             size = Size(r * 1.68f, r * 1.68f),
             style = Stroke(r * 0.05f, cap = StrokeCap.Round),
         )
+        // The skin's own marks, so the bubble belongs to the look it floats over.
+        skinMarks(skin, c, r, seconds, tint, rim, line, vibe)
+    }
+}
+
+/**
+ * The one thing that makes each look's bubble its own: a mint-violet shimmer on Aurora, a bold flat
+ * outline on Metro, a chrome crescent on Dark Aero, little lime squares on Technozen, a leaf vein on
+ * Eco, caustic arcs on Aqua, and nothing but a thin ring on Classic.
+ */
+private fun DrawScope.skinMarks(skin: Int, c: Offset, r: Float, seconds: Float, tint: Color, rim: Color, line: Color, vibe: Color?) {
+    val t = seconds * 0.35f
+    when (skin) {
+        1 -> {
+            // Aurora: two slow ribbons of light inside the glass, green over violet.
+            for (k in 0 until 2) {
+                val a = 30f + 40f * sin(t + k * 1.7f).toFloat()
+                drawArc(
+                    (if (k == 0) Color(0xFF7CF2C8) else Color(0xFFB79BFF)).copy(alpha = 0.34f),
+                    startAngle = a,
+                    sweepAngle = 90f,
+                    useCenter = false,
+                    topLeft = Offset(c.x - r * 0.66f, c.y - r * 0.66f),
+                    size = Size(r * 1.32f, r * 1.32f),
+                    style = Stroke(r * 0.05f, cap = StrokeCap.Round),
+                )
+            }
+        }
+        2 -> {
+            // Metro: flat, graphic, no gloss: a bold ring and a crisp half disc.
+            drawCircle(line.copy(alpha = 0.55f), radius = r, center = c, style = Stroke(r * 0.09f))
+            drawArc(
+                tint.copy(alpha = 0.30f),
+                startAngle = 200f,
+                sweepAngle = 140f,
+                useCenter = true,
+                topLeft = Offset(c.x - r * 0.55f, c.y - r * 0.55f),
+                size = Size(r * 1.1f, r * 1.1f),
+            )
+        }
+        3 -> {
+            // Dark Aero: chrome -- a cold crescent and a hard square glint.
+            drawArc(
+                Color.White.copy(alpha = 0.45f),
+                startAngle = 250f,
+                sweepAngle = 70f,
+                useCenter = false,
+                topLeft = Offset(c.x - r * 0.90f, c.y - r * 0.90f),
+                size = Size(r * 1.8f, r * 1.8f),
+                style = Stroke(r * 0.06f),
+            )
+            drawRoundRect(
+                Color.White.copy(alpha = 0.55f),
+                topLeft = Offset(c.x - r * 0.16f, c.y - r * 0.52f),
+                size = Size(r * 0.30f, r * 0.22f),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(r * 0.05f),
+            )
+        }
+        4 -> {
+            // Technozen: three little lime squares riding the rim.
+            for (k in 0 until 3) {
+                val a = t * 1.4f + k * (2.0 * PI / 3.0)
+                val p = Offset(c.x + cos(a).toFloat() * r * 0.82f, c.y + sin(a).toFloat() * r * 0.82f)
+                val s2 = r * 0.10f
+                drawRoundRect(
+                    Color(0xFFB6F23A).copy(alpha = 0.85f),
+                    topLeft = Offset(p.x - s2, p.y - s2),
+                    size = Size(2f * s2, 2f * s2),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(s2 * 0.3f),
+                )
+            }
+        }
+        5 -> {
+            // Eco: a leaf vein curving up through the glass, and its two side veins.
+            val leaf = Path().apply {
+                moveTo(c.x, c.y + r * 0.70f)
+                quadraticBezierTo(c.x - r * 0.10f, c.y, c.x, c.y - r * 0.66f)
+            }
+            drawPath(leaf, Color(0xFF3E8E3E).copy(alpha = 0.40f), style = Stroke(r * 0.04f, cap = StrokeCap.Round))
+            for (k in 0 until 2) {
+                val y = c.y + r * (0.28f - 0.34f * k)
+                drawPath(
+                    Path().apply {
+                        moveTo(c.x, y)
+                        quadraticBezierTo(c.x + r * 0.18f, y - r * 0.06f, c.x + r * 0.30f, y - r * 0.16f)
+                    },
+                    Color(0xFF3E8E3E).copy(alpha = 0.30f),
+                    style = Stroke(r * 0.03f, cap = StrokeCap.Round),
+                )
+            }
+        }
+        6 -> {
+            // Aqua: two caustic arcs sliding under the surface.
+            for (k in 0 until 2) {
+                drawArc(
+                    Color.White.copy(alpha = 0.30f),
+                    startAngle = 150f + 30f * sin(t * 1.3f + k).toFloat(),
+                    sweepAngle = 60f,
+                    useCenter = false,
+                    topLeft = Offset(c.x - r * (0.55f - 0.1f * k), c.y - r * (0.30f + 0.2f * k)),
+                    size = Size(r * (1.1f - 0.2f * k), r * (0.8f - 0.1f * k)),
+                    style = Stroke(r * 0.035f, cap = StrokeCap.Round),
+                )
+            }
+        }
+        7 -> {
+            // Classic: the plainest glass there is -- one thin ring and nothing else.
+            drawCircle(line.copy(alpha = 0.45f), radius = r, center = c, style = Stroke(r * 0.035f))
+        }
+        else -> {
+            // Aero: clear glass (nothing added), with a hint of the album's colour on the rim.
+            vibe?.let { drawCircle(it.copy(alpha = 0.16f), radius = r * 0.98f, center = c, style = Stroke(r * 0.05f)) }
+        }
     }
 }
 
@@ -804,6 +948,13 @@ object AeroBubbles {
     var bubbleLook by mutableIntStateOf(1)
     /** The album vibe's colour, set from the playing cover: the bubbles and their pops take a hint of it. */
     var vibe by mutableStateOf<Color?>(null)
+    /**
+     * Round 9: which look's bubble this is. Every theme has its own skin now -- clear glass on Aero, mint
+     * shimmer on Aurora, flat rings on Metro, chrome on Dark Aero, lime on Technozen, leaf green on Eco,
+     * water blue on Aqua and the plainest ring on Classic -- so a bubble always looks like it belongs to
+     * the scene it floats over.
+     */
+    var skin by mutableIntStateOf(0)
     /** Set by the app: saves the rare count. */
     var onRareChanged: ((rare: Int) -> Unit)? = null
     /** The time of the last pop, for the counter's little toast. */
@@ -957,4 +1108,18 @@ fun glassVeil(light: Boolean, pureBlack: Boolean): Color = when {
     light -> Color.White.copy(alpha = 0.08f)
     pureBlack -> Color.Black.copy(alpha = 0.12f)
     else -> Color.White.copy(alpha = 0.05f)
+}
+
+/**
+ * The bubble field on its own, for the looks that do not already paint it inside their scenery
+ * (Round 9: Aurora, Metro, Technozen and Classic). Same seven bubbles, same pop, same counters; the
+ * skin comes from [AeroBubbles.skin], so each look's bubbles look like that look.
+ */
+@Composable
+fun BubbleField(modifier: Modifier = Modifier) {
+    val moving = LocalBackdropAnimated.current
+    val clock = rememberInfiniteTransition(label = "bubbleField")
+        .animateFloat(0f, 1f, infiniteRepeatable(tween(240_000, easing = LinearEasing)), label = "bubbleFieldClock")
+    val tb = if (moving) clock.value else 0f
+    Canvas(modifier.fillMaxSize()) { drawBubbleField(AERO_BUBBLES, tb, moving) }
 }

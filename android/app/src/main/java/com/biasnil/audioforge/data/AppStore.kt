@@ -189,6 +189,12 @@ data class AppSettings(
     /** A cover-coloured glow behind the library screens. */
     val colourfulBackground: Boolean = true,
     /**
+     * Round 9: mirror the whole interface, left to right, whatever the language is. Arabic and Hebrew
+     * phones used to get this for free (and had their English words cut off doing it); now it is a
+     * switch, so a left-handed layout is there when you want it and gone when you do not.
+     */
+    val mirrorLayout: Boolean = false,
+    /**
      * Round 8: Neo, done properly. Not a theme and not a background any more -- a lighting pass drawn
      * over the look that is on: soft volumetric shafts, drifting caustics and a slow specular sweep.
      * One GPU shader on Android 13+, the same light drawn on the canvas on Android 10 to 12.
@@ -445,6 +451,7 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 skyTint = root.optBoolean("skyTint", false),
                 slowedReverb = root.optBoolean("slowedReverb", true),
                 colourfulBackground = root.optBoolean("colourfulBackground", true),
+                mirrorLayout = root.optBoolean("mirrorLayout", false),
                 neoLight = root.optBoolean("neoLight", true),
                 neoLightPercent = root.optInt("neoLightPercent", 60).coerceIn(0, 100),
                 rowSize = root.optInt("rowSize", 1).coerceIn(0, 2),
@@ -585,6 +592,7 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
             .put("skyTint", settings.skyTint)
             .put("slowedReverb", settings.slowedReverb)
             .put("colourfulBackground", settings.colourfulBackground)
+            .put("mirrorLayout", settings.mirrorLayout)
             .put("neoLight", settings.neoLight)
             .put("neoLightPercent", settings.neoLightPercent)
             .put("rowSize", settings.rowSize)

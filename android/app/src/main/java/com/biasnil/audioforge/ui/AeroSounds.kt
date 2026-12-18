@@ -176,8 +176,10 @@ object AeroSounds {
      */
     fun playPop(rare: Boolean): Boolean {
         if (!allowed(gameplay = BeatBubbles.gameMode)) return rare
-        // A minigame over music: the background bubbles are seen but never heard, so the song stays clean.
-        if (silenceBubbles || (BeatBubbles.gameMode && musicPlaying)) return rare
+        // Round 9: a bubble makes no sound at all while a song is playing (its pop only fights the music),
+        // and never inside a minigame, where the hit cues are the only bubbles you hear. The counters and
+        // the golden fanfare's animation still happen; just the pop itself is silent.
+        if (silenceBubbles || musicPlaying || BeatBubbles.gameMode) return rare
         if (rare) {
             // The fanfare is kept exactly as it always was, only a touch quieter like the rest.
             playId(ids[if (AeroBubbles.lastWasRare) Kind.FanfareRare else Kind.Fanfare] ?: return rare, 0.72f * BUBBLE_GAIN, 1f, gameplay = true)

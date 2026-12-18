@@ -34,5 +34,19 @@ fun hiddenTabNames(hiddenTabs: Set<String>): Set<String> =
 /** Podcasts and Charts were taken out of the app's menus; the entries stay only so old saved settings still load. */
 val RETIRED_TABS: Set<LibraryTab> = setOf(LibraryTab.Podcasts, LibraryTab.Charts)
 
-/** The names of every tab that is still part of the app (what the tab bar and More are built from). */
-fun activeTabNames(): List<String> = LibraryTab.entries.filter { it !in RETIRED_TABS }.map { it.name }
+/**
+ * The names of every tab that is still part of the app (what the tab bar and More are built from).
+ *
+ * Round 9: Genres is no longer one of the four tabs the bar starts with. It is a browsing page, and
+ * Home already carries genre chips and Songs can be grouped by genre, so it moved just past Playlists:
+ * it is one tap away in More, and the bar opens with Songs, Albums, Artists and Playlists instead.
+ */
+fun activeTabNames(): List<String> {
+    val names = LibraryTab.entries.filter { it !in RETIRED_TABS }.map { it.name }
+    if (GENRES !in names) return names
+    val without = names.filter { it != GENRES }
+    return without.take(4) + GENRES + without.drop(4)
+}
+
+/** Genres' enum name, kept in one place for [activeTabNames]. */
+private const val GENRES = "Genres"

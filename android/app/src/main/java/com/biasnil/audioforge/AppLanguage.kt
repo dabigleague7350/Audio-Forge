@@ -24,7 +24,7 @@ import java.util.Locale
 object AppLanguage {
 
     /** The languages the app is translated into, as BCP 47 tags (res/values-fr, values-b+zh+Hans...). */
-    val TAGS: List<String> = listOf("en", "fr", "zh-Hans", "zh-Hant")
+    val TAGS: List<String> = listOf("en", "fr", "zh-Hans", "zh-Hant", "ar", "ru", "es", "pt", "de", "it")
 
     /** Each language's name in that language. Never translated. */
     fun nativeName(tag: String): String = when (tag) {
@@ -32,6 +32,12 @@ object AppLanguage {
         "fr" -> "Français"
         "zh-Hans" -> "简体中文"
         "zh-Hant" -> "繁體中文"
+        "ar" -> "العربية"
+        "ru" -> "Русский"
+        "es" -> "Español"
+        "pt" -> "Português"
+        "de" -> "Deutsch"
+        "it" -> "Italiano"
         else -> tag
     }
 

@@ -84,8 +84,12 @@ internal fun AnimeFigure(look: MascotLook, motion: FigureMotion, modifier: Modif
     }
 }
 
-/** The six hair shapes, picked from the character's own artwork id, so the cast stays distinct. */
-private fun styleOf(look: MascotLook): Int = ((look.image and 0x7fffffff) / 7) % 6
+/**
+ * The seven hair shapes and outfits of Round 9, picked from the character's own artwork id, so the cast
+ * stays distinct: the twin-tailed idol, the sun-hatted skater, the café barista, the cyberpunk singer,
+ * the kimono dancer with an ougi, the biker, and the plush-soft girl.
+ */
+private fun styleOf(look: MascotLook): Int = ((look.image and 0x7fffffff) / 7) % 7
 
 private fun eyeColour(look: MascotLook): Color {
     val hash = look.name.hashCode()
@@ -338,16 +342,9 @@ private fun DrawScope.drawChibi(look: MascotLook, m: FigureMotion) {
                 }
                 drawPath(smile, Color(0xFFB4506A), style = Stroke(1.7f * u, cap = StrokeCap.Round))
 
-                // Accessory on the front of the hair, in her ribbon colour.
-                when (styleOf(look)) {
-                    0, 4 -> { // two little ribbons on the twin tails / buns
-                        drawCircle(look.trim, radius = 2.6f * u, center = Offset(headC.x - headR * 0.85f, headC.y - headR * 0.55f))
-                        drawCircle(look.trim, radius = 2.6f * u, center = Offset(headC.x + headR * 0.85f, headC.y - headR * 0.55f))
-                    }
-                    1 -> drawCircle(look.trim, radius = 2.4f * u, center = Offset(headC.x - headR * 0.6f, headC.y - headR * 0.75f))
-                    3 -> drawCircle(look.trim, radius = 3f * u, center = Offset(headC.x + headR * 0.55f, headC.y - headR * 0.8f))
-                    else -> { }
-                }
+                // Round 9: her own signature -- hair clips, a hat, a headset, an apron, a fan or a plush,
+                // worked out from the reference art she is based on.
+                drawSignature(look, styleOf(look), headC, headR, u, at(0f, -56f), hand, clock, dance)
 
                 // Notes of her colour floating up while she dances.
                 if (dance > 0.35f) {
@@ -367,6 +364,194 @@ private fun DrawScope.drawChibi(look: MascotLook, m: FigureMotion) {
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * Round 9: what makes each of the seven hers.
+ *
+ * The reference pictures are an idol with pastel twin tails, a blonde skater in the sun, a brunette in a
+ * café, a silver-haired cyberpunk singer, a blue kimono dancer with an ougi, a red-headed biker and a girl
+ * made of lavender plush. They are drawn here rather than pasted, so they still breathe, blink and dance.
+ */
+private fun DrawScope.drawSignature(
+    look: MascotLook,
+    style: Int,
+    head: Offset,
+    r: Float,
+    u: Float,
+    chest: Offset,
+    hand: Offset,
+    clock: Float,
+    dance: Float,
+) {
+    val accent = look.trim
+    fun star(at: Offset, radius: Float, colour: Color) {
+        val path = Path()
+        for (i in 0 until 10) {
+            val ang = -PI / 2 + i * PI / 5
+            val rad = if (i % 2 == 0) radius else radius * 0.44f
+            val x = at.x + (cos(ang) * rad).toFloat()
+            val y = at.y + (sin(ang) * rad).toFloat()
+            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        path.close()
+        drawPath(path, colour)
+    }
+    when (style) {
+        0 -> {
+            // The idol: a star clip on each twin tail and a microphone in the waving hand.
+            for (side in intArrayOf(-1, 1)) star(Offset(head.x + side * r * 0.92f, head.y - r * 0.46f), 3.4f * u, accent)
+            drawCircle(accent.copy(alpha = 0.30f), radius = 5.6f * u, center = Offset(hand.x, hand.y - 9f * u))
+            drawLine(Color(0xFF3B3442), hand, Offset(hand.x, hand.y - 8f * u), strokeWidth = 2.4f * u, cap = StrokeCap.Round)
+            drawCircle(Color(0xFF3B3442), radius = 2.8f * u, center = Offset(hand.x, hand.y - 10f * u))
+            drawCircle(Color(0xFFFFEFF6), radius = 1.5f * u, center = Offset(hand.x, hand.y - 10f * u))
+        }
+        1 -> {
+            // The skater: a straw sun hat with her ribbon round it, and sunnies pushed up on the brim.
+            val brim = r * 2.16f
+            drawOval(Color(0xFFF3D9A0), Offset(head.x - brim / 2f, head.y - r * 1.12f), Size(brim, r * 0.60f))
+            drawOval(Color(0xFFE9CB8B), Offset(head.x - brim * 0.33f, head.y - r * 1.60f), Size(brim * 0.66f, r * 0.80f))
+            drawLine(accent, Offset(head.x - brim * 0.32f, head.y - r * 1.20f), Offset(head.x + brim * 0.32f, head.y - r * 1.20f), strokeWidth = 3.6f * u, cap = StrokeCap.Round)
+            for (side in intArrayOf(-1, 1)) {
+                drawRoundRect(
+                    Color(0xFF2C3040).copy(alpha = 0.92f),
+                    topLeft = Offset(head.x + side * r * 0.42f - (if (side < 0) r * 0.40f else 0f), head.y - r * 1.14f),
+                    size = Size(r * 0.40f, r * 0.20f),
+                    cornerRadius = CornerRadius(r * 0.09f, r * 0.09f),
+                )
+            }
+            // The board slung across her back, seen over one shoulder.
+            drawRoundRect(
+                Color(0xFFE0705A),
+                topLeft = Offset(head.x - r * 1.30f, head.y + r * 0.55f),
+                size = Size(r * 0.42f, r * 2.10f),
+                cornerRadius = CornerRadius(r * 0.20f, r * 0.20f),
+            )
+        }
+        2 -> {
+            // The café: a little bow band, a white apron with two straps and the shop's cup on it.
+            drawCircle(accent, radius = 2.7f * u, center = Offset(head.x - r * 0.9f, head.y - r * 0.62f))
+            drawCircle(accent, radius = 2.7f * u, center = Offset(head.x + r * 0.9f, head.y - r * 0.62f))
+            val apron = Path().apply {
+                moveTo(chest.x - 8f * u, chest.y + 12f * u)
+                lineTo(chest.x + 8f * u, chest.y + 12f * u)
+                lineTo(chest.x + 11f * u, chest.y + 34f * u)
+                quadraticBezierTo(chest.x, chest.y + 38f * u, chest.x - 11f * u, chest.y + 34f * u)
+                close()
+            }
+            drawPath(apron, Color(0xFFFAF6EF).copy(alpha = 0.96f))
+            for (side in intArrayOf(-1, 1)) {
+                drawLine(
+                    Color(0xFFFAF6EF),
+                    Offset(chest.x + side * 6f * u, chest.y + 12f * u),
+                    Offset(chest.x + side * 12f * u, chest.y + 1f * u),
+                    strokeWidth = 2.2f * u,
+                    cap = StrokeCap.Round,
+                )
+            }
+            // A cup: a tiny rounded body with a handle and a curl of steam.
+            drawRoundRect(accent.copy(alpha = 0.9f), topLeft = Offset(chest.x - 3.4f * u, chest.y + 18f * u), size = Size(6.8f * u, 5.4f * u), cornerRadius = CornerRadius(1.4f * u, 1.4f * u))
+            drawArc(
+                accent.copy(alpha = 0.9f), -70f, 140f, useCenter = false,
+                topLeft = Offset(chest.x + 3f * u, chest.y + 19.2f * u),
+                size = Size(3.4f * u, 3f * u),
+                style = Stroke(1.3f * u, cap = StrokeCap.Round),
+            )
+            drawLine(Color.White.copy(alpha = 0.85f), Offset(chest.x - 1.2f * u, chest.y + 16.4f * u), Offset(chest.x - 0.2f * u, chest.y + 13.6f * u), strokeWidth = 1f * u, cap = StrokeCap.Round)
+        }
+        3 -> {
+            // The cyberpunk: a headset over one ear with a mic on a boom, and a neon choker.
+            drawArc(
+                Color(0xFF2A2E3E),
+                startAngle = 195f, sweepAngle = 150f, useCenter = false,
+                topLeft = Offset(head.x - r * 1.02f, head.y - r * 1.02f),
+                size = Size(r * 2.04f, r * 2.04f),
+                style = Stroke(r * 0.13f, cap = StrokeCap.Round),
+            )
+            drawRoundRect(
+                Color(0xFF3A3F52),
+                topLeft = Offset(head.x - r * 1.16f, head.y - r * 0.14f),
+                size = Size(r * 0.34f, r * 0.52f),
+                cornerRadius = CornerRadius(r * 0.15f, r * 0.15f),
+            )
+            drawCircle(Color(0xFF7CF3FF), radius = r * 0.09f, center = Offset(head.x - r * 0.99f, head.y + r * 0.06f))
+            val boom = Path().apply {
+                moveTo(head.x - r * 1.0f, head.y + r * 0.24f)
+                quadraticBezierTo(head.x - r * 0.72f, head.y + r * 0.62f, head.x - r * 0.34f, head.y + r * 0.44f)
+            }
+            drawPath(boom, Color(0xFF3A3F52), style = Stroke(1.8f * u, cap = StrokeCap.Round))
+            drawCircle(Color(0xFF7CF3FF).copy(alpha = 0.85f), radius = 1.6f * u, center = Offset(head.x - r * 0.34f, head.y + r * 0.44f))
+            drawLine(Color(0xFF7CF3FF).copy(alpha = 0.75f), Offset(chest.x - 7f * u, chest.y + 1f * u), Offset(chest.x + 7f * u, chest.y + 1f * u), strokeWidth = 1.8f * u, cap = StrokeCap.Round)
+            drawCircle(Color(0xFFFF4FA3), radius = 1.9f * u, center = Offset(chest.x, chest.y + 4.6f * u))
+        }
+        4 -> {
+            // The kimono dancer: the crossed collar and obi, and an ougi opened in her hand.
+            for (side in intArrayOf(-1, 1)) {
+                drawLine(
+                    accent.copy(alpha = 0.95f),
+                    Offset(chest.x + side * 9f * u, chest.y - 8f * u),
+                    Offset(chest.x - side * 5f * u, chest.y + 9f * u),
+                    strokeWidth = 3f * u,
+                    cap = StrokeCap.Round,
+                )
+            }
+            drawRoundRect(accent.copy(alpha = 0.85f), topLeft = Offset(chest.x - 10f * u, chest.y + 9f * u), size = Size(20f * u, 5.4f * u), cornerRadius = CornerRadius(1.6f * u, 1.6f * u))
+            val spread = 26f + 8f * sin(clock * 2.6f)
+            val fan = Path().apply {
+                moveTo(hand.x, hand.y)
+                lineTo(hand.x + (spread * u), hand.y - 16f * u)
+                quadraticBezierTo(hand.x + (spread * 0.45f) * u, hand.y - 19f * u, hand.x, hand.y - 17f * u)
+                close()
+            }
+            drawPath(fan, Color(0xFFF6F1FF).copy(alpha = 0.95f))
+            drawPath(fan, look.hair.copy(alpha = 0.85f), style = Stroke(1.2f * u))
+            for (k in 1 until 4) {
+                drawLine(
+                    look.hair.copy(alpha = 0.55f),
+                    Offset(hand.x, hand.y),
+                    Offset(hand.x + (spread * u) * (k / 4f), hand.y - (17f - k * 0.8f) * u),
+                    strokeWidth = 0.8f * u,
+                    cap = StrokeCap.Round,
+                )
+            }
+        }
+        5 -> {
+            // The biker: open jacket lapels, a zip and a scarf that lifts with the beat.
+            for (side in intArrayOf(-1, 1)) {
+                val lapel = Path().apply {
+                    moveTo(chest.x + side * 11f * u, chest.y - 10f * u)
+                    lineTo(chest.x + side * 3f * u, chest.y + 6f * u)
+                    lineTo(chest.x + side * 11f * u, chest.y + 12f * u)
+                    close()
+                }
+                drawPath(lapel, Color(0xFF2C2F38).copy(alpha = 0.92f))
+            }
+            drawLine(Color(0xFFC9CDD8), Offset(chest.x, chest.y + 4f * u), Offset(chest.x, chest.y + 24f * u), strokeWidth = 1.4f * u, cap = StrokeCap.Round)
+            drawCircle(Color(0xFFC9CDD8), radius = 1.6f * u, center = Offset(chest.x, chest.y + 25f * u))
+            val scarfLift = 3f + 4f * dance
+            val scarf = Path().apply {
+                moveTo(head.x - r * 0.72f, head.y + r * 1.02f)
+                quadraticBezierTo(head.x - r * 0.2f, head.y + (1.24f + 0.1f * dance) * r, head.x + r * 0.82f, head.y + (0.94f - scarfLift * 0.03f) * r)
+            }
+            drawPath(scarf, Color(0xFFE0574F), style = Stroke(3.2f * u, cap = StrokeCap.Round))
+        }
+        else -> {
+            // The plush girl: a stitched ribbon in her curls and the plush rabbit she carried in.
+            star(Offset(head.x + r * 0.70f, head.y - r * 0.92f), 3.6f * u, accent)
+            for (side in intArrayOf(-1, 1)) {
+                drawCircle(accent.copy(alpha = 0.85f), radius = 2.2f * u, center = Offset(head.x + r * 0.70f + side * 4.2f * u, head.y - r * 1.06f))
+            }
+            val plushX = hand.x
+            val plushY = hand.y + 8f * u
+            drawCircle(Color(0xFFF2E8FF), radius = 6.2f * u, center = Offset(plushX, plushY))
+            for (side in intArrayOf(-1, 1)) {
+                drawOval(Color(0xFFF2E8FF), Offset(plushX + side * 3.2f * u - (if (side < 0) 2.4f * u else 0f), plushY - 9.4f * u), Size(4.8f * u, 7f * u))
+            }
+            drawCircle(Color(0xFF5D4A63), radius = 0.9f * u, center = Offset(plushX - 2.2f * u, plushY - 0.6f * u))
+            drawCircle(Color(0xFF5D4A63), radius = 0.9f * u, center = Offset(plushX + 2.2f * u, plushY - 0.6f * u))
+            drawCircle(Color(0xFFE08FB0).copy(alpha = 0.8f), radius = 1f * u, center = Offset(plushX, plushY + 2.2f * u))
         }
     }
 }
@@ -412,7 +597,28 @@ private fun DrawScope.drawHairBack(look: MascotLook, style: Int, head: Offset, r
             drawCircle(hair, radius = r * 0.42f, center = Offset(head.x - r * 0.78f, head.y - r * 0.82f))
             drawCircle(hair, radius = r * 0.42f, center = Offset(head.x + r * 0.78f, head.y - r * 0.82f))
         }
-        5 -> drawCircle(hair, radius = r * 1.07f, center = Offset(head.x, head.y - r * 0.08f))
+        5 -> { // short, with a swoop cut across the forehead
+            drawCircle(hair, radius = r * 1.07f, center = Offset(head.x, head.y - r * 0.08f))
+            drawArc(
+                Color.Black.copy(alpha = 0.10f),
+                startAngle = 200f, sweepAngle = 140f, useCenter = false,
+                topLeft = Offset(head.x - r * 1.02f, head.y - r * 0.9f),
+                size = Size(r * 2.04f, r * 1.5f),
+                style = Stroke(r * 0.16f, cap = StrokeCap.Round),
+            )
+        }
+        6 -> { // soft curls all the way down, the plush one of the cast
+            drawCircle(hair, radius = r * 1.08f, center = Offset(head.x, head.y - r * 0.06f))
+            for (side in intArrayOf(-1, 1)) {
+                for (k in 0 until 3) {
+                    drawCircle(
+                        hair,
+                        radius = r * (0.44f - k * 0.07f),
+                        center = Offset(head.x + side * (r * 0.60f + k * r * 0.17f) + sway * 0.35f, head.y + r * (0.70f + k * 0.28f)),
+                    )
+                }
+            }
+        }
         else -> { // twin tails, the liveliest of the lot
             drawCircle(hair, radius = r * 1.06f, center = Offset(head.x, head.y - r * 0.06f))
             for (side in intArrayOf(-1, 1)) {
