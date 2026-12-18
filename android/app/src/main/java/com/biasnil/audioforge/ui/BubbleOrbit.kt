@@ -140,8 +140,13 @@ private class OrbitRun(val plan: OrbitPlan, val title: String) {
     var first = 0
     /** Where the shell points now (radians), set by the finger. */
     var aim = -PI_F / 2f
-    var score = 0
-    var combo = 0
+    /**
+     * Round 10: these are Compose state, not plain ints. The HUD was reading a plain field that nothing
+     * watched, so the score sat at 0 until something else recomposed the page (pause, close, result).
+     * Reading a state object in composition is what makes the counter count while you play.
+     */
+    var score by androidx.compose.runtime.mutableIntStateOf(0)
+    var combo by androidx.compose.runtime.mutableIntStateOf(0)
     var maxCombo = 0
     var n300 = 0
     var n100 = 0

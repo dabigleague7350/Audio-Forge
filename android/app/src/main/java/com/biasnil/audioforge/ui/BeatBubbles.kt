@@ -1211,12 +1211,49 @@ private fun DrawScope.drawBeatField(
         val colour = sparkColour(BeatBubbles.ringKind[k])
         val ease = 1f - (1f - q) * (1f - q)
         val ringAt = Offset(BeatBubbles.ringX[k], BeatBubbles.ringY[k])
-        // Round 9: the hit ring travels twice as far and carries a halo and a white edge, so a hit reads
-        // as a shockwave even on a busy screen.
+        // Round 10: it used to swell to four and a half times the bubble and burn at nearly full white,
+        // which read as one big flash over the song. Now the rings stop closer in, they are thinner and
+        // dimmer, and the hit is carried by a short-lived glow at the point of impact plus a ring of
+        // twelve little ticks that spin as they fade -- smaller, and something to look at.
         val reach = (1f - q) * (1f - q)
-        drawCircle(colour.copy(alpha = 0.28f * reach), radius = BeatBubbles.ringR[k] * (1f + 3.4f * ease), center = ringAt, style = Stroke(12.dp.toPx() * (1f - q) + 2f))
-        drawCircle(colour.copy(alpha = 0.95f * reach), radius = BeatBubbles.ringR[k] * (1f + 2.6f * ease), center = ringAt, style = Stroke(5.dp.toPx() * (1f - q) + 1.4f))
-        drawCircle(Color.White.copy(alpha = 0.85f * reach), radius = BeatBubbles.ringR[k] * (1f + 1.9f * ease), center = ringAt, style = Stroke(2.4.dp.toPx() * (1f - q) + 1f))
+        val base = BeatBubbles.ringR[k]
+        if (q < 0.65f) {
+            val glow = base * 2.2f
+            drawCircle(
+                Brush.radialGradient(
+                    0f to colour.copy(alpha = 0.26f * reach),
+                    0.55f to colour.copy(alpha = 0.10f * reach),
+                    1f to Color.Transparent,
+                    center = ringAt,
+                    radius = glow,
+                ),
+                radius = glow,
+                center = ringAt,
+            )
+        }
+        drawCircle(colour.copy(alpha = 0.18f * reach), radius = base * (1f + 2.30f * ease), center = ringAt, style = Stroke(9.dp.toPx() * (1f - q) + 1.5f))
+        drawCircle(colour.copy(alpha = 0.62f * reach), radius = base * (1f + 1.80f * ease), center = ringAt, style = Stroke(3.6.dp.toPx() * (1f - q) + 1.2f))
+        drawCircle(Color.White.copy(alpha = 0.55f * reach), radius = base * (1f + 1.35f * ease), center = ringAt, style = Stroke(1.6.dp.toPx() * (1f - q) + 0.7f))
+        // The ticks: twelve short spokes on the outer ring, turning a little as the wave dies.
+        val ticks = 12
+        val tickR = base * (1f + 2.30f * ease)
+        val spin = q * 0.9f
+        val tickAlpha = 0.55f * reach
+        if (tickAlpha > 0.02f) {
+            for (i in 0 until ticks) {
+                val angle = (i.toFloat() / ticks) * (2f * Math.PI.toFloat()) + spin
+                val dx = kotlin.math.cos(angle)
+                val dy = kotlin.math.sin(angle)
+                val outer = tickR * 1.16f
+                drawLine(
+                    colour.copy(alpha = tickAlpha),
+                    start = Offset(ringAt.x + dx * tickR, ringAt.y + dy * tickR),
+                    end = Offset(ringAt.x + dx * outer, ringAt.y + dy * outer),
+                    strokeWidth = (2.6.dp.toPx() * (1f - q) + 0.8f),
+                    cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                )
+            }
+        }
     }
     for (k in 0 until BeatBubbles.PARTS) {
         val born = BeatBubbles.pBorn[k]
@@ -1255,10 +1292,11 @@ private fun DrawScope.drawBeatField(
             for (k in 0..2) {
                 val q = (waveAge - k * 0.12f).coerceIn(0f, 1f)
                 if (q <= 0f || q >= 1f) continue
-                // Round 9: a milestone wave fills the screen and is backed by a white ring.
+                // Round 10: a milestone wave is a welcome, not an alarm -- softer, and it stops short of
+                // the corners of the screen instead of washing over them.
                 val waveColour = if (fever) gold else lerp(accent, Color.White, 0.5f)
-                drawCircle(waveColour.copy(alpha = 0.85f * (1f - q)), radius = max(w, h) * 1.15f * q, center = centre, style = Stroke(12.dp.toPx() * (1f - q) + 2f))
-                drawCircle(Color.White.copy(alpha = 0.55f * (1f - q) * (1f - q)), radius = max(w, h) * 0.95f * q, center = centre, style = Stroke(4.dp.toPx() * (1f - q) + 1f))
+                drawCircle(waveColour.copy(alpha = 0.42f * (1f - q)), radius = max(w, h) * 0.82f * q, center = centre, style = Stroke(9.dp.toPx() * (1f - q) + 1.5f))
+                drawCircle(Color.White.copy(alpha = 0.30f * (1f - q) * (1f - q)), radius = max(w, h) * 0.66f * q, center = centre, style = Stroke(3.dp.toPx() * (1f - q) + 0.8f))
             }
         }
     }

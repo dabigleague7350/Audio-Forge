@@ -48,6 +48,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -77,6 +78,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.biasnil.audioforge.data.MetadataRepository
 import com.biasnil.audioforge.AppContainer
@@ -103,6 +106,9 @@ internal const val PAGE_MS = 280
 
 /** How long the Now Playing sheet takes to fall away: a little quicker than it rose. */
 internal const val SHEET_EXIT_MS = 240
+
+/** How much of a song has to play before its key and tempo are worked out on their own. */
+internal const val AUTO_ANALYSIS_AFTER_MS = 7_000L
 
 internal val SOFT_LANDING = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
@@ -137,6 +143,9 @@ fun AudioForgeApp(container: AppContainer) {
             // the player is paused between sections. That is what used to make the interface chimes jump to
             // full volume in the middle of a run, and stay quiet afterwards with nothing playing.
             AeroSounds.musicPlaying = musicPlaying || BeatBubbles.gameMode
+            // Round 10: and the live check, read by the sound engine every time it plays something, so a
+            // song started from the notification or the lock screen cannot leave the taps at full volume.
+            AeroSounds.playingNow = { container.playback.state.value.isPlaying || BeatBubbles.gameMode }
             AeroBubbles.rareEnabled = prefs.rareGirlEnabled
             AeroBubbles.bubbleLook = prefs.bubbleLook
             BackdropTouch.theme = when {
@@ -231,6 +240,26 @@ private fun AudioForgeAppContent(container: AppContainer) {
             stack = stack.dropLast(1)
         }
 
+        // Round 10: key and tempo analysis starts by itself once a song has been playing for seven
+        // seconds -- long enough to know the song is real and not a skip, short enough that the BPM and
+        // key are ready before anyone looks for them. One song at a time, in the background, and never
+        // for a song that already has its numbers.
+        val currentSongUri by remember { container.playback.state.map { it.current?.uri }.distinctUntilChanged() }
+            .collectAsStateWithLifecycle(initialValue = null)
+        LaunchedEffect(currentSongUri) {
+            val uri = currentSongUri ?: return@LaunchedEffect
+            val playback = container.playback
+            while (true) {
+                if (playback.state.value.current?.uri != uri) return@LaunchedEffect
+                if (playback.state.value.isPlaying && playback.positionMs() >= AUTO_ANALYSIS_AFTER_MS) break
+                delay(500)
+            }
+            if (!playback.state.value.isPlaying) return@LaunchedEffect
+            val track = container.library.trackFor(uri) ?: return@LaunchedEffect
+            if (container.analysis.analysisFor(track) != null) return@LaunchedEffect
+            container.analyzer.start(listOf(track))
+        }
+
         // The app stays in portrait. Only Now Playing turns with the phone: the minigames (their pages
         // and the game played in Clean screen) are built around one upright field, and a sideways one
         // used to squeeze the ring and throw the numbers about, so they stay upright.
@@ -293,12 +322,33 @@ private fun AudioForgeAppContent(container: AppContainer) {
 
         CompositionLocalProvider(LocalTrackActions provides trackActions) {
             // bubbleTaps only watches touches nobody else used: tapping bare background pops a bubble.
-            Box(Modifier.fillMaxSize().bubbleTaps()) {
+            Box(Modifier.fillMaxSize().bubbleTaps(enabled = stack.isEmpty())) {
                 // The library stays composed underneath the pages, so its tab,
                 // search text and scroll position are still there on the way back.
                 // While a page covers it, the library's animated background holds still.
+                //
+                // Round 10: and it stops taking touches. The pages are see-through, so an empty spot on
+                // one of them used to be an empty spot on the library too: a tap opened the row behind the
+                // page you were looking at. The library now swallows input (on the Main pass, so the page
+                // above it has already had its go) for as long as anything covers it.
+                val covered = stack.isNotEmpty()
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .then(
+                            if (covered) Modifier.pointerInput(Unit) {
+                                awaitPointerEventScope {
+                                    while (true) {
+                                        val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Main)
+                                        event.changes.forEach { it.consume() }
+                                    }
+                                }
+                            } else Modifier
+                        )
+                ) {
                 CompositionLocalProvider(LocalBackdropAnimated provides stack.isEmpty()) {
                     LibraryScreen(onOpenPage = openPage, onRequestAudioPermission = requestAudioPermission, onLeaveGameOverlay = ::leaveGameOverlay)
+                }
                 }
                 // After the library's own back handlers (leave the More tab, end
                 // a selection): the last one registered wins, and an open page
@@ -883,14 +933,23 @@ private const val MORE_KEY = "More"
 @Composable
 private fun MoreList(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit, onOpenPage: (Page) -> Unit) {
     val accent = MaterialTheme.colorScheme.primary
-    // Round 9: More is a page of its own now instead of a two-column dump. The space above the
-    // mini-player that used to be empty is a header that says what is here and puts the four things
-    // people go looking for (stats, widgets, duplicates, the games) right under it.
+    val container = LocalAppContainer.current
+    val library by container.library.tracks.collectAsStateWithLifecycle()
+    val moreLabel = stringResource(R.string.tab_more)
+    // Round 10: decorated. The page opens on a card that is about the library rather than about the app
+    // (how much is in it, one tap to shuffle all of it), the four places people go looking for are tiles
+    // with a colour each instead of chips in a scroller, and every page below carries its own tint and a
+    // line saying what is in it, so the list reads as a shelf rather than a settings dump.
     val quick = listOf(
         Triple("Listening stats", AppIcons.TrendingUp, Page.ListeningStats),
         Triple("Widgets", AppIcons.Home, Page.Widgets),
         Triple("Duplicates", AppIcons.Album, Page.Duplicates),
         Triple("Bubbles Beat", AppIcons.SurroundSound, Page.BeatGame),
+    )
+    val palette = listOf(
+        Color(0xFF4C8DFF), Color(0xFFB45BFF), Color(0xFF2FBF8F), Color(0xFFFF9F43),
+        Color(0xFF00B3C6), Color(0xFFFF6B9A), Color(0xFF7C6BFF), Color(0xFF3DB2FF),
+        Color(0xFFFFC247), Color(0xFFEF5D6B), Color(0xFF39C08A), Color(0xFF9C7BFF),
     )
     Column(Modifier.fillMaxSize()) {
         TabHeader(stringResource(R.string.tab_more))
@@ -905,68 +964,139 @@ private fun MoreList(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit, onOpe
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
-                        .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.34f), MaterialTheme.colorScheme.surface.copy(alpha = 0.18f))))
-                        .aeroGloss(24.dp, strength = 0.6f)
-                        .padding(16.dp),
-                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(26.dp))
+                        .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.40f), MaterialTheme.colorScheme.surface.copy(alpha = 0.16f))))
+                        .aeroGloss(26.dp, strength = 0.65f)
+                        .padding(18.dp),
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
                 ) {
                     Text("EVERYTHING ELSE", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.66f), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
-                    Text("${tabs.size} pages", color = MaterialTheme.colorScheme.onSurface, fontSize = 22.sp, fontWeight = FontWeight.Black)
+                    Text(
+                        text = "${library.size} songs  \u00B7  ${tabs.size} pages",
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Black,
+                    )
+                    // One tap, no thinking: everything, shuffled. The library's own page has this too,
+                    // but More is where people stand when they are not sure what to play.
                     Row(
-                        Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
+                            .background(Color.White.copy(alpha = 0.92f))
+                            .clickable {
+                                if (library.isNotEmpty()) {
+                                    AeroSounds.play(AeroSounds.Kind.Tap)
+                                    container.playback.playShuffled(library, from = moreLabel)
+                                }
+                            }
+                            .padding(vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
                     ) {
-                        quick.forEach { (label, icon, page) ->
-                            Row(
+                        Icon(AppIcons.Shuffle, contentDescription = null, tint = Color(0xFF11151C), modifier = Modifier.size(17.dp))
+                        Spacer(Modifier.size(8.dp))
+                        Text("Shuffle the whole library", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF11151C))
+                    }
+                    // The four short cuts, as tiles with room for a word each.
+                    Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                        quick.forEachIndexed { index, (label, icon, page) ->
+                            val tint = palette[index % palette.size]
+                            Column(
                                 Modifier
-                                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
-                                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.35f))
+                                    .weight(1f)
+                                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+                                    .background(Color.White.copy(alpha = 0.14f))
                                     .clickable { AeroSounds.play(AeroSounds.Kind.Tap); onOpenPage(page) }
-                                    .padding(horizontal = 10.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically,
+                                    .padding(vertical = 10.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(5.dp),
                             ) {
-                                Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(15.dp))
-                                Spacer(Modifier.size(5.dp))
-                                Text(label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+                                Box(
+                                    Modifier.size(26.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).background(tint.copy(alpha = 0.30f)),
+                                    contentAlignment = Alignment.Center,
+                                ) { Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp)) }
+                                Text(
+                                    label,
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    maxLines = 2,
+                                    lineHeight = 11.sp,
+                                )
                             }
                         }
                     }
                 }
             }
-            items(tabs, key = { it.name }) { tab ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
-                        .background(glassColor())
-                        .aeroGloss(20.dp, strength = 0.7f)
-                        .clickable { AeroSounds.play(AeroSounds.Kind.Tap); onOpen(tab) }
-                        .padding(horizontal = 14.dp, vertical = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        Modifier
-                            .size(38.dp)
-                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
-                            .background(accent.copy(alpha = 0.18f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(tab.icon, contentDescription = null, tint = accent, modifier = Modifier.size(22.dp))
-                    }
-                    Spacer(Modifier.size(10.dp))
-                    Text(
-                        text = stringResource(tab.title),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Icon(AppIcons.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-                }
-            }
+            itemsIndexed(tabs) { index, tab -> MoreTabTile(tab, palette[index % palette.size], onClick = { AeroSounds.play(AeroSounds.Kind.Tap); onOpen(tab) }) }
         }
     }
+}
+
+/** One page on the More shelf: its own tint, its icon, what is inside it, and a chevron. */
+@Composable
+private fun MoreTabTile(tab: LibraryTab, tint: Color, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
+            .background(glassColor())
+            .aeroGloss(20.dp, strength = 0.7f)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 14.dp),
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(38.dp)
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                    .background(Brush.linearGradient(listOf(tint.copy(alpha = 0.85f), tint.copy(alpha = 0.45f)))),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(tab.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(21.dp))
+            }
+            Spacer(Modifier.weight(1f))
+            Icon(AppIcons.ChevronRight, contentDescription = null, tint = tint.copy(alpha = 0.9f), modifier = Modifier.size(18.dp))
+        }
+        Text(
+            text = stringResource(tab.title),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+        )
+        val caption = moreCaption(tab)
+        if (caption.isNotEmpty()) {
+            Text(
+                text = caption,
+                fontSize = 11.sp,
+                lineHeight = 14.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/** A line under each page's name on More: what is actually in there. Empty when there is nothing honest to say. */
+private fun moreCaption(tab: LibraryTab): String = when (tab) {
+    LibraryTab.Songs -> "Everything you own, A to Z"
+    LibraryTab.Albums -> "By record, covers and all"
+    LibraryTab.Artists -> "Everyone in the library"
+    LibraryTab.Genres -> "Rock, jazz, everything between"
+    LibraryTab.Folders -> "The way the files are filed"
+    LibraryTab.Playlists -> "Mixes you made yourself"
+    LibraryTab.Podcasts -> "Episodes you follow"
+    LibraryTab.Audiobooks -> "Long listens, chapter by chapter"
+    LibraryTab.Radio -> "Stations from the internet"
+    LibraryTab.Charts -> "What is big right now"
+    LibraryTab.Equalizer -> "Ten bands, and the presets"
+    LibraryTab.Effects -> "Reverb, bass, the room"
+    LibraryTab.Wallpapers -> "What the app looks like"
+    LibraryTab.Settings -> "Every switch in the app"
 }
 
 /**

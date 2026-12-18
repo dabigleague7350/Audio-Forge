@@ -1056,11 +1056,17 @@ private fun handleBubbleTap(x: Float, y: Float) {
  * it lifts, because the timing is what is scored. A finger that slides over empty glass leaves a
  * trail of small ripples.
  */
-fun Modifier.bubbleTaps(): Modifier = pointerInput(Unit) {
+fun Modifier.bubbleTaps(enabled: Boolean = true): Modifier = pointerInput(enabled) {
     awaitPointerEventScope {
         val tracks = HashMap<PointerId, TouchTrack>()
         while (true) {
             val event = awaitPointerEvent(PointerEventPass.Final)
+            // Round 10: a page or the player sheet covers the library, so a tap that nothing used is a
+            // tap on that page's empty space, not on the sky behind it. No bubble, no pop, no counter.
+            if (!enabled) {
+                if (event.changes.none { it.pressed }) tracks.clear()
+                continue
+            }
             for (change in event.changes) {
                 val id = change.id
                 if (change.pressed && !change.previousPressed) {

@@ -72,6 +72,10 @@ jobs:
             if [ -n "$PR" ] && [ "$PR" != "null" ]; then
               gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file /tmp/body.txt || true
             fi
+            # And as a commit comment: it is readable from anywhere, while the run log itself sits on
+            # blob storage that some clients cannot reach.
+            gh api -X POST "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/comments" \
+              -F body=@/tmp/body.txt > /dev/null || true
           fi
 
       - uses: actions/upload-artifact@v4

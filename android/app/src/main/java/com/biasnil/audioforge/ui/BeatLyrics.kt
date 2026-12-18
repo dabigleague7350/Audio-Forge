@@ -1,5 +1,6 @@
 package com.biasnil.audioforge.ui
 
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +16,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.geometry.Offset
@@ -78,10 +82,59 @@ fun BeatLyricsStrip(forceVisible: Boolean = false) {
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             if (previous != null) LyricRow(previous, shifted, big = false, dim = true)
-            if (line != null && line.text.isNotBlank()) LyricRow(line, shifted, big = true, dim = false)
+            // Round 10: the line being sung arrives rather than replacing the last one on a frame. It
+            // slides up out of the line below, the word being sung gets a glow, and the line holds its
+            // brightness for a moment before it dims back -- so Clear mode reads as a performance.
+            if (line != null && line.text.isNotBlank()) {
+                androidx.compose.animation.AnimatedContent(
+                    targetState = line,
+                    transitionSpec = {
+                        (
+                            androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(280)) +
+                                androidx.compose.animation.slideInVertically(
+                                    animationSpec = androidx.compose.animation.core.tween(320),
+                                ) { height -> height / 2 }
+                            ).togetherWith(
+                            androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160)) +
+                                androidx.compose.animation.slideOutVertically(
+                                    animationSpec = androidx.compose.animation.core.tween(220),
+                                ) { height -> -height / 3 }
+                        )
+                    },
+                    label = "lyricLine",
+                ) { shown ->
+                    GlowLine(linePosition = shifted) {
+                        LyricRow(shown, shifted, big = true, dim = false)
+                    }
+                }
+            }
             if (next != null && next.text.isNotBlank()) LyricRow(next, shifted, big = false, dim = true)
         }
     }
+}
+
+/**
+ * The soft light behind the line being sung. It breathes for as long as the line lasts and it is drawn
+ * behind the text, never over it, so it can never make the words harder to read.
+ */
+@Composable
+private fun GlowLine(linePosition: Long, content: @Composable () -> Unit) {
+    val pulse = 0.5f + 0.5f * kotlin.math.sin(linePosition / 260.0).toFloat()
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .drawBehind {
+                drawRoundRect(
+                    brush = Brush.verticalGradient(
+                        0f to Color.Transparent,
+                        0.5f to Color.White.copy(alpha = 0.05f + 0.05f * pulse),
+                        1f to Color.Transparent,
+                    ),
+                    cornerRadius = CornerRadius(size.height * 0.16f, size.height * 0.16f),
+                )
+            },
+        contentAlignment = Alignment.Center,
+    ) { content() }
 }
 
 @Composable

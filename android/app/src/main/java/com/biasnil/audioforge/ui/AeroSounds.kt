@@ -55,6 +55,24 @@ object AeroSounds {
     var musicPlaying: Boolean = false
 
     /**
+     * Round 10: the live answer, set once by the app -- `{ playback.isPlaying || gameMode }`.
+     *
+     * [musicPlaying] was a copy refreshed from a Compose effect, and a copy can go stale: start a song
+     * from the notification, from a lock screen or while the composition is idle and the sound engine
+     * still believed nothing was playing, so the taps came back at full volume and the bubbles started
+     * popping over the music again. This is read at the moment a sound is played, so it cannot lag.
+     */
+    @Volatile
+    var playingNow: () -> Boolean = { musicPlaying }
+
+    /** True right now: music (or a minigame playing its own song) is running. */
+    private fun musicNow(): Boolean = try {
+        playingNow()
+    } catch (t: Throwable) {
+        musicPlaying
+    }
+
+    /**
      * True while a minigame is running over a song: its background bubbles keep quiet (their pops
      * would double every hit cue) and only the hit feedback is heard, quietly under the music.
      */
@@ -83,7 +101,7 @@ object AeroSounds {
     private fun allowed(gameplay: Boolean = false): Boolean = enabled
 
     /** Whether the bubble intro is still going to play this launch (sounds on and no song playing). */
-    fun introExpected(): Boolean = introPending && introGateOpen && enabled && !musicPlaying
+    fun introExpected(): Boolean = introPending && introGateOpen && enabled && !musicNow()
 
     /** Called only after startup storage permission has been granted, denied, or skipped. */
     fun openIntroGate() {
@@ -97,7 +115,7 @@ object AeroSounds {
             val id = introId
             if (!introGateOpen || !introPending || id <= 0 || id !in loaded) return
             introPending = false
-            if (enabled && !musicPlaying) {
+            if (enabled && !musicNow()) {
                 introStartMs = android.os.SystemClock.uptimeMillis()
                 p.play(id, 0.9f, 0.9f, 1, 0, 1f)
             }
@@ -179,7 +197,7 @@ object AeroSounds {
         // Round 9: a bubble makes no sound at all while a song is playing (its pop only fights the music),
         // and never inside a minigame, where the hit cues are the only bubbles you hear. The counters and
         // the golden fanfare's animation still happen; just the pop itself is silent.
-        if (silenceBubbles || musicPlaying || BeatBubbles.gameMode) return rare
+        if (silenceBubbles || musicNow() || BeatBubbles.gameMode) return rare
         if (rare) {
             // The fanfare is kept exactly as it always was, only a touch quieter like the rest.
             playId(ids[if (AeroBubbles.lastWasRare) Kind.FanfareRare else Kind.Fanfare] ?: return rare, 0.72f * BUBBLE_GAIN, 1f, gameplay = true)
@@ -219,9 +237,17 @@ object AeroSounds {
     private fun playId(id: Int, volume: Float, rate: Float, gameplay: Boolean = false) {
         if (id <= 0 || id !in loaded || !enabled) return
         // The moment a song starts, every interface sound (taps, pages, tabs, dock, sheets) goes quiet at
-        // once instead of trailing over the music. The bubbles are the exception: they stay, quieter.
-        if (musicPlaying && !gameplay) return
-        val musicFactor = if (musicPlaying) 0.34f else 1f
+        // once instead of trailing over the music -- unless "Duck while music plays" is off, and then it
+        // only steps back. Read live (see [playingNow]) so a song started from the notification counts too.
+        val music = musicNow()
+        if (music && !gameplay) {
+            if (muteWhilePlaying) return
+            val effective = (volume * 0.42f).coerceIn(0f, 1f)
+            if (effective <= 0.004f) return
+            pool?.play(id, effective, effective, 1, 0, rate.coerceIn(0.5f, 2f))
+            return
+        }
+        val musicFactor = if (music) 0.34f else 1f
         val effective = (volume * musicFactor).coerceIn(0f, 1f)
         if (effective <= 0.004f) return
         pool?.play(id, effective, effective, 1, 0, rate.coerceIn(0.5f, 2f))

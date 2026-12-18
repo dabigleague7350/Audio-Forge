@@ -461,6 +461,16 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
         }
     }
     ThemeSettings()
+    // Round 10: the row the search results have been pointing at since Round 9. It has to live in this
+    // composable (AppearanceSettings), or the anchor resolves to nothing and the setting is invisible.
+    SettingAnchor("appearance.mirror_layout") {
+        SettingsSwitchRow(
+            label = "Mirror layout",
+            checked = settings.mirrorLayout,
+            info = "Flip the whole interface left to right: tabs, lists, the player, sliders and the reading direction of every screen. It is independent of the language, so Arabic can read left to right or mirrored, whichever you prefer.",
+            onCheckedChange = { on -> store.update { it.copy(mirrorLayout = on) } },
+        )
+    }
     SettingAnchor("appearance.waveform") {
         SettingsSwitchRow(
             label = stringResource(R.string.settings_waveform_seekbar),
@@ -527,7 +537,19 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
             subLooks.forEachIndexed { index, label ->
                 FilterChip(
                     selected = settings.extraLook == subLookValues[index],
-                    onClick = { store.update { it.copy(extraLook = subLookValues[index]) } },
+                    // Round 10: picking Aurora, Metro or Technozen while Classic was on changed only the
+                    // sub-look number, so the look never appeared ("the theme doesn't apply sometimes").
+                    // A sub-look is a Frutiger look: it turns Aero on and Eco/Aqua off.
+                    onClick = {
+                        store.update {
+                            it.copy(
+                                extraLook = subLookValues[index],
+                                frutigerAero = true,
+                                ecoLook = false,
+                                aquaLook = false,
+                            )
+                        }
+                    },
                     label = { Text(label, maxLines = 1, softWrap = false) },
                 )
             }

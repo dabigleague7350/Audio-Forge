@@ -38,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.style.TextAlign
@@ -165,6 +166,32 @@ internal fun GameMenuCard(title: String, intro: Boolean, onStart: () -> Unit, on
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF167CF1), contentColor = Color.White),
                 ) { Text(if (intro) "Start" else "Resume", color = Color.White) }
+                // Round 10: this level is the song on the player, so a showcase is a search away -- in
+                // YouTube or a browser, whichever the phone has, with the song and the level already in
+                // the box. Findable while the game is introduced and while it is paused, not only at the end.
+                val showcaseContext = LocalContext.current
+                val showcaseSong by container.playback.state.map { it.current }
+                    .collectAsStateWithLifecycle(initialValue = null)
+                if (showcaseSong != null) {
+                    TextButton(
+                        onClick = {
+                            AeroSounds.play(AeroSounds.Kind.Tap)
+                            openShowcaseSearch(
+                                context = showcaseContext,
+                                level = title,
+                                songTitle = showcaseSong?.title.orEmpty(),
+                                songArtist = showcaseSong?.artist.orEmpty(),
+                            )
+                        },
+                        colors = ButtonDefaults.textButtonColors(contentColor = Color.White),
+                    ) {
+                        Text(
+                            "Find a showcase for this level",
+                            color = Color.White.copy(alpha = 0.92f),
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
                 if (!intro) TextButton(onClick = onRestart, colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) { Text("Restart song", color = Color.White) }
                 TextButton(onClick = onQuit, colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) { Text("Quit", color = Color.White) }
             }

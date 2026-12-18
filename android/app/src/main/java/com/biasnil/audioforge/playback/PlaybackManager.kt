@@ -201,6 +201,8 @@ class PlaybackManager(
     private var fadeLengthMs = 0f
     /** Gapless: the next song is queued in the active player, which moves to it on the exact sample. */
     private var gaplessQueued = false
+    /** True once the crossfade's incoming song has been handed to the screen. */
+    private var crossfadeHandedOver = false
     /** A beat-matched crossfade waiting to start the next song on a beat. */
     private var beatStartJob: Job? = null
 
@@ -461,7 +463,7 @@ class PlaybackManager(
         publish()
     }
 
-    fun positionMs(): Long = active.player.currentPosition
+    fun positionMs(): Long = viewSlot().player.currentPosition
 
     /** Beat Bubbles' music gate is on: skip silence stays off, or it would cut the quiet between the beats out of the song. */
     private var beatGateOn = false
@@ -814,14 +816,11 @@ class PlaybackManager(
 
         // Bit-perfect output can't mix two songs: they play gapless instead.
         var useCrossfade = settings.crossfadeEnabled && _bitPerfectState.value !is BitPerfectState.Active && length > fade * 2
-        // Smart: consecutive songs of the same album stay gapless (live albums, DJ mixes). The
-        // artist must match too: untagged songs get their folder's name as album ("Music").
-        if (useCrossfade && settings.smartEnabled && current.album.isNotBlank() &&
-            current.album.trim().equals(next.album.trim(), ignoreCase = true) &&
-            current.artist.trim().equals(next.artist.trim(), ignoreCase = true)
-        ) {
-            useCrossfade = false
-        }
+        // Round 10: the overlap happens on every song now, including two tracks of the same album.
+        // It used to be skipped when the album and artist matched ("smart", for live records and DJ
+        // mixes), which meant the hand-off people liked -- the next song arriving under the fade-out of
+        // the last -- only ever happened between albums. `current` is still used below for the outro
+        // timing, and bit-perfect output and the end of the queue still go gapless.
         if (useCrossfade) {
             var fadeLength = fade
             // Smart: a long fade-out at the end becomes the crossfade.
@@ -938,6 +937,7 @@ class PlaybackManager(
         slot.player.prepare()
         fadeLengthMs = maxOf(fadeLength, 1_000f)
         crossfading = true
+        crossfadeHandedOver = false
         if (waitMs <= 0) {
             slot.player.play()
         } else {
@@ -988,6 +988,11 @@ class PlaybackManager(
         active.player.volume = 1f - progress
         // The incoming song may not have started yet (beat-matched start on a beat).
         incoming.player.volume = progress
+        // Hand the screen over the first time the next song is audible (see viewSlot()).
+        if (incoming.player.isPlaying && !crossfadeHandedOver) {
+            crossfadeHandedOver = true
+            publish()
+        }
         if (remaining <= 50 || active.player.playbackState == Player.STATE_ENDED) {
             finalizeCrossfade()
         }
@@ -997,6 +1002,7 @@ class PlaybackManager(
     private fun finalizeCrossfade() {
         if (!crossfading) return
         crossfading = false
+        crossfadeHandedOver = false
         beatStartJob?.cancel()
         beatStartJob = null
         // Still waiting for its beat (the outgoing song ran out first): start it now.
@@ -1168,12 +1174,23 @@ class PlaybackManager(
         slot.effects.gain = gain * sleepVolume
     }
 
+    /**
+     * Round 10: during a crossfade, the moment the next song is actually audible this returns *its* slot.
+     *
+     * The overlap itself was always there, but the screen kept showing the outgoing song until the fade
+     * was over and then jumped to the next one already three or four seconds in. Everything the UI reads
+     * (title, cover, progress, duration) goes through here now, so what you read is what you hear, and
+     * the hand-off happens when the sound does.
+     */
+    private fun viewSlot(): Slot = if (crossfading && incoming.player.isPlaying) incoming else active
+
     private fun publish() {
-        val player = active.player
+        val slot = viewSlot()
+        val player = slot.player
         _state.value = PlaybackState(
-            current = queue.currentItem,
-            isPlaying = player.isPlaying,
-            durationMs = player.knownDurationMs ?: queue.currentItem?.durationMs ?: 0L,
+            current = slot.track ?: queue.currentItem,
+            isPlaying = player.isPlaying || (slot === active && incoming.player.isPlaying),
+            durationMs = player.knownDurationMs ?: (slot.track ?: queue.currentItem)?.durationMs ?: 0L,
             shuffleMode = queue.shuffleMode,
             repeatMode = queue.repeatMode,
             volumePercent = volumePercent,
