@@ -313,12 +313,8 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
         }
     }
 
-    // Round 8: the song's cover is not used as a backdrop here any more -- the ring sits on the theme.
-    // Round 11: the games are drawn over the live backdrop like Bubbles Beat is, not on an opaque
-    // black sheet -- the same app, the same sky. A dark veil keeps the field readable.
-    Box(Modifier.fillMaxSize().background(Color(0xFF05060C).copy(alpha = 0.58f))) {
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF071426).copy(alpha = 0.76f), Color(0xFF090D1D).copy(alpha = 0.90f)))))
-        LivingAccent()
+    // Keep the game transparent so it uses the same live backdrop as Bubbles Beat.
+    Box(Modifier.fillMaxSize()) {
         val live = run
         if (phase == 0) {
             GameStartScreen(
@@ -327,7 +323,10 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
                 songTitle = track?.title.orEmpty(),
                 songArtist = track?.artist.orEmpty(),
                 playable = playable,
-                status = plan?.let { p -> "${p.times.size} bubbles \u00B7 ${p.speed.count { it }} in speed streams" } ?: "",
+                status = plan?.let { p ->
+                    val tempo = notes?.bpm?.let { " \u00B7 %.0f BPM".format(it) }.orEmpty()
+                    "${p.times.size} bubbles$tempo"
+                } ?: "",
                 analysing = playable && notes == null,
                 onPlay = { playback.pause(); intro = true },
                 onTest = {

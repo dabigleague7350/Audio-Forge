@@ -103,6 +103,8 @@ import kotlinx.coroutines.flow.map
 /** Screen-specific background exclusions; observed by AppBackdrop. */
 internal object BackdropPolicy {
     var albumPage by androidx.compose.runtime.mutableStateOf(false)
+    var nowPlayingPage by androidx.compose.runtime.mutableStateOf(false)
+    var minigamePage by androidx.compose.runtime.mutableStateOf(false)
 }
 
 /** Quick to start moving, very gentle to stop: the "smooth" feel of the page and player transitions. */
@@ -270,7 +272,11 @@ private fun AudioForgeAppContent(container: AppContainer) {
         // and the game played in Clean screen) are built around one upright field, and a sideways one
         // used to squeeze the ring and throw the numbers about, so they stay upright.
         val top = stack.lastOrNull()
-        androidx.compose.runtime.SideEffect { BackdropPolicy.albumPage = top is Page.AlbumDetail }
+        androidx.compose.runtime.SideEffect {
+            BackdropPolicy.albumPage = top is Page.AlbumDetail
+            BackdropPolicy.nowPlayingPage = top == Page.NowPlaying
+            BackdropPolicy.minigamePage = top == Page.BeatGame || top == Page.BeatTiles || top == Page.BeatCatch
+        }
         val rotatable = top == Page.NowPlaying && !UiReveal.cleanScreen
         androidx.compose.runtime.SideEffect { UiReveal.fullPage = top == Page.NowPlaying || top == Page.BeatGame || top == Page.BeatTiles || top == Page.BeatCatch }
         val hostContext = androidx.compose.ui.platform.LocalContext.current
@@ -328,8 +334,15 @@ private fun AudioForgeAppContent(container: AppContainer) {
         }
 
         CompositionLocalProvider(LocalTrackActions provides trackActions) {
-            // bubbleTaps only watches touches nobody else used: tapping bare background pops a bubble.
-            Box(Modifier.fillMaxSize().bubbleTaps(enabled = stack.isEmpty())) {
+            val topPage = stack.lastOrNull()
+            val bubbleBackdropVisible = topPage !is Page.AlbumDetail &&
+                topPage != Page.NowPlaying &&
+                topPage != Page.BeatGame &&
+                topPage != Page.BeatTiles &&
+                topPage != Page.BeatCatch
+            // Taps pass through regular pages to the shared backdrop, but never activate bubbles
+            // hidden behind album art, Now Playing, or a minigame.
+            Box(Modifier.fillMaxSize().bubbleTaps(enabled = bubbleBackdropVisible)) {
                 // The library stays composed underneath the pages, so its tab,
                 // search text and scroll position are still there on the way back.
                 // While a page covers it, the library's animated background holds still.
@@ -609,7 +622,9 @@ private fun AppBackdrop(modifier: Modifier = Modifier) {
         // Metro, Technozen and Classic never had one, so they get the same seven bubbles here.
         val sceneHasBubbles = settings.ecoLook || settings.aquaLook ||
             (settings.frutigerAero && settings.extraLook != 2 && settings.extraLook != 4)
-        if (!sceneHasBubbles && !BackdropPolicy.albumPage) BubbleField(Modifier.fillMaxSize())
+        if (!sceneHasBubbles && !BackdropPolicy.albumPage && !BackdropPolicy.nowPlayingPage && !BackdropPolicy.minigamePage) {
+            BubbleField(Modifier.fillMaxSize())
+        }
         LivingAccent(
             when {
                 !settings.frutigerAero -> ThemeObjectKind.NONE

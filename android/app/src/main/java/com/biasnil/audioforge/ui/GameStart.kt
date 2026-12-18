@@ -132,18 +132,7 @@ fun GameStartScreen(
 
             // One page at a time: only the chosen page is built, so nothing long has to scroll and draw at once.
             var tab by rememberSaveable { mutableIntStateOf(0) }
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.10f)).padding(4.dp)) {
-                listOf("Play", "Settings", "Info").forEachIndexed { i, label ->
-                    val on = i == tab
-                    Box(
-                        Modifier.weight(1f).clip(RoundedCornerShape(50))
-                            .background(if (on) accent.copy(alpha = 0.85f) else Color.Transparent)
-                            .clickable { if (!on) { AeroSounds.play(AeroSounds.Kind.Tap); tab = i } }
-                            .padding(vertical = 10.dp),
-                        contentAlignment = Alignment.Center,
-                    ) { Text(label, color = white, fontWeight = FontWeight.Bold, fontSize = 14.sp) }
-                }
-            }
+            if (tab != 0) GameStartTabs(tab, accent) { tab = it }
 
             if (tab == 0) {
             // The song and what was found in it.
@@ -163,6 +152,7 @@ fun GameStartScreen(
             Box(Modifier.alpha(if (ready) 1f else 0.4f).fillMaxWidth()) {
                 GameButton("Play $gameName", true, accent) { if (ready) onPlay() }
             }
+            GameStartTabs(tab, accent) { tab = it }
 
             // Your best.
             Row(card, horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -291,6 +281,29 @@ fun GameStartScreen(
                 SourceLinkButtons(artist = songArtist, title = songTitle)
             }
 
+            }
+        }
+    }
+}
+
+@Composable
+private fun GameStartTabs(selected: Int, accent: Color, onSelect: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.10f)).padding(4.dp)) {
+        listOf("Play", "Settings", "Info").forEachIndexed { index, label ->
+            val isSelected = index == selected
+            Box(
+                Modifier.weight(1f).clip(RoundedCornerShape(50))
+                    .background(if (isSelected) accent.copy(alpha = 0.85f) else Color.Transparent)
+                    .clickable {
+                        if (!isSelected) {
+                            AeroSounds.play(AeroSounds.Kind.Tap)
+                            onSelect(index)
+                        }
+                    }
+                    .padding(vertical = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(label, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
             }
         }
     }

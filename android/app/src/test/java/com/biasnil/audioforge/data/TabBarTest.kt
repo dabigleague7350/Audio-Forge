@@ -9,10 +9,17 @@ class TabBarTest {
     private val classic = listOf("Songs", "Albums", "Artists", "Genres")
 
     @Test
-    fun notChosenYetKeepsTheOldLayout() {
-        assertEquals(classic, effectiveTabBar(all, null, emptySet()))
-        // Earlier versions skipped hidden tabs when filling the bar.
-        assertEquals(listOf("Songs", "Artists", "Genres", "Playlists"), effectiveTabBar(all, null, setOf("Albums")))
+    fun notChosenYetShowsOnlyTheFirstTwoTabs() {
+        assertEquals(listOf("Songs", "Albums"), effectiveTabBar(all, null, emptySet()))
+        // Hidden tabs are skipped while filling the compact default.
+        assertEquals(listOf("Songs", "Artists"), effectiveTabBar(all, null, setOf("Albums")))
+    }
+
+    @Test
+    fun remainingVisibleTabsMoveToMoreByDefault() {
+        val (bar, more) = splitTabBar(all, null, emptySet())
+        assertEquals(listOf("Songs", "Albums"), bar)
+        assertEquals(listOf("Artists", "Genres", "Playlists", "Equalizer", "Effects", "Settings"), more)
     }
 
     @Test

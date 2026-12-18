@@ -133,8 +133,8 @@ import kotlin.math.roundToInt
 private val RATES = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
 
 /**
- * The full-screen player, laid out like the iOS app's: Love and Up next
- * on top, the cover (long-press for the song menu), title, seek bar,
+ * The full-screen player, laid out like the iOS app's: the cover (long-press
+ * for the song menu), title, seek bar,
  * transport, volume, and a row of extras (speed, lyrics, A-B repeat,
  * sleep timer). The background is the blurred cover tinted with its colour
  * (or the song's video wallpaper), and the controls take the cover's colour.
@@ -370,6 +370,9 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
             ModeStrip(
                 state = state,
                 showNav = showNav,
+                loved = stats[track.uri]?.favorite == true,
+                loveEnabled = !track.isRadio,
+                onLove = { container.songData.toggleFavorite(track.uri) },
                 onShuffle = playback::cycleShuffleMode,
                 onRepeat = playback::cycleRepeatMode,
                 onReplay = {
@@ -410,15 +413,8 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
         BoxWithConstraints(
             Modifier
                 .fillMaxSize()
-                // Round 11: the bubbles used to live on the library and nowhere else, so pop pop stopped
-                // the moment a song was opened. They float here too, over the player, and they pop the
-                // same way -- the only thing on this screen that answers a touch on empty space.
-                .bubbleTaps()
                 .background(MaterialTheme.colorScheme.background)
         ) {
-            CompositionLocalProvider(LocalBackdropAnimated provides true) {
-                BubbleField(Modifier.fillMaxSize())
-            }
             // Turned on its side the screen is laid out in two halves (picture | controls, or controls | lyrics).
             val landscape = maxWidth > maxHeight
             val screenHeight = maxHeight
@@ -597,15 +593,12 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                         Crossfade(targetState = cover, animationSpec = tween(300), label = "stageCover", modifier = Modifier.fillMaxSize()) { bitmap ->
                             if (bitmap != null) {
                                 val image = remember(bitmap) { bitmap.asImageBitmap() }
-                                // Round 11: the artwork used to be cropped to fill the frame, so a square
-                                // cover lost its top and bottom (or a tall one its sides) and the album was
-                                // never seen whole. It is fitted instead -- the frame already matches the
-                                // cover's own shape, and anything left over is the blurred backdrop showing
-                                // through, not a cut.
+                                // Fill the stage edge-to-edge; the user can still reduce the stage in
+                                // Wallpaper settings to keep more of a tall or wide cover visible.
                                 Image(
                                     bitmap = image,
                                     contentDescription = null,
-                                    contentScale = ContentScale.Fit,
+                                    contentScale = ContentScale.Crop,
                                     filterQuality = FilterQuality.Medium,
                                     modifier = Modifier.fillMaxSize(),
                                 )
@@ -621,14 +614,6 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             modifier = Modifier.fillMaxSize().alpha(settings.videoWallpaperOpacityPercent / 100f),
                         )
                     }
-                        }
-                        // A thin light edge on the card when the picture is smaller than the stage.
-                        if (!full) {
-                            Box(
-                                Modifier
-                                    .size(frameWidth, frameHeight)
-                                    .border(1.2.dp, Color.White.copy(alpha = 0.35f), frameShape),
-                            )
                         }
                     }
                 }
@@ -661,8 +646,6 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 14.dp, vertical = 2.dp)
-                                .clip(RoundedCornerShape(50))
-                                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.42f))
                                 .padding(horizontal = 4.dp, vertical = 2.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -981,13 +964,13 @@ private fun Controls(
     fun Ghost(icon: ImageVector, description: String, tint: Color, onClick: () -> Unit) {
         Box(
             modifier = Modifier
-                .size(if (dense) 34.dp else 38.dp)
+                .size(if (dense) 40.dp else 46.dp)
                 .clip(CircleShape)
                 .background(ghost)
                 .clickable(onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size(if (dense) 18.dp else 20.dp))
+            Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size(if (dense) 21.dp else 24.dp))
         }
     }
 
@@ -1014,35 +997,28 @@ private fun Controls(
             horizontalArrangement = Arrangement.spacedBy(if (dense) 8.dp else 14.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Round(if (dense) 42.dp else 48.dp, AppIcons.SkipPrevious, stringResource(R.string.previous), if (dense) 22.dp else 26.dp, onPrevious)
+            Round(if (dense) 46.dp else 54.dp, AppIcons.SkipPrevious, stringResource(R.string.previous), if (dense) 24.dp else 28.dp, onPrevious)
             Ghost(AppIcons.FastRewind, "-5 s", ink.copy(alpha = 0.82f), onBack5)
-            // The play control stays dominant, with a soft accent halo around its white disc.
+            // A plain black play button stays dominant without an extra decorative halo.
             Box(contentAlignment = Alignment.Center) {
                 Box(
-                    Modifier
-                        .size(if (dense) 84.dp else 96.dp)
-                        .clip(CircleShape)
-                        .background(Brush.radialGradient(listOf(accent.copy(alpha = 0.34f), accent.copy(alpha = 0.06f), Color.Transparent)))
-                        .border(1.5.dp, accent.copy(alpha = 0.42f), CircleShape),
-                )
-                Box(
                     modifier = Modifier
-                        .size(if (dense) 62.dp else 72.dp)
+                        .size(if (dense) 66.dp else 78.dp)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.onSurface)
+                        .background(Color.Black)
                         .clickable(onClick = onPlayPause),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = if (state.isPlaying) AppIcons.Pause else AppIcons.Play,
                         contentDescription = stringResource(if (state.isPlaying) R.string.pause else R.string.play),
-                        tint = MaterialTheme.colorScheme.background,
+                        tint = Color.White,
                         modifier = Modifier.size(if (dense) 30.dp else 36.dp),
                     )
                 }
             }
             Ghost(AppIcons.FastForward, "+5 s", ink.copy(alpha = 0.82f), onForward5)
-            Round(if (dense) 42.dp else 48.dp, AppIcons.SkipNext, stringResource(R.string.next), if (dense) 22.dp else 26.dp, onNext)
+            Round(if (dense) 46.dp else 54.dp, AppIcons.SkipNext, stringResource(R.string.next), if (dense) 24.dp else 28.dp, onNext)
         }
         if (showSecondary) Row(
             modifier = Modifier.padding(top = if (dense) 6.dp else 9.dp),
@@ -1074,6 +1050,9 @@ private fun Controls(
 private fun ModeStrip(
     state: PlaybackState,
     showNav: Boolean,
+    loved: Boolean,
+    loveEnabled: Boolean,
+    onLove: () -> Unit,
     onShuffle: () -> Unit,
     onRepeat: () -> Unit,
     onReplay: () -> Unit,
@@ -1090,6 +1069,13 @@ private fun ModeStrip(
                 IconButton(onClick = onUpNext) {
                     Icon(AppIcons.ListBullet, contentDescription = stringResource(R.string.up_next), tint = muted)
                 }
+            }
+            IconButton(onClick = onLove, enabled = loveEnabled) {
+                Icon(
+                    imageVector = if (loved) AppIcons.Heart else AppIcons.HeartOutline,
+                    contentDescription = stringResource(if (loved) R.string.unlove else R.string.love),
+                    tint = if (loved) Color(0xFFFF2D55) else muted.copy(alpha = if (loveEnabled) 1f else 0.4f),
+                )
             }
             val shuffleLabel = stringResource(
                 when (state.shuffleMode) {

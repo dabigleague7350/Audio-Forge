@@ -152,7 +152,7 @@ private fun colorScheme(dark: Boolean, style: ThemeStyle): ColorScheme {
         }
         ColourStyle.Custom -> {
             val tones = accentTones(style.accent, dark)
-            val primary = Color(tones.primary)
+            val primary = Color(style.accent)
             val onPrimary = Color(tones.onPrimary)
             (if (dark) DarkColors else LightColors).copy(
                 primary = primary,

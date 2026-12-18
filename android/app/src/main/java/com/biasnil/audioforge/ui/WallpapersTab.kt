@@ -22,6 +22,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -44,6 +45,7 @@ import com.biasnil.audioforge.data.TrackSort
 import com.biasnil.audioforge.data.searchTracks
 import com.biasnil.audioforge.data.sortTracks
 import com.biasnil.audioforge.linkdownload.LinkDownloadFeature
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /**
@@ -176,6 +178,13 @@ private fun LevelShowcase() {
     var results by remember(level, current?.title, current?.artist) { mutableStateOf<List<com.biasnil.audioforge.data.ShowcaseVideo>?>(null) }
     var searching by remember(level, current?.title, current?.artist) { mutableStateOf(false) }
     var searchError by remember(level, current?.title, current?.artist) { mutableStateOf<String?>(null) }
+    val suggestedQuery = remember(current?.title, current?.artist, level) {
+        listOf(current?.title.orEmpty(), current?.artist.orEmpty(), level)
+            .filter { it.isNotBlank() }
+            .distinct()
+            .joinToString(" ") + " gameplay"
+    }
+    var query by rememberSaveable(current?.title, current?.artist, level) { mutableStateOf(suggestedQuery) }
     val finder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null && levelTracks.isNotEmpty()) {
             container.wallpapers.addEntry(uri, levelTracks.map { it.uri })
@@ -185,7 +194,7 @@ private fun LevelShowcase() {
 
     SectionHeader("Showcase finder")
     Text(
-        text = "Search videos for the song or album currently playing. Matching results stay in Track Fusion and can be previewed here.",
+        text = "Search videos for the current song or album. Edit the search terms if the first results miss the level; previews stay in Track Fusion.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(horizontal = 16.dp),
@@ -203,17 +212,25 @@ private fun LevelShowcase() {
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
     )
+    OutlinedTextField(
+        value = query,
+        onValueChange = { query = it },
+        label = { Text("Search terms") },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+    )
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
         Button(
-            enabled = !searching,
+            enabled = !searching && query.isNotBlank(),
             onClick = {
                 searching = true
                 searchError = null
                 results = null
-                val query = listOf(current.title, current.artist, level, "gameplay showcase wallpaper").filter { it.isNotBlank() }.joinToString(" ")
                 scope.launch {
                     try {
                         results = com.biasnil.audioforge.data.ShowcaseSearchRepository.search(query, limit = 8)
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         searchError = e.message ?: "Video search failed."
                     } finally {

@@ -128,7 +128,8 @@ fun ThemeSettings() {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             ACCENT_SWATCHES.forEachIndexed { index, argb ->
-                val selected = settings.colourStyle == ColourStyle.Custom && settings.accentColor == argb
+                val selected = settings.colourStyle == ColourStyle.Custom &&
+                    (settings.accentColor and 0x00FFFFFF) == (argb and 0x00FFFFFF)
                 val label = stringResource(R.string.theme_colour_number, index + 1)
                 Box(
                     modifier = Modifier
@@ -174,7 +175,8 @@ fun ThemeSettings() {
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             THEME_PACKS.forEach { pack ->
-                val picked = settings.colourStyle == ColourStyle.Custom && settings.accentColor == pack.accent
+                val picked = settings.colourStyle == ColourStyle.Custom &&
+                    (settings.accentColor and 0x00FFFFFF) == (pack.accent and 0x00FFFFFF)
                 Column(
                     modifier = Modifier
                         .width(104.dp)
@@ -222,12 +224,13 @@ fun ThemeSettings() {
 
     SettingAnchor("appearance.custom_accent") {
         ThemeGroupLabel("Any colour")
-        // The colour itself: hue all the way round, and how loud it is. Both write the same
-        // accentColor the swatches write, so everything that follows the accent follows this too.
+        // Hue and opacity write the same accentColor as the swatches, so the theme uses the selected colour.
         var hsv by remember { mutableStateOf(hsvOf(settings.accentColor)) }
+        var opacity by remember { mutableStateOf(android.graphics.Color.alpha(settings.accentColor) / 255f) }
         LaunchedEffect(settings.accentColor) {
             val now = hsvOf(settings.accentColor)
             if (kotlin.math.abs(now[0] - hsv[0]) > 1f || kotlin.math.abs(now[1] - hsv[1]) > 0.02f) hsv = now
+            opacity = android.graphics.Color.alpha(settings.accentColor) / 255f
         }
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -235,7 +238,7 @@ fun ThemeSettings() {
                     Modifier
                         .size(40.dp)
                         .clip(CircleShape)
-                        .background(Brush.verticalGradient(listOf(Color(accentFrom(hsv)), Color(accentFrom(hsv)).copy(alpha = 0.45f))))
+                        .background(Brush.verticalGradient(listOf(Color(accentFrom(hsv, opacity)), Color(accentFrom(hsv, opacity)).copy(alpha = 0.45f))))
                         .border(1.5.dp, Color.White.copy(alpha = 0.6f), CircleShape),
                 )
                 Spacer(Modifier.width(12.dp))
@@ -262,7 +265,7 @@ fun ThemeSettings() {
                     value = hsv[0],
                     onValueChange = { h ->
                         hsv = floatArrayOf(h, hsv[1], hsv[2])
-                        store.update { it.copy(colourStyle = ColourStyle.Custom, accentColor = accentFrom(hsv)) }
+                        store.update { it.copy(colourStyle = ColourStyle.Custom, accentColor = accentFrom(hsv, opacity)) }
                     },
                     valueRange = 0f..360f,
                     colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.Transparent, inactiveTrackColor = Color.Transparent),
@@ -270,18 +273,18 @@ fun ThemeSettings() {
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Soft", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.theme_accent_transparent), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Slider(
-                    value = hsv[1],
-                    onValueChange = { sat ->
-                        hsv = floatArrayOf(hsv[0], sat, hsv[2])
-                        store.update { it.copy(colourStyle = ColourStyle.Custom, accentColor = accentFrom(hsv)) }
+                    value = opacity.coerceIn(0.35f, 1f),
+                    onValueChange = { value ->
+                        opacity = value
+                        store.update { it.copy(colourStyle = ColourStyle.Custom, accentColor = accentFrom(hsv, opacity)) }
                     },
-                    valueRange = 0.25f..1f,
-                    colors = SliderDefaults.colors(thumbColor = Color(accentFrom(hsv)), activeTrackColor = Color(accentFrom(hsv))),
+                    valueRange = 0.35f..1f,
+                    colors = SliderDefaults.colors(thumbColor = Color(accentFrom(hsv, opacity)), activeTrackColor = Color(accentFrom(hsv, opacity))),
                     modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
                 )
-                Text("Deep", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.theme_accent_opaque), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -314,9 +317,12 @@ private val THEME_PACKS = listOf(
 /** A colour as hue / saturation / value, for the wheel. */
 private fun hsvOf(argb: Int): FloatArray = FloatArray(3).also { android.graphics.Color.colorToHSV(argb, it) }
 
-/** Hue + saturation to a full-brightness colour. */
-private fun accentFrom(hsv: FloatArray): Int =
-    android.graphics.Color.HSVToColor(floatArrayOf(hsv[0].coerceIn(0f, 360f), hsv[1].coerceIn(0f, 1f), hsv[2].coerceIn(0.55f, 1f)))
+/** Hue + saturation + opacity to a full-brightness colour. */
+private fun accentFrom(hsv: FloatArray, opacity: Float): Int =
+    android.graphics.Color.HSVToColor(
+        (opacity.coerceIn(0.35f, 1f) * 255).toInt(),
+        floatArrayOf(hsv[0].coerceIn(0f, 360f), hsv[1].coerceIn(0f, 1f), hsv[2].coerceIn(0.55f, 1f)),
+    )
 
 /** What to call the hue you are on, so the wheel is not just a number. */
 private fun hueName(hue: Float): String = when (((hue % 360f) + 360f) % 360f) {

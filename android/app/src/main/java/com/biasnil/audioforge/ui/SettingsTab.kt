@@ -215,13 +215,12 @@ private fun SettingsSectionContent(section: SettingsSection, onBack: () -> Unit,
     }
 }
 
-/** Games & extras: Beat Bubbles, Beat Tiles, Anime Characters and the Home layout. */
+/** Games & extras: rhythm games and the anime-character options. */
 @Composable
 private fun ExtrasSettings(onOpenPage: (Page) -> Unit) {
     val store = LocalAppContainer.current.store
     val settings by store.settings.collectAsStateWithLifecycle()
 
-    OnTab(0) {
     SettingsGroupLabel("Rhythm games")
     SettingAnchor("extras.rhythm_games") {
         SettingsLinkRow("Open Bubbles Beat") { onOpenPage(Page.BeatGame) }
@@ -284,25 +283,6 @@ private fun ExtrasSettings(onOpenPage: (Page) -> Unit) {
             onClick = { store.update { it.copy(beatBestScore = 0, beatBestCombo = 0, beatBestRank = "") } },
             modifier = Modifier.padding(horizontal = 8.dp),
         ) { Text("Reset best score") }
-    }
-    }
-
-    OnTab(1) {
-    SettingsGroupLabel("Home")
-    SettingAnchor("extras.home_beat") {
-        SettingsSwitchRow(
-            label = stringResource(R.string.extras_home_beat),
-            checked = settings.homeBeatCard,
-            onCheckedChange = { on -> store.update { it.copy(homeBeatCard = on) } },
-        )
-    }
-    SettingAnchor("extras.home_browse") {
-        SettingsSwitchRow(
-            label = stringResource(R.string.extras_home_browse),
-            checked = settings.homeBrowseChips,
-            onCheckedChange = { on -> store.update { it.copy(homeBrowseChips = on) } },
-        )
-    }
     }
 }
 
@@ -685,6 +665,21 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
                 ) { Text(label, maxLines = 1) }
             }
         }
+    }
+    SettingsGroupLabel("Home")
+    SettingAnchor("appearance.home_beat") {
+        SettingsSwitchRow(
+            label = stringResource(R.string.extras_home_beat),
+            checked = settings.homeBeatCard,
+            onCheckedChange = { on -> store.update { it.copy(homeBeatCard = on) } },
+        )
+    }
+    SettingAnchor("appearance.home_browse") {
+        SettingsSwitchRow(
+            label = stringResource(R.string.extras_home_browse),
+            checked = settings.homeBrowseChips,
+            onCheckedChange = { on -> store.update { it.copy(homeBrowseChips = on) } },
+        )
     }
     }
 }
