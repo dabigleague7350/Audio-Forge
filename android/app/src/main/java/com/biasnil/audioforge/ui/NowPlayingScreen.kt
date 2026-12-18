@@ -294,12 +294,45 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 val ink = MaterialTheme.colorScheme.onSurface
                 Column(
                     Modifier
-                        .clip(RoundedCornerShape(30.dp))
-                        .background(Brush.verticalGradient(listOf(panel.copy(alpha = 0.26f), panel.copy(alpha = 0.06f))))
+                        // Round 11: the wave bar and the transport are one deck now -- one rounder card,
+                        // a label and a style switch at the top, the waveform taking most of the room, and
+                        // the buttons sitting inside the same card instead of in a row underneath it.
+                        .clip(RoundedCornerShape(34.dp))
+                        .background(Brush.verticalGradient(listOf(panel.copy(alpha = 0.30f), panel.copy(alpha = 0.05f))))
                         .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.62f))
-                        .border(1.dp, ink.copy(alpha = 0.14f), RoundedCornerShape(30.dp))
-                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                        .border(1.dp, ink.copy(alpha = 0.14f), RoundedCornerShape(34.dp))
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
                 ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp, top = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = if (track.isRadio) "LIVE" else if (showWaveform) "WAVEFORM" else "TRACK",
+                            color = ink.copy(alpha = 0.5f),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = 1.6.sp,
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(ink.copy(alpha = 0.08f))
+                                .clickable {
+                                    AeroSounds.play(AeroSounds.Kind.Tap)
+                                    container.store.update { it.copy(waveformSeekBar = !it.waveformSeekBar) }
+                                }
+                                .padding(horizontal = 12.dp, vertical = 5.dp),
+                        ) {
+                            Text(
+                                text = if (settings.waveformSeekBar) "Bars" else "Wave",
+                                color = ink.copy(alpha = 0.8f),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
                     if (track.isRadio) {
                         LiveBadge()
                     } else {
@@ -385,8 +418,15 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
         BoxWithConstraints(
             Modifier
                 .fillMaxSize()
+                // Round 11: the bubbles used to live on the library and nowhere else, so pop pop stopped
+                // the moment a song was opened. They float here too, over the player, and they pop the
+                // same way -- the only thing on this screen that answers a touch on empty space.
+                .bubbleTaps()
                 .background(MaterialTheme.colorScheme.background)
         ) {
+            CompositionLocalProvider(LocalBackdropAnimated provides true) {
+                BubbleField(Modifier.fillMaxSize())
+            }
             // Turned on its side the screen is laid out in two halves (picture | controls, or controls | lyrics).
             val landscape = maxWidth > maxHeight
             val screenHeight = maxHeight
@@ -461,7 +501,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             }
                         }
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            transport(44.dp)
+                            transport(62.dp)
                             modeStrip(false)
                         }
                     }
@@ -514,7 +554,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             .weight(1f),
                     )
                     modeStrip(false)
-                    transport(56.dp)
+                    transport(78.dp)
                     extrasRow()
                 }
             } else {
@@ -524,14 +564,16 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 val roomWidth = maxWidth
                 // The waveform and the art share the screen with the title, the transport and the dock:
                 // both are capped, so tall phones do not get a huge picture and no room for the bars.
-                val deckWave = (maxHeight * 0.09f).coerceIn(52.dp, 76.dp)
+                // Round 11: the waveform is the thing you look at while a song plays, so it got the room: it nearly
+                // doubled, and the deck it sits in grew with it.
+                val deckWave = (maxHeight * 0.14f).coerceIn(76.dp, 118.dp)
                 // The art/video always fills the stage. The size preference now controls only the
                 // floating empty frame, which keeps the source cover's real aspect ratio.
                 // Picture size (Settings > Wallpaper): 100% fills the whole stage edge to edge; less shows the cover, the
                 // live wallpaper or the visualizer as a rounded card (down to 55%), with the colours of the page around it.
                 val full = settings.videoWallpaperSizePercent >= 98
                 val frameScale = (0.55f + 0.45f * settings.videoWallpaperSizePercent / 100f).coerceIn(0.55f, 1f)
-                val frameShape = RoundedCornerShape(22.dp)
+                val frameShape = RoundedCornerShape(34.dp)
                 val deckStage = (maxHeight * 0.38f).coerceIn(140.dp, 380.dp)
                 val stage: @Composable (Modifier, Dp, Dp) -> Unit = { outer, roomWidth, stageHeight ->
                 Box(
@@ -569,10 +611,16 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                         Crossfade(targetState = cover, animationSpec = tween(300), label = "stageCover", modifier = Modifier.fillMaxSize()) { bitmap ->
                             if (bitmap != null) {
                                 val image = remember(bitmap) { bitmap.asImageBitmap() }
+                                // Round 11: the artwork used to be cropped to fill the frame, so a square
+                                // cover lost its top and bottom (or a tall one its sides) and the album was
+                                // never seen whole. It is fitted instead -- the frame already matches the
+                                // cover's own shape, and anything left over is the blurred backdrop showing
+                                // through, not a cut.
                                 Image(
                                     bitmap = image,
                                     contentDescription = null,
-                                    contentScale = ContentScale.Crop,
+                                    contentScale = ContentScale.Fit,
+                                    filterQuality = FilterQuality.Medium,
                                     modifier = Modifier.fillMaxSize(),
                                 )
                             }
@@ -602,7 +650,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 if (landscape) {
                     // Picture on the left, the whole player on the right.
                     stage(Modifier.align(Alignment.CenterStart).statusBarsPadding().fillMaxHeight().fillMaxWidth(0.42f), maxWidth * 0.42f, maxHeight)
-                    val waveLand = ((maxHeight - 300.dp) * 0.62f).coerceIn(60.dp, 96.dp)
+                    val waveLand = ((maxHeight - 300.dp) * 0.72f).coerceIn(84.dp, 124.dp)
                     Column(
                         modifier = Modifier
                             .align(Alignment.CenterEnd)
@@ -670,7 +718,22 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                                 val (title, subtitle) = nowPlayingText(shown, state.liveTitle)
                                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                                     TitleBlock(title, subtitle, large = true, modifier = Modifier.fillMaxWidth())
-                                    CoverRibbonBar(cover, Modifier.padding(top = 7.dp).width(132.dp), thicknessDp = 6)
+                                    // Round 11: the five-colour ribbon read as a mistake -- five unrelated
+                                    // stripes under the title. In its place, one soft bar in the cover's own
+                                    // colour, fading out at both ends: a light, not a swatch card.
+                                    val glow = themeColor ?: MaterialTheme.colorScheme.primary
+                                    Box(
+                                        Modifier
+                                            .padding(top = 8.dp)
+                                            .width(148.dp)
+                                            .height(3.dp)
+                                            .clip(RoundedCornerShape(2.dp))
+                                            .background(
+                                                Brush.horizontalGradient(
+                                                    listOf(Color.Transparent, glow.copy(alpha = 0.9f), Color.Transparent)
+                                                )
+                                            ),
+                                    )
                                 }
                             }
                             transport(deckWave)

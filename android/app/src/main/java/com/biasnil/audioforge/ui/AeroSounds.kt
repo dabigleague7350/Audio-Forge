@@ -33,15 +33,15 @@ object AeroSounds {
      * (the synthesiser normalises its own peaks) and were still landing at what felt like full volume on
      * a phone speaker, so the whole bubble family now sits well under the music and the hit cues.
      */
-    private const val BUBBLE_GAIN = 0.86f
+    private const val BUBBLE_GAIN = 1.0f
 
     /**
      * Every synthesised sound is normalised to a peak, so the peak *is* its loudness. Bubble pops are
      * kept at 0.30 of full scale (they used to be 0.90, which is why they sounded like 100%), hits at
      * about 0.30, and only the rare fanfare recording stays as loud as it always was.
      */
-    private const val POP_PEAK = 0.30
-    private const val HIT_PEAK = 0.30
+    private const val POP_PEAK = 0.40
+    private const val HIT_PEAK = 0.38
 
     @Volatile
     var enabled: Boolean = true

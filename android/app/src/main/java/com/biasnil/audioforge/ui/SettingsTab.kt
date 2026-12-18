@@ -471,14 +471,8 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
             onCheckedChange = { on -> store.update { it.copy(mirrorLayout = on) } },
         )
     }
-    SettingAnchor("appearance.waveform") {
-        SettingsSwitchRow(
-            label = stringResource(R.string.settings_waveform_seekbar),
-            checked = settings.waveformSeekBar,
-            info = stringResource(R.string.settings_waveform_seekbar_info),
-            onCheckedChange = { on -> store.update { it.copy(waveformSeekBar = on) } },
-        )
-    }
+    // Round 11: the waveform switch moved to the Visualizer page, where the waveforms are, so that page
+    // is not two rows and Appearance is not seventeen.
     SettingAnchor("appearance.widgets") {
         SettingsLinkRow(stringResource(R.string.widgets_settings_row)) { onOpenPage(Page.Widgets) }
     }
@@ -899,15 +893,10 @@ private fun SmartSettings() {
 
     SettingAnchor("smart.genres") { GenreDetectionRow() }
 
-    val locked = !settings.analysisCompleted
-    if (locked) {
-        Text(
-            text = stringResource(R.string.smart_locked),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-        )
-    }
+    // Round 11: nothing here is locked behind the analysis any more (see AppSettings.smartEnabled). The
+    // numbers arrive song by song as they are played, and a song without them simply gets the plain
+    // version of each feature, so the page is usable from the first launch and costs nothing to open.
+    val locked = false
     SettingAnchor("smart.transitions") {
         SettingsSwitchRow(
             label = stringResource(R.string.smart_transitions),
@@ -945,6 +934,14 @@ private fun SmartSettings() {
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(horizontal = 16.dp),
+    )
+    Text(
+        text = "Nothing here needs the full analysis. Each song is measured on its own, seven seconds into " +
+            "its first play, and a song that has not been measured yet simply gets the plain crossfade, the " +
+            "plain shuffle, and no trimming -- so turning these on costs no time and no battery.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
     )
 }
 
@@ -1057,6 +1054,16 @@ private fun LyricsSettings() {
             info = stringResource(R.string.settings_lyrics_lock_screen_explanation),
             checked = settings.lyricsOnNowPlaying,
             onCheckedChange = { on -> store.update { it.copy(lyricsOnNowPlaying = on) } },
+        )
+    }
+    // Round 11: the switch that decides whether Clear mode (and the minigames) show the lyrics at all
+    // lived only on the clear-screen menu; the Lyrics page is where anyone would look for it.
+    SettingAnchor("lyrics.clean_mode") {
+        SettingsSwitchRow(
+            label = "Lyrics in Clear mode",
+            info = "Show the line being sung at the bottom of Clear mode and of the minigames. Word-timed lyrics light up word by word.",
+            checked = settings.cleanLyrics,
+            onCheckedChange = { on -> store.update { it.copy(cleanLyrics = on) } },
         )
     }
     SettingAnchor("lyrics.musixmatch") {

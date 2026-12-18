@@ -264,9 +264,14 @@ data class AppSettings(
     /** ... unless the user added it by hand (track URIs; imported songs are added too). */
     val addedByHand: Set<String> = emptySet(),
 ) {
-    val smartEnabled: Boolean get() = analysisCompleted && smartTransitions
-    val beatMatchEnabled: Boolean get() = analysisCompleted && beatMatchedCrossfade && crossfadeEnabled
-    val harmonicEnabled: Boolean get() = analysisCompleted && harmonicShuffle
+    // Round 11: none of these wait for a whole-library analysis any more. Each one is decided per song,
+    // from that song's own numbers if it has them and from a plain, safe fallback if it does not (a
+    // normal crossfade, an ordinary shuffle, nothing trimmed). Before, the switches sat greyed out behind
+    // an analysis of every file on the phone -- hours of work and a flat battery -- so nobody ever got
+    // to use them at all, which is exactly what happened here.
+    val smartEnabled: Boolean get() = smartTransitions
+    val beatMatchEnabled: Boolean get() = beatMatchedCrossfade && crossfadeEnabled
+    val harmonicEnabled: Boolean get() = harmonicShuffle
 
     companion object {
         const val EQ_BAND_COUNT = 10

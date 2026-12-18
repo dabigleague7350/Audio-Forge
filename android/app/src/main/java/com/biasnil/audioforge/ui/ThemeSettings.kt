@@ -2,6 +2,19 @@ package com.biasnil.audioforge.ui
 
 import android.os.Build
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,6 +24,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -143,6 +157,178 @@ fun ThemeSettings() {
         }
     }
 
+    // -----------------------------------------------------------------------------------------
+    // Round 11: a theme of your own.
+    //
+    // The swatches above pick one colour out of ten. These two blocks go further: six whole themes
+    // (accent + look + black/soft, in one tap) and a real colour wheel for anything else, so the app
+    // can look like nothing else on the phone without editing a file.
+    // -----------------------------------------------------------------------------------------
+    SettingAnchor("appearance.theme_packs") {
+        ThemeGroupLabel("Theme packs")
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            THEME_PACKS.forEach { pack ->
+                val picked = settings.colourStyle == ColourStyle.Custom && settings.accentColor == pack.accent
+                Column(
+                    modifier = Modifier
+                        .width(104.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(Brush.linearGradient(listOf(Color(pack.accent).copy(alpha = 0.85f), Color(pack.accent).copy(alpha = 0.32f))))
+                        .aeroGloss(18.dp, strength = 0.7f)
+                        .border(
+                            width = if (picked) 2.dp else 1.dp,
+                            color = if (picked) Color.White.copy(alpha = 0.9f) else Color.White.copy(alpha = 0.22f),
+                            shape = RoundedCornerShape(18.dp),
+                        )
+                        .clickable {
+                            AeroSounds.play(AeroSounds.Kind.Tap)
+                            store.update { settings ->
+                                settings.copy(
+                                    colourStyle = ColourStyle.Custom,
+                                    accentColor = pack.accent,
+                                    pureBlack = pack.pureBlack,
+                                    frutigerAero = pack.look == 1,
+                                    aquaLook = pack.look == 2,
+                                    ecoLook = pack.look == 3,
+                                    extraLook = pack.extraLook,
+                                )
+                            }
+                        }
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Box(Modifier.size(14.dp).clip(CircleShape).background(Color(pack.accent)))
+                        Box(Modifier.size(14.dp).clip(CircleShape).background(Color(pack.second).copy(alpha = 0.9f)))
+                        Box(Modifier.size(14.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.85f)))
+                    }
+                    Text(pack.name, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                }
+            }
+        }
+        Text(
+            text = "A pack sets the accent colour, the look behind the library and how dark the window is, all at once. Nothing else is touched.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+        )
+    }
+
+    SettingAnchor("appearance.custom_accent") {
+        ThemeGroupLabel("Any colour")
+        // The colour itself: hue all the way round, and how loud it is. Both write the same
+        // accentColor the swatches write, so everything that follows the accent follows this too.
+        var hsv by remember { mutableStateOf(hsvOf(settings.accentColor)) }
+        LaunchedEffect(settings.accentColor) {
+            val now = hsvOf(settings.accentColor)
+            if (kotlin.math.abs(now[0] - hsv[0]) > 1f || kotlin.math.abs(now[1] - hsv[1]) > 0.02f) hsv = now
+        }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(Brush.verticalGradient(listOf(Color(accentFrom(hsv)), Color(accentFrom(hsv)).copy(alpha = 0.45f))))
+                        .border(1.5.dp, Color.White.copy(alpha = 0.6f), CircleShape),
+                )
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    text = hueName(hsv[0]),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            // Hue: the whole wheel, drawn as a gradient under a plain slider.
+            Box(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(18.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(
+                            Brush.horizontalGradient(
+                                (0..12).map { i -> Color(android.graphics.Color.HSVToColor(floatArrayOf(i * 30f, 0.78f, 0.98f))) }
+                            )
+                        ),
+                )
+                Slider(
+                    value = hsv[0],
+                    onValueChange = { h ->
+                        hsv = floatArrayOf(h, hsv[1], hsv[2])
+                        store.update { it.copy(colourStyle = ColourStyle.Custom, accentColor = accentFrom(hsv)) }
+                    },
+                    valueRange = 0f..360f,
+                    colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.Transparent, inactiveTrackColor = Color.Transparent),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Soft", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Slider(
+                    value = hsv[1],
+                    onValueChange = { sat ->
+                        hsv = floatArrayOf(hsv[0], sat, hsv[2])
+                        store.update { it.copy(colourStyle = ColourStyle.Custom, accentColor = accentFrom(hsv)) }
+                    },
+                    valueRange = 0.25f..1f,
+                    colors = SliderDefaults.colors(thumbColor = Color(accentFrom(hsv)), activeTrackColor = Color(accentFrom(hsv))),
+                    modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                )
+                Text("Deep", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+
+}
+
+/** A small heading inside the theme block (the settings pages' own one is private to them). */
+@Composable
+private fun ThemeGroupLabel(text: String) {
+    Text(
+        text = text.uppercase(),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 2.dp),
+    )
+}
+
+/** The six packs: accent, second colour for the preview, the look behind the library, and the window. */
+private class ThemePack(val name: String, val accent: Int, val second: Int, val look: Int, val extraLook: Int, val pureBlack: Boolean)
+
+private val THEME_PACKS = listOf(
+    ThemePack("Blue glass", 0xFF0A84FF.toInt(), 0xFF63D2FF.toInt(), look = 1, extraLook = 0, pureBlack = true),
+    ThemePack("Sunset", 0xFFFF7A45.toInt(), 0xFFFFC46B.toInt(), look = 1, extraLook = 1, pureBlack = false),
+    ThemePack("Deep sea", 0xFF00A9A5.toInt(), 0xFF7BE0D6.toInt(), look = 2, extraLook = 0, pureBlack = true),
+    ThemePack("Canopy", 0xFF3FA45B.toInt(), 0xFFB7E36A.toInt(), look = 3, extraLook = 0, pureBlack = false),
+    ThemePack("Neon", 0xFFFF3D8B.toInt(), 0xFFB14BFF.toInt(), look = 1, extraLook = 4, pureBlack = true),
+    ThemePack("Arctic", 0xFF8FD3FF.toInt(), 0xFFDDF1FF.toInt(), look = 1, extraLook = 2, pureBlack = false),
+)
+
+/** A colour as hue / saturation / value, for the wheel. */
+private fun hsvOf(argb: Int): FloatArray = FloatArray(3).also { android.graphics.Color.colorToHSV(argb, it) }
+
+/** Hue + saturation to a full-brightness colour. */
+private fun accentFrom(hsv: FloatArray): Int =
+    android.graphics.Color.HSVToColor(floatArrayOf(hsv[0].coerceIn(0f, 360f), hsv[1].coerceIn(0f, 1f), hsv[2].coerceIn(0.55f, 1f)))
+
+/** What to call the hue you are on, so the wheel is not just a number. */
+private fun hueName(hue: Float): String = when (((hue % 360f) + 360f) % 360f) {
+    in 0f..20f, in 340f..360f -> "Red"
+    in 20f..45f -> "Amber"
+    in 45f..70f -> "Yellow"
+    in 70f..160f -> "Green"
+    in 160f..200f -> "Teal"
+    in 200f..250f -> "Blue"
+    in 250f..290f -> "Indigo"
+    in 290f..340f -> "Magenta"
+    else -> "Colour"
 }
 
 

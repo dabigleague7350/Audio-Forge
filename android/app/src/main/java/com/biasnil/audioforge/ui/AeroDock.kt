@@ -34,6 +34,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.biasnil.audioforge.R
 
 /**
@@ -184,13 +185,17 @@ fun AeroDock(
                                 icon,
                                 contentDescription = label,
                                 tint = if (isSelected) accent else onBar.copy(alpha = if (glassy) 0.85f else 0.75f),
-                                modifier = Modifier.size(26.dp),
+                                // Round 11: a touch bigger, and the label under it with it -- the dock is
+                                // the one control on every screen, and its words were the smallest text in
+                                // the app at a size nobody could read from arm's length.
+                                modifier = Modifier.size(28.dp),
                             )
                         }
                     }
                     Text(
                         text = label,
                         style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 11.5.sp,
                             shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.55f), Offset(0f, 1.5f), 4f),
                         ),
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
