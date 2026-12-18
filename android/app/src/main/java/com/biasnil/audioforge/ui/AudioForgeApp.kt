@@ -253,6 +253,7 @@ private fun AudioForgeAppContent(container: AppContainer) {
         // for a song that already has its numbers.
         val currentSongUri by remember { container.playback.state.map { it.current?.uri }.distinctUntilChanged() }
             .collectAsStateWithLifecycle(initialValue = null)
+        val noteMapContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
         LaunchedEffect(currentSongUri) {
             val uri = currentSongUri ?: return@LaunchedEffect
             val playback = container.playback
@@ -266,6 +267,9 @@ private fun AudioForgeAppContent(container: AppContainer) {
             // Both are cached per track, so replaying the same file does not repeat completed work.
             if (container.analysis.analysisFor(track) == null) container.analyzer.start(listOf(track))
             if (container.genres.genreFor(track) == null) container.genreAnalyzer.start(listOf(track))
+            // The rhythm games' note map is listened to at the same moment, so the game's intro no longer
+            // waits on "Listening to the song" (the work is cached in memory and on disk).
+            try { com.biasnil.audioforge.audio.NoteMap.get(noteMapContext, uri) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }
         }
 
         // The app stays in portrait. Only Now Playing turns with the phone: the minigames (their pages

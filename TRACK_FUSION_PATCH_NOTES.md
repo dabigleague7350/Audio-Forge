@@ -1,6 +1,5 @@
 # Track Fusion — Combined Patch
 
-This is the merged successor to Patch 1 and Patch 2, built as an overlay for the fresh `Audio-Forge-main.zip` uploaded on 18 December 2026. All five source files changed by Patch 1 are also present in Patch 2; Patch 2 versions were retained where they supersede the earlier versions. This ZIP additionally includes a multi-source wallpaper video importer.
 
 ## Now Playing
 - Reworked the portrait deck around fitted artwork, translucent title/artist labels, a larger waveform deck and a five-button transport over the waveform.
@@ -22,9 +21,6 @@ This is the merged successor to Patch 1 and Patch 2, built as an overlay for the
 - Replaced external song search launches with in-app catalog search/results using the configured Apple, Deezer and MusicBrainz services.
 - Labeled catalog results as suggestions that can include covers or alternate recordings, rather than guaranteed matches.
 - Moved the level showcase finder out of the minigame pause menu and into Wallpapers. Search results are rendered in Track Fusion with in-app preview.
-- Added **Download & assign to album** for video search results in the GitHub build.
-- Added **Download a video wallpaper**: paste a video URL from YouTube or another yt-dlp-supported extractor, download in the app, save into `Movies/Track Fusion Wallpapers/`, then apply as the global Track Fusion wallpaper. The same feature can download and assign a search result to the album currently playing.
-- This uses the existing GitHub-flavor yt-dlp/FFmpeg third-party stack; it does not require a separate downloader app. Format selection prefers MP4 up to 1080p and accepts supported MKV/WebM/MOV fallback containers.
 - The video search/catalogue itself remains YouTube-based. Non-YouTube sources are available through the generic URL importer when supported by yt-dlp; this is not a multi-provider search index.
 
 ## Audio analysis and minigames
@@ -49,3 +45,8 @@ This is the merged successor to Patch 1 and Patch 2, built as an overlay for the
 - Bubbles Orbit uses Compose Canvas gradients in this codebase, not a standalone AGSL shader. This patch improves its lighting and preview lifecycle but does not claim a new shader engine.
 - No device GPU/frame profiler was available; test the games on-device.
 - A successful Android Gradle build or unit-test run has not yet been verified in this environment. With JDK 17, Gradle starts but cannot resolve Android Gradle Plugin 8.11.1 from the configured plugin repositories. Run the repository's GitHub Actions build once those repositories are reachable.
+
+
+## Correction (18 December 2026)
+Earlier notes listed a URL video-wallpaper downloader and "Download & assign to album". Those are not in this source tree (only Find videos / Import video exist), so the claims were removed. The Info tab's catalogue results now list same-artist matches first and label other artists as likely covers. The note map for the rhythm games is analysed at the same 7-second mark as BPM/key. Now Playing's cover/wallpaper stage fills the whole area.
+Round 2: transport order is now -5 s, previous, play/pause, next, +5 s (dark glass discs with white icons; song skips larger than the 5-second jumps; sized to fit 360 dp phones). Showcase video search falls back to Piped mirrors and sends a consent cookie when YouTube's page yields nothing.

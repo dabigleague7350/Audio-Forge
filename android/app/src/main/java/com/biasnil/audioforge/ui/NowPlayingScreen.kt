@@ -567,13 +567,10 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                         val sourceAspect = cover?.let { it.width.toFloat() / it.height.coerceAtLeast(1) } ?: availableAspect
                         val frameWidth: Dp
                         val frameHeight: Dp
-                        if (sourceAspect >= availableAspect) {
-                            frameWidth = maxWidth * frameScale
-                            frameHeight = frameWidth / sourceAspect
-                        } else {
-                            frameHeight = maxHeight * frameScale
-                            frameWidth = frameHeight * sourceAspect
-                        }
+                        // The cover and the wallpaper fill the whole stage (the green outline), whatever the
+                        // picture's own shape; the frame is invisible (no border), only the size setting shrinks it.
+                        frameWidth = maxWidth * frameScale
+                        frameHeight = maxHeight * frameScale
                         Box(
                             modifier = (if (full) Modifier.fillMaxSize() else Modifier
                                 .size(frameWidth, frameHeight)
@@ -991,34 +988,52 @@ private fun Controls(
     }
 
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        // Five primary transport actions: track back, short seek, play/pause, short seek, track next.
+        // Five primary transport actions, left to right: -5 s, previous song, play/pause, next song, +5 s.
+        // The four skips are dark glass discs with white icons so they read clearly over the waveform;
+        // the song skips are a step bigger than the 5-second jumps, and play stays the biggest.
+        @Composable
+        fun Skip(size: Dp, icon: ImageVector, description: String, iconSize: Dp, onClick: () -> Unit) {
+            Box(
+                modifier = Modifier
+                    .size(size)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.62f))
+                    .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape)
+                    .clickable(onClick = onClick),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, contentDescription = description, tint = Color.White, modifier = Modifier.size(iconSize))
+            }
+        }
+        val outer = if (dense) 40.dp else 46.dp
+        val inner = if (dense) 46.dp else 52.dp
+        val playSize = if (dense) 60.dp else 72.dp
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(if (dense) 8.dp else 14.dp, Alignment.CenterHorizontally),
+            horizontalArrangement = Arrangement.spacedBy(if (dense) 6.dp else 8.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Round(if (dense) 46.dp else 54.dp, AppIcons.SkipPrevious, stringResource(R.string.previous), if (dense) 24.dp else 28.dp, onPrevious)
-            Ghost(AppIcons.FastRewind, "-5 s", ink.copy(alpha = 0.82f), onBack5)
-            // A plain black play button stays dominant without an extra decorative halo.
-            Box(contentAlignment = Alignment.Center) {
-                Box(
-                    modifier = Modifier
-                        .size(if (dense) 66.dp else 78.dp)
-                        .clip(CircleShape)
-                        .background(Color.Black)
-                        .clickable(onClick = onPlayPause),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = if (state.isPlaying) AppIcons.Pause else AppIcons.Play,
-                        contentDescription = stringResource(if (state.isPlaying) R.string.pause else R.string.play),
-                        tint = Color.White,
-                        modifier = Modifier.size(if (dense) 30.dp else 36.dp),
-                    )
-                }
+            Skip(outer, AppIcons.FastRewind, "-5 s", if (dense) 22.dp else 26.dp, onBack5)
+            Skip(inner, AppIcons.SkipPrevious, stringResource(R.string.previous), if (dense) 24.dp else 28.dp, onPrevious)
+            // Plain black play button, white icon, no halo.
+            Box(
+                modifier = Modifier
+                    .size(playSize)
+                    .clip(CircleShape)
+                    .background(Color.Black)
+                    .border(1.5.dp, Color.White.copy(alpha = 0.30f), CircleShape)
+                    .clickable(onClick = onPlayPause),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = if (state.isPlaying) AppIcons.Pause else AppIcons.Play,
+                    contentDescription = stringResource(if (state.isPlaying) R.string.pause else R.string.play),
+                    tint = Color.White,
+                    modifier = Modifier.size(if (dense) 28.dp else 34.dp),
+                )
             }
-            Ghost(AppIcons.FastForward, "+5 s", ink.copy(alpha = 0.82f), onForward5)
-            Round(if (dense) 46.dp else 54.dp, AppIcons.SkipNext, stringResource(R.string.next), if (dense) 24.dp else 28.dp, onNext)
+            Skip(inner, AppIcons.SkipNext, stringResource(R.string.next), if (dense) 24.dp else 28.dp, onNext)
+            Skip(outer, AppIcons.FastForward, "+5 s", if (dense) 22.dp else 26.dp, onForward5)
         }
         if (showSecondary) Row(
             modifier = Modifier.padding(top = if (dense) 6.dp else 9.dp),

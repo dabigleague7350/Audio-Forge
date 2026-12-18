@@ -88,13 +88,23 @@ fun SourceLinkButtons(artist: String, title: String, modifier: Modifier = Modifi
                     color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
                     style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
             } else {
-                Text("${matches.size} possible results", fontWeight = FontWeight.Bold,
+                fun key(v: String) = v.lowercase().filter { it.isLetterOrDigit() }
+                val wanted = key(artist)
+                val sameArtist = matches.filter { m ->
+                    val found = key(m.artist)
+                    wanted.isNotEmpty() && found.isNotEmpty() && (found.contains(wanted) || wanted.contains(found))
+                }
+                val ordered = sameArtist + (matches - sameArtist.toSet()).sortedBy { if (it.year > 0) it.year else Int.MAX_VALUE }
+                Text(
+                    if (sameArtist.isEmpty()) "${matches.size} results, none by $artist: these are likely covers or other versions"
+                    else "${sameArtist.size} by $artist, ${matches.size - sameArtist.size} covers or other versions",
+                    fontWeight = FontWeight.Bold,
                     color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
                 Column(
                     Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(7.dp),
                 ) {
-                    matches.forEach { match ->
+                    ordered.forEach { match ->
                         Column(
                             Modifier.fillMaxWidth()
                                 .clip(RoundedCornerShape(15.dp))
@@ -105,6 +115,9 @@ fun SourceLinkButtons(artist: String, title: String, modifier: Modifier = Modifi
                             Text(match.title, fontWeight = FontWeight.SemiBold,
                                 color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
                                 maxLines = 2)
+                            if (match !in sameArtist) Text("Different artist: likely a cover or another version",
+                                color = androidx.compose.material3.MaterialTheme.colorScheme.error,
+                                style = androidx.compose.material3.MaterialTheme.typography.labelSmall)
                             Text(match.artist.ifEmpty { "Unknown artist" },
                                 color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = androidx.compose.material3.MaterialTheme.typography.bodySmall)

@@ -26,9 +26,56 @@ data class ShowcaseVideo(
  * tapping Preview uses the app's own WebView overlay, not an external browser or YouTube app.
  */
 object ShowcaseSearchRepository {
-    suspend fun search(query: String, limit: Int = 10): List<ShowcaseVideo> = withContext(Dispatchers.IO) {
+    /**
+     * Tries YouTube's own results page first, then public Piped mirrors when that page is blocked, changes
+     * shape or sits behind a consent screen, so one broken route no longer means "never works".
+     */
+    suspend fun search(query: String, limit: Int = 10): List<ShowcaseVideo> {
         val clean = query.trim()
         require(clean.isNotEmpty()) { "Enter a song or level to search for." }
+        var failure: Exception? = null
+        try {
+            val direct = searchYoutube(clean, limit)
+            if (direct.isNotEmpty()) return direct
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { failure = e }
+        for (host in PIPED_HOSTS) {
+            try {
+                val found = searchPiped(host, clean, limit)
+                if (found.isNotEmpty()) return found
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { failure = failure ?: e }
+        }
+        if (failure != null) throw IOException("Video search is unreachable right now (${failure.message}). Check the connection and try again.")
+        return emptyList()
+    }
+
+    private val PIPED_HOSTS = listOf("https://pipedapi.kavin.rocks", "https://pipedapi.adminforge.de", "https://api.piped.private.coffee")
+
+    private suspend fun searchPiped(host: String, clean: String, limit: Int): List<ShowcaseVideo> = withContext(Dispatchers.IO) {
+        val connection = (URL("$host/search?q=" + URLEncoder.encode(clean, "UTF-8") + "&filter=videos").openConnection() as HttpURLConnection).apply {
+            connectTimeout = 7_000
+            readTimeout = 10_000
+            setRequestProperty("User-Agent", "TrackFusion/1.0")
+        }
+        try {
+            if (connection.responseCode !in 200..299) throw IOException("HTTP ${connection.responseCode}")
+            val items = JSONObject(connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }).optJSONArray("items") ?: return@withContext emptyList()
+            val out = ArrayList<ShowcaseVideo>()
+            for (i in 0 until items.length()) {
+                val item = items.optJSONObject(i) ?: continue
+                val id = item.optString("url").substringAfter("v=", "").substringBefore('&')
+                if (id.isBlank()) continue
+                val seconds = item.optLong("duration", -1)
+                val length = if (seconds >= 0) "%d:%02d".format(seconds / 60, seconds % 60) else ""
+                out += ShowcaseVideo(id, item.optString("title"), item.optString("uploaderName"), item.optString("thumbnail").takeIf { it.isNotBlank() }, length)
+                if (out.size >= limit.coerceIn(1, 20)) break
+            }
+            out
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private suspend fun searchYoutube(clean: String, limit: Int): List<ShowcaseVideo> = withContext(Dispatchers.IO) {
         val address = "https://www.youtube.com/results?search_query=" + URLEncoder.encode(clean, "UTF-8")
         val connection = (URL(address).openConnection() as HttpURLConnection).apply {
             connectTimeout = 9_000
@@ -36,6 +83,8 @@ object ShowcaseSearchRepository {
             requestMethod = "GET"
             setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 Chrome/124.0 Mobile Safari/537.36")
             setRequestProperty("Accept-Language", "en-US,en;q=0.9")
+            // Skips the cookie-consent interstitial that returns a page with no results in it.
+            setRequestProperty("Cookie", "CONSENT=YES+cb; SOCS=CAI")
         }
         val html = try {
             val code = connection.responseCode
