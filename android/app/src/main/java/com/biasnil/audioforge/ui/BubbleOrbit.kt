@@ -37,6 +37,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
@@ -86,7 +87,7 @@ private class OrbitPlan(
 )
 
 /**
- * Bubble Orbit plans: every picked note becomes a bubble that drifts in from the edge of the screen along a
+ * Bubbles Orbit plans: every picked note becomes a bubble that drifts in from the edge of the screen along a
  * spoke and reaches the ring on its note. The angles never ask for more than a thumb can sweep in the time between
  * two notes. Notes in a fast passage form a sweep: small bubbles on neighbouring angles, tighter on Hard.
  */
@@ -154,7 +155,7 @@ private class OrbitRun(val plan: OrbitPlan, val title: String) {
 }
 
 /**
- * Bubble Orbit: steer, don't tap. Bubbles drift in from the edge of the screen and reach a ring around the middle on
+ * Bubbles Orbit: steer, don't tap. Bubbles drift in from the edge of the screen and reach a ring around the middle on
  * the beat. Point a finger anywhere and the shell on the ring turns towards it; a bubble that reaches the ring inside
  * the shell is caught, and the closer to the middle of the shell, the better the catch (300 / 100 / 50). Fast passages
  * are quick sweeps of small bubbles. Same menu, options, scoring and result card as the other two games.
@@ -319,14 +320,14 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
                 onPlay = { playback.pause(); intro = true },
                 onTest = {
                     pendingTest = true
-                    playback.playQueue(listOf(MinigamePreview.track), 0, from = "Bubble Orbit")
+                    playback.playQueue(listOf(MinigamePreview.track), 0, from = "Bubbles Orbit")
                 },
                 onBack = onBack,
             )
             if (intro) {
                 androidx.compose.runtime.LaunchedEffect(playState.isPlaying) { if (playState.isPlaying) playback.pause() }
                 BackHandler { intro = false }
-                GameMenuCard(title = "Bubble Orbit", intro = true, onStart = { startRun() }, onRestart = {}, onQuit = { intro = false })
+                GameMenuCard(title = "Bubbles Orbit", intro = true, onStart = { startRun() }, onRestart = {}, onQuit = { intro = false })
             } else {
                 BackHandler(onBack = onBack)
             }
@@ -369,6 +370,23 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
                     Brush.radialGradient(0f to accent.copy(alpha = 0.22f + 0.10f * pulse), 1f to Color.Transparent, center = c, radius = ringR * 2.1f),
                     radius = ringR * 2.1f, center = c,
                 )
+                // Round 9: a hit is a shock wave now. Two rings leave the middle and race past the orbit, a
+                // white bloom lights the ring from inside, and the ring itself goes bright for the hit.
+                if (pulse > 0f) {
+                    val ease = 1f - (1f - pulse) * (1f - pulse)
+                    for (k in 0 until 2) {
+                        val t = (ease + k * 0.32f).coerceAtMost(1f)
+                        val rr = ringR * (0.60f + 2.9f * t)
+                        val fade = (1f - t) * (1f - t)
+                        drawCircle(Color.White.copy(alpha = 0.60f * fade), radius = rr, center = c, style = Stroke((5.0f - 3.4f * t).dp.toPx()))
+                        drawCircle(ringColour.copy(alpha = 0.42f * fade), radius = rr * 0.84f, center = c, style = Stroke((3.2f - 2.2f * t).dp.toPx()))
+                    }
+                    drawCircle(
+                        Brush.radialGradient(0f to Color.White.copy(alpha = 0.50f * pulse), 0.45f to accent.copy(alpha = 0.30f * pulse), 1f to Color.Transparent, center = c, radius = ringR * 3.4f),
+                        radius = ringR * 3.4f, center = c,
+                    )
+                    drawCircle(ringColour.copy(alpha = 0.85f * pulse), radius = ringR, center = c, style = Stroke(4.5.dp.toPx()))
+                }
                 val missAge = now - live.missFlashAt
                 if (live.missFlashAt != 0L && missAge in 0L..280L) {
                     drawCircle(Color(0xFFFF4D6D).copy(alpha = 0.18f * (1f - missAge / 280f)), radius = ringR * 1.8f, center = c)
@@ -401,8 +419,36 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
                         center = Offset(c.x + cos(back) * rr, c.y + sin(back) * rr),
                     )
                 }
-                drawGlassBubble(c, ringR * 0.26f * (1f + 0.10f * pulse), now / 1000f, 0.3f)
-                drawCircle(accent.copy(alpha = 0.8f), radius = ringR * 0.26f * (1f + 0.10f * pulse), center = c, style = Stroke(2.dp.toPx()))
+                // Round 9: the middle is the beat core, not a bubble -- a four-point star that swells on
+                // every hit inside two turning rings, so the centre belongs to the orbit instead of
+                // repeating what the bubbles look like.
+                val coreR = ringR * 0.30f * (1f + 0.16f * pulse)
+                val coreSpin = pos / 1000f
+                drawCircle(
+                    Brush.radialGradient(0f to accent.copy(alpha = 0.50f + 0.28f * pulse), 0.55f to accent.copy(alpha = 0.14f), 1f to Color.Transparent, center = c, radius = coreR * 2.5f),
+                    radius = coreR * 2.5f, center = c,
+                )
+                drawCircle(Color.White.copy(alpha = 0.26f), radius = coreR * 1.52f, center = c, style = Stroke(1.2.dp.toPx()))
+                for (k in 0 until 3) {
+                    drawArc(
+                        Color.White.copy(alpha = 0.55f),
+                        startAngle = -coreSpin * 46f + k * 120f, sweepAngle = 46f, useCenter = false,
+                        topLeft = Offset(c.x - coreR * 1.95f, c.y - coreR * 1.95f),
+                        size = Size(coreR * 3.9f, coreR * 3.9f),
+                        style = Stroke(2.dp.toPx(), cap = StrokeCap.Round),
+                    )
+                }
+                val starPath = Path()
+                for (i in 0 until 8) {
+                    val ang = -PI / 2 + coreSpin * 0.55 + i * PI / 4
+                    val rad = if (i % 2 == 0) coreR * (1.02f + 0.22f * pulse) else coreR * 0.27f
+                    val x = c.x + (cos(ang) * rad).toFloat()
+                    val y = c.y + (sin(ang) * rad).toFloat()
+                    if (i == 0) starPath.moveTo(x, y) else starPath.lineTo(x, y)
+                }
+                starPath.close()
+                drawPath(starPath, Brush.radialGradient(0f to Color.White, 0.62f to ringColour, 1f to accent, center = c, radius = coreR))
+                drawPath(starPath, Color.White.copy(alpha = 0.60f), style = Stroke(1.3.dp.toPx()))
 
                 // The bubbles: from the first one still waiting to the last that is near enough to show.
                 var i = (live.first - 16).coerceAtLeast(0)
@@ -485,9 +531,11 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
                     Icon(AppIcons.Close, contentDescription = "Finish and show result", tint = Color.White)
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("BUBBLE ORBIT", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
-                    if (settings.beatShowHud) {
-                        Text("%,d   \u00B7   ${live.combo}x".format(live.score), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Black)
+                    Text("BUBBLES ORBIT", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                    // Round 9: the score is the score -- it shows whether or not the optional HUD is on.
+                    Text("%,d".format(live.score), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
+                    if (live.combo > 1) {
+                        Text("${live.combo}x COMBO", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
                     }
                     if (settings.beatShowJudgement && live.lastKind >= 0 && SystemClock.uptimeMillis() - live.lastAt < 850L) {
                         val judgement = when (live.lastKind) { 3 -> "300"; 2 -> "100"; 1 -> "50"; else -> "MISS" }
@@ -510,7 +558,7 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
             }
             if (paused) {
                 GameMenuCard(
-                    title = "Bubble Orbit",
+                    title = "Bubbles Orbit",
                     intro = false,
                     onStart = { paused = false; playback.play() },
                     onRestart = { startRun() },

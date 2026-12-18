@@ -30,11 +30,23 @@ class AppLanguageTest {
     }
 
     @Test
+    fun theRoundNineLanguagesAreSupported() {
+        // Round 9 added Arabic, Russian, Spanish, Portuguese, German and Italian; a region falls back to
+        // the language itself, so a phone set to pt-BR gets the Portuguese strings.
+        assertEquals("ar", AppLanguage.supportedTag("ar-EG"))
+        assertEquals("ru", AppLanguage.supportedTag("ru-RU"))
+        assertEquals("es", AppLanguage.supportedTag("es-419"))
+        assertEquals("pt", AppLanguage.supportedTag("pt-BR"))
+        assertEquals("de", AppLanguage.supportedTag("de-DE"))
+        assertEquals("it", AppLanguage.supportedTag("it-CH"))
+    }
+
+    @Test
     fun otherLanguagesAreUnsupported() {
         // Bahasa Melayu was removed with its strings: it is no longer a language the app offers.
         assertNull(AppLanguage.supportedTag("ms-MY"))
-        assertNull(AppLanguage.supportedTag("de-DE"))
         assertNull(AppLanguage.supportedTag("ja"))
+        assertNull(AppLanguage.supportedTag("ko-KR"))
     }
 
     @Test

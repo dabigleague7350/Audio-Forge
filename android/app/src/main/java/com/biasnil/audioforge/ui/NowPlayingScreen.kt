@@ -690,7 +690,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                     Column {
                         TextButton(onClick = { gamePicker = false; onOpenPage(Page.BeatGame) }) { Text("Bubbles Beat") }
                         TextButton(onClick = { gamePicker = false; onOpenPage(Page.BeatTiles) }) { Text("Tiles Beat") }
-                        TextButton(onClick = { gamePicker = false; onOpenPage(Page.BeatCatch) }) { Text("Bubble Orbit") }
+                        TextButton(onClick = { gamePicker = false; onOpenPage(Page.BeatCatch) }) { Text("Bubbles Orbit") }
                     }
                 },
                 confirmButton = { TextButton(onClick = { gamePicker = false }) { Text("Close") } },
@@ -965,21 +965,31 @@ private fun Controls(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Round(if (dense) 44.dp else 52.dp, AppIcons.SkipPrevious, stringResource(R.string.previous), if (dense) 24.dp else 28.dp, onPrevious)
-            // White circle with a dark symbol, like play.circle.fill.
-            Box(
-                modifier = Modifier
-                    .size(if (dense) 64.dp else 74.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.onSurface)
-                    .clickable(onClick = onPlayPause),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = if (state.isPlaying) AppIcons.Pause else AppIcons.Play,
-                    contentDescription = stringResource(if (state.isPlaying) R.string.pause else R.string.play),
-                    tint = MaterialTheme.colorScheme.background,
-                    modifier = Modifier.size(if (dense) 30.dp else 36.dp),
+            // Round 9: the one button that matters. A white disc with a dark symbol, standing in a ring
+            // of the accent colour and a soft halo, so it is the middle of the screen at a glance.
+            Box(contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier
+                        .size(if (dense) 84.dp else 96.dp)
+                        .clip(CircleShape)
+                        .background(Brush.radialGradient(listOf(accent.copy(alpha = 0.34f), accent.copy(alpha = 0.06f), Color.Transparent)))
+                        .border(1.5.dp, accent.copy(alpha = 0.42f), CircleShape),
                 )
+                Box(
+                    modifier = Modifier
+                        .size(if (dense) 62.dp else 72.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.onSurface)
+                        .clickable(onClick = onPlayPause),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = if (state.isPlaying) AppIcons.Pause else AppIcons.Play,
+                        contentDescription = stringResource(if (state.isPlaying) R.string.pause else R.string.play),
+                        tint = MaterialTheme.colorScheme.background,
+                        modifier = Modifier.size(if (dense) 30.dp else 36.dp),
+                    )
+                }
             }
             Round(if (dense) 44.dp else 52.dp, AppIcons.SkipNext, stringResource(R.string.next), if (dense) 24.dp else 28.dp, onNext)
         }
@@ -989,15 +999,18 @@ private fun Controls(
             horizontalArrangement = Arrangement.spacedBy(if (dense) 6.dp else 9.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Ghost(AppIcons.Replay, stringResource(R.string.replay_song), ink.copy(alpha = 0.8f), onReplay)
-            Ghost(AppIcons.FastRewind, "-5 s", ink.copy(alpha = 0.8f), onBack5)
-            Ghost(AppIcons.FastForward, "+5 s", ink.copy(alpha = 0.8f), onForward5)
+            // Round 9: reordered so the two modes frame the row. Shuffle on the far left and repeat next
+            // to the heart; the three that touch the song itself (start over, -5 s, +5 s) sit together in
+            // the middle, which is the order people reach for them in.
             Ghost(
                 AppIcons.Shuffle,
                 stringResource(R.string.shuffle),
                 if (state.shuffleMode == ShuffleMode.Off) ink.copy(alpha = 0.5f) else accent,
                 onShuffle,
             )
+            Ghost(AppIcons.Replay, stringResource(R.string.replay_song), ink.copy(alpha = 0.8f), onReplay)
+            Ghost(AppIcons.FastRewind, "-5 s", ink.copy(alpha = 0.8f), onBack5)
+            Ghost(AppIcons.FastForward, "+5 s", ink.copy(alpha = 0.8f), onForward5)
             Ghost(
                 if (state.repeatMode == RepeatMode.One) AppIcons.RepeatOne else AppIcons.Repeat,
                 stringResource(R.string.repeat),
@@ -1242,7 +1255,8 @@ private fun Extras(
                     // Any speed from 0.25× to 4×: a bar, not a list of fixed choices. Tap the number for 1×.
                     Column(Modifier.weight(2.6f), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            text = rateText(state.rate) + if (slowedReverb && state.rate < 0.97f) " \u00B7 slowed + reverb" else "",
+                            // Round 9: just the speed. Slowing a song is not a promise of reverb, so the label says the number.
+                            text = rateText(state.rate),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier

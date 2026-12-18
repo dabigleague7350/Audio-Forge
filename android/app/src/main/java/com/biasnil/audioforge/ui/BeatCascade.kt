@@ -740,7 +740,10 @@ private fun DrawScope.drawCascade(
             for (k in 0..2) {
                 val q = (waveAge - k * 0.12f).coerceIn(0f, 1f)
                 if (q <= 0f || q >= 1f) continue
-                drawCircle((if (fever) gold else lerp(accent, Color.White, 0.5f)).copy(alpha = 0.55f * (1f - q)), radius = maxOf(w, h) * 0.8f * q, center = centre, style = Stroke(7.dp.toPx() * (1f - q) + 1f))
+                // Round 9: a milestone wave fills the screen and is backed by a white ring.
+                val waveColour = if (fever) gold else lerp(accent, Color.White, 0.5f)
+                drawCircle(waveColour.copy(alpha = 0.85f * (1f - q)), radius = maxOf(w, h) * 1.15f * q, center = centre, style = Stroke(12.dp.toPx() * (1f - q) + 2f))
+                drawCircle(Color.White.copy(alpha = 0.55f * (1f - q) * (1f - q)), radius = maxOf(w, h) * 0.95f * q, center = centre, style = Stroke(4.dp.toPx() * (1f - q) + 1f))
             }
         }
     }

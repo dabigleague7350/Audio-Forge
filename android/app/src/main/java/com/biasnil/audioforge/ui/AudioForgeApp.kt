@@ -30,6 +30,8 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -72,6 +74,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Brush
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.biasnil.audioforge.data.MetadataRepository
 import com.biasnil.audioforge.AppContainer
@@ -128,7 +133,10 @@ fun AudioForgeApp(container: AppContainer) {
             UiPrefs.apply(prefs)
             AeroSounds.enabled = uiSounds
             AeroSounds.muteWhilePlaying = muteWhilePlaying
-            AeroSounds.musicPlaying = musicPlaying
+            // Round 9: a minigame plays its own song, so it counts as music even in the half-second where
+            // the player is paused between sections. That is what used to make the interface chimes jump to
+            // full volume in the middle of a run, and stay quiet afterwards with nothing playing.
+            AeroSounds.musicPlaying = musicPlaying || BeatBubbles.gameMode
             AeroBubbles.rareEnabled = prefs.rareGirlEnabled
             AeroBubbles.bubbleLook = prefs.bubbleLook
             BackdropTouch.theme = when {
@@ -528,6 +536,23 @@ private fun AppBackdrop(modifier: Modifier = Modifier) {
             ownColour -> ColourBackdrop(accent, light)
             else -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
         }
+        // Round 9: every look has its own bubbles. The three glass looks (Aero, Aqua, Eco) and Dark Aero
+        // paint the field inside their own scenery; the rest get it here, and every look gets its skin.
+        // 0 Aero, 1 Aurora, 2 Metro, 3 Dark Aero, 4 Technozen, 5 Eco, 6 Aqua, 7 Classic -- the same order
+        // as the looks in the when above, quirks included (Eco and Aqua win over the extras).
+        val lookId = when {
+            settings.ecoLook -> 5
+            settings.aquaLook -> 6
+            !settings.frutigerAero -> 7
+            settings.extraLook > 0 -> settings.extraLook
+            else -> 0
+        }
+        androidx.compose.runtime.SideEffect { AeroBubbles.skin = lookId }
+        // Aero, Aqua, Eco, Aurora and Dark Aero already float their field inside their own scenery.
+        // Metro, Technozen and Classic never had one, so they get the same seven bubbles here.
+        val sceneHasBubbles = settings.ecoLook || settings.aquaLook ||
+            (settings.frutigerAero && settings.extraLook != 2 && settings.extraLook != 4)
+        if (!sceneHasBubbles) BubbleField(Modifier.fillMaxSize())
         LivingAccent(
             when {
                 !settings.frutigerAero -> ThemeObjectKind.NONE
@@ -768,7 +793,7 @@ private fun LibraryScreen(onOpenPage: (Page) -> Unit, onRequestAudioPermission: 
             }
             val tab = if (selectedKey == MORE_KEY) moreTab else LibraryTab.valueOf(selectedKey)
             if (tab == null) {
-                MoreList(moreTabs, onOpen = {
+                MoreList(moreTabs, onOpenPage = onOpenPage, onOpen = {
                     AeroSounds.play(AeroSounds.Kind.PageOpen)
                     moreTabName = it.name
                 })
@@ -852,46 +877,92 @@ private fun LibraryScreen(onOpenPage: (Page) -> Unit, onRequestAudioPermission: 
 private const val MORE_KEY = "More"
 
 /**
- * The More tab: the tabs that don't fit in the bar. The rows scroll under
- * the title (with every tab on, the last ones didn't fit on small phones or
- * with large text); each row has the card's rounded corners where it ends.
+ * The More tab: the tabs that don't fit in the bar, plus the four pages people look for most.
+ * Round 9 turned it into a page of its own, with a header that fills the space above the mini-player.
  */
 @Composable
-private fun MoreList(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit) {
+private fun MoreList(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit, onOpenPage: (Page) -> Unit) {
+    val accent = MaterialTheme.colorScheme.primary
+    // Round 9: More is a page of its own now instead of a two-column dump. The space above the
+    // mini-player that used to be empty is a header that says what is here and puts the four things
+    // people go looking for (stats, widgets, duplicates, the games) right under it.
+    val quick = listOf(
+        Triple("Listening stats", AppIcons.TrendingUp, Page.ListeningStats),
+        Triple("Widgets", AppIcons.Home, Page.Widgets),
+        Triple("Duplicates", AppIcons.Album, Page.Duplicates),
+        Triple("Bubbles Beat", AppIcons.SurroundSound, Page.BeatGame),
+    )
     Column(Modifier.fillMaxSize()) {
         TabHeader(stringResource(R.string.tab_more))
         androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
             columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(2),
             modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
             horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
         ) {
-            items(tabs, key = { it.name }) { tab ->
+            item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                 Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
+                        .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.34f), MaterialTheme.colorScheme.surface.copy(alpha = 0.18f))))
+                        .aeroGloss(24.dp, strength = 0.6f)
+                        .padding(16.dp),
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
+                ) {
+                    Text("EVERYTHING ELSE", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.66f), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                    Text("${tabs.size} pages", color = MaterialTheme.colorScheme.onSurface, fontSize = 22.sp, fontWeight = FontWeight.Black)
+                    Row(
+                        Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                    ) {
+                        quick.forEach { (label, icon, page) ->
+                            Row(
+                                Modifier
+                                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
+                                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.35f))
+                                    .clickable { AeroSounds.play(AeroSounds.Kind.Tap); onOpenPage(page) }
+                                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(15.dp))
+                                Spacer(Modifier.size(5.dp))
+                                Text(label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+                            }
+                        }
+                    }
+                }
+            }
+            items(tabs, key = { it.name }) { tab ->
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
-                        // Glass tiles: the cover's colours show through instead of flat dark grey boxes.
                         .background(glassColor())
                         .aeroGloss(20.dp, strength = 0.7f)
-                        .clickable { onOpen(tab) }
-                        .heightIn(min = 104.dp)
-                        .padding(16.dp),
-                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
+                        .clickable { AeroSounds.play(AeroSounds.Kind.Tap); onOpen(tab) }
+                        .padding(horizontal = 14.dp, vertical = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(
-                        tab.icon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(30.dp),
-                    )
-                    Spacer(Modifier.size(12.dp))
+                    Box(
+                        Modifier
+                            .size(38.dp)
+                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                            .background(accent.copy(alpha = 0.18f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(tab.icon, contentDescription = null, tint = accent, modifier = Modifier.size(22.dp))
+                    }
+                    Spacer(Modifier.size(10.dp))
                     Text(
                         text = stringResource(tab.title),
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
+                        modifier = Modifier.weight(1f),
                     )
+                    Icon(AppIcons.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                 }
             }
         }

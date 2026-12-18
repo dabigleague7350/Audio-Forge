@@ -226,7 +226,7 @@ private fun ExtrasSettings(onOpenPage: (Page) -> Unit) {
     SettingAnchor("extras.rhythm_games") {
         SettingsLinkRow("Open Bubbles Beat") { onOpenPage(Page.BeatGame) }
         SettingsLinkRow("Open Tiles Beat") { onOpenPage(Page.BeatTiles) }
-        SettingsLinkRow("Open Bubble Orbit") { onOpenPage(Page.BeatCatch) }
+        SettingsLinkRow("Open Bubbles Orbit") { onOpenPage(Page.BeatCatch) }
     }
     SettingAnchor("extras.anime_mascot") {
         SettingsSwitchRow(
@@ -490,13 +490,18 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
         // Round 8: Neo and Dark Aero are gone. Neo is a lighting pass now (see below), not a look.
         val subLooks = listOf("Aurora", "Metro", "Technozen")
         val subLookValues = listOf(1, 2, 4)
-        SingleChoiceSegmentedButtonRow(
+        // Round 9: the four looks were segmented buttons, and on a narrow screen a segmented button
+        // clips its own label -- "Classic" came out as "Classi...". Chips size themselves to the word and
+        // the row scrolls, so no look's name is ever cut off again.
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
                 .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             looks.forEachIndexed { index, label ->
-                SegmentedButton(
+                FilterChip(
                     selected = lookIndex == index && settings.extraLook == 0,
                     onClick = {
                         store.update {
@@ -508,51 +513,25 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
                             )
                         }
                     },
-                    shape = SegmentedButtonDefaults.itemShape(index, looks.size),
-                ) { Text(label, maxLines = 1) }
+                    label = { Text(label, maxLines = 1, softWrap = false) },
+                )
             }
         }
-        SingleChoiceSegmentedButtonRow(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
                 .padding(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             subLooks.forEachIndexed { index, label ->
-                val value = subLookValues[index]
-                SegmentedButton(
-                    selected = settings.extraLook == value,
-                    onClick = {
-                        // The sub-looks sit on the Aero glass and have their own scenery.
-                        store.update {
-                            it.copy(
-                                extraLook = value,
-                                frutigerAero = true,
-                                aquaLook = false,
-                                ecoLook = false,
-                            )
-                        }
-                    },
-                    shape = SegmentedButtonDefaults.itemShape(index, subLooks.size),
-                ) { Text(label, maxLines = 1) }
+                FilterChip(
+                    selected = settings.extraLook == subLookValues[index],
+                    onClick = { store.update { it.copy(extraLook = subLookValues[index]) } },
+                    label = { Text(label, maxLines = 1, softWrap = false) },
+                )
             }
         }
-        Text(
-            text = when (settings.extraLook) {
-                1 -> "Frutiger Aurora: a night lake under the Vista Aurora sky. Curtains of light fall over dark mountains and pines that mirror in the water, silky bundles of glowing lines sweep across, shooting stars streak by and the colours drift between green, teal, blue and violet. Touch paints a moving aurora flare and a ripple; set Appearance to Light or Dark for either palette."
-                2 -> "Metro: a flat vector garden. A flat sun and hills, drifting clouds, a row of flowers and vines swaying, rings, a halftone patch, stars, birds and butterflies. Pastel by day, black and neon blue at night. Touch grows a flower, and a second touch adds ripples around it. No gloss and no bubbles."
-                3 -> "Dark Aero: a black glass hall. Glossy black cubes tumble over grey silk waves, searchlights sweep down onto a mirror floor with a cyan grid, motes drift up and glass bubbles float by. Touch sends a cyan shockwave and a spinning glass diamond; Light and Dark appearance both have tuned palettes."
-                4 -> "Technozen: the lime-and-white futuristic room. A curved white wall, a round window with rising bubbles, a glossy floor with a swaying potted plant, a glass globe turning, round lamps, drifting cubes and green butterflies. Touch pops little cubes and sends a soft pulse through the globe. Deep green at night."
-                else -> when (lookIndex) {
-                    1 -> "Frutiger Aero (with a touch of Windows 7): a glossy blue-to-aqua sky with sun rays and a rising burst of light, drifting clouds, seven big glass bubbles you can pop by tapping the background, twinkling sparkles, glass panels with a diagonal glare and a floating glass tab bar with a glossy Home orb."
-                    2 -> "Frutiger Aqua: an underwater world with shafts of sunlight and a faint rainbow, a dolphin and tropical fish swimming by, swaying seaweed, rising bubbles and the seven glass bubbles."
-                    3 -> "Frutiger Eco: a bright sky over rolling green hills, wind turbines turning, leaves drifting down, glass dew-drop bubbles and a skyline on the horizon."
-                    else -> "Classic: the app's own plain look, with the colours chosen below."
-                }
-            },
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
-        )
         // Neo: a lighting pass over the look, not a look of its own.
         SettingAnchor("appearance.neo_light") {
             SettingsSwitchRow(
@@ -578,19 +557,21 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
         }
         val bubblesAvailable = lookIndex != 0 && settings.extraLook != 2
         SettingAnchor("appearance.bubbles") {
-            Row(
-                Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                 Text("Background bubbles", style = MaterialTheme.typography.bodyMedium)
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()).padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                 listOf("Off", "Calm", "Classic").forEachIndexed { i, label ->
                     FilterChip(
                         selected = settings.bubbleLook == i,
                         enabled = bubblesAvailable,
                         onClick = { store.update { it.copy(bubbleLook = i) } },
-                        label = { Text(label, maxLines = 1) },
+                        label = { Text(label, maxLines = 1, softWrap = false) },
                     )
+                }
                 }
             }
         }

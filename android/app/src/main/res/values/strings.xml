@@ -68,6 +68,7 @@
     <string name="settings_dark_theme">Dark theme</string>
     <string name="settings_theme_look">App theme</string>
     <string name="settings_background_bubbles">Background bubbles</string>
+    <string name="settings_mirror_layout">Mirror layout</string>
     <string name="settings_clear_mode">Clear mode button</string>
     <string name="settings_clear_mode_lyrics">Lyrics in Clear mode and minigames</string>
     <string name="settings_interface_sounds">Interface sounds</string>

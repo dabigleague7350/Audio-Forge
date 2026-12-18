@@ -327,20 +327,15 @@ fun TabHeader(
                     .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f), RoundedCornerShape(50))
                     .padding(start = 10.dp, end = 18.dp, top = 2.dp, bottom = 2.dp),
             ) {
+                // Round 9: a page with no icon used to open with a bare 3dp bar of accent colour, which
+                // read as a stray dot next to the title. The pill's own gradient and hairline already
+                // say "this is a header", so it is gone.
                 if (icon != null) {
                     Icon(
                         icon,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(end = 8.dp).size(24.dp),
-                    )
-                } else {
-                    Box(
-                        Modifier
-                            .padding(end = 9.dp)
-                            .size(width = 3.dp, height = 18.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(MaterialTheme.colorScheme.primary),
                     )
                 }
                 Text(

@@ -138,11 +138,12 @@ fun HomeScreen(
             state = homeListState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            // Round 9: one gap size on the whole page, so it reads as a grid instead of a stack of
+            // sections that each brought their own spacing.
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item(key = "greeting") { Greeting(songs = tracks.size, albums = groups.albums.size) }
-            // 1. Start something right away: shuffle everything, or one of the quick orbs (mixes, decades, sleep timer).
-            item(key = "hero") { ShuffleHero(tracks.size, onShuffleAll) }
+            item(key = "greeting") { Greeting(songs = tracks.size, albums = groups.albums.size, onShuffleAll = onShuffleAll) }
+            // 1. Start something right away with the quick orbs (mixes, decades, sleep timer).
             item(key = "shortcuts") {
                 QuickPlays(tracks, groups.albums, data)
             }
@@ -235,7 +236,7 @@ fun HomeScreen(
 
 /** A compact welcome row: greeting and reply on the left, the animated mascot contained on the right. */
 @Composable
-private fun Greeting(songs: Int, albums: Int) {
+private fun Greeting(songs: Int, albums: Int, onShuffleAll: () -> Unit) {
     val hour = remember { java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }
     val hello = when (hour) {
         in 5..11 -> "Good morning"
@@ -245,17 +246,20 @@ private fun Greeting(songs: Int, albums: Int) {
     }
     val accent = MaterialTheme.colorScheme.primary
     val shape = RoundedCornerShape(28.dp)
-    Row(
+    // Round 9: this card is the whole top of Home now. The separate "Shuffle everything" banner is
+    // gone; the way to start everything lives here, where the greeting already is, so the page opens
+    // with one card instead of two and the albums below start that much higher.
+    Column(
         Modifier
-            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .padding(horizontal = 16.dp)
             .fillMaxWidth()
             .clip(shape)
-            .background(Brush.linearGradient(listOf(Color(0xFF123E63), accent.copy(alpha = 0.88f), Color(0xFF1C5A68))))
+            .background(Brush.linearGradient(listOf(Color(0xFF0E3557), accent.copy(alpha = 0.90f), Color(0xFF1B5C6B))))
             .aeroGloss(28.dp, strength = 0.7f)
             .border(1.dp, Color.White.copy(alpha = 0.30f), shape)
-            .padding(start = 20.dp, end = 16.dp, top = 18.dp, bottom = 18.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(start = 20.dp, end = 16.dp, top = 16.dp, bottom = 14.dp),
     ) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("YOUR LISTENING SPACE", color = Color.White.copy(alpha = 0.72f), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
             Text(hello, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Black)
@@ -270,6 +274,23 @@ private fun Greeting(songs: Int, albums: Int) {
             contentAlignment = Alignment.Center,
         ) {
             AnimeMascot(Modifier.fillMaxWidth().height(96.dp))
+        }
+    }
+        // One tap to start: the same white pill the cards below use for their play button.
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(top = 10.dp)
+                .clip(RoundedCornerShape(50))
+                .background(Color.White.copy(alpha = 0.92f))
+                .clickable { AeroSounds.play(AeroSounds.Kind.Tap); onShuffleAll() }
+                .padding(vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            Icon(AppIcons.Shuffle, contentDescription = null, tint = Color(0xFF1F4C71), modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Shuffle everything", color = Color(0xFF1F4C71), fontSize = 13.sp, fontWeight = FontWeight.Black)
         }
     }
 }
@@ -347,14 +368,31 @@ private fun ArtistRow(artists: List<TrackGroup>, onOpenPage: (Page) -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                CoverImage(
-                    track = coverTrackOf(top),
-                    decodeSize = 104.dp,
-                    cornerRadius = 52.dp,
-                    modifier = Modifier
-                        .size(104.dp)
-                        .border(3.dp, accent, RoundedCornerShape(52.dp)),
-                )
+                // Round 9: the artist tile is a portrait, not a list row. The cover wears a ring of
+                // light that fades into the card, and the rank sits on the picture instead of beside it.
+                Box {
+                    CoverImage(
+                        track = coverTrackOf(top),
+                        decodeSize = 104.dp,
+                        cornerRadius = 52.dp,
+                        modifier = Modifier
+                            .size(104.dp)
+                            .border(
+                                3.dp,
+                                Brush.sweepGradient(listOf(accent, Color.White.copy(alpha = 0.85f), accent.copy(alpha = 0.35f), accent)),
+                                RoundedCornerShape(52.dp),
+                            ),
+                    )
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomEnd)
+                            .clip(RoundedCornerShape(50))
+                            .background(Color(0xFF10202F).copy(alpha = 0.86f))
+                            .padding(horizontal = 7.dp, vertical = 2.dp),
+                    ) {
+                        Text("#1", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Black)
+                    }
+                }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         "#1 ON REPEAT",
@@ -412,17 +450,21 @@ private fun ArtistRow(artists: List<TrackGroup>, onOpenPage: (Page) -> Unit) {
                                 cornerRadius = 43.dp,
                                 modifier = Modifier
                                     .size(86.dp)
-                                    .border(2.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(43.dp)),
+                                    .border(
+                                        2.dp,
+                                        Brush.sweepGradient(listOf(accent.copy(alpha = 0.75f), Color.White.copy(alpha = 0.55f), accent.copy(alpha = 0.25f), accent.copy(alpha = 0.75f))),
+                                        RoundedCornerShape(43.dp),
+                                    ),
                             )
+                            // The rank as a quiet pill on the picture, so the name underneath keeps its line.
                             Box(
                                 Modifier
-                                    .align(Alignment.BottomEnd)
-                                    .size(26.dp)
-                                    .clip(RoundedCornerShape(13.dp))
-                                    .background(accent),
-                                contentAlignment = Alignment.Center,
+                                    .align(Alignment.TopStart)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(Color(0xFF10202F).copy(alpha = 0.80f))
+                                    .padding(horizontal = 6.dp, vertical = 1.dp),
                             ) {
-                                Text("${index + 2}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                Text("${index + 2}", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Black)
                             }
                         }
                         Spacer(Modifier.height(6.dp))
@@ -585,38 +627,6 @@ private fun AlbumCollage(albums: List<TrackGroup>, onOpenPage: (Page) -> Unit) =
 private fun AlbumRow(albums: List<TrackGroup>, onOpenPage: (Page) -> Unit, withText: Boolean = true) =
     AlbumMasonry(albums, onOpenPage, limit = if (withText) 8 else 6)
 
-/** The big way in: one glass card that shuffles the whole library. */
-@Composable
-private fun ShuffleHero(songs: Int, onShuffleAll: () -> Unit) {
-    val accent = MaterialTheme.colorScheme.primary
-    val shape = RoundedCornerShape(26.dp)
-    Row(
-        modifier = Modifier
-            .padding(horizontal = 16.dp)
-            .fillMaxWidth()
-            .clip(shape)
-            .background(Brush.horizontalGradient(listOf(Color(0xFF6C3E98), Color(0xFF315D9B), accent.copy(alpha = 0.82f))))
-            .aeroGloss(26.dp)
-            .border(1.dp, Color.White.copy(alpha = 0.35f), shape)
-            .clickable { AeroSounds.play(AeroSounds.Kind.Tap); onShuffleAll() }
-            .padding(horizontal = 18.dp, vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(54.dp).clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
-            Icon(AppIcons.Shuffle, contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp))
-        }
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("YOUR LIBRARY, REMIXED", color = Color.White.copy(alpha = 0.72f), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.4.sp)
-            Text("Shuffle everything", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
-            Text(if (songs == 1) "1 track ready" else "$songs tracks ready", color = Color.White.copy(alpha = 0.82f), fontSize = 12.sp)
-        }
-        Box(Modifier.size(42.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
-            Icon(AppIcons.Play, contentDescription = "Shuffle all", tint = Color(0xFF244D83), modifier = Modifier.size(24.dp))
-        }
-    }
-}
-
 /** The library's tabs as a scrolling row of glass chips (Albums, Artists, Genres, Folders, ...). */
 @Composable
 private fun BrowseChips(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit) {
@@ -647,7 +657,7 @@ private fun GameStudioCard(bestScore: Int, bestRank: String, onOpenPage: (Page) 
     val games = listOf(
         GameTile("Bubbles Beat", "TIMING", "Pop each beat", AppIcons.SurroundSound, listOf(Color(0xFF075B77), Color(0xFF163D78)), Page.BeatGame),
         GameTile("Tiles Beat", "LANES", "Catch the falling line", AppIcons.LibraryMusic, listOf(Color(0xFF65428F), Color(0xFF25366F)), Page.BeatTiles),
-        GameTile("Bubble Orbit", "STEER", "Catch the beat on the ring", AppIcons.Shuffle, listOf(Color(0xFF8A4B34), Color(0xFF6C286E)), Page.BeatCatch),
+        GameTile("Bubbles Orbit", "STEER", "Catch the beat on the ring", AppIcons.Shuffle, listOf(Color(0xFF8A4B34), Color(0xFF6C286E)), Page.BeatCatch),
     )
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -971,6 +981,31 @@ private fun OrbTile(icon: ImageVector, label: String, onClick: () -> Unit, modif
                 drawCircle(Color.White.copy(alpha = 0.12f), radius = size.minDimension * 0.42f, center = Offset(size.width * 0.5f, size.height * 0.5f), style = Stroke(1.dp.toPx()))
             })
             Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp))
+            // Round 9: each quick tile carries a little bubble of its own colour, rising on the glass,
+            // and a play glyph in the corner so the row reads as "start this" rather than "go here".
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .drawBehind {
+                        val bub = size.minDimension * 0.15f
+                        val cx = size.width * 0.76f
+                        val cy = size.height * 0.24f
+                        drawCircle(tint.copy(alpha = 0.45f), radius = bub, center = Offset(cx, cy))
+                        drawCircle(Color.White.copy(alpha = 0.55f), radius = bub * 0.55f, center = Offset(cx, cy), style = Stroke(1.dp.toPx()))
+                        drawCircle(Color.White.copy(alpha = 0.85f), radius = bub * 0.16f, center = Offset(cx - bub * 0.3f, cy - bub * 0.34f))
+                    },
+            )
+            Box(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(5.dp)
+                    .size(16.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color.White.copy(alpha = 0.85f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = tint, modifier = Modifier.size(11.dp))
+            }
         }
         Text(
             text = label,

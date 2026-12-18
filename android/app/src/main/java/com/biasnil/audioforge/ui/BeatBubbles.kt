@@ -1210,7 +1210,13 @@ private fun DrawScope.drawBeatField(
         if (q !in 0f..1f) continue
         val colour = sparkColour(BeatBubbles.ringKind[k])
         val ease = 1f - (1f - q) * (1f - q)
-        drawCircle(colour.copy(alpha = 0.85f * (1f - q)), radius = BeatBubbles.ringR[k] * (1f + 1.5f * ease), center = Offset(BeatBubbles.ringX[k], BeatBubbles.ringY[k]), style = Stroke(4.dp.toPx() * (1f - q) + 1f))
+        val ringAt = Offset(BeatBubbles.ringX[k], BeatBubbles.ringY[k])
+        // Round 9: the hit ring travels twice as far and carries a halo and a white edge, so a hit reads
+        // as a shockwave even on a busy screen.
+        val reach = (1f - q) * (1f - q)
+        drawCircle(colour.copy(alpha = 0.28f * reach), radius = BeatBubbles.ringR[k] * (1f + 3.4f * ease), center = ringAt, style = Stroke(12.dp.toPx() * (1f - q) + 2f))
+        drawCircle(colour.copy(alpha = 0.95f * reach), radius = BeatBubbles.ringR[k] * (1f + 2.6f * ease), center = ringAt, style = Stroke(5.dp.toPx() * (1f - q) + 1.4f))
+        drawCircle(Color.White.copy(alpha = 0.85f * reach), radius = BeatBubbles.ringR[k] * (1f + 1.9f * ease), center = ringAt, style = Stroke(2.4.dp.toPx() * (1f - q) + 1f))
     }
     for (k in 0 until BeatBubbles.PARTS) {
         val born = BeatBubbles.pBorn[k]
@@ -1249,7 +1255,10 @@ private fun DrawScope.drawBeatField(
             for (k in 0..2) {
                 val q = (waveAge - k * 0.12f).coerceIn(0f, 1f)
                 if (q <= 0f || q >= 1f) continue
-                drawCircle((if (fever) gold else lerp(accent, Color.White, 0.5f)).copy(alpha = 0.55f * (1f - q)), radius = max(w, h) * 0.8f * q, center = centre, style = Stroke(7.dp.toPx() * (1f - q) + 1f))
+                // Round 9: a milestone wave fills the screen and is backed by a white ring.
+                val waveColour = if (fever) gold else lerp(accent, Color.White, 0.5f)
+                drawCircle(waveColour.copy(alpha = 0.85f * (1f - q)), radius = max(w, h) * 1.15f * q, center = centre, style = Stroke(12.dp.toPx() * (1f - q) + 2f))
+                drawCircle(Color.White.copy(alpha = 0.55f * (1f - q) * (1f - q)), radius = max(w, h) * 0.95f * q, center = centre, style = Stroke(4.dp.toPx() * (1f - q) + 1f))
             }
         }
     }
