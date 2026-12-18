@@ -11,7 +11,12 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -41,12 +46,26 @@ import androidx.compose.ui.graphics.toArgb
 @Composable
 fun NeoLightOverlay(light: Boolean, accent: Color, strength: Float, modifier: Modifier = Modifier) {
     if (strength <= 0.01f) return
-    val clock = rememberInfiniteTransition(label = "neoLight")
-        .animateFloat(0f, 1f, infiniteRepeatable(tween(120_000, easing = LinearEasing)), label = "neoLightSweep")
-    // While a page covers the library the backdrop holds still (see LocalBackdropAnimated), so the light
-    // does too: the same frame is redrawn instead of a new one 60 times a second.
+    // Round 11: this is a full-screen shader pass, and it used to be re-evaluated on every display frame
+    // (60 or 120 times a second) for a sweep that takes two minutes to cross the screen. It is now driven
+    // by a 30 fps clock of its own, which is indistinguishable for a light that moves this slowly, and it
+    // stops asking for frames at all when a page covers the library.
     val moving = LocalBackdropAnimated.current
-    val time = if (moving) clock.value * 120f else 0f
+    var sweep by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(moving) {
+        if (!moving) return@LaunchedEffect
+        val started = android.os.SystemClock.uptimeMillis()
+        var frame = 0L
+        while (true) {
+            withFrameNanos { }
+            // Only move the light on every other frame: 30 updates a second is plenty here.
+            frame++
+            if (frame % 2L == 0L) {
+                sweep = ((android.os.SystemClock.uptimeMillis() - started) % 120_000L) / 120_000f
+            }
+        }
+    }
+    val time = if (moving) sweep * 120f else 0f
     // Round 10: at 100% the pass used to paint a bright veil right over the look, and Aurora, Metro and
     // Technozen -- the palest of the eight -- came out looking like plain Classic. The light now grows on
     // a curve (a quarter of the way at 50%, a bit over a half at 100%) and it is *added* to the picture

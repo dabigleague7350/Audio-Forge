@@ -444,7 +444,9 @@ fun BeatCascadePage(onBack: () -> Unit) {
 
     // Round 8: the page's backdrop is the theme itself, not the song's cover (the cover behind a game read
     // as a mistake and fought with the tiles).
-    Box(Modifier.fillMaxSize().background(Color(0xFF05060C))) {
+    // Round 11: the games are drawn over the live backdrop like Bubbles Beat is, not on an opaque
+    // black sheet -- the same app, the same sky. A dark veil keeps the field readable.
+    Box(Modifier.fillMaxSize().background(Color(0xFF05060C).copy(alpha = 0.58f))) {
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(lerp(accent, Color.Black, 0.80f).copy(alpha = 0.78f), Color.Black.copy(alpha = 0.88f)))))
 
         if (phase == 1 && liveRun != null) {

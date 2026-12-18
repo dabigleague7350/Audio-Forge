@@ -70,6 +70,23 @@ fun VisualizerSettings(onOpenPage: (Page) -> Unit) {
             onSelect = { style -> container.store.update { it.copy(visualizerStyle = style) } },
         )
     }
+    // Round 11: the seek bar's waveform belongs with the visualizers, not with the colours.
+    SettingAnchor("visualizer.waveform_seekbar") {
+        SettingsSwitchRow(
+            label = stringResource(R.string.settings_waveform_seekbar),
+            info = "Draw the seek bar as the song's own waveform instead of a plain slider. Word for word: the waveform is the recording, so its quiet intro and loud chorus are visible before you get there.",
+            checked = settings.waveformSeekBar,
+            onCheckedChange = { on -> container.store.update { it.copy(waveformSeekBar = on) } },
+        )
+    }
+    SettingAnchor("visualizer.unavailable") {
+        Text(
+            text = "A style is a way of drawing the song, not a copy of it: nothing here changes the sound, and all of them are drawn from the phone's own audio session, so the same song looks the same on any phone.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+        )
+    }
     SettingAnchor("visualizer.custom_media") { CustomMediaSettings(onOpenPage) }
 }
 

@@ -99,11 +99,11 @@ fun BubbleIntroOverlay() {
     var progress by remember { mutableFloatStateOf(0f) }
     val bubbles = remember {
         val random = Random(1999)
-        val list = ArrayList<TransitBubble>(520)
+        val list = ArrayList<TransitBubble>(280)
         // A thick stream, and every single bubble starts *below* the bottom edge (Round 8: they used to
         // begin halfway up the screen, so the stream looked like it came out of the middle). Each one waits
         // its own depth under the screen, so they arrive in a long, steady column instead of all at once.
-        for (k in 0 until 470) {
+        for (k in 0 until 240) {
             val big = random.nextFloat()
             val depth = 0.35f + random.nextFloat() * 0.65f
             list.add(
@@ -122,7 +122,7 @@ fun BubbleIntroOverlay() {
             )
         }
         // Two dozen heroes floating slowly through the stream, also from below.
-        for (k in 0 until 22) {
+        for (k in 0 until 12) {
             list.add(
                 TransitBubble(
                     x = 0.04f + random.nextFloat() * 0.92f,
@@ -230,11 +230,27 @@ fun BubbleIntroOverlay() {
             val fadeEdge = ((y + r) / (h * 0.14f)).coerceIn(0f, 1f)
             val alpha = ((0.82f + 0.18f * b.depth) * fadeEdge).coerceIn(0f, 1f)
             if (alpha <= 0.02f || r < 1.2f) return@forEach
+            // Round 11: the launch was the heaviest thing in the app -- up to five hundred bubbles, each
+            // drawn as six shapes (two gradients, two arcs, a glint and a rim), sixty times a second on the
+            // very first frames, which is exactly when the rest of the app is still waking up. Bubbles
+            // smaller than a fingertip are now a body and a rim only (nobody can see a window reflection
+            // on a 12 dp bubble), and there are half as many of them: the stream looks the same.
             withTransform({
                 translate(x, y)
                 scale(r * (1f + wobble), r * (1f - wobble), pivot = Offset.Zero)
             }) {
-                drawTransitBubble(body, sheen, alpha, rim = (2.6f * unit / r).coerceAtLeast(0.055f))
+                val rimWidth = (2.6f * unit / r).coerceAtLeast(0.055f)
+                if (r < 20f * unit) {
+                    drawCircle(body, radius = 1f, center = Offset.Zero, alpha = alpha)
+                    drawCircle(
+                        Color.White.copy(alpha = 0.85f * alpha),
+                        radius = 1f - rimWidth / 2f,
+                        center = Offset.Zero,
+                        style = Stroke(rimWidth),
+                    )
+                } else {
+                    drawTransitBubble(body, sheen, alpha, rim = rimWidth)
+                }
             }
         }
         // The last bubble pops into a soft ring of foam as the app rises through it.

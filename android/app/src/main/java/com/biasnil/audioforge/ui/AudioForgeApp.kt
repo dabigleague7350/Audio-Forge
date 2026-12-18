@@ -936,16 +936,25 @@ private fun MoreList(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit, onOpe
     val container = LocalAppContainer.current
     val library by container.library.tracks.collectAsStateWithLifecycle()
     val moreLabel = stringResource(R.string.tab_more)
-    // Round 10: decorated. The page opens on a card that is about the library rather than about the app
-    // (how much is in it, one tap to shuffle all of it), the four places people go looking for are tiles
-    // with a colour each instead of chips in a scroller, and every page below carries its own tint and a
-    // line saying what is in it, so the list reads as a shelf rather than a settings dump.
+    // Round 11, third design of this page. Round 9 made it a header and a dump of two-column tiles;
+    // Round 10 gave every tile a colour and a caption and it became a mosaic; this one is a *shelf*:
+    // a card at the top that is about your library (how much, one tap to shuffle it) and four big
+    // shortcuts, then the pages themselves in one readable column, grouped by what they are for.
+    // Fewer things to read at once, and every one of them says what is inside it.
     val quick = listOf(
-        Triple("Listening stats", AppIcons.TrendingUp, Page.ListeningStats),
+        Triple("Stats", AppIcons.TrendingUp, Page.ListeningStats),
         Triple("Widgets", AppIcons.Home, Page.Widgets),
         Triple("Duplicates", AppIcons.Album, Page.Duplicates),
-        Triple("Bubbles Beat", AppIcons.SurroundSound, Page.BeatGame),
+        Triple("Games", AppIcons.SurroundSound, Page.BeatGame),
     )
+    val groups = listOf(
+        "Your library" to listOf(LibraryTab.Songs, LibraryTab.Albums, LibraryTab.Artists, LibraryTab.Genres, LibraryTab.Folders, LibraryTab.Playlists),
+        "Listening" to listOf(LibraryTab.Podcasts, LibraryTab.Audiobooks, LibraryTab.Radio, LibraryTab.Charts),
+        "Sound" to listOf(LibraryTab.Equalizer, LibraryTab.Effects),
+        "Look and extras" to listOf(LibraryTab.Wallpapers, LibraryTab.Settings),
+    ).map { (name, wanted) -> name to wanted.filter { it in tabs } }.filter { it.second.isNotEmpty() }
+    val shown = groups.flatMap { it.second }.toSet()
+    val others = tabs.filterNot { it in shown }
     val palette = listOf(
         Color(0xFF4C8DFF), Color(0xFFB45BFF), Color(0xFF2FBF8F), Color(0xFFFF9F43),
         Color(0xFF00B3C6), Color(0xFFFF6B9A), Color(0xFF7C6BFF), Color(0xFF3DB2FF),
@@ -953,21 +962,19 @@ private fun MoreList(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit, onOpe
     )
     Column(Modifier.fillMaxSize()) {
         TabHeader(stringResource(R.string.tab_more))
-        androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
-            columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(2),
+        androidx.compose.foundation.lazy.LazyColumn(
             modifier = Modifier.weight(1f),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
-            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
-            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
         ) {
-            item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+            item(key = "card") {
                 Column(
                     Modifier
                         .fillMaxWidth()
                         .clip(androidx.compose.foundation.shape.RoundedCornerShape(26.dp))
-                        .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.40f), MaterialTheme.colorScheme.surface.copy(alpha = 0.16f))))
+                        .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.42f), MaterialTheme.colorScheme.surface.copy(alpha = 0.14f))))
                         .aeroGloss(26.dp, strength = 0.65f)
-                        .padding(18.dp),
+                        .padding(16.dp),
                     verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
                 ) {
                     Text("EVERYTHING ELSE", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.66f), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
@@ -977,8 +984,6 @@ private fun MoreList(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit, onOpe
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Black,
                     )
-                    // One tap, no thinking: everything, shuffled. The library's own page has this too,
-                    // but More is where people stand when they are not sure what to play.
                     Row(
                         Modifier
                             .fillMaxWidth()
@@ -996,88 +1001,117 @@ private fun MoreList(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit, onOpe
                     ) {
                         Icon(AppIcons.Shuffle, contentDescription = null, tint = Color(0xFF11151C), modifier = Modifier.size(17.dp))
                         Spacer(Modifier.size(8.dp))
-                        Text("Shuffle the whole library", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF11151C))
+                        Text("Shuffle everything", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF11151C))
                     }
-                    // The four short cuts, as tiles with room for a word each.
                     Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
                         quick.forEachIndexed { index, (label, icon, page) ->
                             val tint = palette[index % palette.size]
                             Column(
                                 Modifier
                                     .weight(1f)
-                                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
-                                    .background(Color.White.copy(alpha = 0.14f))
+                                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
+                                    .background(Color.White.copy(alpha = 0.13f))
                                     .clickable { AeroSounds.play(AeroSounds.Kind.Tap); onOpenPage(page) }
-                                    .padding(vertical = 10.dp),
+                                    .padding(vertical = 12.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(5.dp),
+                                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(7.dp),
                             ) {
                                 Box(
-                                    Modifier.size(26.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).background(tint.copy(alpha = 0.30f)),
+                                    Modifier
+                                        .size(34.dp)
+                                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(11.dp))
+                                        .background(Brush.linearGradient(listOf(tint.copy(alpha = 0.9f), tint.copy(alpha = 0.45f)))),
                                     contentAlignment = Alignment.Center,
-                                ) { Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp)) }
+                                ) { Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(19.dp)) }
                                 Text(
                                     label,
-                                    fontSize = 9.5.sp,
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface,
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                    maxLines = 2,
-                                    lineHeight = 11.sp,
+                                    maxLines = 1,
                                 )
                             }
                         }
                     }
                 }
             }
-            itemsIndexed(tabs) { index, tab -> MoreTabTile(tab, palette[index % palette.size], onClick = { AeroSounds.play(AeroSounds.Kind.Tap); onOpen(tab) }) }
+            groups.forEach { (name, members) ->
+                item(key = "head-$name") {
+                    Text(
+                        text = name.uppercase(),
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 1.6.sp,
+                        modifier = Modifier.padding(start = 4.dp, top = 10.dp),
+                    )
+                }
+                itemsIndexed(members, key = { _, tab -> "tab-${tab.name}" }) { index, tab ->
+                    MoreRow(tab, palette[(index + name.length) % palette.size], onClick = { AeroSounds.play(AeroSounds.Kind.Tap); onOpen(tab) })
+                }
+            }
+            if (others.isNotEmpty()) {
+                item(key = "head-other") {
+                    Text(
+                        text = "OTHER",
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 1.6.sp,
+                        modifier = Modifier.padding(start = 4.dp, top = 10.dp),
+                    )
+                }
+                itemsIndexed(others, key = { _, tab -> "other-${tab.name}" }) { index, tab ->
+                    MoreRow(tab, palette[index % palette.size], onClick = { AeroSounds.play(AeroSounds.Kind.Tap); onOpen(tab) })
+                }
+            }
         }
     }
 }
 
-/** One page on the More shelf: its own tint, its icon, what is inside it, and a chevron. */
+/** One page on the More shelf: icon, name, what is inside it, and a chevron. */
 @Composable
-private fun MoreTabTile(tab: LibraryTab, tint: Color, onClick: () -> Unit) {
-    Column(
+private fun MoreRow(tab: LibraryTab, tint: Color, onClick: () -> Unit) {
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
             .background(glassColor())
-            .aeroGloss(20.dp, strength = 0.7f)
+            .aeroGloss(18.dp, strength = 0.65f)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 14.dp),
-        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+            .padding(horizontal = 12.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier
-                    .size(38.dp)
-                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
-                    .background(Brush.linearGradient(listOf(tint.copy(alpha = 0.85f), tint.copy(alpha = 0.45f)))),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(tab.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(21.dp))
-            }
-            Spacer(Modifier.weight(1f))
-            Icon(AppIcons.ChevronRight, contentDescription = null, tint = tint.copy(alpha = 0.9f), modifier = Modifier.size(18.dp))
+        Box(
+            Modifier
+                .size(38.dp)
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                .background(Brush.linearGradient(listOf(tint.copy(alpha = 0.85f), tint.copy(alpha = 0.42f)))),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(tab.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(21.dp))
         }
-        Text(
-            text = stringResource(tab.title),
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-        )
-        val caption = moreCaption(tab)
-        if (caption.isNotEmpty()) {
+        Spacer(Modifier.size(12.dp))
+        Column(Modifier.weight(1f)) {
             Text(
-                text = caption,
-                fontSize = 11.sp,
-                lineHeight = 14.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                text = stringResource(tab.title),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
             )
+            val caption = moreCaption(tab)
+            if (caption.isNotEmpty()) {
+                Text(
+                    text = caption,
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+            }
         }
+        Icon(AppIcons.ChevronRight, contentDescription = null, tint = tint.copy(alpha = 0.9f), modifier = Modifier.size(18.dp))
     }
 }
 

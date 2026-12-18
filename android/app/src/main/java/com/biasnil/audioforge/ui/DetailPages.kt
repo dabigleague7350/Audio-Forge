@@ -47,6 +47,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -99,7 +100,8 @@ private fun AlbumCover(track: Track) {
     } else 1f
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         val width = minOf(maxWidth * 0.9f, 360.dp * ratio)
-        val shape = RoundedCornerShape(16.dp)
+        // Round 11: rounder, so the sleeve reads as a card rather than a cropped rectangle.
+        val shape = RoundedCornerShape(28.dp)
         Box(
             Modifier
                 .size(width, width / ratio)
@@ -134,8 +136,12 @@ fun GroupPage(title: String, tracks: List<Track>, onBack: () -> Unit, onOpenPage
     val state by playback.state.collectAsStateWithLifecycle()
     val albumPage = tracks.isNotEmpty() && tracks.all { it.album.equals(title, ignoreCase = true) }
 
-    // The album's own cover, softly blurred, fills the page behind everything (CoverBackdrop).
-    Box(Modifier.fillMaxSize()) {
+    // The album's own cover, softly blurred, fills the page behind everything (CoverBackdrop), and
+    // Round 11 puts the bubbles over it as well: a page is part of the same app, so it pops too.
+    Box(Modifier.fillMaxSize().bubbleTaps()) {
+        CompositionLocalProvider(LocalBackdropAnimated provides true) {
+            BubbleField(Modifier.fillMaxSize())
+        }
         // (the album's blurred cover is the page backdrop at the root, faded in before the page slides)
         Scaffold(
             containerColor = androidx.compose.ui.graphics.Color.Transparent,
@@ -192,8 +198,24 @@ fun GroupPage(title: String, tracks: List<Track>, onBack: () -> Unit, onOpenPage
                             )
                         }
                         Spacer(Modifier.height(10.dp))
+                        // Round 11: the five stripes that used to sit here were five colours sampled off
+                        // the artwork and read like a printing error. One soft bar, in the cover's own
+                        // dominant colour, fading at both ends: it ties the header to the sleeve without
+                        // inventing a palette.
                         val cover by rememberCoverArt(lead, 200.dp)
-                        CoverRibbonBar(cover, Modifier.fillMaxWidth(0.56f).padding(bottom = 10.dp), thicknessDp = 6)
+                        val glow = cover?.themeColor() ?: MaterialTheme.colorScheme.primary
+                        Box(
+                            Modifier
+                                .padding(bottom = 10.dp)
+                                .width(160.dp)
+                                .height(3.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(
+                                    androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                        listOf(androidx.compose.ui.graphics.Color.Transparent, glow.copy(alpha = 0.9f), androidx.compose.ui.graphics.Color.Transparent)
+                                    )
+                                ),
+                        )
                         Text(
                             text = pluralStringResource(R.plurals.song_count, tracks.size, tracks.size),
                             style = MaterialTheme.typography.bodyMedium,

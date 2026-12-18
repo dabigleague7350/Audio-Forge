@@ -1037,13 +1037,12 @@ private fun handleBubbleTap(x: Float, y: Float) {
         BeatBubbles.hitFeedback()
     } else if (AeroBubbles.tap(x, y)) {
         AeroSounds.playPop(AeroBubbles.registerPop())
-    } else if (BackdropTouch.theme >= 0) {
-        // The scenery's own objects (kites, comets, fish, leaves, cubes...) answer the finger, and
-        // the glass underneath still ripples.
-        ThemeObjects.poke(x, y)
-        AeroSounds.play(AeroSounds.Kind.Tap)
-        BackdropTouch.tap(x, y)
     }
+    // Round 11: and nothing else. The bubbles are the only thing in this app that answers a touch:
+    // the scenery used to poke back (kites, comets, fish, leaves, cubes) and the glass rippled, and
+    // every one of those fired a sound, which is what made the background feel like it was arguing
+    // with the music. A tap that misses every bubble now does nothing at all -- not a ripple, not a
+    // note, not a frame of extra work.
 }
 
 /**
@@ -1084,15 +1083,9 @@ fun Modifier.bubbleTaps(enabled: Boolean = true): Modifier = pointerInput(enable
                     val track = tracks[id] ?: continue
                     if (track.holdSlot >= 0) BeatBubbles.holdMoved(track.holdSlot, change.position.x, change.position.y, SystemClock.uptimeMillis())
                     if (!track.moved && (change.position - Offset(track.downX, track.downY)).getDistance() > 28f) track.moved = true
-                    if (track.moved && !change.isConsumed && BackdropTouch.theme >= 0 &&
-                        change.uptimeMillis - track.lastTrailMs > 110L &&
-                        (change.position - Offset(track.lastTrailX, track.lastTrailY)).getDistance() > 36f
-                    ) {
-                        track.lastTrailMs = change.uptimeMillis
-                        track.lastTrailX = change.position.x
-                        track.lastTrailY = change.position.y
-                        BackdropTouch.tap(change.position.x, change.position.y, 0.45f)
-                    }
+                    // Round 11: dragging across the glass used to leave a trail of ripples. It was the
+                    // last thing in the background that reacted without being a bubble, so it is gone;
+                    // a finger that slides over empty glass now just slides.
                 } else if (change.previousPressed) {
                     val track = tracks.remove(id) ?: continue
                     if (track.holdSlot >= 0) BeatBubbles.release(track.holdSlot, SystemClock.uptimeMillis())
