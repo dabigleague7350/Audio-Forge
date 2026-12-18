@@ -2,14 +2,16 @@ package com.biasnil.audioforge.data
 
 /** How many tabs fit in the tab bar, besides More. */
 const val TAB_BAR_SIZE = 4
+private const val DEFAULT_TAB_BAR_SIZE = 2
 
 /**
  * The tabs in the tab bar: the user's [tabBar] choice (tab names, in that
- * order, at most [TAB_BAR_SIZE]); before they've chosen (null), the first
- * visible tabs of [all], as earlier versions did.
+ * order, at most [TAB_BAR_SIZE]); before they've chosen (null), the first two
+ * visible tabs of [all].
  */
 fun effectiveTabBar(all: List<String>, tabBar: List<String>?, hidden: Set<String>): List<String> =
-    (tabBar ?: all.filter { it !in hidden }).filter { it in all }.distinct().take(TAB_BAR_SIZE)
+    (tabBar ?: all.filter { it !in hidden }.take(DEFAULT_TAB_BAR_SIZE))
+        .filter { it in all }.distinct().take(TAB_BAR_SIZE)
 
 /**
  * Splits the tabs ([all], tab names in their usual order) into the tab bar

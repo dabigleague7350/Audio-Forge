@@ -637,7 +637,7 @@
     <string name="skip_silence_podcasts_explanation">Skips every pause, so episodes go faster.</string>
     <string name="skip_silence_songs">Songs</string>
     <string name="skip_silence_songs_explanation">Skips only the silence before a song starts and at its very end. Quiet parts in the middle are kept.</string>
-    <string name="settings_appearance_summary">Light or dark, colours, widgets</string>
+    <string name="settings_appearance_summary">Light or dark, colours, widgets, Home layout</string>
     <string name="settings_playback_summary">ReplayGain, crossfade, sleep timer, resume</string>
     <string name="settings_smart_summary">Key and BPM, genres, smart shuffle</string>
     <string name="settings_visualizer_summary">The animation on Now Playing</string>
@@ -661,6 +661,8 @@
     <string name="theme_colours_material_you_explanation">Colours from your wallpaper</string>
     <string name="theme_colours_custom">Your colour (pick one below)</string>
     <string name="theme_colour_number">Colour %1$d</string>
+    <string name="theme_accent_transparent">Transparent</string>
+    <string name="theme_accent_opaque">Opaque</string>
     <string name="tab_audiobooks">Audiobooks</string>
     <string name="audiobooks_empty">Audiobooks show here: .m4b files, and folders you mark Audiobook in the Folders tab. They always continue where you stopped.</string>
     <string name="audiobook_progress">%1$d%% · %2$s left</string>
@@ -874,7 +876,7 @@
         <item quantity="other">Add all %d</item>
     </plurals>
     <string name="settings_extras">Games &amp; extras</string>
-    <string name="settings_extras_summary">Anime Characters, Beat Bubbles, Home layout</string>
+    <string name="settings_extras_summary">Anime characters and rhythm games</string>
     <string name="extras_rare_girl">Rare anime character</string>
     <string name="extras_beat_hud">Score bar</string>
     <string name="extras_beat_judgement">Hit labels (300, 100, 50, Miss)</string>

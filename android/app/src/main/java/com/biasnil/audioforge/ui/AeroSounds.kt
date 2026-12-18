@@ -29,7 +29,7 @@ object AeroSounds {
     }
 
     /** Bubble pops have their own gain so they stay clear in the library without competing with music. */
-    private const val BUBBLE_GAIN = 1.0f
+    private const val BUBBLE_GAIN = 1.12f
 
     /**
      * Synthesised sounds are normalised to their requested peak. Background pops are raised enough to

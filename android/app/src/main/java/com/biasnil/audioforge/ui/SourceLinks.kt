@@ -25,11 +25,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /**
- * Track Fusion's in-app song discovery tool. Rather than handing a query to another app or browser,
- * this asks the enabled catalogue services for actual matches and displays the results here.
+ * Track Fusion's in-app song discovery tool. It displays possible catalogue results here; they may
+ * include covers or alternate recordings, so they are suggestions rather than verified matches.
  */
 @Composable
 fun SourceLinkButtons(artist: String, title: String, modifier: Modifier = Modifier) {
@@ -41,7 +42,7 @@ fun SourceLinkButtons(artist: String, title: String, modifier: Modifier = Modifi
 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Text(
-            text = "Search the enabled music catalogues. Track Fusion will show matching recordings instead of opening a separate app.",
+            text = "Search Apple Music, Deezer and MusicBrainz. Results are suggestions and may include covers or alternate recordings; check the details before opening.",
             color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
             style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
         )
@@ -54,6 +55,8 @@ fun SourceLinkButtons(artist: String, title: String, modifier: Modifier = Modifi
                 scope.launch {
                     try {
                         results = container.metadata.searchSongs(title, artist)
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         error = e.message ?: "Music search failed."
                     } finally {
@@ -85,7 +88,7 @@ fun SourceLinkButtons(artist: String, title: String, modifier: Modifier = Modifi
                     color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
                     style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
             } else {
-                Text("${matches.size} matching recordings", fontWeight = FontWeight.Bold,
+                Text("${matches.size} possible results", fontWeight = FontWeight.Bold,
                     color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
                 Column(
                     Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState()),

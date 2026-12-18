@@ -5,9 +5,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import com.biasnil.audioforge.R
 
 /**
- * The iOS app's tabs, in the same order. The bottom bar shows five; with
- * more visible, the fifth is "More", listing the rest. [hideable] ones can
- * be turned off in Settings > Visible tabs.
+ * The iOS app's tabs, in the same order. The bottom bar defaults to Songs and
+ * Albums; "More" lists the rest. Users can put up to four tabs in the bar.
+ * [hideable] ones can be turned off in Settings > Visible tabs.
  */
 enum class LibraryTab(@StringRes val title: Int, val icon: ImageVector, val hideable: Boolean = true) {
     Songs(R.string.tab_songs, AppIcons.MusicNote, hideable = false),
@@ -37,9 +37,8 @@ val RETIRED_TABS: Set<LibraryTab> = setOf(LibraryTab.Podcasts, LibraryTab.Charts
 /**
  * The names of every tab that is still part of the app (what the tab bar and More are built from).
  *
- * Round 9: Genres is no longer one of the four tabs the bar starts with. It is a browsing page, and
- * Home already carries genre chips and Songs can be grouped by genre, so it moved just past Playlists:
- * it is one tap away in More, and the bar opens with Songs, Albums, Artists and Playlists instead.
+ * Genres is a browsing page, and Home already carries genre chips and Songs can be grouped by genre;
+ * it stays available in More rather than taking up space in the default bottom bar.
  */
 fun activeTabNames(): List<String> {
     val names = LibraryTab.entries.filter { it !in RETIRED_TABS }.map { it.name }

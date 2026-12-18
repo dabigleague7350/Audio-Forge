@@ -336,8 +336,8 @@ internal fun DrawScope.drawBubbleField(bubbles: List<Bubble>, tb: Float, animate
     val h = size.height
     val now = SystemClock.uptimeMillis()
     AeroBubbles.version // read so a pop redraws even when the clocks are standing still
-    // Beat Bubbles or the Off setting hides these immediately and makes them untappable.
-    if (BeatBubbles.gameMode || AeroBubbles.bubbleLook == 0) {
+    // Hide background bubbles during rhythm games to keep the playfield clear and lightweight.
+    if (BeatBubbles.gameMode || BackdropPolicy.minigamePage || AeroSounds.minigameActive || AeroBubbles.bubbleLook == 0) {
         for (i in 0 until AeroBubbles.COUNT) AeroBubbles.alive[i] = false
         return
     }
