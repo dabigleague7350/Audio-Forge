@@ -40,6 +40,7 @@ data class LinkInfo(val url: String, val playlistTitle: String?, val entries: Li
 object YtDlp {
     private const val DOWNLOAD_ID = "download"
     private const val LIST_ID = "list"
+    private const val WALLPAPER_ID = "wallpaper-video"
 
     @Volatile private var ready = false
     @Volatile private var updateChecked = false
@@ -91,6 +92,53 @@ object YtDlp {
         }
         // A single video lists as itself, with no playlist.
         return LinkInfo(url, if (entries.size > 1) playlistTitle else null, entries)
+    }
+
+    /**
+     * Downloads one video from any URL handled by yt-dlp. This is kept in the
+     * GitHub flavor alongside the existing link downloader; it does not fetch
+     * playlists and caps video height at 1080p to keep wallpaper files practical.
+     * The caller must save the returned file and delete [workDir] afterwards.
+     */
+    @Synchronized
+    fun downloadWallpaperVideo(
+        url: String,
+        workDir: File,
+        onProgress: (Float, String) -> Unit,
+    ): File {
+        val cleaned = url.trim()
+        require(cleaned.length <= 2048) { "The video link is too long." }
+        val parsed = android.net.Uri.parse(cleaned)
+        require(parsed.scheme == "https" || parsed.scheme == "http") { "Enter an http or https video link." }
+        require(!parsed.host.isNullOrBlank()) { "The video link does not contain a valid host." }
+
+        workDir.deleteRecursively()
+        workDir.mkdirs()
+        val request = YoutubeDLRequest(cleaned).apply {
+            addOption("--no-playlist")
+            addOption("-o", "${workDir.absolutePath}/%(title).120B.%(ext)s")
+            addOption(
+                "-f",
+                "bv*[height<=1080][ext=mp4]+ba[ext=m4a]/b[height<=1080][ext=mp4]/bv*[height<=1080]+ba/b[height<=1080]",
+            )
+            addOption("--merge-output-format", "mp4/mkv")
+            addOption("--max-filesize", "350M")
+            addOption("--windows-filenames")
+            addOption("--no-overwrites")
+        }
+        YoutubeDL.getInstance().execute(request, WALLPAPER_ID) { percent, _, line ->
+            onProgress((percent / 100f).coerceIn(0f, 1f), line)
+        }
+        val supported = setOf("mp4", "m4v", "mkv", "webm", "mov")
+        val file = workDir.listFiles()
+            ?.filter { it.isFile && it.length() > 0L && it.extension.lowercase() in supported }
+            ?.maxByOrNull { it.lastModified() }
+            ?: throw IllegalStateException("The source did not produce a supported video file.")
+        return file
+    }
+
+    fun cancelWallpaperVideo() {
+        YoutubeDL.getInstance().destroyProcessById(WALLPAPER_ID)
     }
 
     /**

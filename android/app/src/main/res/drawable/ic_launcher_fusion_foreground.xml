@@ -1,58 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-    Track Fusion's icon, drawn around the exact middle of the adaptive icon (54, 54): one glass
-    bubble holding a play mark, a companion bubble, a ring of sound, and two sparkles. Everything
-    sits inside the 66 x 66 safe zone and the whole drawing is balanced left to right, so the
-    launcher's mask crops it evenly instead of leaving it looking pushed to one corner.
--->
+<!-- Track Fusion adaptive foreground: glass record, flowing waveform and a centred play mark. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- the glass body -->
     <path
-        android:fillAlpha="0.30"
         android:fillColor="#FFFFFFFF"
-        android:pathData="M54,29 a25,25 0 1,1 -0.1,0 z" />
+        android:fillAlpha="0.22"
+        android:pathData="M54,17 a37,37 0 1,1 0,74 a37,37 0 1,1 0,-74" />
     <path
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="3.4"
-        android:strokeAlpha="0.96"
         android:fillColor="#00000000"
-        android:pathData="M54,30 a24,24 0 1,1 -0.1,0 z" />
-    <!-- the crescent window across the upper left -->
+        android:strokeColor="#FFFFFFFF"
+        android:strokeAlpha="0.95"
+        android:strokeWidth="3.2"
+        android:pathData="M54,19 a35,35 0 1,1 0,70 a35,35 0 1,1 0,-70" />
     <path
-        android:fillColor="#D9FFFFFF"
-        android:pathData="M40,46 c-2,-8 3,-14 10,-15 c-5,3 -7,8 -6,14 c0.4,2 -3,3 -4,1 z" />
-    <!-- the play mark, centred on the bubble -->
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M49,43.6 c0,-2.2 2.4,-3.5 4.2,-2.4 l13.4,9.4 c1.6,1.1 1.6,3.6 0,4.7 l-13.4,9.4 c-1.8,1.2 -4.2,-0.2 -4.2,-2.4 z" />
-    <!-- a companion bubble with its own little play mark, sitting on the bubble's lower right -->
-    <path
-        android:fillColor="#F4FDFF"
-        android:fillAlpha="0.92"
-        android:pathData="M79,72 a8,8 0 1,1 -0.1,0 z" />
-    <path
-        android:fillColor="#FF1F7FC8"
-        android:pathData="M77.6,69.2 c0,-1.0 1.1,-1.6 2.0,-1.1 l3.7,2.6 c0.8,0.6 0.8,1.7 0,2.2 l-3.7,2.6 c-0.9,0.6 -2.0,0 -2.0,-1.1 z" />
-    <!-- a ring of sound, balanced on the upper right -->
-    <path
-        android:strokeColor="#B3FFFFFF"
-        android:strokeWidth="2.6"
-        android:strokeLineCap="round"
-        android:pathData="M76,32 a18,18 0 0,1 0,20" />
-    <path
-        android:strokeColor="#66FFFFFF"
-        android:strokeWidth="2.2"
-        android:strokeLineCap="round"
-        android:pathData="M83,27 a27,27 0 0,1 0,30" />
-    <!-- two sparkles, one on each side, so the mark reads as centred -->
-    <path
-        android:fillColor="#E6FFFFFF"
-        android:pathData="M26,36 l1.8,4.2 l4.2,1.8 l-4.2,1.8 l-1.8,4.2 l-1.8,-4.2 l-4.2,-1.8 l4.2,-1.8 z" />
-    <path
-        android:fillColor="#99FFFFFF"
-        android:pathData="M29,72 l1.3,3.0 l3.0,1.3 l-3.0,1.3 l-1.3,3.0 l-1.3,-3.0 l-3.0,-1.3 l3.0,-1.3 z" />
+        android:fillColor="#CFFFFFFF"
+        android:pathData="M31,43 c-3,-10 4,-19 14,-20 c-8,4 -11,11 -8,19 c1,3 -4,5 -6,1 z" />
+    <!-- Waveform bars on the left of the play glyph. -->
+    <path android:fillColor="#FFFFFFFF" android:pathData="M27,49 h4 v10 h-4 z M35,42 h4 v24 h-4 z M43,36 h4 v36 h-4 z" />
+    <!-- Play disc and triangle. -->
+    <path android:fillColor="#E8FFFFFF" android:pathData="M56,31 a22,22 0 1,1 0,44 a22,22 0 1,1 0,-44" />
+    <path android:fillColor="#FF14557E" android:pathData="M52,42 c0,-2.5 2.7,-4 4.8,-2.5 l14.4,10.1 c1.9,1.3 1.9,4.1 0,5.4 l-14.4,10.1 c-2.1,1.5 -4.8,0 -4.8,-2.5 z" />
+    <!-- Three sound arcs and a sparkle give the mark a distinctive silhouette at launcher size. -->
+    <path android:fillColor="#00000000" android:strokeColor="#E6FFFFFF" android:strokeWidth="3" android:strokeLineCap="round" android:pathData="M78,35 q12,19 0,38" />
+    <path android:fillColor="#00000000" android:strokeColor="#A6FFFFFF" android:strokeWidth="2.4" android:strokeLineCap="round" android:pathData="M85,28 q18,26 0,52" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M23,75 l2.1,5.1 l5.1,2.1 l-5.1,2.1 l-2.1,5.1 l-2.1,-5.1 l-5.1,-2.1 l5.1,-2.1 z" />
 </vector>

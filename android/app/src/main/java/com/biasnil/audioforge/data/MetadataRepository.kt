@@ -66,6 +66,36 @@ class MetadataRepository(
         null
     }
 
+    /**
+     * Search the enabled catalogues and return real matches for the in-app "Find this song" tool.
+     * Each provider is queried independently: one unavailable service does not hide another service's results.
+     */
+    suspend fun searchSongs(title: String, artist: String): List<FoundInfo> = withContext(Dispatchers.IO) {
+        val results = LinkedHashMap<String, FoundInfo>()
+        var reached = false
+        fun collect(items: List<FoundInfo>) {
+            items.forEach { item ->
+                if (item.title.isBlank()) return@forEach
+                val key = listOf(normalizeName(item.title), normalizeName(item.artist), normalizeName(item.album)).joinToString("|")
+                if (key !in results) results[key] = item
+            }
+        }
+        if (useApple) {
+            try { collect(parseItunesResults(fetch(itunesSongSearchUrl(title, artist)))); reached = true }
+            catch (e: Exception) { Log.w(TAG, "Apple song search failed", e) }
+        }
+        if (useDeezer) {
+            try { collect(parseDeezerResults(fetch(deezerSongSearchUrl(title, artist)))); reached = true }
+            catch (e: Exception) { Log.w(TAG, "Deezer song search failed", e) }
+        }
+        if (useMusicBrainz) {
+            try { collect(parseMusicBrainzResults(fetch(musicBrainzSongSearchUrl(title, artist)))); reached = true }
+            catch (e: Exception) { Log.w(TAG, "MusicBrainz song search failed", e) }
+        }
+        if (!reached) throw IOException("Music catalogues could not be reached. Check your connection and enabled services.")
+        results.values.take(24)
+    }
+
     /** Whether each music service answers right now, as (name, reachable) in the order they are asked. */
     suspend fun pingServices(): List<Pair<String, Boolean>> = withContext(Dispatchers.IO) {
         listOf(

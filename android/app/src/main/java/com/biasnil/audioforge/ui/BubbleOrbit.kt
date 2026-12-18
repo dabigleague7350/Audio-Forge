@@ -23,6 +23,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -174,6 +175,10 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
     val track = playState.current
     val context = LocalContext.current.applicationContext
     val view = LocalView.current
+    DisposableEffect(Unit) {
+        AeroSounds.minigameActive = true
+        onDispose { AeroSounds.minigameActive = false }
+    }
     val accent = rememberStageAccent(track)
     val playable = track != null && !track.isRadio && track.durationMs >= 20_000L
 
@@ -184,7 +189,7 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
         NoteMap.get(context, MinigamePreview.URI)
     }
     // The plan is only rebuilt when something it depends on changes (and is cheap: it never touches the audio).
-    val plan = remember(notes, settings.beatDifficulty, settings.beatTuneFocus) {
+    val plan = remember(notes, track?.uri, settings.beatDifficulty, settings.beatTuneFocus) {
         notes?.let { buildOrbitPlan(it, settings.beatDifficulty, settings.beatTuneFocus, track?.uri.hashCode()) }
     }
 
@@ -234,8 +239,8 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
         playback.play()
     }
 
-    LaunchedEffect(pendingTest, track?.uri, plan) {
-        if (pendingTest && plan != null && MinigamePreview.isPreview(track?.uri)) {
+    LaunchedEffect(pendingTest, track?.uri, plan, phase, paused) {
+        if (pendingTest && phase == 0 && !paused && plan != null && MinigamePreview.isPreview(track?.uri)) {
             pendingTest = false
             startRun()
         }
@@ -255,7 +260,7 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
         r.doneAt[i] = now
         r.lastKind = kind
         r.lastAt = now
-        AeroSounds.playPop(false)
+        // Only the rhythm judgement is audible; ambient bubble-pop sounds are silent in minigames.
         AeroSounds.playHit(kind, r.combo, kind == 3 && r.plan.speed[i])
         view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
     }
@@ -372,10 +377,29 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
                 val sinceHit = now - live.lastAt
                 val pulse = if (live.lastAt != 0L && sinceHit in 0L..220L) 1f - sinceHit / 220f else 0f
 
-                // A soft glow in the cover's colour behind the orbit, red for a moment after a miss.
+                // Layered radial lighting: a broad ambient halo, a glass edge and a slow breathing inner glow.
+                val breathing = 0.5f + 0.5f * sin(now / 1450f)
                 drawCircle(
-                    Brush.radialGradient(0f to accent.copy(alpha = 0.22f + 0.10f * pulse), 1f to Color.Transparent, center = c, radius = ringR * 2.1f),
-                    radius = ringR * 2.1f, center = c,
+                    Brush.radialGradient(
+                        0f to accent.copy(alpha = 0.20f + 0.08f * pulse),
+                        0.42f to accent.copy(alpha = 0.12f + 0.05f * breathing),
+                        1f to Color.Transparent,
+                        center = c,
+                        radius = ringR * 3.0f,
+                    ),
+                    radius = ringR * 3.0f, center = c,
+                )
+                drawCircle(
+                    accent.copy(alpha = 0.08f + 0.04f * breathing),
+                    radius = ringR * 1.12f,
+                    center = c,
+                    style = Stroke(18.dp.toPx()),
+                )
+                drawCircle(
+                    Color.White.copy(alpha = 0.12f + 0.04f * breathing),
+                    radius = ringR * 1.04f,
+                    center = c,
+                    style = Stroke(1.5f.dp.toPx()),
                 )
                 // Round 9: a hit is a shock wave now. Two rings leave the middle and race past the orbit, a
                 // white bloom lights the ring from inside, and the ring itself goes bright for the hit.

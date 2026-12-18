@@ -44,7 +44,7 @@ fun HomeMenu(
 ) {
     val accent = MaterialTheme.colorScheme.primary
     Column(Modifier.fillMaxSize()) {
-        TabHeader("Home")
+        TabHeader("Home", icon = AppIcons.Home)
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),
             modifier = Modifier.weight(1f),

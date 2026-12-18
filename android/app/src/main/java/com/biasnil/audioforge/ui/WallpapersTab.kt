@@ -30,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,6 +43,8 @@ import com.biasnil.audioforge.R
 import com.biasnil.audioforge.data.TrackSort
 import com.biasnil.audioforge.data.searchTracks
 import com.biasnil.audioforge.data.sortTracks
+import com.biasnil.audioforge.linkdownload.LinkDownloadFeature
+import kotlinx.coroutines.launch
 
 /**
  * The desktop's Wallpapers tab: a global video used for any song without
@@ -88,6 +91,9 @@ fun WallpapersTab(onOpenPage: (Page) -> Unit) {
             if (settings.globalWallpaperUri.isNotEmpty()) {
                 TextButton(onClick = wallpapers::clearGlobal) { Text(stringResource(R.string.wallpaper_clear)) }
             }
+        }
+        if (LinkDownloadFeature.AVAILABLE) {
+            LinkDownloadFeature.WallpaperVideoImporter { uri -> wallpapers.setGlobal(uri) }
         }
 
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
@@ -152,10 +158,8 @@ fun WallpapersTab(onOpenPage: (Page) -> Unit) {
 }
 
 /**
- * The Showcase tool. Whatever is playing has an album, and an album's songs are a level of the game
- * soundtrack: this finds one showcase video for that whole level and pins it as the live wallpaper of
- * every one of its songs at once (one entry, so it is easy to change or remove later). It also says how
- * much of the level already has a wallpaper, so a half-dressed level is easy to spot.
+ * In-app level showcase finder. It searches real video results and previews them in Track Fusion's WebView.
+ * The local-video import remains available for assigning a file as a Media3 live wallpaper.
  */
 @Composable
 private fun LevelShowcase() {
@@ -163,49 +167,108 @@ private fun LevelShowcase() {
     val settings by container.store.settings.collectAsStateWithLifecycle()
     val tracks by container.library.tracks.collectAsStateWithLifecycle()
     val playback by container.playback.state.collectAsStateWithLifecycle()
-    val level = playback.current?.album.orEmpty()
+    val scope = rememberCoroutineScope()
+    val current = playback.current
+    val level = current?.album.orEmpty()
     val levelTracks = remember(tracks, level) {
         if (level.isEmpty()) emptyList() else tracks.filter { it.album == level }
     }
+    var results by remember(level, current?.title, current?.artist) { mutableStateOf<List<com.biasnil.audioforge.data.ShowcaseVideo>?>(null) }
+    var searching by remember(level, current?.title, current?.artist) { mutableStateOf(false) }
+    var searchError by remember(level, current?.title, current?.artist) { mutableStateOf<String?>(null) }
     val finder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null && levelTracks.isNotEmpty()) {
-            // One showcase for the level: every song of the album points at the same video.
             container.wallpapers.addEntry(uri, levelTracks.map { it.uri })
             AeroSounds.play(AeroSounds.Kind.AlbumOpen)
         }
     }
 
-    SectionHeader("Showcase")
+    SectionHeader("Showcase finder")
     Text(
-        text = "One live wallpaper for a whole level of the game soundtrack. Start any song of a level " +
-            "(an album) and pick a video here: every song of that level gets it, one after another, " +
-            "the way the game shows the level. Clear mode then plays it full screen.",
+        text = "Search videos for the song or album currently playing. Matching results stay in Track Fusion and can be previewed here.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(horizontal = 16.dp),
     )
-    if (level.isEmpty()) {
-        Text(
-            text = "Play a song first, and its level appears here.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        )
+    if (current == null) {
+        Text("Play a song first to find a matching level showcase.", color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         return
     }
     val covered = levelTracks.count { container.wallpapers.resolveVideoFor(it.uri, settings) != null }
     Text(
-        text = "Level: $level \u00B7 ${levelTracks.size} songs \u00B7 $covered with a live wallpaper",
+        text = "${current.title} · ${current.artist} · ${levelTracks.size} level songs · $covered assigned",
         style = MaterialTheme.typography.bodyMedium,
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
     )
-    Row(Modifier.padding(horizontal = 8.dp)) {
-        TextButton(onClick = { finder.launch(arrayOf("video/*")) }) { Text("Find a showcase for this level") }
-        if (settings.globalWallpaperUri.isNotEmpty()) {
-            TextButton(onClick = {
-                container.wallpapers.addEntry(android.net.Uri.parse(settings.globalWallpaperUri), levelTracks.map { it.uri })
-                AeroSounds.play(AeroSounds.Kind.AlbumOpen)
-            }) { Text("Use the global one") }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+        Button(
+            enabled = !searching,
+            onClick = {
+                searching = true
+                searchError = null
+                results = null
+                val query = listOf(current.title, current.artist, level, "gameplay showcase wallpaper").filter { it.isNotBlank() }.joinToString(" ")
+                scope.launch {
+                    try {
+                        results = com.biasnil.audioforge.data.ShowcaseSearchRepository.search(query, limit = 8)
+                    } catch (e: Exception) {
+                        searchError = e.message ?: "Video search failed."
+                    } finally {
+                        searching = false
+                    }
+                }
+            },
+            modifier = Modifier.weight(1f),
+        ) { Text(if (searching) "Searching…" else "Find videos") }
+        OutlinedButton(onClick = { finder.launch(arrayOf("video/*")) }) { Text("Import video") }
+    }
+    if (searching) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+    searchError?.let {
+        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+    }
+    results?.let { matches ->
+        if (matches.isEmpty()) {
+            Text("No videos found for this song. Try importing a video file instead.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+        } else {
+            Text("${matches.size} video results", style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+            matches.forEach { video ->
+                ListItem(
+                    colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                    headlineContent = { Text(video.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                    supportingContent = {
+                        Text(listOf(video.channel, video.duration).filter { it.isNotBlank() }.joinToString(" · "),
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    },
+                    trailingContent = {
+                        TextButton(onClick = { InAppBrowser.open(video.embedUrl) }) { Text("Preview") }
+                    },
+                )
+                if (LinkDownloadFeature.AVAILABLE) {
+                    LinkDownloadFeature.WallpaperVideoDownloadButton(video.watchUrl) { uri ->
+                        if (levelTracks.isNotEmpty()) {
+                            container.wallpapers.addEntry(uri, levelTracks.map { it.uri })
+                        } else {
+                            container.wallpapers.setGlobal(uri)
+                        }
+                        AeroSounds.play(AeroSounds.Kind.AlbumOpen)
+                    }
+                }
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = 0.5.dp)
+            }
         }
+    }
+    if (settings.globalWallpaperUri.isNotEmpty() && levelTracks.isNotEmpty()) {
+        TextButton(onClick = {
+            container.wallpapers.addEntry(Uri.parse(settings.globalWallpaperUri), levelTracks.map { it.uri })
+            AeroSounds.play(AeroSounds.Kind.AlbumOpen)
+        }, modifier = Modifier.padding(horizontal = 8.dp)) { Text("Assign the current global wallpaper to this level") }
     }
 }
 

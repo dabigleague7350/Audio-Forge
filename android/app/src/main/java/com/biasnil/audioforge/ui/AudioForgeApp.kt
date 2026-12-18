@@ -100,6 +100,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
+/** Screen-specific background exclusions; observed by AppBackdrop. */
+internal object BackdropPolicy {
+    var albumPage by androidx.compose.runtime.mutableStateOf(false)
+}
+
 /** Quick to start moving, very gentle to stop: the "smooth" feel of the page and player transitions. */
 /** How long a page takes to slide in or out. */
 internal const val PAGE_MS = 280
@@ -107,7 +112,7 @@ internal const val PAGE_MS = 280
 /** How long the Now Playing sheet takes to fall away: a little quicker than it rose. */
 internal const val SHEET_EXIT_MS = 240
 
-/** How much of a song has to play before its key and tempo are worked out on their own. */
+/** How much of a song has to play before its BPM, key and genre are analysed automatically. */
 internal const val AUTO_ANALYSIS_AFTER_MS = 7_000L
 
 internal val SOFT_LANDING = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
@@ -142,10 +147,10 @@ fun AudioForgeApp(container: AppContainer) {
             // Round 9: a minigame plays its own song, so it counts as music even in the half-second where
             // the player is paused between sections. That is what used to make the interface chimes jump to
             // full volume in the middle of a run, and stay quiet afterwards with nothing playing.
-            AeroSounds.musicPlaying = musicPlaying || BeatBubbles.gameMode
+            AeroSounds.musicPlaying = musicPlaying || BeatBubbles.gameMode || AeroSounds.minigameActive
             // Round 10: and the live check, read by the sound engine every time it plays something, so a
             // song started from the notification or the lock screen cannot leave the taps at full volume.
-            AeroSounds.playingNow = { container.playback.state.value.isPlaying || BeatBubbles.gameMode }
+            AeroSounds.playingNow = { container.playback.state.value.isPlaying || BeatBubbles.gameMode || AeroSounds.minigameActive }
             AeroBubbles.rareEnabled = prefs.rareGirlEnabled
             AeroBubbles.bubbleLook = prefs.bubbleLook
             BackdropTouch.theme = when {
@@ -254,16 +259,18 @@ private fun AudioForgeAppContent(container: AppContainer) {
                 if (playback.state.value.isPlaying && playback.positionMs() >= AUTO_ANALYSIS_AFTER_MS) break
                 delay(500)
             }
-            if (!playback.state.value.isPlaying) return@LaunchedEffect
             val track = container.library.trackFor(uri) ?: return@LaunchedEffect
-            if (container.analysis.analysisFor(track) != null) return@LaunchedEffect
-            container.analyzer.start(listOf(track))
+            // Run the existing BPM/key analyzer and the on-device YAMNet genre detector independently.
+            // Both are cached per track, so replaying the same file does not repeat completed work.
+            if (container.analysis.analysisFor(track) == null) container.analyzer.start(listOf(track))
+            if (container.genres.genreFor(track) == null) container.genreAnalyzer.start(listOf(track))
         }
 
         // The app stays in portrait. Only Now Playing turns with the phone: the minigames (their pages
         // and the game played in Clean screen) are built around one upright field, and a sideways one
         // used to squeeze the ring and throw the numbers about, so they stay upright.
         val top = stack.lastOrNull()
+        androidx.compose.runtime.SideEffect { BackdropPolicy.albumPage = top is Page.AlbumDetail }
         val rotatable = top == Page.NowPlaying && !UiReveal.cleanScreen
         androidx.compose.runtime.SideEffect { UiReveal.fullPage = top == Page.NowPlaying || top == Page.BeatGame || top == Page.BeatTiles || top == Page.BeatCatch }
         val hostContext = androidx.compose.ui.platform.LocalContext.current
@@ -602,7 +609,7 @@ private fun AppBackdrop(modifier: Modifier = Modifier) {
         // Metro, Technozen and Classic never had one, so they get the same seven bubbles here.
         val sceneHasBubbles = settings.ecoLook || settings.aquaLook ||
             (settings.frutigerAero && settings.extraLook != 2 && settings.extraLook != 4)
-        if (!sceneHasBubbles) BubbleField(Modifier.fillMaxSize())
+        if (!sceneHasBubbles && !BackdropPolicy.albumPage) BubbleField(Modifier.fillMaxSize())
         LivingAccent(
             when {
                 !settings.frutigerAero -> ThemeObjectKind.NONE
@@ -665,18 +672,21 @@ private fun PageContent(page: Page, onOpenPage: (Page) -> Unit, onBack: () -> Un
             tracks = remember(tracks, page.name) { tracksInAlbum(tracks, page.name) },
             onBack = onBack,
             onOpenPage = onOpenPage,
+            icon = AppIcons.Album,
         )
         is Page.ArtistDetail -> GroupPage(
             title = page.name.ifEmpty { stringResource(R.string.unknown_artist) },
             tracks = remember(tracks, page.name) { tracksByArtist(tracks, page.name) },
             onBack = onBack,
             onOpenPage = onOpenPage,
+            icon = AppIcons.Mic,
         )
         is Page.GenreDetail -> GroupPage(
             title = page.name.ifEmpty { stringResource(R.string.unknown_genre) },
             tracks = remember(tracks, page.name) { tracksInGenre(tracks, page.name) },
             onBack = onBack,
             onOpenPage = onOpenPage,
+            icon = AppIcons.Genre,
         )
         is Page.PlaylistDetail -> PlaylistPage(page.id, onBack = onBack, onOpenPage = onOpenPage)
         is Page.AddTracks -> AddTracksPage(page.playlistId, onBack = onBack)
@@ -858,7 +868,7 @@ private fun LibraryScreen(onOpenPage: (Page) -> Unit, onRequestAudioPermission: 
                     moreTabName = null
                 }) else null,
                 // A gear next to the title, so Settings is clearly Settings.
-                icon = if (tab == LibraryTab.Settings) tab.icon else null,
+                icon = tab.icon,
             ) {
                 if (scanning) {
                     CircularProgressIndicator(
@@ -961,7 +971,7 @@ private fun MoreList(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit, onOpe
         Color(0xFFFFC247), Color(0xFFEF5D6B), Color(0xFF39C08A), Color(0xFF9C7BFF),
     )
     Column(Modifier.fillMaxSize()) {
-        TabHeader(stringResource(R.string.tab_more))
+        TabHeader(stringResource(R.string.tab_more), icon = AppIcons.MoreHoriz)
         androidx.compose.foundation.lazy.LazyColumn(
             modifier = Modifier.weight(1f),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
@@ -1003,33 +1013,42 @@ private fun MoreList(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit, onOpe
                         Spacer(Modifier.size(8.dp))
                         Text("Shuffle everything", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF11151C))
                     }
-                    Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                        quick.forEachIndexed { index, (label, icon, page) ->
-                            val tint = palette[index % palette.size]
-                            Column(
-                                Modifier
-                                    .weight(1f)
-                                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
-                                    .background(Color.White.copy(alpha = 0.13f))
-                                    .clickable { AeroSounds.play(AeroSounds.Kind.Tap); onOpenPage(page) }
-                                    .padding(vertical = 12.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(7.dp),
-                            ) {
-                                Box(
-                                    Modifier
-                                        .size(34.dp)
-                                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(11.dp))
-                                        .background(Brush.linearGradient(listOf(tint.copy(alpha = 0.9f), tint.copy(alpha = 0.45f)))),
-                                    contentAlignment = Alignment.Center,
-                                ) { Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(19.dp)) }
-                                Text(
-                                    label,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                )
+                    Text(
+                        "QUICK ACCESS",
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.58f),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 1.5.sp,
+                    )
+                    Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                        quick.chunked(2).forEachIndexed { rowIndex, quickRow ->
+                            Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                                quickRow.forEachIndexed { columnIndex, (label, icon, page) ->
+                                    val index = rowIndex * 2 + columnIndex
+                                    val tint = palette[index % palette.size]
+                                    Row(
+                                        Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 62.dp)
+                                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(17.dp))
+                                            .background(Color.White.copy(alpha = 0.13f))
+                                            .clickable { AeroSounds.play(AeroSounds.Kind.Tap); onOpenPage(page) }
+                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Box(
+                                            Modifier.size(38.dp)
+                                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                                                .background(Brush.linearGradient(listOf(tint.copy(alpha = 0.96f), tint.copy(alpha = 0.44f)))),
+                                            contentAlignment = Alignment.Center,
+                                        ) { Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp)) }
+                                        Spacer(Modifier.width(10.dp))
+                                        Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface, maxLines = 1,
+                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                    }
+                                }
+                                if (quickRow.size == 1) Spacer(Modifier.weight(1f))
                             }
                         }
                     }
@@ -1079,13 +1098,13 @@ private fun MoreRow(tab: LibraryTab, tint: Color, onClick: () -> Unit) {
             .background(glassColor())
             .aeroGloss(18.dp, strength = 0.65f)
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 11.dp),
+            .padding(horizontal = 14.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             Modifier
-                .size(38.dp)
-                .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                .size(42.dp)
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(13.dp))
                 .background(Brush.linearGradient(listOf(tint.copy(alpha = 0.85f), tint.copy(alpha = 0.42f)))),
             contentAlignment = Alignment.Center,
         ) {

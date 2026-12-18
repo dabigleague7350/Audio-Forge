@@ -330,14 +330,12 @@ fun TabHeader(
                 // Round 9: a page with no icon used to open with a bare 3dp bar of accent colour, which
                 // read as a stray dot next to the title. The pill's own gradient and hairline already
                 // say "this is a header", so it is gone.
-                if (icon != null) {
-                    Icon(
-                        icon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(end = 8.dp).size(24.dp),
-                    )
-                }
+                Icon(
+                    icon ?: AppIcons.MusicNote,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(end = 8.dp).size(24.dp),
+                )
                 Text(
                     text = title,
                     style = MaterialTheme.typography.headlineSmall,
@@ -815,31 +813,4 @@ fun <T : Any> rememberInBackground(vararg keys: Any?, debounceMs: Long = 0, comp
         result.value = withContext(Dispatchers.Default) { latest.value() }
     }
     return result.value
-}
-
-/**
- * Round 10: "Find a showcase for this level".
- *
- * A level in the bubble games is a song, and the thing people want to see before or after playing it is
- * somebody else playing it -- so this hands the song and the level to whatever the phone already has
- * (YouTube, or a browser) with a search already made. Nothing is bundled and nothing is fetched by the
- * app itself: it is a search, opened in the user's own app.
- */
-fun openShowcaseSearch(
-    context: android.content.Context,
-    level: String = "",
-    songTitle: String = "",
-    songArtist: String = "",
-) {
-    val query = listOf(songTitle, songArtist, level, "gameplay showcase")
-        .filter { it.isNotBlank() }
-        .joinToString(" ")
-    val encoded = runCatching { java.net.URLEncoder.encode(query, "UTF-8") }.getOrNull() ?: return
-    val view = android.content.Intent(
-        android.content.Intent.ACTION_VIEW,
-        android.net.Uri.parse("https://www.youtube.com/results?search_query=$encoded"),
-    )
-    runCatching {
-        context.startActivity(android.content.Intent.createChooser(view, "Find a showcase"))
-    }
 }

@@ -33,8 +33,10 @@ fun BeatGamePage(onBack: () -> Unit, onOpenTiles: () -> Unit, onCloseAll: () -> 
     val startingGame = remember { BooleanArray(1) }
     DisposableEffect(Unit) {
         BeatBubbles.inSection = true
+        AeroSounds.minigameActive = true
         onDispose {
             BeatBubbles.inSection = false
+            AeroSounds.minigameActive = false
             if (!startingGame[0] && MinigamePreview.isPreview(container.playback.state.value.current?.uri)) {
                 container.playback.pause()
                 container.playback.seekTo(0L)

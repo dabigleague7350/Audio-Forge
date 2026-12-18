@@ -28,19 +28,14 @@ object AeroSounds {
         Pop1, Pop2, Pop3,
     }
 
-    /**
-     * Bubbles are deliberately quieter than the rest. Round 8 halved them again: the pops are built hot
-     * (the synthesiser normalises its own peaks) and were still landing at what felt like full volume on
-     * a phone speaker, so the whole bubble family now sits well under the music and the hit cues.
-     */
+    /** Bubble pops have their own gain so they stay clear in the library without competing with music. */
     private const val BUBBLE_GAIN = 1.0f
 
     /**
-     * Every synthesised sound is normalised to a peak, so the peak *is* its loudness. Bubble pops are
-     * kept at 0.30 of full scale (they used to be 0.90, which is why they sounded like 100%), hits at
-     * about 0.30, and only the rare fanfare recording stays as loud as it always was.
+     * Synthesised sounds are normalised to their requested peak. Background pops are raised enough to
+     * read clearly; game hit cues remain lower so score feedback stays distinct.
      */
-    private const val POP_PEAK = 0.40
+    private const val POP_PEAK = 0.56
     private const val HIT_PEAK = 0.38
 
     @Volatile
@@ -78,6 +73,10 @@ object AeroSounds {
      */
     @Volatile
     var silenceBubbles: Boolean = false
+
+    /** Set while any dedicated rhythm-game page is visible (including its paused/test-preview states). */
+    @Volatile
+    var minigameActive: Boolean = false
 
     private var pool: SoundPool? = null
     private val ids = ConcurrentHashMap<Kind, Int>()
@@ -197,7 +196,7 @@ object AeroSounds {
         // Round 9: a bubble makes no sound at all while a song is playing (its pop only fights the music),
         // and never inside a minigame, where the hit cues are the only bubbles you hear. The counters and
         // the golden fanfare's animation still happen; just the pop itself is silent.
-        if (silenceBubbles || musicNow() || BeatBubbles.gameMode) return rare
+        if (silenceBubbles || minigameActive || musicNow() || BeatBubbles.gameMode) return rare
         if (rare) {
             // The fanfare is kept exactly as it always was, only a touch quieter like the rest.
             playId(ids[if (AeroBubbles.lastWasRare) Kind.FanfareRare else Kind.Fanfare] ?: return rare, 0.72f * BUBBLE_GAIN, 1f, gameplay = true)
@@ -207,7 +206,7 @@ object AeroSounds {
                 1 -> ids[Kind.Pop2]
                 else -> ids[Kind.Pop3]
             } ?: return rare
-            playId(id, 0.62f * BUBBLE_GAIN, 0.94f + kotlin.random.Random.nextFloat() * 0.22f, gameplay = true)
+            playId(id, 0.82f * BUBBLE_GAIN, 0.94f + kotlin.random.Random.nextFloat() * 0.22f, gameplay = true)
         }
         return rare
     }

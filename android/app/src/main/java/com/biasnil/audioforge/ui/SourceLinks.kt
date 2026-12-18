@@ -1,67 +1,131 @@
 package com.biasnil.audioforge.ui
 
-import android.content.Context
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import java.net.URLEncoder
+import kotlinx.coroutines.launch
 
 /**
- * Connections to third-party music services and their websites. A service that is installed opens in its own
- * app; one that is not opens its website's search in the browser instead, so every button always works. Only the
- * song's title and artist are sent, and only when a button is tapped.
+ * Track Fusion's in-app song discovery tool. Rather than handing a query to another app or browser,
+ * this asks the enabled catalogue services for actual matches and displays the results here.
  */
-enum class SourceLink(
-    val label: String,
-    val packageName: String,
-    private val appUri: ((String) -> String)?,
-    private val webUri: (String) -> String,
-) {
-    Spotify("Spotify", "com.spotify.music", { q -> "spotify:search:$q" }, { q -> "https://open.spotify.com/search/$q" }),
-    YouTubeMusic("YouTube Music", "com.google.android.apps.youtube.music", null, { q -> "https://music.youtube.com/search?q=$q" }),
-    YouTube("YouTube", "com.google.android.youtube", null, { q -> "https://www.youtube.com/results?search_query=$q" }),
-    AppleMusic("Apple Music", "com.apple.android.music", null, { q -> "https://music.apple.com/search?term=$q" }),
-    Deezer("Deezer", "deezer.android.app", { q -> "deezer://www.deezer.com/search/$q" }, { q -> "https://www.deezer.com/search/$q" }),
-    SoundCloud("SoundCloud", "com.soundcloud.android", { q -> "soundcloud://search?q=$q" }, { q -> "https://soundcloud.com/search?q=$q" }),
-    Bandcamp("Bandcamp", "com.bandcamp.android", null, { q -> "https://bandcamp.com/search?q=$q" }),
-    Tidal("TIDAL", "com.aspiro.tidal", null, { q -> "https://tidal.com/search?q=$q" }),
-    AmazonMusic("Amazon Music", "com.amazon.mp3", null, { q -> "https://music.amazon.com/search/$q" }),
-    Genius("Genius (lyrics)", "com.genius.android", null, { q -> "https://genius.com/search?q=$q" }),
-    LastFm("Last.fm", "fm.last.android", null, { q -> "https://www.last.fm/search?q=$q" }),
-    Discogs("Discogs", "com.discogs.app", null, { q -> "https://www.discogs.com/search/?q=$q&type=all" });
-
-    private fun query(artist: String, title: String): String =
-        URLEncoder.encode("$artist $title".trim(), "UTF-8").replace("+", "%20")
-
-    /** The website's search for this song. */
-    fun pageFor(artist: String, title: String): String = webUri(query(artist, title))
-
-    fun isInstalled(context: Context): Boolean = runCatching {
-        context.packageManager.getPackageInfo(packageName, 0)
-    }.isSuccess
-}
-
-/** Buttons for every service, two to a row. Each opens its website inside the app. */
 @Composable
 fun SourceLinkButtons(artist: String, title: String, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SourceLink.entries.chunked(2).forEach { pair ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                pair.forEach { source ->
-                    OutlinedButton(onClick = { openLink(context, source.pageFor(artist, title)) }, modifier = Modifier.weight(1f)) {
-                        Text(source.label, maxLines = 1)
+    val container = LocalAppContainer.current
+    val scope = rememberCoroutineScope()
+    var results by remember(title, artist) { mutableStateOf<List<com.biasnil.audioforge.data.FoundInfo>?>(null) }
+    var loading by remember(title, artist) { mutableStateOf(false) }
+    var error by remember(title, artist) { mutableStateOf<String?>(null) }
+
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        Text(
+            text = "Search the enabled music catalogues. Track Fusion will show matching recordings instead of opening a separate app.",
+            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+            style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+        )
+        OutlinedButton(
+            enabled = !loading && title.isNotBlank(),
+            onClick = {
+                loading = true
+                error = null
+                results = null
+                scope.launch {
+                    try {
+                        results = container.metadata.searchSongs(title, artist)
+                    } catch (e: Exception) {
+                        error = e.message ?: "Music search failed."
+                    } finally {
+                        loading = false
                     }
                 }
-                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            },
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            if (loading) {
+                CircularProgressIndicator(Modifier.width(18.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(9.dp))
+            }
+            Text(if (loading) "Searching catalogues…" else "Find this song")
+        }
+
+        Text(
+            text = "Apple Music  ·  Deezer  ·  MusicBrainz",
+            style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        error?.let {
+            Text(it, color = androidx.compose.material3.MaterialTheme.colorScheme.error,
+                style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+        }
+        results?.let { matches ->
+            if (matches.isEmpty()) {
+                Text("No catalogue matches were found for this title and artist.",
+                    color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+            } else {
+                Text("${matches.size} matching recordings", fontWeight = FontWeight.Bold,
+                    color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
+                Column(
+                    Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(7.dp),
+                ) {
+                    matches.forEach { match ->
+                        Column(
+                            Modifier.fillMaxWidth()
+                                .clip(RoundedCornerShape(15.dp))
+                                .background(androidx.compose.material3.MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.58f))
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            Text(match.title, fontWeight = FontWeight.SemiBold,
+                                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+                                maxLines = 2)
+                            Text(match.artist.ifEmpty { "Unknown artist" },
+                                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+                            val details = listOfNotNull(
+                                match.album.takeIf { it.isNotBlank() },
+                                match.genre.takeIf { it.isNotBlank() },
+                                match.year.takeIf { it > 0 }?.toString(),
+                            ).joinToString(" · ")
+                            if (details.isNotBlank()) Text(details,
+                                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = androidx.compose.material3.MaterialTheme.typography.labelSmall)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(match.source, color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
+                                    style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier.padding(top = 4.dp))
+                                if (!match.resourceUrl.isNullOrBlank()) {
+                                    OutlinedButton(
+                                        onClick = { InAppBrowser.open(match.resourceUrl!!) },
+                                    ) { Text("Open result") }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }

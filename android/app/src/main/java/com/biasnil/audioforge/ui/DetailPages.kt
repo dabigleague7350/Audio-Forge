@@ -128,7 +128,7 @@ private fun AlbumCover(track: Track) {
  * group from there.
  */
 @Composable
-fun GroupPage(title: String, tracks: List<Track>, onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
+fun GroupPage(title: String, tracks: List<Track>, onBack: () -> Unit, onOpenPage: (Page) -> Unit, icon: androidx.compose.ui.graphics.vector.ImageVector = AppIcons.MusicNote) {
     val container = LocalAppContainer.current
     val playback = container.playback
     val settings by container.store.settings.collectAsStateWithLifecycle()
@@ -136,17 +136,19 @@ fun GroupPage(title: String, tracks: List<Track>, onBack: () -> Unit, onOpenPage
     val state by playback.state.collectAsStateWithLifecycle()
     val albumPage = tracks.isNotEmpty() && tracks.all { it.album.equals(title, ignoreCase = true) }
 
-    // The album's own cover, softly blurred, fills the page behind everything (CoverBackdrop), and
-    // Round 11 puts the bubbles over it as well: a page is part of the same app, so it pops too.
-    Box(Modifier.fillMaxSize().bubbleTaps()) {
-        CompositionLocalProvider(LocalBackdropAnimated provides true) {
-            BubbleField(Modifier.fillMaxSize())
+    // The album's own cover, softly blurred, fills the page behind everything (CoverBackdrop).
+    // Album pages keep the cover clean; other collection pages retain the interactive bubble field.
+    Box(Modifier.fillMaxSize().bubbleTaps(enabled = !albumPage)) {
+        if (!albumPage) {
+            CompositionLocalProvider(LocalBackdropAnimated provides true) {
+                BubbleField(Modifier.fillMaxSize())
+            }
         }
         // (the album's blurred cover is the page backdrop at the root, faded in before the page slides)
         Scaffold(
             containerColor = androidx.compose.ui.graphics.Color.Transparent,
             topBar = {
-                DetailTopBar(title, onBack, transparent = true) {
+                DetailTopBar(title, onBack, transparent = true, icon = icon) {
                     OverflowMenu { close -> QueueMenuItems(tracks, close) }
                 }
             },

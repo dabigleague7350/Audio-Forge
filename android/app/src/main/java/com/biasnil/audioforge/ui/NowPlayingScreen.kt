@@ -149,7 +149,6 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
     val settings by container.store.settings.collectAsStateWithLifecycle()
     val stats by container.songData.stats.collectAsStateWithLifecycle()
     val lyrics by container.lyrics.state.collectAsStateWithLifecycle()
-    val radioFavorites by container.radio.favoriteIds.collectAsStateWithLifecycle()
     val track = state.current
     if (track == null) {
         LaunchedEffect(Unit) { onBack() }
@@ -252,14 +251,9 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
             val at = queue.played.size + 1
             if (queue.continuesAfter) "$at" else "$at/${at + queue.upcoming.size}"
         }
-        val loved = track.station.let { if (it != null) it.uuid in radioFavorites else stats[track.uri]?.favorite == true }
-        val toggleLove = {
-            val station = track.station
-            if (station != null) container.radio.toggleFavorite(station) else container.songData.toggleFavorite(track.uri)
-        }
-
         // With the waveform on, the transport buttons sit on top of it (the playhead is
         // behind the play button); otherwise they go below the slider as before.
+        val controlsOnWaveform = !lyricsMode
         val controls: @Composable () -> Unit = {
             // A short screen (or a phone on its side) gets one size smaller everything, so the picture,
             // the waveform and the buttons all fit instead of the bars being squashed.
@@ -277,15 +271,12 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                     playback.seekTo(0L)
                     if (!playback.state.value.isPlaying) playback.togglePlayPause()
                 },
-                loved = loved,
-                onToggleLove = toggleLove,
                 onShuffle = playback::cycleShuffleMode,
                 onRepeat = playback::cycleRepeatMode,
                 dense = compact,
+                showSecondary = !controlsOnWaveform,
             )
         }
-        // Round 8: the transport is its own block, so the buttons are never drawn on top of the waveform.
-        val controlsOnWaveform = false
         // The seek bar and the transport buttons keep the same order in every language:
         // previous on the left, next on the right, time played on the left.
         val transport: @Composable (Dp) -> Unit = { waveHeight ->
@@ -345,12 +336,12 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             waveform = waveformResult.data,
                             positionNow = playback::positionMs,
                             waveHeight = waveHeight,
-                            overlay = if (controlsOnWaveform) controls else null,
+                            overlay = if (controlsOnWaveform && showWaveform) controls else null,
                         )
                     }
                     if (state.isLongTrack && !track.isRadio) SkipButtons(onSkip = playback::skipBy)
                     if (container.library.isAudiobook(track.uri)) BookBar(track, positionState.value, onOpenPage)
-                    if (!controlsOnWaveform) controls()
+                    if (!controlsOnWaveform || !showWaveform || track.isRadio) controls()
                 }
             }
         }
@@ -364,15 +355,12 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 lyricsLoading = lyrics == LyricsState.Loading,
                 lyricsMode = lyricsMode,
                 visualizerOn = showVisualizer,
-                loved = loved,
-                onToggleLove = toggleLove,
                 onToggleLyrics = { showLyrics = !showLyrics },
                 onToggleVisualizer = { showVisualizer = !showVisualizer },
                 onRate = playback::setRate,
                 onVolume = playback::setVolume,
                 onVolumeDone = playback::saveVolume,
                 onEdit = { editingExtras = true },
-                counter = counter,
                 slowedReverb = settings.slowedReverb,
             )
             }
@@ -384,6 +372,10 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 showNav = showNav,
                 onShuffle = playback::cycleShuffleMode,
                 onRepeat = playback::cycleRepeatMode,
+                onReplay = {
+                    playback.seekTo(0L)
+                    if (!playback.state.value.isPlaying) playback.togglePlayPause()
+                },
                 onUpNext = { onOpenPage(Page.UpNext) },
                 onBack = onBack,
                 center = if (showNav) { mod ->
@@ -480,8 +472,6 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                         verticalArrangement = Arrangement.SpaceBetween,
                     ) {
                         TopBar(
-                            loved = loved,
-                            onToggleLove = toggleLove,
                             onBack = onBack,
                             onUpNext = { onOpenPage(Page.UpNext) },
                             onFullLyrics = { onOpenPage(Page.FullLyrics) },
@@ -502,7 +492,6 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                         }
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             transport(62.dp)
-                            modeStrip(false)
                         }
                     }
                     Box(
@@ -532,8 +521,6 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     TopBar(
-                        loved = loved,
-                        onToggleLove = toggleLove,
                         onBack = onBack,
                         onUpNext = { onOpenPage(Page.UpNext) },
                         onFullLyrics = { onOpenPage(Page.FullLyrics) },
@@ -553,7 +540,6 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             .fillMaxWidth()
                             .weight(1f),
                     )
-                    modeStrip(false)
                     transport(78.dp)
                     extrasRow()
                 }
@@ -566,7 +552,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 // both are capped, so tall phones do not get a huge picture and no room for the bars.
                 // Round 11: the waveform is the thing you look at while a song plays, so it got the room: it nearly
                 // doubled, and the deck it sits in grew with it.
-                val deckWave = (maxHeight * 0.14f).coerceIn(76.dp, 118.dp)
+                val deckWave = (maxHeight * 0.18f).coerceIn(88.dp, 142.dp)
                 // The art/video always fills the stage. The size preference now controls only the
                 // floating empty frame, which keeps the source cover's real aspect ratio.
                 // Picture size (Settings > Wallpaper): 100% fills the whole stage edge to edge; less shows the cover, the
@@ -574,7 +560,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 val full = settings.videoWallpaperSizePercent >= 98
                 val frameScale = (0.55f + 0.45f * settings.videoWallpaperSizePercent / 100f).coerceIn(0.55f, 1f)
                 val frameShape = RoundedCornerShape(34.dp)
-                val deckStage = (maxHeight * 0.38f).coerceIn(140.dp, 380.dp)
+                val deckStage = (maxHeight * 0.40f).coerceIn(140.dp, 390.dp)
                 val stage: @Composable (Modifier, Dp, Dp) -> Unit = { outer, roomWidth, stageHeight ->
                 Box(
                     modifier = outer,
@@ -736,6 +722,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                                     )
                                 }
                             }
+                            modeStrip(false)
                             transport(deckWave)
                             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { extrasRow() }
                             bottomNav()
@@ -788,11 +775,9 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
     }
 }
 
-/** Back and Love on the left; full-screen lyrics (in lyrics mode) and Up next on the right. */
+/** Back on the left; full-screen lyrics (in lyrics mode) and Up next on the right. */
 @Composable
 private fun TopBar(
-    loved: Boolean,
-    onToggleLove: () -> Unit,
     onBack: () -> Unit,
     onUpNext: () -> Unit,
     onFullLyrics: (() -> Unit)?,
@@ -800,13 +785,6 @@ private fun TopBar(
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack) {
             Icon(AppIcons.Back, contentDescription = stringResource(R.string.back))
-        }
-        IconButton(onClick = onToggleLove) {
-            Icon(
-                imageVector = if (loved) AppIcons.Heart else AppIcons.HeartOutline,
-                contentDescription = stringResource(if (loved) R.string.unlove else R.string.love),
-                tint = if (loved) Color(0xFFFF2D55) else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
         Spacer(Modifier.weight(1f))
         if (onFullLyrics != null) {
@@ -823,23 +801,32 @@ private fun TopBar(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TitleBlock(title: String, artist: String, large: Boolean, modifier: Modifier = Modifier) {
-    Column(modifier, horizontalAlignment = if (large) Alignment.CenterHorizontally else Alignment.Start) {
-        // Long titles scroll instead of wrapping (the desktop's title marquee).
+    val ink = MaterialTheme.colorScheme.onSurface
+    val chip = MaterialTheme.colorScheme.surface.copy(alpha = if (large) 0.40f else 0.24f)
+    Column(
+        modifier,
+        horizontalAlignment = if (large) Alignment.CenterHorizontally else Alignment.Start,
+        verticalArrangement = Arrangement.spacedBy(if (large) 5.dp else 2.dp),
+    ) {
         Text(
             text = title,
             style = if (large) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = ink,
             maxLines = 1,
-            modifier = Modifier.basicMarquee(),
+            modifier = Modifier.clip(RoundedCornerShape(50)).background(chip)
+                .padding(horizontal = if (large) 14.dp else 8.dp, vertical = if (large) 5.dp else 2.dp)
+                .basicMarquee(),
         )
         Text(
             text = artist.ifEmpty { stringResource(R.string.unknown_artist) },
             style = if (large) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontStyle = if (large) FontStyle.Italic else null,
-            letterSpacing = if (large) 0.6.sp else TextUnit.Unspecified,
+            color = ink.copy(alpha = 0.90f),
+            fontWeight = if (large) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1,
+            modifier = Modifier.clip(RoundedCornerShape(50)).background(chip.copy(alpha = 0.72f))
+                .padding(horizontal = if (large) 14.dp else 8.dp, vertical = if (large) 4.dp else 2.dp)
+                .basicMarquee(),
         )
     }
 }
@@ -978,10 +965,10 @@ private fun Controls(
     onForward5: () -> Unit,
     /** Starts the song again from its first second. */
     onReplay: () -> Unit,
-    loved: Boolean,
-    onToggleLove: () -> Unit,
     onShuffle: () -> Unit,
     onRepeat: () -> Unit,
+    /** The waveform overlay only carries the main transport; secondary modes live above it. */
+    showSecondary: Boolean = true,
     /** Small screens (and phones on their side): one step smaller everywhere, so the bars fit. */
     dense: Boolean = false,
 ) {
@@ -1021,15 +1008,15 @@ private fun Controls(
     }
 
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        // The three that move the song: previous, the big white play/pause, next. Centred, with air.
+        // Five primary transport actions: track back, short seek, play/pause, short seek, track next.
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(if (dense) 16.dp else 26.dp, Alignment.CenterHorizontally),
+            horizontalArrangement = Arrangement.spacedBy(if (dense) 8.dp else 14.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Round(if (dense) 44.dp else 52.dp, AppIcons.SkipPrevious, stringResource(R.string.previous), if (dense) 24.dp else 28.dp, onPrevious)
-            // Round 9: the one button that matters. A white disc with a dark symbol, standing in a ring
-            // of the accent colour and a soft halo, so it is the middle of the screen at a glance.
+            Round(if (dense) 42.dp else 48.dp, AppIcons.SkipPrevious, stringResource(R.string.previous), if (dense) 22.dp else 26.dp, onPrevious)
+            Ghost(AppIcons.FastRewind, "-5 s", ink.copy(alpha = 0.82f), onBack5)
+            // The play control stays dominant, with a soft accent halo around its white disc.
             Box(contentAlignment = Alignment.Center) {
                 Box(
                     Modifier
@@ -1054,17 +1041,14 @@ private fun Controls(
                     )
                 }
             }
-            Round(if (dense) 44.dp else 52.dp, AppIcons.SkipNext, stringResource(R.string.next), if (dense) 24.dp else 28.dp, onNext)
+            Ghost(AppIcons.FastForward, "+5 s", ink.copy(alpha = 0.82f), onForward5)
+            Round(if (dense) 42.dp else 48.dp, AppIcons.SkipNext, stringResource(R.string.next), if (dense) 22.dp else 26.dp, onNext)
         }
-        // The switches, in one row under the transport: start over, -5 s, +5 s, shuffle, repeat, love.
-        Row(
+        if (showSecondary) Row(
             modifier = Modifier.padding(top = if (dense) 6.dp else 9.dp),
-            horizontalArrangement = Arrangement.spacedBy(if (dense) 6.dp else 9.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (dense) 14.dp else 20.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Round 9: reordered so the two modes frame the row. Shuffle on the far left and repeat next
-            // to the heart; the three that touch the song itself (start over, -5 s, +5 s) sit together in
-            // the middle, which is the order people reach for them in.
             Ghost(
                 AppIcons.Shuffle,
                 stringResource(R.string.shuffle),
@@ -1072,19 +1056,11 @@ private fun Controls(
                 onShuffle,
             )
             Ghost(AppIcons.Replay, stringResource(R.string.replay_song), ink.copy(alpha = 0.8f), onReplay)
-            Ghost(AppIcons.FastRewind, "-5 s", ink.copy(alpha = 0.8f), onBack5)
-            Ghost(AppIcons.FastForward, "+5 s", ink.copy(alpha = 0.8f), onForward5)
             Ghost(
                 if (state.repeatMode == RepeatMode.One) AppIcons.RepeatOne else AppIcons.Repeat,
                 stringResource(R.string.repeat),
                 if (state.repeatMode == RepeatMode.Off) ink.copy(alpha = 0.5f) else accent,
                 onRepeat,
-            )
-            Ghost(
-                if (loved) AppIcons.Heart else AppIcons.HeartOutline,
-                stringResource(if (loved) R.string.unlove else R.string.love),
-                if (loved) Color(0xFFFF2D55) else ink.copy(alpha = 0.5f),
-                onToggleLove,
             )
         }
     }
@@ -1100,6 +1076,7 @@ private fun ModeStrip(
     showNav: Boolean,
     onShuffle: () -> Unit,
     onRepeat: () -> Unit,
+    onReplay: () -> Unit,
     onUpNext: () -> Unit,
     onBack: () -> Unit,
     /** The song's name, between shuffle and repeat (gets the weight modifier). */
@@ -1132,7 +1109,19 @@ private fun ModeStrip(
                 Icon(AppIcons.Shuffle, contentDescription = stringResource(R.string.shuffle) + ": " + shuffleLabel, tint = shuffleColor, modifier = Modifier.size(22.dp))
                 Text(shuffleLabel, style = MaterialTheme.typography.labelSmall, color = shuffleColor)
             }
-            if (center != null) center(Modifier.weight(1f).padding(horizontal = 6.dp)) else Spacer(Modifier.weight(1f))
+            if (center != null) {
+                center(Modifier.weight(1f).padding(horizontal = 6.dp))
+            } else {
+                Spacer(Modifier.weight(1f))
+                Column(
+                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onReplay)
+                        .padding(horizontal = 10.dp, vertical = 2.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Icon(AppIcons.Replay, contentDescription = stringResource(R.string.replay_song), tint = muted, modifier = Modifier.size(22.dp))
+                    Text(stringResource(R.string.replay_song), style = MaterialTheme.typography.labelSmall, color = muted)
+                }
+            }
             val repeatLabel = stringResource(
                 when (state.repeatMode) {
                     RepeatMode.Off -> R.string.mode_off
@@ -1227,18 +1216,22 @@ fun EqualizerPage(onBack: () -> Unit) {
 
 /** The buttons that can sit in the row under the controls, and which ones do by default. */
 object NowPlayingExtras {
+    // Kept only to migrate saved layouts from older versions; Love is no longer a player extra.
     const val LOVE = "love"
     const val SPEED = "speed"
     const val LYRICS = "lyrics"
     const val VISUALIZER = "visualizer"
     const val VOLUME = "volume"
 
-    val all = listOf(LOVE, SPEED, LYRICS, VISUALIZER, VOLUME)
-    val default = listOf(LOVE, SPEED, LYRICS, VISUALIZER)
+    val all = listOf(SPEED, LYRICS, VISUALIZER, VOLUME)
+    val default = listOf(SPEED, LYRICS, VISUALIZER, VOLUME)
 
-    /** The saved choice (unknown names dropped, no repeats), or the default set. */
-    fun resolve(saved: List<String>?): List<String> =
-        saved?.filter { it in all }?.distinct()?.takeIf { it.isNotEmpty() } ?: default
+    /** Migrate the old Love slot to Volume, preserve the remaining order, and discard unknown entries. */
+    fun resolve(saved: List<String>?): List<String> {
+        if (saved == null) return default
+        val migrated = saved.map { if (it == LOVE) VOLUME else it }.filter { it in all }.distinct()
+        return migrated.takeIf { it.isNotEmpty() } ?: default
+    }
 }
 
 /** One slot of the row: tap = the button, long-press = customize the row. */
@@ -1265,8 +1258,7 @@ private fun ExtraSlot(
 
 /**
  * The row under the controls: the buttons you picked, in the order you picked
- * (long-press any of them to change that). Back, love and up next live here now that the
- * top bar is gone.
+ * (long-press any of them to change that).
  */
 @Composable
 private fun Extras(
@@ -1278,16 +1270,12 @@ private fun Extras(
     lyricsLoading: Boolean,
     lyricsMode: Boolean,
     visualizerOn: Boolean,
-    loved: Boolean,
-    onToggleLove: () -> Unit,
     onToggleLyrics: () -> Unit,
     onToggleVisualizer: () -> Unit,
     onRate: (Float) -> Unit,
     onVolume: (Int) -> Unit,
     onVolumeDone: () -> Unit,
     onEdit: () -> Unit,
-    /** "3/25" next to the heart (null = hidden). */
-    counter: String? = null,
     /** "Slowed + reverb" is on (the speed label says so below 1x). */
     slowedReverb: Boolean = false,
 ) {
@@ -1301,19 +1289,6 @@ private fun Extras(
         for (item in visible) key(item) {
             val slot = Modifier.weight(1f)
             when (item) {
-                NowPlayingExtras.LOVE -> ExtraSlot(Modifier.weight(if (counter != null) 1.6f else 1f), onClick = onToggleLove, onLongClick = onEdit) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = if (loved) AppIcons.Heart else AppIcons.HeartOutline,
-                            contentDescription = stringResource(if (loved) R.string.unlove else R.string.love),
-                            tint = if (loved) Color(0xFFFF2D55) else normal,
-                        )
-                        if (counter != null) {
-                            Spacer(Modifier.width(6.dp))
-                            Text(counter, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = normal, maxLines = 1)
-                        }
-                    }
-                }
                 NowPlayingExtras.SPEED -> {
                     // Any speed from 0.25× to 4×: a bar, not a list of fixed choices. Tap the number for 1×.
                     Column(Modifier.weight(2.6f), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1444,7 +1419,6 @@ private fun ExtrasEditor(current: List<String>, onDismiss: () -> Unit, onSave: (
 
 @Composable
 private fun extraLabel(key: String): String = when (key) {
-    NowPlayingExtras.LOVE -> stringResource(R.string.love)
     NowPlayingExtras.SPEED -> "Speed"
     NowPlayingExtras.LYRICS -> stringResource(R.string.show_lyrics)
     NowPlayingExtras.VISUALIZER -> stringResource(R.string.visualizer)

@@ -23,6 +23,8 @@ data class FoundInfo(
     val coverUrl: String? = null,
     /** "Apple", "Deezer" or "MusicBrainz", shown next to what was found. */
     val source: String = "",
+    /** Service-specific result page. Opened inside Track Fusion, never by launching another app. */
+    val resourceUrl: String? = null,
 )
 
 fun itunesSongSearchUrl(title: String, artist: String): String =
@@ -62,6 +64,7 @@ fun parseMusicBrainzResults(json: String): List<FoundInfo> {
             year = date.take(4).toIntOrNull() ?: 0,
             coverUrl = if (releaseId.isNotEmpty()) "https://coverartarchive.org/release/$releaseId/front-500" else null,
             source = "MusicBrainz",
+            resourceUrl = if (obj.optString("id").isNotEmpty()) "https://musicbrainz.org/recording/${obj.optString("id")}" else null,
         )
     }
 }
@@ -85,6 +88,7 @@ fun parseItunesResults(json: String): List<FoundInfo> {
             trackNumber = obj.optInt("trackNumber", 0),
             coverUrl = obj.optString("artworkUrl100").ifEmpty { null }?.replace("100x100bb", "600x600bb"),
             source = "Apple",
+            resourceUrl = obj.optString("trackViewUrl").ifEmpty { null },
         )
     }
 }
@@ -103,6 +107,7 @@ fun parseDeezerResults(json: String): List<FoundInfo> {
                 album = albumObj.optString("title"),
                 coverUrl = albumObj.optString("cover_xl").ifEmpty { albumObj.optString("cover_big") }.ifEmpty { null },
                 source = "Deezer",
+                resourceUrl = obj.optString("link").ifEmpty { null },
             )
         } else {
             FoundInfo(

@@ -34,3 +34,35 @@ fun saveToPhoneLibrary(context: Context, file: File, relativePath: String, displ
         null
     }
 }
+
+
+/**
+ * Saves a downloaded or generated video in Movies/Track Fusion Wallpapers and returns
+ * its MediaStore URI. IS_PENDING keeps incomplete files out of gallery/provider lists.
+ */
+fun saveVideoToPhoneLibrary(
+    context: Context,
+    file: File,
+    displayName: String,
+    mimeType: String,
+): Uri? {
+    val resolver = context.contentResolver
+    val values = ContentValues().apply {
+        put(MediaStore.Video.Media.DISPLAY_NAME, displayName)
+        put(MediaStore.Video.Media.MIME_TYPE, mimeType)
+        put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/Track Fusion Wallpapers/")
+        put(MediaStore.Video.Media.IS_PENDING, 1)
+    }
+    val collection = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+    val uri = resolver.insert(collection, values) ?: return null
+    return try {
+        resolver.openOutputStream(uri)?.use { output ->
+            file.inputStream().use { input -> input.copyTo(output) }
+        } ?: throw IllegalStateException("Android could not open the saved video.")
+        resolver.update(uri, ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }, null, null)
+        uri
+    } catch (error: Exception) {
+        runCatching { resolver.delete(uri, null, null) }
+        null
+    }
+}

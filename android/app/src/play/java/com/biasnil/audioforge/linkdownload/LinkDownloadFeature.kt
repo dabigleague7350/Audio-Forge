@@ -1,5 +1,7 @@
 package com.biasnil.audioforge.linkdownload
 
+import android.net.Uri
+
 import androidx.compose.runtime.Composable
 import com.biasnil.audioforge.data.Acknowledgement
 import com.biasnil.audioforge.data.LinkTarget
@@ -19,4 +21,10 @@ object LinkDownloadFeature {
 
     @Composable
     fun Page(target: LinkTarget, sharedLink: String?, onBack: () -> Unit) = Unit
+
+    @Composable
+    fun WallpaperVideoImporter(onSaved: (Uri) -> Unit) = Unit
+
+    @Composable
+    fun WallpaperVideoDownloadButton(url: String, onSaved: (Uri) -> Unit) = Unit
 }

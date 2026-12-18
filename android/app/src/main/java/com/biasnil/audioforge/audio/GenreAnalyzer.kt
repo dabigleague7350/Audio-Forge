@@ -38,9 +38,18 @@ class GenreAnalyzer(
 
     /** Detects the genre of every song that has no result yet. */
     fun start(tracks: List<Track>) {
-        if (job != null) return
         val todo = tracks.filter { genres.genreFor(it) == null }
         if (todo.isEmpty()) return
+        // Auto-analysis can request a new playing song while another song is still being classified.
+        // Wait for the active batch and retry instead of silently dropping the newer track.
+        val running = job
+        if (running != null) {
+            scope.launch {
+                running.join()
+                start(todo)
+            }
+            return
+        }
         _progress.value = AnalysisProgress(0, todo.size)
         job = scope.launch {
             try {

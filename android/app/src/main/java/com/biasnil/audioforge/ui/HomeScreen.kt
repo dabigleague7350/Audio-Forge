@@ -105,6 +105,7 @@ fun HomeScreen(
     val tracks by container.library.tracks.collectAsStateWithLifecycle()
     val groups by container.library.groups.collectAsStateWithLifecycle()
     val stats by container.songData.stats.collectAsStateWithLifecycle()
+    val playbackState by container.playback.state.collectAsStateWithLifecycle()
     val cleanScreenButton by remember { container.store.settings.map { it.cleanScreenButton }.distinctUntilChanged() }
         .collectAsStateWithLifecycle(initialValue = true)
     val glassLook = LocalAeroStyle.current
@@ -125,13 +126,13 @@ fun HomeScreen(
 
     Column(Modifier.fillMaxSize()) {
         // The Clear button is now a small circle that floats at the bottom left of every page (see CleanScreen.kt).
-        TabHeader("Home", centerTitle = true)
+        TabHeader("Home", icon = AppIcons.Home, centerTitle = true)
         if (tracks.isEmpty() && (groups.ready || sections != null)) {
             LibraryEmptyState(onRequestAudioPermission)
             return@Column
         }
         val data = sections ?: HomeSections()
-        // The list, with the anime characters roaming over it: they walk in now and then, and when you scroll.
+        // Home is one continuous listening feed; the mascot and player card stay close to the top.
         val homeListState = androidx.compose.foundation.lazy.rememberLazyListState()
         Box(Modifier.weight(1f)) {
         LazyColumn(
@@ -143,6 +144,16 @@ fun HomeScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item(key = "greeting") { Greeting(songs = tracks.size, albums = groups.albums.size, onShuffleAll = onShuffleAll) }
+            playbackState.current?.let { current ->
+                item(key = "continue-listening") {
+                    ContinueListeningCard(
+                        track = current,
+                        isPlaying = playbackState.isPlaying,
+                        onOpen = { onOpenPage(Page.NowPlaying) },
+                        onToggle = { container.playback.togglePlayPause() },
+                    )
+                }
+            }
             // 1. Start something right away with the quick orbs (mixes, decades, sleep timer).
             item(key = "shortcuts") {
                 QuickPlays(tracks, groups.albums, data)
@@ -291,6 +302,53 @@ private fun Greeting(songs: Int, albums: Int, onShuffleAll: () -> Unit) {
             Icon(AppIcons.Shuffle, contentDescription = null, tint = Color(0xFF1F4C71), modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text("Shuffle everything", color = Color(0xFF1F4C71), fontSize = 13.sp, fontWeight = FontWeight.Black)
+        }
+    }
+}
+
+/** A compact, always-current listening card that gives Home a clear route back to the player. */
+@Composable
+private fun ContinueListeningCard(
+    track: Track,
+    isPlaying: Boolean,
+    onOpen: () -> Unit,
+    onToggle: () -> Unit,
+) {
+    val accent = MaterialTheme.colorScheme.primary
+    Row(
+        modifier = Modifier
+            .padding(horizontal = 16.dp)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.28f), glassColor(0.12f), accent.copy(alpha = 0.10f))))
+            .aeroGloss(22.dp, strength = 0.62f)
+            .border(1.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(22.dp))
+            .clickable(onClick = onOpen)
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        CoverImage(track, decodeSize = 64.dp, cornerRadius = 14.dp, modifier = Modifier.size(64.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(
+                if (isPlaying) "NOW PLAYING" else "READY TO RESUME",
+                color = accent,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Black,
+                letterSpacing = 1.3.sp,
+            )
+            Text(track.title, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(track.artist.ifBlank { "Unknown artist" }, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        IconButton(onClick = { AeroSounds.play(AeroSounds.Kind.Tap); onToggle() }) {
+            Icon(
+                if (isPlaying) AppIcons.Pause else AppIcons.Play,
+                contentDescription = if (isPlaying) "Pause" else "Play",
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(28.dp),
+            )
         }
     }
 }

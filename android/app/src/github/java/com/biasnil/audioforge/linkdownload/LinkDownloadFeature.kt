@@ -4,6 +4,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
+import android.net.Uri
 import com.biasnil.audioforge.R
 import com.biasnil.audioforge.data.Acknowledgement
 import com.biasnil.audioforge.data.License
@@ -37,4 +38,11 @@ object LinkDownloadFeature {
 
     @Composable
     fun Page(target: LinkTarget, sharedLink: String?, onBack: () -> Unit) = LinkDownloadPage(target, sharedLink, onBack)
+
+    @Composable
+    fun WallpaperVideoImporter(onSaved: (Uri) -> Unit) = com.biasnil.audioforge.linkdownload.WallpaperVideoImporter(onSaved)
+
+    @Composable
+    fun WallpaperVideoDownloadButton(url: String, onSaved: (Uri) -> Unit) =
+        com.biasnil.audioforge.linkdownload.WallpaperVideoDownloadButton(url, onSaved)
 }

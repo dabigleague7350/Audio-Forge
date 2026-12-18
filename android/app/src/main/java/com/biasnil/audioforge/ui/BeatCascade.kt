@@ -225,6 +225,10 @@ fun BeatCascadePage(onBack: () -> Unit) {
     val track = playState.current
     val appContext = LocalContext.current.applicationContext
     val view = LocalView.current
+    DisposableEffect(Unit) {
+        AeroSounds.minigameActive = true
+        onDispose { AeroSounds.minigameActive = false }
+    }
     val measurer = rememberTextMeasurer()
     val accent = rememberStageAccent(track)
 
