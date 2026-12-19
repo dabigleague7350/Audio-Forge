@@ -194,9 +194,9 @@ private fun LevelShowcase() {
 
     var testing by remember { mutableStateOf(false) }
     var routes by remember { mutableStateOf<List<Pair<String, Boolean>>?>(null) }
-    // Same look as Music services (Settings -> Library): plain title, one-line explanation, status ticks.
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Text("Showcase finder", style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+    // Same layout as Music services (Settings -> Library): section title, one-line explanation, status ticks.
+    SectionHeader("Showcase finder")
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) {
         Text(
             "Finds videos for the song or level that is playing and previews them here. No account, no key: they just work.",
             style = MaterialTheme.typography.bodySmall,

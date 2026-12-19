@@ -218,8 +218,9 @@ fun MusicServicesSection() {
     var testing by remember { mutableStateOf(false) }
     var results by remember { mutableStateOf<List<Pair<String, Boolean>>?>(null) }
 
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Text("Music services", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+    // Same section title (accent tick) as the Wallpapers page, so both read as one app.
+    SectionHeader("Music services")
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) {
         Text(
             "Find missing info and covers ask these, in this order. No account, no key: they just work.",
             style = MaterialTheme.typography.bodySmall,

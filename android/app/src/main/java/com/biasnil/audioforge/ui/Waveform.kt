@@ -232,6 +232,8 @@ fun WaveformSeekBar(
     inactiveColor: Color,
     modifier: Modifier = Modifier,
     barAreaHeight: Dp = 44.dp,
+    /** Off when the transport buttons sit on the waveform: the line would peek out around the pause button. */
+    showPlayhead: Boolean = true,
 ) {
     val latestPositionNow by rememberUpdatedState(positionNow)
     val latestRate by rememberUpdatedState(rate)
@@ -385,7 +387,7 @@ fun WaveformSeekBar(
             drawPath(path, color = activeColor.copy(alpha = activeColor.alpha * dim))
         }
         // The playhead.
-        drawRoundRect(
+        if (showPlayhead) drawRoundRect(
             color = activeColor,
             topLeft = Offset(centre - 1.dp.toPx(), 0f),
             size = Size(2.dp.toPx(), height),

@@ -877,6 +877,7 @@ private fun ProgressBar(
                     activeColor = MaterialTheme.colorScheme.primary,
                     inactiveColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f),
                     barAreaHeight = waveHeight,
+                    showPlayhead = overlay == null,
                 )
                 overlay?.invoke()
             }

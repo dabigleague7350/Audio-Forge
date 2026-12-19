@@ -18,7 +18,7 @@ internal fun OnTab(index: Int, content: @Composable () -> Unit) {
 
 internal fun settingsTabs(section: SettingsSection): List<String> = when (section) {
     SettingsSection.Appearance -> listOf("Theme", "Colours", "Text & rows")
-    SettingsSection.Playback -> listOf("Playback", "Speed & screen")
+    SettingsSection.Playback -> listOf("Playback", "Speed & screen", "Smart options")
     else -> emptyList()
 }
 

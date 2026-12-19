@@ -68,6 +68,21 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.saveable.rememberSaveable
 import kotlin.math.roundToInt
 
+/**
+ * Sections that no longer have a row of their own: their content lives inside another page
+ * (Smart options inside Playback, Wallpaper and Lyrics inside Now Playing, Downloads inside Library).
+ * They stay in the enum so Settings search results and saved routes still open them.
+ */
+private val ABSORBED = setOf(SettingsSection.Smart, SettingsSection.Wallpaper, SettingsSection.Lyrics, SettingsSection.Downloads)
+
+@Composable
+private fun sectionTitle(section: SettingsSection): String = when (section) {
+    SettingsSection.Playback -> "Playback & smart options"
+    SettingsSection.Visualizer -> "Now Playing"
+    SettingsSection.Library -> if (LinkDownloadFeature.AVAILABLE) "Library & downloads" else stringResource(section.title)
+    else -> stringResource(section.title)
+}
+
 /** Settings' categories, in order; each opens a [SettingsSectionPage] (Language opens its picker). */
 enum class SettingsSection(val key: String, @StringRes val title: Int, val icon: ImageVector) {
     Appearance("appearance", R.string.settings_appearance, AppIcons.Palette),
@@ -131,11 +146,11 @@ fun SettingsTab(onOpenPage: (Page) -> Unit) {
             }
         }
         SettingsGroup {
-            SettingsSection.entries.filter { it.available }.forEachIndexed { index, section ->
+            SettingsSection.entries.filter { it.available && it !in ABSORBED }.forEachIndexed { index, section ->
                 if (index > 0) SettingsGroupDivider()
                 SettingsCategoryRow(
                     icon = section.icon,
-                    title = stringResource(section.title),
+                    title = sectionTitle(section),
                     summary = sectionSummary(section, tracks.size),
                     onClick = { onOpenPage(Page.SettingsSectionPage(section.key)) },
                 )
@@ -147,13 +162,14 @@ fun SettingsTab(onOpenPage: (Page) -> Unit) {
 @Composable
 private fun sectionSummary(section: SettingsSection, songs: Int): String = when (section) {
     SettingsSection.Appearance -> stringResource(R.string.settings_appearance_summary)
-    SettingsSection.Playback -> stringResource(R.string.settings_playback_summary)
+    SettingsSection.Playback -> stringResource(R.string.settings_playback_summary) + " · " + stringResource(R.string.settings_smart_summary)
     SettingsSection.Smart -> stringResource(R.string.settings_smart_summary)
-    SettingsSection.Visualizer -> stringResource(R.string.settings_visualizer_summary)
+    SettingsSection.Visualizer -> "Visualizer, video wallpaper, lyrics"
     SettingsSection.Wallpaper -> stringResource(R.string.settings_wallpaper_summary)
     SettingsSection.Lyrics -> stringResource(R.string.settings_lyrics_summary)
     SettingsSection.Library ->
-        pluralStringResource(R.plurals.track_count, songs, songs) + " · " + stringResource(R.string.settings_library_summary)
+        pluralStringResource(R.plurals.track_count, songs, songs) + " · " + stringResource(R.string.settings_library_summary) +
+            if (LinkDownloadFeature.AVAILABLE) " · downloads" else ""
     SettingsSection.Downloads -> stringResource(R.string.settings_downloads_summary)
     SettingsSection.Tabs -> stringResource(R.string.settings_tabs_summary)
     SettingsSection.Extras -> stringResource(R.string.settings_extras_summary)
@@ -176,7 +192,7 @@ fun SettingsSectionPage(key: String, focus: String? = null, onBack: () -> Unit, 
 
 @Composable
 private fun SettingsSectionContent(section: SettingsSection, onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
-    Scaffold(topBar = { DetailTopBar(stringResource(section.title), onBack) }) { innerPadding ->
+    Scaffold(topBar = { DetailTopBar(sectionTitle(section), onBack) }) { innerPadding ->
         // The tab bar editor is a drag list of its own (it scrolls itself).
         if (section == SettingsSection.Tabs) {
             TabBarSettings(Modifier.padding(innerPadding))
@@ -197,12 +213,27 @@ private fun SettingsSectionContent(section: SettingsSection, onBack: () -> Unit,
                     CompositionLocalProvider(LocalSettingsTab provides tab) {
             when (section) {
                 SettingsSection.Appearance -> AppearanceSettings(onOpenPage)
-                SettingsSection.Playback -> PlaybackSettings()
+                SettingsSection.Playback -> {
+                    PlaybackSettings()
+                    OnTab(2) { SmartSettings() }
+                }
                 SettingsSection.Smart -> SmartSettings()
-                SettingsSection.Visualizer -> VisualizerSettings(onOpenPage)
+                SettingsSection.Visualizer -> {
+                    VisualizerSettings(onOpenPage)
+                    SectionHeader("Video wallpaper")
+                    WallpaperSettings()
+                    SectionHeader("Lyrics")
+                    LyricsSettings()
+                }
                 SettingsSection.Wallpaper -> WallpaperSettings()
                 SettingsSection.Lyrics -> LyricsSettings()
-                SettingsSection.Library -> LibrarySettings(onOpenPage)
+                SettingsSection.Library -> {
+                    LibrarySettings(onOpenPage)
+                    if (LinkDownloadFeature.AVAILABLE) {
+                        SectionHeader("Download from link")
+                        DownloadSettings()
+                    }
+                }
                 SettingsSection.Downloads -> DownloadSettings()
                 SettingsSection.Tabs -> Unit // above
                 SettingsSection.Extras -> ExtrasSettings(onOpenPage)
