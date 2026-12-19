@@ -13,7 +13,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
@@ -171,57 +172,70 @@ fun TracksTab(state: SongsTabState, shownSongs: ShownSongs?, onRequestAudioPermi
                 CenteredText(stringResource(R.string.search_no_results))
             }
         } else {
+            // Letter headings between the songs on the alphabetical sorts (not while searching or selecting).
+            val grouped = !state.selecting && !searching && sort.isAlphabetical
+            val deck = remember(shown, sort, grouped) {
+                deckEntries(shown, keyOf = { it.uri }, letterOf = if (grouped) { track -> indexLetter(track, sort) } else null)
+            }
+            val heroOffset = if (state.selecting) 0 else 1
             Box(Modifier.fillMaxSize()) {
-                LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(bottom = 24.dp),
+                ) {
                     if (!state.selecting) {
                         item(key = "hero") {
-                            PageHero(
+                            DeckHero(
                                 title = stringResource(R.string.tab_songs),
                                 subtitle = "${shown.size} songs \u00B7 ${shown.sumOf { it.durationMs } / 60000} minutes",
-                                icon = AppIcons.MusicNote,
+                                covers = remember(shown) { shown.distinctBy { it.album }.take(3).ifEmpty { shown.take(1) } },
+                                onPlay = { container.playback.playQueue(shown, 0, from = songsLabel) },
+                                onShuffle = { container.playback.playShuffled(shown, from = songsLabel) },
                             )
                         }
                     }
-                    itemsIndexed(shown, key = { _, track -> track.uri }) { index, track ->
-                        if (state.selecting) {
-                            val selected = track.uri in state.selection
-                            TrackRow(
-                                track = track,
-                                isCurrent = false,
-                                selected = selected,
-                                onClick = {
-                                    state.selection = if (selected) state.selection - track.uri else state.selection + track.uri
-                                },
-                            )
-                        } else {
-                            // BPM / key next to each song when sorted by them.
-                            val detail = if (sort == TrackSort.Bpm || sort == TrackSort.Key) {
-                                analysisDetail(container.analysis.analysisFor(track), sort)
-                            } else null
-                            TrackRow(
-                                track = track,
-                                isCurrent = track.uri == playback.current?.uri,
-                                onClick = { container.playback.playQueue(shown, index, from = songsLabel) },
-                                onLongClick = { trackActions.showMenu(track) },
-                                trailing = detail?.let { text ->
-                                    {
-                                        Text(
-                                            text = text,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                },
-                            )
+                    items(deck.entries, key = { it.key }) { entry ->
+                        when (entry) {
+                            is DeckEntry.Letter -> DeckLetter(entry.letter)
+                            is DeckEntry.Item -> {
+                                val index = entry.index
+                                val track = shown[index]
+                                if (state.selecting) {
+                                    val selected = track.uri in state.selection
+                                    SongDeckRow(
+                                        track = track,
+                                        isCurrent = false,
+                                        playing = false,
+                                        selected = selected,
+                                        onClick = {
+                                            state.selection = if (selected) state.selection - track.uri else state.selection + track.uri
+                                        },
+                                    )
+                                } else {
+                                    // BPM / key next to each song when sorted by them.
+                                    val detail = if (sort == TrackSort.Bpm || sort == TrackSort.Key) {
+                                        analysisDetail(container.analysis.analysisFor(track), sort)
+                                    } else null
+                                    SongDeckRow(
+                                        track = track,
+                                        isCurrent = track.uri == playback.current?.uri,
+                                        playing = playback.isPlaying,
+                                        onClick = { container.playback.playQueue(shown, index, from = songsLabel) },
+                                        onLongClick = { trackActions.showMenu(track) },
+                                        trailing = detail?.let { text -> { DeckChip(text) } },
+                                    )
+                                }
+                            }
                         }
                     }
                 }
-                if (!state.selecting && !searching && letterTargets.size > 3) {
+                if (!state.selecting && !searching && deck.letterPositions.size > 3) {
                     AlphabetIndex(
-                        letters = letterTargets.map { it.first },
+                        letters = deck.letterPositions.map { it.first },
                         onSelect = { letter ->
-                            letterTargets.firstOrNull { it.first == letter }?.let { (_, index) ->
-                                scope.launch { listState.scrollToItem(index) }
+                            deck.letterPositions.firstOrNull { it.first == letter }?.let { (_, position) ->
+                                scope.launch { listState.scrollToItem(position + heroOffset) }
                             }
                         },
                         modifier = Modifier

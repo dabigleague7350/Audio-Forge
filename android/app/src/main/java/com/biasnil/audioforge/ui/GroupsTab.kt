@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -219,54 +221,72 @@ fun GroupsTab(
     /** False while the library is still being grouped (nothing is shown yet). */
     ready: Boolean = true,
 ) {
+    val container = LocalAppContainer.current
     val trackActions = LocalTrackActions.current
     if (groups.isEmpty()) {
         if (ready) LibraryEmptyState(onRequestAudioPermission)
         return
     }
-    LazyColumn {
-        items(groups, key = { it.name }) { group ->
-            val name = group.name.ifEmpty { stringResource(unknownName) }
-            Column(
-                Modifier.combinedClickable(
-                    onClick = { onOpenGroup(group.name) },
-                    onLongClick = { trackActions.showGroupMenu(name, tracksOf(group)) },
+    val title = stringResource(if (roundArtwork) R.string.tab_artists else R.string.tab_genres)
+    val allSongs = remember(groups) { groups.flatMap { it.tracks }.distinctBy { it.uri } }
+    // Letter headings only when the groups really are in A-Z order (and there are enough of them to need it).
+    val deck = remember(groups) {
+        val ordered = groups.zipWithNext().all { (a, b) -> deckLetter(a.name) <= deckLetter(b.name) }
+        deckEntries(groups, keyOf = { it.name }, letterOf = if (ordered && groups.size > 8) { g -> deckLetter(g.name) } else null)
+    }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 24.dp),
+        ) {
+            item(key = "hero") {
+                DeckHero(
+                    title = title,
+                    subtitle = "${groups.size} ${title.lowercase()} \u00B7 ${allSongs.size} songs",
+                    covers = remember(groups) { groups.take(3).map { artworkTrack(it.tracks) } },
+                    onPlay = { container.playback.playQueue(allSongs, 0, from = title) },
+                    onShuffle = { container.playback.playShuffled(allSongs, from = title) },
                 )
-            ) {
-                Row(
-                    modifier = Modifier.padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    CoverImage(
-                        track = artworkTrack(group.tracks),
-                        decodeSize = 44.dp,
-                        cornerRadius = if (roundArtwork) 22.dp else 6.dp,
-                        modifier = Modifier.size(44.dp),
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            items(deck.entries, key = { it.key }) { entry ->
+                when (entry) {
+                    is DeckEntry.Letter -> DeckLetter(entry.letter)
+                    is DeckEntry.Item -> {
+                        val group = groups[entry.index]
+                        val name = group.name.ifEmpty { stringResource(unknownName) }
                         val songs = pluralStringResource(R.plurals.song_count, group.tracks.size, group.tracks.size)
                         val subtitle = if (showAlbumCount) {
                             val albums = albumCount(group.tracks)
-                            songs + " · " + pluralStringResource(R.plurals.album_count, albums, albums)
+                            songs + " \u00B7 " + pluralStringResource(R.plurals.album_count, albums, albums)
                         } else {
                             songs
                         }
-                        Text(
-                            text = subtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        GroupDeckRow(
+                            name = name,
+                            subtitle = subtitle,
+                            cover = artworkTrack(group.tracks),
+                            round = roundArtwork,
+                            onClick = { onOpenGroup(group.name) },
+                            onLongClick = { trackActions.showGroupMenu(name, tracksOf(group)) },
+                            onPlay = { container.playback.playQueue(tracksOf(group), 0, from = name) },
                         )
                     }
-                    Icon(AppIcons.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                HorizontalDivider(
-                    modifier = Modifier.padding(start = 72.dp),
-                    thickness = 0.5.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant,
-                )
             }
+        }
+        if (deck.letterPositions.size > 3) {
+            AlphabetIndex(
+                letters = deck.letterPositions.map { it.first },
+                onSelect = { letter ->
+                    deck.letterPositions.firstOrNull { it.first == letter }?.let { (_, position) ->
+                        scope.launch { listState.scrollToItem(position + 1) }
+                    }
+                },
+                modifier = Modifier.align(Alignment.CenterEnd).padding(end = 2.dp),
+            )
         }
     }
 }
