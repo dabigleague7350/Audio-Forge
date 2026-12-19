@@ -17,6 +17,15 @@ data class ShowcaseVideo(
     val thumbnailUrl: String?,
     val duration: String,
 ) {
+    /** The length in seconds, read from "m:ss" or "h:mm:ss"; null when the result had no length. */
+    val seconds: Int? get() {
+        val parts = duration.split(':').map { it.trim().toIntOrNull() ?: return null }
+        return when (parts.size) {
+            2 -> parts[0] * 60 + parts[1]
+            3 -> parts[0] * 3600 + parts[1] * 60 + parts[2]
+            else -> null
+        }
+    }
     val watchUrl: String get() = "https://www.youtube.com/watch?v=$videoId"
     val embedUrl: String get() = "https://www.youtube.com/embed/$videoId?autoplay=1&playsinline=1"
 }

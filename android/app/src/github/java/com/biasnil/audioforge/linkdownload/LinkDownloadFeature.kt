@@ -43,6 +43,6 @@ object LinkDownloadFeature {
     fun WallpaperVideoImporter(onSaved: (Uri) -> Unit) = com.biasnil.audioforge.linkdownload.WallpaperVideoImporter(onSaved)
 
     @Composable
-    fun WallpaperVideoDownloadButton(url: String, onSaved: (Uri) -> Unit) =
-        com.biasnil.audioforge.linkdownload.WallpaperVideoDownloadButton(url, onSaved)
+    fun WallpaperVideoDownloadButton(url: String, durationSeconds: Int?, onSaved: (Uri) -> Unit) =
+        com.biasnil.audioforge.linkdownload.WallpaperVideoDownloadButton(url, durationSeconds, onSaved)
 }

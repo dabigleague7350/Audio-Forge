@@ -26,5 +26,5 @@ object LinkDownloadFeature {
     fun WallpaperVideoImporter(onSaved: (Uri) -> Unit) = Unit
 
     @Composable
-    fun WallpaperVideoDownloadButton(url: String, onSaved: (Uri) -> Unit) = Unit
+    fun WallpaperVideoDownloadButton(url: String, durationSeconds: Int?, onSaved: (Uri) -> Unit) = Unit
 }

@@ -104,6 +104,8 @@ object YtDlp {
     fun downloadWallpaperVideo(
         url: String,
         workDir: File,
+        /** Only this stretch of the video, in seconds from the start (null = all of it). */
+        section: Pair<Int, Int>? = null,
         onProgress: (Float, String) -> Unit,
     ): File {
         val cleaned = url.trim()
@@ -125,6 +127,7 @@ object YtDlp {
             addOption("--max-filesize", "350M")
             addOption("--windows-filenames")
             addOption("--no-overwrites")
+            if (section != null) addOption("--download-sections", "*${section.first}-${section.second}")
         }
         YoutubeDL.getInstance().execute(request, WALLPAPER_ID) { percent, _, line ->
             onProgress((percent / 100f).coerceIn(0f, 1f), line)

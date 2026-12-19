@@ -25,8 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.biasnil.audioforge.data.safeFileName
-import com.biasnil.audioforge.data.saveVideoToPhoneLibrary
 import com.biasnil.audioforge.ui.SectionHeader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -81,7 +79,7 @@ fun WallpaperVideoImporter(onSaved: (Uri) -> Unit) {
                 val requestedUrl = link.trim()
                 scope.launch {
                     try {
-                        val saved = importWallpaperVideo(context, requestedUrl) { value -> progress = value }
+                        val saved = importWallpaperVideo(context, requestedUrl, durationSeconds = null, limitToFootage = false) { value -> progress = value }
                         onSaved(saved)
                         status = "Downloaded and applied as the global Track Fusion wallpaper."
                         link = ""
@@ -121,24 +119,31 @@ fun WallpaperVideoImporter(onSaved: (Uri) -> Unit) {
     )
 }
 
-/** Download one search result and let the caller assign it to the current album. */
+/**
+ * Download one search result and let the caller apply it. Only a stretch of 35 to 60 seconds is downloaded (a
+ * wallpaper that loops every few seconds is tiring), and a video shorter than 35 seconds is not offered at all.
+ */
 @Composable
-fun WallpaperVideoDownloadButton(url: String, onSaved: (Uri) -> Unit) {
+fun WallpaperVideoDownloadButton(url: String, durationSeconds: Int?, onSaved: (Uri) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember(url) { mutableStateOf(false) }
     var progress by remember(url) { mutableStateOf(0f) }
     var error by remember(url) { mutableStateOf<String?>(null) }
+    var applied by remember(url) { mutableStateOf(false) }
+    val tooShort = durationSeconds != null && durationSeconds < MIN_FOOTAGE_SECONDS
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
-                enabled = !busy,
+                enabled = !busy && !tooShort,
                 onClick = {
                     busy = true
                     error = null
+                    applied = false
                     scope.launch {
                         try {
-                            onSaved(importWallpaperVideo(context, url) { progress = it })
+                            onSaved(importWallpaperVideo(context, url, durationSeconds, limitToFootage = true) { progress = it })
+                            applied = true
                         } catch (e: Exception) {
                             error = (e.message ?: "Download failed.").take(180)
                         } finally {
@@ -146,38 +151,67 @@ fun WallpaperVideoDownloadButton(url: String, onSaved: (Uri) -> Unit) {
                         }
                     }
                 },
-            ) { Text(if (busy) "Downloading…" else "Download & assign to album") }
+            ) { Text(if (busy) "Downloading…" else if (tooShort) "Under 35 s: too short" else "Download & apply to this song") }
         }
         if (busy) {
             LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
             TextButton(onClick = { YtDlp.cancelWallpaperVideo() }) { Text("Cancel") }
         }
+        if (applied) Text("Applied to this song.", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
     }
 }
 
+private const val MIN_FOOTAGE_SECONDS = 35
+private const val MAX_FOOTAGE_SECONDS = 60
+
+/** Which stretch to download: all of a short video, else 60 s (starting 30 s in, past the intro, when it is long enough). */
+private fun footageSection(durationSeconds: Int?): Pair<Int, Int>? {
+    val total = durationSeconds ?: return 0 to MAX_FOOTAGE_SECONDS
+    if (total <= MAX_FOOTAGE_SECONDS) return null
+    val start = if (total >= 120) 30 else 0
+    return start to (start + MAX_FOOTAGE_SECONDS)
+}
+
+/**
+ * Downloads the video into a scratch folder, checks it, and keeps one copy in the app's own storage (so it is not
+ * in the gallery). The scratch folder, which holds the original download, is always deleted afterwards.
+ */
 private suspend fun importWallpaperVideo(
     context: Context,
     url: String,
+    durationSeconds: Int?,
+    limitToFootage: Boolean,
     onProgress: (Float) -> Unit,
 ): Uri = withContext(Dispatchers.IO) {
     val workDir = File(context.cacheDir, "wallpaper-video-import-${UUID.randomUUID()}")
     try {
         YtDlp.init(context)
         YtDlp.updateOnce(context)
-        val video = YtDlp.downloadWallpaperVideo(url, workDir) { value, _ -> onProgress(value) }
+        val section = if (limitToFootage) footageSection(durationSeconds) else null
+        val video = YtDlp.downloadWallpaperVideo(url, workDir, section) { value, _ -> onProgress(value) }
         val extension = video.extension.lowercase(Locale.ROOT)
-        val mime = when (extension) {
-            "mp4" -> "video/mp4"
-            "m4v" -> "video/x-m4v"
-            "mkv" -> "video/x-matroska"
-            "webm" -> "video/webm"
-            "mov" -> "video/quicktime"
-            else -> throw IllegalStateException("Unsupported downloaded video format: .$extension")
+        if (extension !in setOf("mp4", "m4v", "mkv", "webm", "mov")) {
+            throw IllegalStateException("Unsupported downloaded video format: .$extension")
         }
-        val base = safeFileName(video.nameWithoutExtension).take(120).ifBlank { "Track Fusion Wallpaper" }
-        saveVideoToPhoneLibrary(context, video, "$base.$extension", mime)
-            ?: throw IllegalStateException("Android could not save the downloaded video to Movies/Track Fusion Wallpapers.")
+        if (limitToFootage) {
+            val millis = runCatching {
+                val retriever = android.media.MediaMetadataRetriever()
+                try {
+                    retriever.setDataSource(video.absolutePath)
+                    retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+                } finally {
+                    retriever.release()
+                }
+            }.getOrNull()
+            if (millis != null && millis < MIN_FOOTAGE_SECONDS * 1000L - 1500L) {
+                throw IllegalStateException("That video only has ${millis / 1000} seconds of footage; a wallpaper needs at least $MIN_FOOTAGE_SECONDS.")
+            }
+        }
+        val folder = File(context.filesDir, "wallpapers").apply { mkdirs() }
+        val kept = File(folder, "${UUID.randomUUID()}.$extension")
+        video.copyTo(kept, overwrite = true)
+        Uri.fromFile(kept)
     } finally {
         workDir.deleteRecursively()
     }

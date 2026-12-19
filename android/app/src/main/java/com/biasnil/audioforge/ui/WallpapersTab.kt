@@ -178,16 +178,22 @@ private fun LevelShowcase() {
     var results by remember(level, current?.title, current?.artist) { mutableStateOf<List<com.biasnil.audioforge.data.ShowcaseVideo>?>(null) }
     var searching by remember(level, current?.title, current?.artist) { mutableStateOf(false) }
     var searchError by remember(level, current?.title, current?.artist) { mutableStateOf<String?>(null) }
-    val suggestedQuery = remember(current?.title, current?.artist, level) {
-        listOf(current?.title.orEmpty(), current?.artist.orEmpty(), level)
-            .filter { it.isNotBlank() }
-            .distinct()
-            .joinToString(" ") + " gameplay"
+    // The search words start as the playing song itself, cleaned of track numbers and "(Original Soundtrack)"
+    // style extras; the two buttons add what they look for. Once the words are edited by hand, the buttons
+    // use exactly those words instead.
+    val cleanTitle = remember(current?.title) { showcaseTerm(current?.title.orEmpty()) }
+    val cleanGame = remember(level) { showcaseTerm(level) }
+    val cleanArtist = remember(current?.artist) { showcaseTerm(current?.artist.orEmpty()) }
+    val suggestedQuery = remember(cleanTitle, cleanGame, cleanArtist) {
+        listOf(cleanGame, cleanTitle).filter { it.isNotBlank() }.distinct().joinToString(" ")
+            .ifBlank { cleanArtist }
     }
     var query by rememberSaveable(current?.title, current?.artist, level) { mutableStateOf(suggestedQuery) }
+    val edited = query.trim() != suggestedQuery.trim()
     val finder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null && levelTracks.isNotEmpty()) {
-            container.wallpapers.addEntry(uri, levelTracks.map { it.uri })
+        val playing = current?.uri
+        if (uri != null && playing != null) {
+            container.wallpapers.assignToSong(uri, playing)
             AeroSounds.play(AeroSounds.Kind.AlbumOpen)
         }
     }
@@ -243,43 +249,65 @@ private fun LevelShowcase() {
         singleLine = true,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
     )
+    // Tries each wording in turn and shows the first that finds anything, so a too-specific first try
+    // does not end in "no results".
+    fun runSearch(wordings: List<String>) {
+        searching = true
+        searchError = null
+        results = null
+        scope.launch {
+            try {
+                var found: List<com.biasnil.audioforge.data.ShowcaseVideo> = emptyList()
+                for (words in wordings.filter { it.isNotBlank() }.distinct()) {
+                    found = com.biasnil.audioforge.data.ShowcaseSearchRepository.search(words, limit = 10)
+                    if (found.isNotEmpty()) break
+                }
+                results = found
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                searchError = e.message ?: "Video search failed."
+            } finally {
+                searching = false
+            }
+        }
+    }
+    val gameplayWords = if (edited) listOf("$query gameplay", query)
+    else listOf("$cleanGame $cleanTitle gameplay", "$cleanGame gameplay", "$cleanTitle gameplay")
+    val musicWords = if (edited) listOf("$query music", query)
+    else listOf("$cleanTitle $cleanArtist", "$cleanTitle music", cleanTitle)
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
         Button(
             enabled = !searching && query.isNotBlank(),
-            onClick = {
-                searching = true
-                searchError = null
-                results = null
-                scope.launch {
-                    try {
-                        results = com.biasnil.audioforge.data.ShowcaseSearchRepository.search(query, limit = 8)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        searchError = e.message ?: "Video search failed."
-                    } finally {
-                        searching = false
-                    }
-                }
-            },
+            onClick = { runSearch(gameplayWords) },
             modifier = Modifier.weight(1f),
-        ) { Text(if (searching) "Searching…" else "Find videos") }
-        OutlinedButton(onClick = { finder.launch(arrayOf("video/*")) }) { Text("Import video") }
+        ) { Text(if (searching) "Searching…" else "Search gameplay") }
+        Button(
+            enabled = !searching && query.isNotBlank(),
+            onClick = { runSearch(musicWords) },
+            modifier = Modifier.weight(1f),
+        ) { Text(if (searching) "Searching…" else "Search music") }
     }
+    OutlinedButton(
+        onClick = { finder.launch(arrayOf("video/*")) },
+        modifier = Modifier.padding(horizontal = 12.dp),
+    ) { Text("Import video") }
     if (searching) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
     searchError?.let {
         Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
     }
     results?.let { matches ->
-        if (matches.isEmpty()) {
-            Text("No videos found for this song. Try importing a video file instead.",
+        // A wallpaper needs at least 35 seconds of footage, so shorter videos are left out of the list.
+        val usable = matches.filter { (it.seconds ?: Int.MAX_VALUE) >= 35 }
+        if (usable.isEmpty()) {
+            Text("No videos of 35 seconds or more found. Try other search words, or import a video file.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         } else {
-            Text("${matches.size} video results", style = MaterialTheme.typography.labelLarge,
+            Text("${usable.size} video results", style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
-            matches.forEach { video ->
+            usable.forEach { video ->
                 ListItem(
                     colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                     headlineContent = { Text(video.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
@@ -292,12 +320,9 @@ private fun LevelShowcase() {
                     },
                 )
                 if (LinkDownloadFeature.AVAILABLE) {
-                    LinkDownloadFeature.WallpaperVideoDownloadButton(video.watchUrl) { uri ->
-                        if (levelTracks.isNotEmpty()) {
-                            container.wallpapers.addEntry(uri, levelTracks.map { it.uri })
-                        } else {
-                            container.wallpapers.setGlobal(uri)
-                        }
+                    // Applied straight away, to the song that is playing and to no other.
+                    LinkDownloadFeature.WallpaperVideoDownloadButton(video.watchUrl, video.seconds) { uri ->
+                        container.wallpapers.assignToSong(uri, current.uri)
                         AeroSounds.play(AeroSounds.Kind.AlbumOpen)
                     }
                 }
@@ -407,3 +432,14 @@ fun SongChecklistPage(
         }
     }
 }
+
+/**
+ * A song, album or artist name made fit for a video search: leading track numbers, bracketed extras such as
+ * "(Original Soundtrack)" or "[Remastered]", and "OST" are dropped, since they make most searches find nothing.
+ */
+private fun showcaseTerm(raw: String): String =
+    raw.replace(Regex("""[\(\[][^\)\]]*[\)\]]"""), " ")
+        .replace(Regex("""^\s*\d{1,3}\s*[-.)_]*\s+"""), "")
+        .replace(Regex("""(?i)\b(original (game )?soundtrack|ost|soundtrack)\b"""), " ")
+        .replace(Regex("""\s+"""), " ")
+        .trim()
