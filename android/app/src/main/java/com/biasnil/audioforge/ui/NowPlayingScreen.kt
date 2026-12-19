@@ -668,40 +668,23 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                                 .padding(horizontal = 18.dp, vertical = 6.dp),
                         ) {
                             stage(Modifier.fillMaxSize(), roomWidth, deckStage)
+                            // The song's name sits low on the picture itself (the picture fills the whole stage
+                            // behind it); the thin ribbon that used to sit under it is gone.
+                            AnimatedContent(
+                                targetState = track,
+                                contentKey = { it.uri },
+                                transitionSpec = songChange,
+                                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = 6.dp).clipToBounds(),
+                                label = "deckTitle",
+                            ) { shown ->
+                                val (title, subtitle) = nowPlayingText(shown, state.liveTitle)
+                                TitleBlock(title, subtitle, large = true, modifier = Modifier.fillMaxWidth())
+                            }
                         }
                         Column(
                             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            // The song, centred, and the album's own colours in a thin ribbon under it.
-                            AnimatedContent(
-                                targetState = track,
-                                contentKey = { it.uri },
-                                transitionSpec = songChange,
-                                modifier = Modifier.fillMaxWidth().clipToBounds(),
-                                label = "deckTitle",
-                            ) { shown ->
-                                val (title, subtitle) = nowPlayingText(shown, state.liveTitle)
-                                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    TitleBlock(title, subtitle, large = true, modifier = Modifier.fillMaxWidth())
-                                    // Round 11: the five-colour ribbon read as a mistake -- five unrelated
-                                    // stripes under the title. In its place, one soft bar in the cover's own
-                                    // colour, fading out at both ends: a light, not a swatch card.
-                                    val glow = themeColor ?: MaterialTheme.colorScheme.primary
-                                    Box(
-                                        Modifier
-                                            .padding(top = 8.dp)
-                                            .width(148.dp)
-                                            .height(3.dp)
-                                            .clip(RoundedCornerShape(2.dp))
-                                            .background(
-                                                Brush.horizontalGradient(
-                                                    listOf(Color.Transparent, glow.copy(alpha = 0.9f), Color.Transparent)
-                                                )
-                                            ),
-                                    )
-                                }
-                            }
                             modeStrip(false)
                             transport(deckWave)
                             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { extrasRow() }
@@ -1086,13 +1069,6 @@ private fun ModeStrip(
                     Icon(AppIcons.ListBullet, contentDescription = stringResource(R.string.up_next), tint = muted)
                 }
             }
-            IconButton(onClick = onLove, enabled = loveEnabled) {
-                Icon(
-                    imageVector = if (loved) AppIcons.Heart else AppIcons.HeartOutline,
-                    contentDescription = stringResource(if (loved) R.string.unlove else R.string.love),
-                    tint = if (loved) Color(0xFFFF2D55) else muted.copy(alpha = if (loveEnabled) 1f else 0.4f),
-                )
-            }
             val shuffleLabel = stringResource(
                 when (state.shuffleMode) {
                     ShuffleMode.Off -> R.string.mode_off
@@ -1110,6 +1086,13 @@ private fun ModeStrip(
             ) {
                 Icon(AppIcons.Shuffle, contentDescription = stringResource(R.string.shuffle) + ": " + shuffleLabel, tint = shuffleColor, modifier = Modifier.size(22.dp))
                 Text(shuffleLabel, style = MaterialTheme.typography.labelSmall, color = shuffleColor)
+            }
+            IconButton(onClick = onLove, enabled = loveEnabled) {
+                Icon(
+                    imageVector = if (loved) AppIcons.Heart else AppIcons.HeartOutline,
+                    contentDescription = stringResource(if (loved) R.string.unlove else R.string.love),
+                    tint = if (loved) Color(0xFFFF2D55) else muted.copy(alpha = if (loveEnabled) 1f else 0.4f),
+                )
             }
             if (center != null) {
                 center(Modifier.weight(1f).padding(horizontal = 6.dp))

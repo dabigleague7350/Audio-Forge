@@ -84,6 +84,7 @@ fun GameStartScreen(
     val card = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = 0.09f)).padding(horizontal = 16.dp, vertical = 12.dp)
     val gameName = when (mode) { 0 -> "Bubbles Beat"; 1 -> "Tiles Beat"; else -> "Bubbles Orbit" }
 
+    var tab by rememberSaveable { mutableIntStateOf(0) }
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.30f), Color.Black.copy(alpha = 0.55f))))) {
         Column(
             Modifier
@@ -131,7 +132,6 @@ fun GameStartScreen(
             }
 
             // One page at a time: only the chosen page is built, so nothing long has to scroll and draw at once.
-            var tab by rememberSaveable { mutableIntStateOf(0) }
             if (tab != 0) GameStartTabs(tab, accent) { tab = it }
 
             if (tab == 0) {
@@ -161,19 +161,8 @@ fun GameStartScreen(
                 GameStat("Best rank", settings.beatBestRank.ifEmpty { "\u2013" }, if (settings.beatBestRank.isEmpty()) white else rankColour(settings.beatBestRank), soft)
             }
 
-            // The test song, at the very end: Audacity, with its cover.
-            Spacer(Modifier.height(6.dp))
-            Text("TEST SONG", color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            val coverShape = RoundedCornerShape(26.dp)
-            Box(
-                Modifier.fillMaxWidth(0.5f).aspectRatio(1f).clip(coverShape)
-                    .border(2.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.8f), accent.copy(alpha = 0.6f))), coverShape),
-            ) {
-                Image(painterResource(R.drawable.minigame_cover), contentDescription = "Audacity cover", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            }
-            Text("Audacity \u00B7 Track Fusion", color = white, fontWeight = FontWeight.Bold)
-            Text("A 41 second song that comes with the app, to try $gameName without your own music.", color = soft, fontSize = 13.sp, textAlign = TextAlign.Center)
-            GameButton("Test the game with Audacity", false, accent) { onTest() }
+            // (The test song is pinned to the bottom of the screen, below.)
+            Spacer(Modifier.height(130.dp))
             }
             if (tab == 1) {
             // Difficulty: three cards, each with its bubble at the real relative size.
@@ -281,6 +270,37 @@ fun GameStartScreen(
                 SourceLinkButtons(artist = songArtist, title = songTitle)
             }
 
+            }
+        }
+        // The test song, slid right down to the very end of the screen: it stays there however long the page is.
+        if (tab == 0) {
+            val coverShape = RoundedCornerShape(18.dp)
+            Column(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .widthIn(max = 560.dp)
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 18.dp, vertical = 10.dp)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(Color.Black.copy(alpha = 0.62f))
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(
+                        Modifier.size(56.dp).clip(coverShape)
+                            .border(1.5.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.8f), accent.copy(alpha = 0.6f))), coverShape),
+                    ) {
+                        Image(painterResource(R.drawable.minigame_cover), contentDescription = "Audacity cover", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text("TEST SONG", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("Audacity \u00B7 Track Fusion", color = white, fontWeight = FontWeight.Bold)
+                        Text("41 seconds, comes with the app", color = soft, fontSize = 12.sp)
+                    }
+                }
+                GameButton("Test it", false, accent) { onTest() }
             }
         }
     }

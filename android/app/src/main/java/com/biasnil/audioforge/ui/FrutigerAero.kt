@@ -1055,6 +1055,17 @@ private fun handleBubbleTap(x: Float, y: Float) {
  * it lifts, because the timing is what is scored. A finger that slides over empty glass leaves a
  * trail of small ripples.
  */
+/**
+ * Touches the covered library swallowed: a tap on a page's empty space lands on the library underneath, which
+ * marks it consumed so no row opens. That tap is still a tap on the sky behind the page, so the bubbles accept it.
+ */
+internal object BubbleSwallow {
+    val ids = HashSet<Long>()
+}
+
+private fun androidx.compose.ui.input.pointer.PointerInputChange.free(): Boolean =
+    !isConsumed || id.value in BubbleSwallow.ids
+
 fun Modifier.bubbleTaps(enabled: Boolean = true): Modifier = pointerInput(enabled) {
     awaitPointerEventScope {
         val tracks = HashMap<PointerId, TouchTrack>()
@@ -1063,7 +1074,7 @@ fun Modifier.bubbleTaps(enabled: Boolean = true): Modifier = pointerInput(enable
             // Round 10: a page or the player sheet covers the library, so a tap that nothing used is a
             // tap on that page's empty space, not on the sky behind it. No bubble, no pop, no counter.
             if (!enabled) {
-                if (event.changes.none { it.pressed }) tracks.clear()
+                if (event.changes.none { it.pressed }) { tracks.clear(); BubbleSwallow.ids.clear() }
                 continue
             }
             for (change in event.changes) {
@@ -1071,7 +1082,7 @@ fun Modifier.bubbleTaps(enabled: Boolean = true): Modifier = pointerInput(enable
                 if (change.pressed && !change.previousPressed) {
                     val track = TouchTrack(change.position.x, change.position.y, change.uptimeMillis)
                     tracks[id] = track
-                    if (BeatBubbles.gameMode && !change.isConsumed && BeatBubbles.tap(change.position.x, change.position.y)) {
+                    if (BeatBubbles.gameMode && change.free() && BeatBubbles.tap(change.position.x, change.position.y)) {
                         track.usedByGame = true
                         track.holdSlot = BeatBubbles.lastHoldSlot
                         val golden = AeroBubbles.registerPop(BeatBubbles.lastPopX, BeatBubbles.lastPopY)
@@ -1089,12 +1100,15 @@ fun Modifier.bubbleTaps(enabled: Boolean = true): Modifier = pointerInput(enable
                 } else if (change.previousPressed) {
                     val track = tracks.remove(id) ?: continue
                     if (track.holdSlot >= 0) BeatBubbles.release(track.holdSlot, SystemClock.uptimeMillis())
-                    if (!track.moved && !track.usedByGame && change.uptimeMillis - track.downTime < 350L && !change.isConsumed) {
+                    if (!track.moved && !track.usedByGame && change.uptimeMillis - track.downTime < 350L && change.free()) {
                         handleBubbleTap(track.downX, track.downY)
                     }
                 }
             }
-            if (event.changes.none { it.pressed }) tracks.clear()
+            if (event.changes.none { it.pressed }) {
+                tracks.clear()
+                BubbleSwallow.ids.clear()
+            }
         }
     }
 }

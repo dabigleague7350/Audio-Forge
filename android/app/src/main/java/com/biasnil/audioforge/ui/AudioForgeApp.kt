@@ -364,7 +364,7 @@ private fun AudioForgeAppContent(container: AppContainer) {
                                 awaitPointerEventScope {
                                     while (true) {
                                         val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Main)
-                                        event.changes.forEach { it.consume() }
+                                        event.changes.forEach { BubbleSwallow.ids.add(it.id.value); it.consume() }
                                     }
                                 }
                             } else Modifier
