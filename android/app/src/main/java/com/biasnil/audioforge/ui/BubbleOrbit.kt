@@ -177,7 +177,7 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
     val view = LocalView.current
     DisposableEffect(Unit) {
         AeroSounds.minigameActive = true
-        onDispose { AeroSounds.minigameActive = false }
+        onDispose { AeroSounds.minigameActive = false; MinigameRun.playing = false }
     }
     val accent = rememberStageAccent(track)
     val playable = track != null && !track.isRadio && track.durationMs >= 20_000L
@@ -200,6 +200,7 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
     var result by remember { mutableStateOf<BeatResult?>(null) }
     var pendingTest by remember { mutableStateOf(false) }
     var tick by remember { mutableIntStateOf(0) }
+    androidx.compose.runtime.SideEffect { MinigameRun.playing = phase != 0 }
 
     fun finish(showCard: Boolean) {
         val r = run ?: return

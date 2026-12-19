@@ -78,8 +78,8 @@ fun BeatGamePage(onBack: () -> Unit, onOpenTiles: () -> Unit, onCloseAll: () -> 
         BubbleGameMenu.paused = false
         BubbleGameMenu.intro = true
         startingGame[0] = true
-        // Every page closes, the Song UI sheet included, so nothing sits under (or over) the game.
-        onCloseAll()
+        // The page stack stays as it is (the game hides the page while it runs), so leaving the game
+        // returns to the screen it was started from.
         BeatBubbles.gameEnabled = true // this page starts the game; the Clear button on its own only clears the screen
         UiReveal.cleanScreen = true
     }

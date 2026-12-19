@@ -64,6 +64,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.layout.layout
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
@@ -105,6 +106,12 @@ internal object BackdropPolicy {
     var albumPage by androidx.compose.runtime.mutableStateOf(false)
     var nowPlayingPage by androidx.compose.runtime.mutableStateOf(false)
     var minigamePage by androidx.compose.runtime.mutableStateOf(false)
+}
+
+/** True while Tiles Beat or Bubbles Orbit is being played (set by the game pages). The host then draws no
+ *  theme background and keeps nothing else running behind the game, the way Bubbles Beat's clear mode does. */
+internal object MinigameRun {
+    var playing by androidx.compose.runtime.mutableStateOf(false)
 }
 
 /** Quick to start moving, very gentle to stop: the "smooth" feel of the page and player transitions. */
@@ -242,6 +249,15 @@ private fun AudioForgeAppContent(container: AppContainer) {
             AeroSounds.play(openSoundFor(page))
             stack = stack + page
         }
+        // Bubbles Beat plays over the page stack (the page hides itself while the game runs), so when the
+        // game ends -- Quit, or Done on the result card -- its page closes and you are back where you
+        // started: the Song UI, like the other minigames, not Home.
+        var gameWasOn by remember { mutableStateOf(false) }
+        val gameOn = UiReveal.cleanScreen && BeatBubbles.gameEnabled
+        LaunchedEffect(gameOn) {
+            if (gameWasOn && !gameOn && stack.lastOrNull() == Page.BeatGame) stack = stack.dropLast(1)
+            gameWasOn = gameOn
+        }
         val closePage: () -> Unit = {
             stack.lastOrNull()?.let { AeroSounds.play(closeSoundFor(it)) }
             stack = stack.dropLast(1)
@@ -356,9 +372,32 @@ private fun AudioForgeAppContent(container: AppContainer) {
                 // page you were looking at. The library now swallows input (on the Main pass, so the page
                 // above it has already had its go) for as long as anything covers it.
                 val covered = stack.isNotEmpty()
+                // Lag fix: once a real page has finished sliding over Home (or a game is being played),
+                // Home is taken out of composition altogether, so nothing of it runs behind the page.
+                // Its selected tab is kept and comes back with it. Behind the Now Playing sheet alone it
+                // only stops being laid out and drawn, because that sheet leaves quickly and Home has
+                // to be there, already built, underneath it.
+                val onRealPage = stack.any { it != Page.NowPlaying }
+                var libraryHidden by remember { mutableStateOf(false) }
+                LaunchedEffect(covered) {
+                    if (covered) {
+                        delay(PAGE_MS + 150L)
+                        libraryHidden = true
+                    } else {
+                        libraryHidden = false
+                    }
+                }
+                val libraryHolder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+                val libraryInComposition = !(onRealPage && libraryHidden)
                 Box(
                     Modifier
                         .fillMaxSize()
+                        .layout { measurable, constraints ->
+                            val placeable = measurable.measure(constraints)
+                            layout(placeable.width, placeable.height) {
+                                if (!(covered && libraryHidden)) placeable.place(0, 0)
+                            }
+                        }
                         .then(
                             if (covered) Modifier.pointerInput(Unit) {
                                 awaitPointerEventScope {
@@ -370,8 +409,10 @@ private fun AudioForgeAppContent(container: AppContainer) {
                             } else Modifier
                         )
                 ) {
-                CompositionLocalProvider(LocalBackdropAnimated provides stack.isEmpty()) {
-                    LibraryScreen(onOpenPage = openPage, onRequestAudioPermission = requestAudioPermission, onLeaveGameOverlay = ::leaveGameOverlay)
+                if (libraryInComposition) libraryHolder.SaveableStateProvider("library") {
+                    CompositionLocalProvider(LocalBackdropAnimated provides stack.isEmpty()) {
+                        LibraryScreen(onOpenPage = openPage, onRequestAudioPermission = requestAudioPermission, onLeaveGameOverlay = ::leaveGameOverlay)
+                    }
                 }
                 }
                 // After the library's own back handlers (leave the More tab, end
@@ -487,7 +528,7 @@ private fun AudioForgeAppContent(container: AppContainer) {
                         Box(Modifier.fillMaxSize()) {
                             if (ready) {
                                 Box(Modifier.fillMaxSize().graphicsLayer { alpha = contentAlpha }) {
-                                    SeeThroughScreens { PageContent(page, onOpenPage = openPage, onBack = closePage, onCloseAll = { stack = emptyList() }) }
+                                    SeeThroughScreens { PageContent(page, onOpenPage = openPage, onBack = closePage, onCloseAll = { }) }
                                 }
                             }
                         }
@@ -580,6 +621,12 @@ private fun AppBackdrop(modifier: Modifier = Modifier) {
     // Keep the launch canvas plain until the storage-access decision has completed. The
     // intro overlay and the library reveal are both gated by the same state.
     if (UiReveal.permissionPending) {
+        Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
+        return
+    }
+    // A minigame being played (Bubbles Beat's clear mode, Tiles Beat, Bubbles Orbit): no scenery, no light
+    // passes, no floating bubbles -- just the plain background, so the game has the whole frame to itself.
+    if (MinigameRun.playing || (UiReveal.cleanScreen && BeatBubbles.gameEnabled)) {
         Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
         return
     }

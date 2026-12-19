@@ -227,7 +227,7 @@ fun BeatCascadePage(onBack: () -> Unit) {
     val view = LocalView.current
     DisposableEffect(Unit) {
         AeroSounds.minigameActive = true
-        onDispose { AeroSounds.minigameActive = false }
+        onDispose { AeroSounds.minigameActive = false; MinigameRun.playing = false }
     }
     val measurer = rememberTextMeasurer()
     val accent = rememberStageAccent(track)
@@ -252,6 +252,8 @@ fun BeatCascadePage(onBack: () -> Unit) {
     var pendingTest by remember { mutableStateOf(false) }
     val areaPx = remember { IntArray(2) }
     var intro by remember { mutableStateOf(false) }
+    // From Play until the page is left (ready screen excluded): the host draws no background behind the game.
+    androidx.compose.runtime.SideEffect { MinigameRun.playing = phase != 0 }
 
     fun finish(showCard: Boolean, forceCard: Boolean = false, stopPlayback: Boolean = false) {
         val r = run ?: return
