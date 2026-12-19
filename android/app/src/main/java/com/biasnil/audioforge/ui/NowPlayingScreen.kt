@@ -65,6 +65,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.offset
 import java.util.Locale
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -100,6 +101,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -169,7 +171,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
     val cover = coverHold[0]
     val themeColor = remember(cover) { cover?.themeColor() }
 
-    AudioForgeTheme(darkTheme = isDark(settings.appearance), style = settings.themeStyle, accent = themeColor) {
+    AudioForgeTheme(darkTheme = true, style = settings.themeStyle, accent = themeColor) {
         // Read only where it's drawn (the seek bar, the lyrics), so the whole screen isn't
         // rebuilt four times a second.
         val positionState = rememberPlaybackPositionMs()
@@ -294,36 +296,6 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                         .border(1.dp, ink.copy(alpha = 0.14f), RoundedCornerShape(34.dp))
                         .padding(horizontal = 8.dp, vertical = 6.dp),
                 ) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp, top = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = if (track.isRadio) "LIVE" else if (showWaveform) "WAVEFORM" else "TRACK",
-                            color = ink.copy(alpha = 0.5f),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Black,
-                            letterSpacing = 1.6.sp,
-                        )
-                        Spacer(Modifier.weight(1f))
-                        Box(
-                            Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(ink.copy(alpha = 0.08f))
-                                .clickable {
-                                    AeroSounds.play(AeroSounds.Kind.Tap)
-                                    container.store.update { it.copy(waveformSeekBar = !it.waveformSeekBar) }
-                                }
-                                .padding(horizontal = 12.dp, vertical = 5.dp),
-                        ) {
-                            Text(
-                                text = if (settings.waveformSeekBar) "Bars" else "Wave",
-                                color = ink.copy(alpha = 0.8f),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                        }
-                    }
                     if (track.isRadio) {
                         LiveBadge()
                     } else {
@@ -572,7 +544,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                         frameWidth = maxWidth * frameScale
                         frameHeight = maxHeight * frameScale
                         Box(
-                            modifier = (if (full) Modifier.fillMaxSize() else Modifier
+                            modifier = (if (full) Modifier.fillMaxSize().softEdges() else Modifier
                                 .size(frameWidth, frameHeight)
                                 .shadow(14.dp, frameShape, clip = false, ambientColor = Color.Black, spotColor = Color.Black)
                                 .clip(frameShape))
@@ -642,11 +614,11 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                         Row(
                             Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 2.dp)
-                                .padding(horizontal = 4.dp, vertical = 2.dp),
+                                .offset(y = (-6).dp)
+                                .padding(horizontal = 18.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            IconButton(onClick = onBack) {
+                            IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
                                 Icon(AppIcons.ChevronRight, contentDescription = stringResource(R.string.back), tint = ink, modifier = Modifier.rotate(90f))
                             }
                             Text(
@@ -656,7 +628,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                 modifier = Modifier.weight(1f),
                             )
-                            IconButton(onClick = { onOpenPage(Page.UpNext) }) {
+                            IconButton(onClick = { onOpenPage(Page.UpNext) }, modifier = Modifier.size(40.dp)) {
                                 Icon(AppIcons.ListBullet, contentDescription = stringResource(R.string.up_next), tint = ink)
                             }
                         }
@@ -665,26 +637,25 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             Modifier
                                 .weight(1f)
                                 .fillMaxWidth()
-                                .padding(horizontal = 18.dp, vertical = 6.dp),
+                                .offset(y = (-8).dp)
+                                .padding(horizontal = 18.dp, vertical = 0.dp),
                         ) {
                             stage(Modifier.fillMaxSize(), roomWidth, deckStage)
-                            // The song's name sits low on the picture itself (the picture fills the whole stage
-                            // behind it); the thin ribbon that used to sit under it is gone.
-                            AnimatedContent(
-                                targetState = track,
-                                contentKey = { it.uri },
-                                transitionSpec = songChange,
-                                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = 6.dp).clipToBounds(),
-                                label = "deckTitle",
-                            ) { shown ->
-                                val (title, subtitle) = nowPlayingText(shown, state.liveTitle)
-                                TitleBlock(title, subtitle, large = true, modifier = Modifier.fillMaxWidth())
-                            }
                         }
                         Column(
                             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
+                            AnimatedContent(
+                                targetState = track,
+                                contentKey = { it.uri },
+                                transitionSpec = songChange,
+                                modifier = Modifier.fillMaxWidth().clipToBounds(),
+                                label = "deckTitle",
+                            ) { shown ->
+                                val (title, subtitle) = nowPlayingText(shown, state.liveTitle)
+                                TitleBlock(title, subtitle, large = true, modifier = Modifier.fillMaxWidth())
+                            }
                             modeStrip(false)
                             transport(deckWave)
                             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { extrasRow() }
@@ -981,8 +952,8 @@ private fun Controls(
                 modifier = Modifier
                     .size(size)
                     .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.62f))
-                    .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape)
+                    .background(Color.Black.copy(alpha = 0.30f))
+                    .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape)
                     .clickable(onClick = onClick),
                 contentAlignment = Alignment.Center,
             ) {
@@ -994,7 +965,7 @@ private fun Controls(
         val playSize = if (dense) 60.dp else 72.dp
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(if (dense) 6.dp else 8.dp, Alignment.CenterHorizontally),
+            horizontalArrangement = Arrangement.spacedBy(if (dense) 3.dp else 4.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Skip(outer, AppIcons.FastRewind, "-5 s", if (dense) 22.dp else 26.dp, onBack5)
@@ -1004,8 +975,8 @@ private fun Controls(
                 modifier = Modifier
                     .size(playSize)
                     .clip(CircleShape)
-                    .background(Color.Black)
-                    .border(1.5.dp, Color.White.copy(alpha = 0.30f), CircleShape)
+                    .background(Color.Black.copy(alpha = 0.45f))
+                    .border(1.5.dp, Color.White.copy(alpha = 0.24f), CircleShape)
                     .clickable(onClick = onPlayPause),
                 contentAlignment = Alignment.Center,
             ) {
@@ -1061,13 +1032,19 @@ private fun ModeStrip(
     center: (@Composable (Modifier) -> Unit)? = null,
 ) {
     val accent = MaterialTheme.colorScheme.primary
-    val muted = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
+    val muted = Color.White.copy(alpha = 0.85f)
+    // Every button here is the same 48 dp target with an icon and no caption, so the heart lines up with the rest.
+    @Composable
+    fun ModeIcon(icon: ImageVector, description: String, tint: Color, enabled: Boolean = true, onClick: () -> Unit) {
+        Box(
+            Modifier.size(48.dp).clip(CircleShape).clickable(enabled = enabled, onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) { Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size(22.dp)) }
+    }
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Row(Modifier.fillMaxWidth().heightIn(min = if (center != null) 60.dp else 44.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min = if (center != null) 60.dp else 48.dp), verticalAlignment = Alignment.CenterVertically) {
             if (showNav) {
-                IconButton(onClick = onUpNext) {
-                    Icon(AppIcons.ListBullet, contentDescription = stringResource(R.string.up_next), tint = muted)
-                }
+                ModeIcon(AppIcons.ListBullet, stringResource(R.string.up_next), muted, onClick = onUpNext)
             }
             val shuffleLabel = stringResource(
                 when (state.shuffleMode) {
@@ -1076,36 +1053,24 @@ private fun ModeStrip(
                     ShuffleMode.Smart -> R.string.shuffle_smart
                 }
             )
-            val shuffleColor = if (state.shuffleMode == ShuffleMode.Off) muted else accent
-            Column(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable(onClick = onShuffle)
-                    .padding(horizontal = 10.dp, vertical = 2.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Icon(AppIcons.Shuffle, contentDescription = stringResource(R.string.shuffle) + ": " + shuffleLabel, tint = shuffleColor, modifier = Modifier.size(22.dp))
-                Text(shuffleLabel, style = MaterialTheme.typography.labelSmall, color = shuffleColor)
-            }
-            IconButton(onClick = onLove, enabled = loveEnabled) {
-                Icon(
-                    imageVector = if (loved) AppIcons.Heart else AppIcons.HeartOutline,
-                    contentDescription = stringResource(if (loved) R.string.unlove else R.string.love),
-                    tint = if (loved) Color(0xFFFF2D55) else muted.copy(alpha = if (loveEnabled) 1f else 0.4f),
-                )
-            }
+            ModeIcon(
+                AppIcons.Shuffle,
+                stringResource(R.string.shuffle) + ": " + shuffleLabel,
+                if (state.shuffleMode == ShuffleMode.Off) muted else accent,
+                onClick = onShuffle,
+            )
+            ModeIcon(
+                if (loved) AppIcons.Heart else AppIcons.HeartOutline,
+                stringResource(if (loved) R.string.unlove else R.string.love),
+                if (loved) accent else muted.copy(alpha = if (loveEnabled) 0.85f else 0.4f),
+                enabled = loveEnabled,
+                onClick = onLove,
+            )
             if (center != null) {
                 center(Modifier.weight(1f).padding(horizontal = 6.dp))
             } else {
                 Spacer(Modifier.weight(1f))
-                Column(
-                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onReplay)
-                        .padding(horizontal = 10.dp, vertical = 2.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Icon(AppIcons.Replay, contentDescription = stringResource(R.string.replay_song), tint = muted, modifier = Modifier.size(22.dp))
-                    Text(stringResource(R.string.replay_song), style = MaterialTheme.typography.labelSmall, color = muted)
-                }
+                ModeIcon(AppIcons.Replay, stringResource(R.string.replay_song), muted, onClick = onReplay)
             }
             val repeatLabel = stringResource(
                 when (state.repeatMode) {
@@ -1114,26 +1079,15 @@ private fun ModeStrip(
                     RepeatMode.One -> R.string.repeat_one
                 }
             )
-            val repeatColor = if (state.repeatMode == RepeatMode.Off) muted else accent
-            Column(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable(onClick = onRepeat)
-                    .padding(horizontal = 10.dp, vertical = 2.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Icon(
-                    imageVector = if (state.repeatMode == RepeatMode.One) AppIcons.RepeatOne else AppIcons.Repeat,
-                    contentDescription = stringResource(R.string.repeat) + ": " + repeatLabel,
-                    tint = repeatColor,
-                    modifier = Modifier.size(22.dp),
-                )
-                Text(repeatLabel, style = MaterialTheme.typography.labelSmall, color = repeatColor)
-            }
+            ModeIcon(
+                if (state.repeatMode == RepeatMode.One) AppIcons.RepeatOne else AppIcons.Repeat,
+                stringResource(R.string.repeat) + ": " + repeatLabel,
+                if (state.repeatMode == RepeatMode.Off) muted else accent,
+                onClick = onRepeat,
+            )
             if (showNav) {
-                IconButton(onClick = onBack) {
-                    // The collapse arrow: points down, like closing a sheet.
-                    Icon(AppIcons.ChevronRight, contentDescription = stringResource(R.string.back), tint = muted, modifier = Modifier.rotate(90f))
+                Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onBack), contentAlignment = Alignment.Center) {
+                    Icon(AppIcons.ChevronRight, contentDescription = stringResource(R.string.back), tint = muted, modifier = Modifier.size(22.dp).rotate(90f))
                 }
             }
         }
@@ -1152,7 +1106,7 @@ private fun BottomNav(
     onGame: () -> Unit = {},
     onFind: () -> Unit = {},
 ) {
-    val content = MaterialTheme.colorScheme.onSurface
+    val content = Color.White.copy(alpha = 0.92f)
     @Composable
     fun Item(modifier: Modifier, icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
         val tint = if (enabled) content else content.copy(alpha = 0.35f)
@@ -1265,7 +1219,7 @@ private fun Extras(
     slowedReverb: Boolean = false,
 ) {
     val accent = MaterialTheme.colorScheme.primary
-    val normal = MaterialTheme.colorScheme.onSurface
+    val normal = Color.White
     val visible = keys.filter { key -> key != NowPlayingExtras.SPEED || !live }
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -1280,6 +1234,7 @@ private fun Extras(
                         Text(
                             // Round 9: just the speed. Slowing a song is not a promise of reverb, so the label says the number.
                             text = rateText(state.rate),
+                            color = Color.White,
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier
@@ -1350,11 +1305,18 @@ private fun Extras(
                                     modifier = Modifier.weight(1f).height(28.dp),
                                 )
                                 Spacer(Modifier.width(8.dp))
+                                // The number is a button: tap it to put the sound back to 100%.
                                 Text(
                                     text = "${state.volumePercent}%",
                                     style = MaterialTheme.typography.labelMedium,
-                                    textAlign = TextAlign.End,
-                                    modifier = Modifier.width(44.dp),
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier
+                                        .width(56.dp)
+                                        .clip(RoundedCornerShape(50))
+                                        .background(accent.copy(alpha = 0.18f))
+                                        .clickable { onVolume(100); onVolumeDone() }
+                                        .padding(vertical = 6.dp),
                                 )
                             }
                         }
@@ -1432,3 +1394,22 @@ private fun NowPlayingVisualizer(track: Track, color: Color, cover: Bitmap?, mod
         VisualizerView(settings.visualizerStyle, frame, color, image, modifier)
     }
 }
+
+
+/** Fades the picture out at its four edges so it melts into the page instead of ending in a hard line. */
+private fun Modifier.softEdges(fade: Dp = 26.dp): Modifier = this
+    .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        val f = fade.toPx()
+        val v = (f / size.height.coerceAtLeast(1f)).coerceIn(0f, 0.5f)
+        val h = (f / size.width.coerceAtLeast(1f)).coerceIn(0f, 0.5f)
+        drawRect(
+            Brush.verticalGradient(0f to Color.Transparent, v to Color.Black, (1f - v) to Color.Black, 1f to Color.Transparent),
+            blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+        )
+        drawRect(
+            Brush.horizontalGradient(0f to Color.Transparent, h to Color.Black, (1f - h) to Color.Black, 1f to Color.Transparent),
+            blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+        )
+    }
