@@ -619,7 +619,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
-                                Icon(AppIcons.ChevronRight, contentDescription = stringResource(R.string.back), tint = ink, modifier = Modifier.rotate(90f))
+                                Icon(AppIcons.ChevronRight, contentDescription = stringResource(R.string.back), tint = Color.White, modifier = Modifier.rotate(90f))
                             }
                             Text(
                                 counter ?: "",
@@ -629,7 +629,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                                 modifier = Modifier.weight(1f),
                             )
                             IconButton(onClick = { onOpenPage(Page.UpNext) }, modifier = Modifier.size(40.dp)) {
-                                Icon(AppIcons.ListBullet, contentDescription = stringResource(R.string.up_next), tint = ink)
+                                Icon(AppIcons.ListBullet, contentDescription = stringResource(R.string.up_next), tint = Color.White)
                             }
                         }
                         // The picture: a card with room round it instead of a cover torn off at the edges.
@@ -718,16 +718,16 @@ private fun TopBar(
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack) {
-            Icon(AppIcons.Back, contentDescription = stringResource(R.string.back))
+            Icon(AppIcons.Back, contentDescription = stringResource(R.string.back), tint = Color.White)
         }
         Spacer(Modifier.weight(1f))
         if (onFullLyrics != null) {
             IconButton(onClick = onFullLyrics) {
-                Icon(AppIcons.Fullscreen, contentDescription = stringResource(R.string.lyrics_full_screen))
+                Icon(AppIcons.Fullscreen, contentDescription = stringResource(R.string.lyrics_full_screen), tint = Color.White)
             }
         }
         IconButton(onClick = onUpNext) {
-            Icon(AppIcons.ListBullet, contentDescription = stringResource(R.string.up_next))
+            Icon(AppIcons.ListBullet, contentDescription = stringResource(R.string.up_next), tint = Color.White)
         }
     }
 }
@@ -880,7 +880,7 @@ private fun SkipButtons(onSkip: (Long) -> Unit) {
 private fun SkipButton(icon: ImageVector, description: String, onClick: () -> Unit) {
     IconButton(onClick = onClick) {
         Box(contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = description, modifier = Modifier.size(32.dp))
+            Icon(icon, contentDescription = description, tint = Color.White, modifier = Modifier.size(32.dp))
             Text("15", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
         }
     }
@@ -938,7 +938,7 @@ private fun Controls(
                 .clickable(onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = description, tint = ink, modifier = Modifier.size(iconSize))
+            Icon(icon, contentDescription = description, tint = Color.White, modifier = Modifier.size(iconSize))
         }
     }
 
@@ -998,14 +998,14 @@ private fun Controls(
             Ghost(
                 AppIcons.Shuffle,
                 stringResource(R.string.shuffle),
-                if (state.shuffleMode == ShuffleMode.Off) ink.copy(alpha = 0.5f) else accent,
+                if (state.shuffleMode == ShuffleMode.Off) Color.White.copy(alpha = 0.55f) else accent,
                 onShuffle,
             )
-            Ghost(AppIcons.Replay, stringResource(R.string.replay_song), ink.copy(alpha = 0.8f), onReplay)
+            Ghost(AppIcons.Replay, stringResource(R.string.replay_song), Color.White.copy(alpha = 0.9f), onReplay)
             Ghost(
                 if (state.repeatMode == RepeatMode.One) AppIcons.RepeatOne else AppIcons.Repeat,
                 stringResource(R.string.repeat),
-                if (state.repeatMode == RepeatMode.Off) ink.copy(alpha = 0.5f) else accent,
+                if (state.repeatMode == RepeatMode.Off) Color.White.copy(alpha = 0.55f) else accent,
                 onRepeat,
             )
         }

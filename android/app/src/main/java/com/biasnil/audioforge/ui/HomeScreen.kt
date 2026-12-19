@@ -24,6 +24,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridScope
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -132,115 +138,157 @@ fun HomeScreen(
         }
         val data = sections ?: HomeSections()
         // Home is one continuous listening feed; the mascot and player card stay close to the top.
-        val homeListState = androidx.compose.foundation.lazy.rememberLazyListState()
+        // Home is one masonry: the wide cards (greeting, player, shortcuts, artists) run the full width,
+        // and every album and song in between is its own tile of its own height, so the two columns
+        // stagger and each new tile drops into whichever column is shorter.
+        val gridState = androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState()
+        val full = StaggeredGridItemSpan.FullLine
         Box(Modifier.weight(1f)) {
-        LazyColumn(
-            state = homeListState,
+        LazyVerticalStaggeredGrid(
+            columns = StaggeredGridCells.Fixed(2),
+            state = gridState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 24.dp),
-            // Round 9: one gap size on the whole page, so it reads as a grid instead of a stack of
-            // sections that each brought their own spacing.
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(start = HOME_EDGE, end = HOME_EDGE, bottom = 24.dp),
+            verticalItemSpacing = 12.dp,
+            horizontalArrangement = Arrangement.spacedBy(0.dp),
         ) {
-            item(key = "greeting") { Greeting(songs = tracks.size, albums = groups.albums.size, onShuffleAll = onShuffleAll) }
+            item(key = "greeting", span = full) { FullBleed { Greeting(songs = tracks.size, albums = groups.albums.size, onShuffleAll = onShuffleAll) } }
             playbackState.current?.let { current ->
-                item(key = "continue-listening") {
-                    ContinueListeningCard(
-                        track = current,
-                        isPlaying = playbackState.isPlaying,
-                        onOpen = { onOpenPage(Page.NowPlaying) },
-                        onToggle = { container.playback.togglePlayPause() },
-                    )
+                item(key = "continue-listening", span = full) {
+                    FullBleed {
+                        ContinueListeningCard(
+                            track = current,
+                            isPlaying = playbackState.isPlaying,
+                            onOpen = { onOpenPage(Page.NowPlaying) },
+                            onToggle = { container.playback.togglePlayPause() },
+                        )
+                    }
                 }
             }
-            // 1. Start something right away with the quick orbs (mixes, decades, sleep timer).
-            item(key = "shortcuts") {
-                QuickPlays(tracks, groups.albums, data)
-            }
-            // 2. Go somewhere: the library's tabs as chips, and the minigame with its preview song.
+            item(key = "shortcuts", span = full) { FullBleed { QuickPlays(tracks, groups.albums, data) } }
             if (settings.homeBrowseChips) {
-                item(key = "browse") {
-                    BrowseChips(tabs.filter { it != LibraryTab.Settings }, onOpen)
-                }
+                item(key = "browse", span = full) { FullBleed { BrowseChips(tabs.filter { it != LibraryTab.Settings }, onOpen) } }
             }
             if (settings.homeBeatCard) {
-                item(key = "beat") {
-                    GameStudioCard(settings.beatBestScore, settings.beatBestRank, onOpenPage)
-                }
+                item(key = "beat", span = full) { FullBleed { GameStudioCard(settings.beatBestScore, settings.beatBestRank, onOpenPage) } }
             }
-            // 3. Fresh albums, scattered like a collage.
-            if (data.recentlyAdded.isNotEmpty()) {
-                item(key = "recent") {
-                    Column {
-                        SectionTitle("Recently added albums")
-                        AlbumRow(data.recentlyAdded, onOpenPage)
-                    }
-                }
-            }
-            if (data.lovedSongs.isNotEmpty()) {
-                item(key = "loved") {
-                    Column {
-                        SectionTitle("Loved songs", big = false)
-                        SongCoverRow(data.lovedSongs, from = "Loved songs")
-                    }
-                }
-            }
+            albumTiles("recent", "Recently added albums", true, data.recentlyAdded, 8, onOpenPage)
+            songTiles("loved", "Loved songs", false, data.lovedSongs, 6, "Loved songs")
             if (data.topArtists.isNotEmpty()) {
-                item(key = "artists") {
-                    Column {
-                        SectionTitle("Your top artists")
-                        ArtistRow(data.topArtists, onOpenPage)
+                item(key = "artists", span = full) {
+                    FullBleed {
+                        Column {
+                            SectionTitle("Your top artists")
+                            ArtistRow(data.topArtists, onOpenPage)
+                        }
                     }
                 }
             }
             if (data.topGenres.isNotEmpty()) {
-                item(key = "genres") {
-                    Column {
-                        SectionTitle("Browse by genre", big = false)
-                        GenreChips(data.topGenres, onOpenPage)
+                item(key = "genres", span = full) {
+                    FullBleed {
+                        Column {
+                            SectionTitle("Browse by genre", big = false)
+                            GenreChips(data.topGenres, onOpenPage)
+                        }
                     }
                 }
             }
-            if (data.rediscover.isNotEmpty()) {
-                item(key = "rediscover") {
-                    Column {
-                        SectionTitle("Rediscover albums")
-                        AlbumRow(data.rediscover, onOpenPage, withText = false)
-                    }
-                }
-            }
-            if (data.neverPlayed.isNotEmpty()) {
-                item(key = "never") {
-                    Column {
-                        SectionTitle("Never played", big = false)
-                        SongCoverRow(data.neverPlayed, from = "Never played")
-                    }
-                }
-            }
-            if (data.random.isNotEmpty()) {
-                item(key = "random") {
-                    Column {
-                        SectionTitle("Random albums", big = false)
-                        AlbumRow(data.random, onOpenPage, withText = false)
-                    }
-                }
-            }
-            if (data.mostPlayedAlbums.isNotEmpty()) {
-                item(key = "mostAlbums") {
-                    Column {
-                        SectionTitle("Most played albums")
-                        AlbumCollage(data.mostPlayedAlbums, onOpenPage)
-                    }
-                }
-            }
+            albumTiles("rediscover", "Rediscover albums", true, data.rediscover, 6, onOpenPage)
+            songTiles("never", "Never played", false, data.neverPlayed, 6, "Never played")
+            albumTiles("random", "Random albums", false, data.random, 6, onOpenPage)
+            albumTiles("mostAlbums", "Most played albums", true, data.mostPlayedAlbums, 8, onOpenPage)
             if (data.mostPlayedSongs.isNotEmpty()) {
-                item(key = "mostSongsTitle") { SectionTitle("Most played songs", big = false) }
-                items(data.mostPlayedSongs.size, key = { "song:" + data.mostPlayedSongs[it].uri }) { index ->
-                    MostPlayedSongRow(data.mostPlayedSongs, index)
+                item(key = "mostSongsTitle", span = full) { FullBleed { SectionTitle("Most played songs", big = false) } }
+                items(data.mostPlayedSongs.size, key = { "song:" + data.mostPlayedSongs[it].uri }, span = { full }) { index ->
+                    FullBleed { MostPlayedSongRow(data.mostPlayedSongs, index) }
                 }
             }
         }
         }
+    }
+}
+
+/** Space between the screen edge and the first tile; the full-width cards cancel it out again. */
+private val HOME_EDGE = 10.dp
+private val TILE_GAP = 6.dp
+
+/** Lets a full-width card ignore the grid's side padding, so it keeps the margins it was designed with. */
+@Composable
+private fun FullBleed(content: @Composable () -> Unit) {
+    Box(
+        Modifier.layout { measurable, constraints ->
+            val extra = (HOME_EDGE * 2).roundToPx()
+            val width = constraints.maxWidth + extra
+            val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+            layout(constraints.maxWidth, placeable.height) { placeable.place(-extra / 2, 0) }
+        },
+    ) { content() }
+}
+
+private fun LazyStaggeredGridScope.albumTiles(
+    key: String, title: String, big: Boolean, albums: List<TrackGroup>, limit: Int, onOpenPage: (Page) -> Unit,
+) {
+    if (albums.isEmpty()) return
+    item(key = "$key:title", span = StaggeredGridItemSpan.FullLine) { FullBleed { SectionTitle(title, big) } }
+    val shown = albums.take(limit)
+    items(shown.size, key = { "$key:" + shown[it].name }) { index ->
+        val album = shown[index]
+        val hash = album.name.hashCode() and 0x7fffffff
+        // From squarish (1.0) to tall (1.5, height / width), and now and then a short wide one.
+        val ratio = if (index % 5 == 3) 0.78f else 1.0f + (hash % 6) * 0.1f
+        Box(Modifier.padding(horizontal = TILE_GAP)) { AlbumMasonryTile(album, ratio, onOpenPage) }
+    }
+}
+
+private fun LazyStaggeredGridScope.songTiles(
+    key: String, title: String, big: Boolean, songs: List<Track>, limit: Int, from: String,
+) {
+    if (songs.isEmpty()) return
+    item(key = "$key:title", span = StaggeredGridItemSpan.FullLine) { FullBleed { SectionTitle(title, big) } }
+    val shown = songs.take(limit)
+    items(shown.size, key = { "$key:" + shown[it].uri }) { index ->
+        val hash = shown[index].uri.hashCode() and 0x7fffffff
+        val ratio = if (index % 4 == 2) 0.8f else 1.0f + (hash % 4) * 0.1f
+        Box(Modifier.padding(horizontal = TILE_GAP)) { SongMasonryTile(shown, index, ratio, from) }
+    }
+}
+
+/** A song as a masonry tile: its cover (taller or shorter by song) with the title and artist under it. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun SongMasonryTile(songs: List<Track>, index: Int, heightPerWidth: Float, from: String) {
+    val playback = LocalAppContainer.current.playback
+    val trackActions = LocalTrackActions.current
+    val track = songs[index]
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .combinedClickable(
+                onClick = { playback.playQueue(songs, index, from = from) },
+                onLongClick = { trackActions.showMenu(track) },
+            ),
+    ) {
+        Box(Modifier.fillMaxWidth().aspectRatio(1f / heightPerWidth).clip(RoundedCornerShape(20.dp))) {
+            CoverImage(track = track, decodeSize = 200.dp, cornerRadius = 20.dp, modifier = Modifier.fillMaxSize())
+        }
+        Text(
+            text = track.title,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 6.dp, end = 6.dp, top = 6.dp),
+        )
+        Text(
+            text = track.artist.ifBlank { "Unknown artist" },
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 6.dp, end = 6.dp, bottom = 2.dp),
+        )
     }
 }
 
