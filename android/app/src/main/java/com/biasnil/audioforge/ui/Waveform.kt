@@ -397,6 +397,6 @@ fun WaveformSeekBar(
 }
 
 /** Distance between bars and the bar's own width: thicker than before. */
-private const val PITCH_DP = 7.5f
-private const val BAR_DP = 5f
+private const val PITCH_DP = 11f
+private const val BAR_DP = 7.5f
 private const val HOLD_NANOS = 450_000_000L

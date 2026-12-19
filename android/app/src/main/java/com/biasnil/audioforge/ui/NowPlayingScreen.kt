@@ -265,8 +265,8 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 onPrevious = { slideDir = -1; playback.previous() },
                 onPlayPause = playback::togglePlayPause,
                 onNext = { slideDir = 1; playback.next() },
-                onBack5 = { playback.skipBy(-5_000) },
-                onForward5 = { playback.skipBy(5_000) },
+                onBack5 = { playback.skipBy(-3_000) },
+                onForward5 = { playback.skipBy(3_000) },
                 // Start the track over (Round 7), now a small button under the transport (Round 8).
                 onReplay = {
                     AeroSounds.play(AeroSounds.Kind.Tap)
@@ -567,12 +567,25 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                         Crossfade(targetState = cover, animationSpec = tween(300), label = "stageCover", modifier = Modifier.fillMaxSize()) { bitmap ->
                             if (bitmap != null) {
                                 val image = remember(bitmap) { bitmap.asImageBitmap() }
-                                // Fill the stage edge-to-edge; the user can still reduce the stage in
-                                // Wallpaper settings to keep more of a tall or wide cover visible.
+                                // A tiny copy, stretched over the whole card, is a soft wash of the cover's own colours.
+                                val wash = remember(bitmap) {
+                                    val w = 24
+                                    val h = (24f * bitmap.height / bitmap.width.coerceAtLeast(1)).toInt().coerceIn(8, 96)
+                                    android.graphics.Bitmap.createScaledBitmap(bitmap, w, h, true).asImageBitmap()
+                                }
+                                // The card is full edge to edge, and the whole picture is in it: the cover is scaled to fit
+                                // inside the rounded card (nothing cut off) over that wash, so no empty strips show.
+                                Image(
+                                    bitmap = wash,
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    filterQuality = FilterQuality.High,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
                                 Image(
                                     bitmap = image,
                                     contentDescription = null,
-                                    contentScale = ContentScale.Crop,
+                                    contentScale = ContentScale.Fit,
                                     filterQuality = FilterQuality.Medium,
                                     modifier = Modifier.fillMaxSize(),
                                 )
@@ -642,8 +655,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             Modifier
                                 .weight(1f)
                                 .fillMaxWidth()
-                                .offset(y = (-8).dp)
-                                .padding(horizontal = 18.dp, vertical = 0.dp),
+                                .padding(start = 18.dp, end = 18.dp, top = 0.dp, bottom = 12.dp),
                         ) {
                             stage(Modifier.fillMaxSize(), roomWidth, deckStage)
                         }
@@ -740,32 +752,29 @@ private fun TopBar(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TitleBlock(title: String, artist: String, large: Boolean, modifier: Modifier = Modifier) {
-    val ink = MaterialTheme.colorScheme.onSurface
-    val chip = MaterialTheme.colorScheme.surface.copy(alpha = if (large) 0.40f else 0.24f)
+    val ink = Color.White
+    // No box behind the words: a soft shadow keeps them readable on any picture.
+    val shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.65f), Offset(0f, 2f), 8f)
     Column(
         modifier,
         horizontalAlignment = if (large) Alignment.CenterHorizontally else Alignment.Start,
-        verticalArrangement = Arrangement.spacedBy(if (large) 5.dp else 2.dp),
+        verticalArrangement = Arrangement.spacedBy(if (large) 2.dp else 1.dp),
     ) {
         Text(
             text = title,
-            style = if (large) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
+            style = (if (large) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium).copy(shadow = shadow),
             fontWeight = FontWeight.Bold,
             color = ink,
             maxLines = 1,
-            modifier = Modifier.clip(RoundedCornerShape(50)).background(chip)
-                .padding(horizontal = if (large) 14.dp else 8.dp, vertical = if (large) 5.dp else 2.dp)
-                .basicMarquee(),
+            modifier = Modifier.padding(horizontal = if (large) 14.dp else 8.dp).basicMarquee(),
         )
         Text(
             text = artist.ifEmpty { stringResource(R.string.unknown_artist) },
-            style = if (large) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium,
-            color = ink.copy(alpha = 0.90f),
+            style = (if (large) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium).copy(shadow = shadow),
+            color = ink.copy(alpha = 0.92f),
             fontWeight = if (large) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1,
-            modifier = Modifier.clip(RoundedCornerShape(50)).background(chip.copy(alpha = 0.72f))
-                .padding(horizontal = if (large) 14.dp else 8.dp, vertical = if (large) 4.dp else 2.dp)
-                .basicMarquee(),
+            modifier = Modifier.padding(horizontal = if (large) 14.dp else 8.dp).basicMarquee(),
         )
     }
 }
@@ -973,7 +982,7 @@ private fun Controls(
     }
 
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        // Five primary transport actions, left to right: -5 s, previous song, play/pause, next song, +5 s.
+        // Five primary transport actions, left to right: -3 s, previous song, play/pause, next song, +3 s.
         // The four skips are dark glass discs with white icons so they read clearly over the waveform;
         // the song skips are a step bigger than the 5-second jumps, and play stays the biggest.
         @Composable
@@ -998,7 +1007,7 @@ private fun Controls(
             horizontalArrangement = Arrangement.spacedBy(if (dense) 3.dp else 4.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Skip(outer, AppIcons.FastRewind, "-5 s", if (dense) 22.dp else 26.dp, onBack5)
+            Skip(outer, AppIcons.FastRewind, "-3 s", if (dense) 22.dp else 26.dp, onBack5)
             Skip(inner, AppIcons.SkipPrevious, stringResource(R.string.previous), if (dense) 24.dp else 28.dp, onPrevious)
             // Plain black play button, white icon, no halo.
             Box(
@@ -1018,7 +1027,7 @@ private fun Controls(
                 )
             }
             Skip(inner, AppIcons.SkipNext, stringResource(R.string.next), if (dense) 24.dp else 28.dp, onNext)
-            Skip(outer, AppIcons.FastForward, "+5 s", if (dense) 22.dp else 26.dp, onForward5)
+            Skip(outer, AppIcons.FastForward, "+3 s", if (dense) 22.dp else 26.dp, onForward5)
         }
         if (showSecondary) Row(
             modifier = Modifier.padding(top = if (dense) 6.dp else 9.dp),
@@ -1213,16 +1222,18 @@ private fun ExtraSlot(
     onLongClick: () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    Box(
-        modifier = modifier
-            .height(42.dp)
-            .padding(horizontal = 2.dp)
-            .clip(RoundedCornerShape(21.dp))
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.45f))
-            .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f), RoundedCornerShape(21.dp))
-            .combinedClickable(enabled = enabled, onClick = onClick, onLongClick = onLongClick),
-        contentAlignment = Alignment.Center,
-    ) { content() }
+    // A round dark-glass button of a proper size (48 dp), centred in its share of the row.
+    Box(modifier.height(52.dp), contentAlignment = Alignment.Center) {
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .background(Color.Black.copy(alpha = 0.45f))
+                .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape)
+                .combinedClickable(enabled = enabled, onClick = onClick, onLongClick = onLongClick),
+            contentAlignment = Alignment.Center,
+        ) { content() }
+    }
 }
 
 /**
@@ -1260,18 +1271,23 @@ private fun Extras(
             when (item) {
                 NowPlayingExtras.SPEED -> {
                     // Any speed from 0.25× to 4×: a bar, not a list of fixed choices. Tap the number for 1×.
-                    Column(Modifier.weight(2.6f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            // Round 9: just the speed. Slowing a song is not a promise of reverb, so the label says the number.
-                            text = rateText(state.rate),
-                            color = Color.White,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .clickable { onRate(1f) }
-                                .padding(horizontal = 8.dp),
-                        )
+                    Column(
+                        Modifier.weight(2.6f).padding(end = 6.dp).clip(RoundedCornerShape(26.dp))
+                            .background(Color.Black.copy(alpha = 0.38f))
+                            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(26.dp))
+                            .padding(horizontal = 14.dp, vertical = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Speed", color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
+                            Text(
+                                text = rateText(state.rate),
+                                color = Color.White,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.clip(RoundedCornerShape(50)).clickable { onRate(1f) }.padding(horizontal = 6.dp),
+                            )
+                        }
                         Slider(
                             value = state.rate.coerceIn(0.25f, 4f),
                             onValueChange = { onRate(it) },
@@ -1279,9 +1295,9 @@ private fun Extras(
                             colors = SliderDefaults.colors(
                                 thumbColor = Color.White,
                                 activeTrackColor = accent,
-                                inactiveTrackColor = normal.copy(alpha = 0.2f),
+                                inactiveTrackColor = normal.copy(alpha = 0.25f),
                             ),
-                            modifier = Modifier.height(24.dp),
+                            modifier = Modifier.height(30.dp),
                         )
                     }
                 }

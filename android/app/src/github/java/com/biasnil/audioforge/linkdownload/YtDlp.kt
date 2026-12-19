@@ -66,7 +66,12 @@ object YtDlp {
                     "\t%(thumbnails.0.url,thumbnail|)s\t%(duration|)s\t%(title|)s",
             )
         }
-        val out = YoutubeDL.getInstance().execute(request, LIST_ID, null).out
+        val out = try {
+            YoutubeDL.getInstance().execute(request, LIST_ID, null).out
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            throw IllegalStateException(cleanMessage(e.message), e)
+        }
         var playlistTitle: String? = null
         val seen = HashMap<String, Int>()
         val entries = out.lines().filter { it.isNotBlank() }.map { line ->
@@ -131,8 +136,13 @@ object YtDlp {
             // "--download-sections" needs FFmpeg to cut the video, and failed with "ffmpeg is not installed", so the
             // whole (small, 720p at most) file is downloaded instead; [section] is kept for callers but not used.
         }
-        YoutubeDL.getInstance().execute(request, WALLPAPER_ID) { percent, _, line ->
-            onProgress((percent / 100f).coerceIn(0f, 1f), line)
+        try {
+            YoutubeDL.getInstance().execute(request, WALLPAPER_ID) { percent, _, line ->
+                onProgress((percent / 100f).coerceIn(0f, 1f), line)
+            }
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            throw IllegalStateException(cleanMessage(e.message), e)
         }
         val supported = setOf("mp4", "m4v", "mkv", "webm", "mov")
         val file = workDir.listFiles()
@@ -227,8 +237,27 @@ object YtDlp {
     /** YouTube changes often and old yt-dlp versions stop working, so a newer one is fetched once per launch. */
     fun updateOnce(context: Context) {
         if (updateChecked) return
-        updateChecked = true
-        runCatching { YoutubeDL.getInstance().updateYoutubeDL(context.applicationContext) }
+        // Only a finished update counts: if it failed (no connection, GitHub busy) the next download tries again,
+        // so yt-dlp never stays months old just because the first attempt failed.
+        if (runCatching { YoutubeDL.getInstance().updateYoutubeDL(context.applicationContext) }.isSuccess) updateChecked = true
+    }
+
+    /**
+     * yt-dlp writes warnings (such as "your version is older than 90 days") on the same stream as its errors.
+     * Only the error says why a download failed, so that is what is shown: the last ERROR line, or, with none,
+     * whatever is left once the warnings are taken out.
+     */
+    fun cleanMessage(raw: String?): String {
+        val lines = (raw ?: "").lines().map { it.trim() }.filter { it.isNotEmpty() }
+        val errors = lines.filter { it.startsWith("ERROR:") }
+        val rest = lines.filterNot {
+            it.startsWith("WARNING:") || it.startsWith("It is strongly recommended") || it.startsWith("Run \"yt-dlp")
+        }
+        val picked = (if (errors.isNotEmpty()) listOf(errors.last()) else rest).joinToString(" ")
+            .removePrefix("ERROR:").replace(Regex("^\\[[^]]+] "), "").trim()
+        val outdated = lines.any { it.contains("older than") }
+        val base = picked.ifEmpty { "The video could not be downloaded." }
+        return if (outdated) "$base (yt-dlp is out of date; it updates itself when the phone is online, then try again.)" else base
     }
 
     /** "2026.10.21"; null until yt-dlp has been unpacked (the first look-up). */

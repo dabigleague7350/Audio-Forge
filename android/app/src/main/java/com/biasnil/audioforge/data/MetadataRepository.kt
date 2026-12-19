@@ -52,7 +52,7 @@ class MetadataRepository(
         }
         if (useDeezer) searches += { bestSongMatch(parseDeezerResults(fetch(deezerSongSearchUrl(title, artist))), title, artist) }
         if (useMusicBrainz) searches += { bestSongMatch(parseMusicBrainzResults(fetch(musicBrainzSongSearchUrl(title, artist))), title, artist) }
-        if (useAudioDb) searches += { bestSongMatch(parseAudioDbResults(fetch(audioDbSongSearchUrl(title, artist))), title, artist) }
+        if (useAudioDb) searches += { bestSongMatch(parseAudioDbResults(fetchAudioDb(audioDbSongSearchUrl(title, artist))), title, artist) }
         if (searches.isEmpty()) return@withContext null
         for (search in searches) {
             try {
@@ -94,7 +94,7 @@ class MetadataRepository(
             catch (e: Exception) { Log.w(TAG, "MusicBrainz song search failed", e) }
         }
         if (useAudioDb) {
-            try { collect(parseAudioDbResults(fetch(audioDbSongSearchUrl(title, artist)))); reached = true }
+            try { collect(parseAudioDbResults(fetchAudioDb(audioDbSongSearchUrl(title, artist)))); reached = true }
             catch (e: Exception) { Log.w(TAG, "TheAudioDB song search failed", e) }
         }
         if (!reached) throw IOException("Music catalogues could not be reached. Check your connection and enabled services.")
@@ -107,7 +107,10 @@ class MetadataRepository(
             "Apple Music" to runCatching { fetch(itunesSongSearchUrl("Yesterday", "The Beatles")) }.isSuccess,
             "Deezer" to runCatching { fetch(deezerSongSearchUrl("Yesterday", "The Beatles")) }.isSuccess,
             "MusicBrainz" to runCatching { fetch(musicBrainzSongSearchUrl("Yesterday", "The Beatles")) }.isSuccess,
-            "TheAudioDB" to runCatching { fetch(audioDbSongSearchUrl("Yesterday", "The Beatles")) }.isSuccess,
+            // Any answer from the server counts as reached: its free key is throttled (HTTP 429) and may say 404
+            // for a song it doesn't know, which is not the same as being offline.
+            "TheAudioDB" to runCatching { fetchAudioDb(audioDbSongSearchUrl("Yesterday", "The Beatles")) }
+                .let { it.isSuccess || it.exceptionOrNull()?.message?.startsWith("HTTP ") == true },
         )
     }
 
@@ -122,7 +125,7 @@ class MetadataRepository(
         val by = found.artist.ifBlank { artist }
         val sources = ArrayList<() -> String>()
         if (useDeezer && found.albumId.isNotBlank()) sources += { parseDeezerAlbumGenre(fetch(deezerAlbumUrl(found.albumId))) }
-        if (useAudioDb && found.source != "TheAudioDB") sources += { bestSongMatch(parseAudioDbResults(fetch(audioDbSongSearchUrl(name, by))), name, by)?.genre.orEmpty() }
+        if (useAudioDb && found.source != "TheAudioDB") sources += { bestSongMatch(parseAudioDbResults(fetchAudioDb(audioDbSongSearchUrl(name, by))), name, by)?.genre.orEmpty() }
         if (useMusicBrainz && found.source != "MusicBrainz") sources += { bestSongMatch(parseMusicBrainzResults(fetch(musicBrainzSongSearchUrl(name, by))), name, by)?.genre.orEmpty() }
         for (source in sources) {
             val genre = runCatching { source() }.getOrDefault("")
@@ -214,6 +217,15 @@ class MetadataRepository(
     }
 
     private fun fetch(url: String): String = PodcastRepository.get(url) { it.bufferedReader().readText() }
+
+    /** TheAudioDB turns some app user agents away; if the first try fails, it is asked again as a browser would. */
+    private fun fetchAudioDb(url: String): String = try {
+        fetch(url)
+    } catch (e: IOException) {
+        PodcastRepository.get(url, userAgent = "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36") {
+            it.bufferedReader().readText()
+        }
+    }
 
     companion object {
         private const val TAG = "MetadataRepository"

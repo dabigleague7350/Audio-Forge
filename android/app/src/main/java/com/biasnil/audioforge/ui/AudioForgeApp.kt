@@ -358,7 +358,9 @@ private fun AudioForgeAppContent(container: AppContainer) {
             val topPage = stack.lastOrNull()
             val bubbleBackdropVisible = topPage !is Page.AlbumDetail &&
                 topPage != Page.NowPlaying &&
-                topPage != Page.BeatGame &&
+                // Bubbles Beat is played over its own page (the page stays on the stack while the game runs),
+                // and its bubbles are popped through these same touches, so they stay on while that game runs.
+                (topPage != Page.BeatGame || BeatBubbles.gameMode) &&
                 topPage != Page.BeatTiles &&
                 topPage != Page.BeatCatch
             // Taps pass through regular pages to the shared backdrop, but never activate bubbles
@@ -616,9 +618,20 @@ private fun PageBackdrop(page: Page?) {
     }
 }
 
-/** The background of every screen: the Aero sky, the playing cover's glow, or plain. */
+/**
+ * The background of every screen. While the Song UI is open it is covered by the song's own picture or video,
+ * so the scenery behind it holds still instead of animating (and costing frames) where nobody can see it.
+ */
 @Composable
 private fun AppBackdrop(modifier: Modifier = Modifier) {
+    CompositionLocalProvider(LocalBackdropAnimated provides !BackdropPolicy.nowPlayingPage) {
+        AppBackdropBody(modifier)
+    }
+}
+
+/** The background of every screen: the Aero sky, the playing cover's glow, or plain. */
+@Composable
+private fun AppBackdropBody(modifier: Modifier = Modifier) {
     // Keep the launch canvas plain until the storage-access decision has completed. The
     // intro overlay and the library reveal are both gated by the same state.
     if (UiReveal.permissionPending) {

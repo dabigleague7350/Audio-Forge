@@ -230,6 +230,7 @@ private fun SettingsSectionContent(section: SettingsSection, onBack: () -> Unit,
                 SettingsSection.Library -> {
                     LibrarySettings(onOpenPage)
                     if (LinkDownloadFeature.AVAILABLE) {
+                        Spacer(Modifier.padding(top = 20.dp))
                         SectionHeader("Download from link")
                         DownloadSettings()
                     }

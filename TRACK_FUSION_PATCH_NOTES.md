@@ -58,3 +58,10 @@ This is the merged successor to Patch 1 and Patch 2, built as an overlay for the
 - Appearance: swatches follow the current look's accent; theme packs are one per look (Aero, Aurora, Metro, Dark Aero, Technozen, Aqua, Eco) with that look's own accent; the custom-colour controls sit on a soft panel so scenery doesn't show through.
 - Round 3: Showcase finder and Music services share one section title style. The waveform's playhead line is hidden when the transport sits on the waveform. Settings went from 11 rows to 7: Playback now holds Smart options as a third tab, Now Playing holds Visualizer + Video wallpaper + Lyrics, Library holds Download from link (GitHub build). Settings search still opens the old sections.
 - Round 4: bubbles on pages pop again (taps the covered library swallowed now count as taps on the sky; still off on album pages, Now Playing and the minigames). Game intro: the test song is pinned to the bottom of the screen. Now Playing: heart sits right after shuffle, the title sits low on the picture, the thin ribbon is gone.
+
+## Round 5 (19 December 2026, on top of the user's patched tree)
+- Bubbles Beat: taps reach the game again (the host switched bubble touches off for the whole BeatGame page, even while the game ran).
+- Song UI: the cover is shown whole (fitted inside the rounded card over a soft wash of its own colours), the stage no longer sits under the title, the song name and artist have no pill backgrounds, skip buttons jump 3 s, waveform columns are fewer and thicker, the speed bar and the three round buttons are bigger and in a proper panel.
+- The scenery behind the Song UI holds still instead of animating where it can't be seen.
+- yt-dlp: warnings are no longer shown as the error (the real ERROR line is); an update that failed is retried on the next download.
+- TheAudioDB: retried as a browser, and any server answer counts as reached in Connect and test.
