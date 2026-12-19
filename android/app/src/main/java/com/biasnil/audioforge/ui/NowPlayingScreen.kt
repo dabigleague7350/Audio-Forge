@@ -285,6 +285,8 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 val panel = MaterialTheme.colorScheme.primary
                 val ink = MaterialTheme.colorScheme.onSurface
+                val seekUi = rememberSeekUi()
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Column(
                     Modifier
                         // Round 11: the wave bar and the transport are one deck now -- one rounder card,
@@ -308,12 +310,15 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             waveform = waveformResult.data,
                             positionNow = playback::positionMs,
                             waveHeight = waveHeight,
+                            seekUi = seekUi,
                             overlay = if (controlsOnWaveform && showWaveform) controls else null,
                         )
                     }
                     if (state.isLongTrack && !track.isRadio) SkipButtons(onSkip = playback::skipBy)
                     if (container.library.isAudiobook(track.uri)) BookBar(track, positionState.value, onOpenPage)
                     if (!controlsOnWaveform || !showWaveform || track.isRadio) controls()
+                }
+                if (!track.isRadio) TimeRow(state, seekUi, positionState)
                 }
             }
         }
@@ -520,7 +525,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 // both are capped, so tall phones do not get a huge picture and no room for the bars.
                 // Round 11: the waveform is the thing you look at while a song plays, so it got the room: it nearly
                 // doubled, and the deck it sits in grew with it.
-                val deckWave = (maxHeight * 0.18f).coerceIn(88.dp, 142.dp)
+                val deckWave = (maxHeight * 0.215f).coerceIn(104.dp, 176.dp)
                 // The art/video always fills the stage. The size preference now controls only the
                 // floating empty frame, which keeps the source cover's real aspect ratio.
                 // Picture size (Settings > Wallpaper): 100% fills the whole stage edge to edge; less shows the cover, the
@@ -544,10 +549,10 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                         frameWidth = maxWidth * frameScale
                         frameHeight = maxHeight * frameScale
                         Box(
-                            modifier = (if (full) Modifier.fillMaxSize().softEdges() else Modifier
-                                .size(frameWidth, frameHeight)
+                            modifier = (if (full) Modifier.fillMaxSize() else Modifier.size(frameWidth, frameHeight))
+                                // Every picture size is the same rounded card with a soft shadow, never a faded edge.
                                 .shadow(14.dp, frameShape, clip = false, ambientColor = Color.Black, spotColor = Color.Black)
-                                .clip(frameShape))
+                                .clip(frameShape)
                                 .pointerInput(track.uri) {
                                     detectTapGestures(onLongPress = { if (!track.isRadio) trackActions.showMenu(track) })
                                 },
@@ -797,23 +802,16 @@ private fun ProgressBar(
     waveform: FloatArray?,
     positionNow: () -> Long,
     waveHeight: Dp,
+    seekUi: SeekUi,
     overlay: (@Composable () -> Unit)? = null,
 ) {
-    var dragPositionMs by remember { mutableStateOf<Float?>(null) }
-    // Right after a seek the labels stay on the place you chose until the player reports it,
-    // instead of flashing back to the old time for a moment.
-    var pendingSeek by remember { mutableStateOf<Long?>(null) }
-    LaunchedEffect(pendingSeek) {
-        if (pendingSeek != null) {
-            delay(700)
-            pendingSeek = null
-        }
-    }
+    var dragPositionMs by seekUi::dragMs
+    var pendingSeek by seekUi::pending
     val seek: (Long) -> Unit = {
         pendingSeek = it
         onSeek(it)
     }
-    val shown = dragPositionMs?.toLong() ?: pendingSeek ?: position.value
+    val shown = seekUi.shown(position.value)
     val duration = state.durationMs.toFloat().coerceAtLeast(1f)
     Column {
         if (useWaveform) {
@@ -852,15 +850,47 @@ private fun ProgressBar(
                 modifier = Modifier.height(28.dp),
             )
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(formatTime(shown), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = Color.White)
-            Text(
-                "-" + formatTime((state.durationMs - shown).coerceAtLeast(0)),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.ExtraBold,
-                color = Color.White,
-            )
+    }
+}
+
+/** Where the seek bar is while you drag it, or just after you let go, so the times never flash back to the old place. */
+private class SeekUi {
+    var dragMs by mutableStateOf<Float?>(null)
+    var pending by mutableStateOf<Long?>(null)
+    fun shown(position: Long): Long = dragMs?.toLong() ?: pending ?: position
+}
+
+@Composable
+private fun rememberSeekUi(): SeekUi {
+    val ui = remember { SeekUi() }
+    LaunchedEffect(ui.pending) {
+        if (ui.pending != null) {
+            delay(700)
+            ui.pending = null
         }
+    }
+    return ui
+}
+
+/** Elapsed and remaining time in a small pill of their own, under the waveform card rather than inside it. */
+@Composable
+private fun TimeRow(state: PlaybackState, seekUi: SeekUi, position: State<Long>) {
+    val shown = seekUi.shown(position.value)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(50))
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.42f))
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(formatTime(shown), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = Color.White)
+        Text(
+            "-" + formatTime((state.durationMs - shown).coerceAtLeast(0)),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.ExtraBold,
+            color = Color.White,
+        )
     }
 }
 
@@ -960,9 +990,9 @@ private fun Controls(
                 Icon(icon, contentDescription = description, tint = Color.White, modifier = Modifier.size(iconSize))
             }
         }
-        val outer = if (dense) 40.dp else 46.dp
-        val inner = if (dense) 46.dp else 52.dp
-        val playSize = if (dense) 60.dp else 72.dp
+        val outer = if (dense) 40.dp else 50.dp
+        val inner = if (dense) 46.dp else 58.dp
+        val playSize = if (dense) 60.dp else 80.dp
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(if (dense) 3.dp else 4.dp, Alignment.CenterHorizontally),
@@ -1394,22 +1424,3 @@ private fun NowPlayingVisualizer(track: Track, color: Color, cover: Bitmap?, mod
         VisualizerView(settings.visualizerStyle, frame, color, image, modifier)
     }
 }
-
-
-/** Fades the picture out at its four edges so it melts into the page instead of ending in a hard line. */
-private fun Modifier.softEdges(fade: Dp = 26.dp): Modifier = this
-    .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
-    .drawWithContent {
-        drawContent()
-        val f = fade.toPx()
-        val v = (f / size.height.coerceAtLeast(1f)).coerceIn(0f, 0.5f)
-        val h = (f / size.width.coerceAtLeast(1f)).coerceIn(0f, 0.5f)
-        drawRect(
-            Brush.verticalGradient(0f to Color.Transparent, v to Color.Black, (1f - v) to Color.Black, 1f to Color.Transparent),
-            blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
-        )
-        drawRect(
-            Brush.horizontalGradient(0f to Color.Transparent, h to Color.Black, (1f - h) to Color.Black, 1f to Color.Transparent),
-            blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
-        )
-    }

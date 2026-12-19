@@ -400,17 +400,8 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
                     center = c,
                     style = Stroke(1.5f.dp.toPx()),
                 )
-                // Round 9: a hit is a shock wave now. Two rings leave the middle and race past the orbit, a
-                // white bloom lights the ring from inside, and the ring itself goes bright for the hit.
+                // A hit lights the ring from inside with a soft bloom and the ring itself goes bright; no expanding rings.
                 if (pulse > 0f) {
-                    val ease = 1f - (1f - pulse) * (1f - pulse)
-                    for (k in 0 until 2) {
-                        val t = (ease + k * 0.32f).coerceAtMost(1f)
-                        val rr = ringR * (0.60f + 2.9f * t)
-                        val fade = (1f - t) * (1f - t)
-                        drawCircle(Color.White.copy(alpha = 0.60f * fade), radius = rr, center = c, style = Stroke((5.0f - 3.4f * t).dp.toPx()))
-                        drawCircle(ringColour.copy(alpha = 0.42f * fade), radius = rr * 0.84f, center = c, style = Stroke((3.2f - 2.2f * t).dp.toPx()))
-                    }
                     drawCircle(
                         Brush.radialGradient(0f to Color.White.copy(alpha = 0.50f * pulse), 0.45f to accent.copy(alpha = 0.30f * pulse), 1f to Color.Transparent, center = c, radius = ringR * 3.4f),
                         radius = ringR * 3.4f, center = c,
@@ -576,15 +567,6 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
                 FilledIconButton(onClick = { paused = true; playback.pause() }) {
                     Icon(AppIcons.Pause, contentDescription = "Pause", tint = Color.White)
                 }
-            }
-            // Round 8: one quiet line of numbers at the bottom, instead of the shouting instruction block.
-            if (settings.beatShowHud) {
-                Text(
-                    "${live.judged} / ${live.n}  \u00B7  ${live.n300 + live.n100 + live.n50} caught",
-                    color = Color.White.copy(alpha = 0.55f),
-                    fontSize = 11.sp,
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp),
-                )
             }
             if (paused) {
                 GameMenuCard(

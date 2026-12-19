@@ -46,6 +46,8 @@ import com.biasnil.audioforge.data.searchTracks
 import com.biasnil.audioforge.data.sortTracks
 import com.biasnil.audioforge.linkdownload.LinkDownloadFeature
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
 /**
@@ -319,7 +321,13 @@ private fun LevelShowcase() {
                         TextButton(onClick = { InAppBrowser.open(video.embedUrl) }) { Text("Preview") }
                     },
                 )
-                if (LinkDownloadFeature.AVAILABLE) {
+                if (video.isArchive) {
+                    // Internet Archive items download as plain files (no yt-dlp, no FFmpeg), in every build.
+                    ArchiveDownloadButton(video.videoId) { uri ->
+                        container.wallpapers.assignToSong(uri, current.uri)
+                        AeroSounds.play(AeroSounds.Kind.AlbumOpen)
+                    }
+                } else if (LinkDownloadFeature.AVAILABLE) {
                     // Applied straight away, to the song that is playing and to no other.
                     LinkDownloadFeature.WallpaperVideoDownloadButton(video.watchUrl, video.seconds) { uri ->
                         container.wallpapers.assignToSong(uri, current.uri)
@@ -443,3 +451,91 @@ private fun showcaseTerm(raw: String): String =
         .replace(Regex("""(?i)\b(original (game )?soundtrack|ost|soundtrack)\b"""), " ")
         .replace(Regex("""\s+"""), " ")
         .trim()
+
+/** Download & apply for an Internet Archive video: downloaded, then you choose which part of it to keep. */
+@Composable
+private fun ArchiveDownloadButton(identifier: String, onSaved: (Uri) -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    var busy by remember(identifier) { mutableStateOf(false) }
+    var saving by remember(identifier) { mutableStateOf(false) }
+    var progress by remember(identifier) { mutableStateOf(0f) }
+    var error by remember(identifier) { mutableStateOf<String?>(null) }
+    var cutError by remember(identifier) { mutableStateOf<String?>(null) }
+    var applied by remember(identifier) { mutableStateOf(false) }
+    var downloaded by remember(identifier) { mutableStateOf<java.io.File?>(null) }
+    var lengthMs by remember(identifier) { mutableStateOf(0L) }
+    fun discard() {
+        val file = downloaded
+        downloaded = null
+        if (file != null) scope.launch(Dispatchers.IO) { file.parentFile?.deleteRecursively() }
+    }
+    fun keep(range: Pair<Long, Long>?) {
+        val file = downloaded ?: return
+        saving = true
+        cutError = null
+        scope.launch {
+            try {
+                onSaved(com.biasnil.audioforge.data.VideoTrimmer.saveAsWallpaper(context, file, range))
+                applied = true
+                discard()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                cutError = (e.message ?: "The cut failed.").take(180)
+            } finally {
+                saving = false
+            }
+        }
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+        OutlinedButton(
+            enabled = !busy && downloaded == null,
+            onClick = {
+                busy = true
+                error = null
+                applied = false
+                scope.launch {
+                    val work = java.io.File(context.cacheDir, "archive-video-" + java.util.UUID.randomUUID())
+                    try {
+                        val file = com.biasnil.audioforge.data.ArchiveDownloader.download(identifier, work) { progress = it }
+                        val ms = withContext(Dispatchers.IO) { com.biasnil.audioforge.data.VideoTrimmer.durationMs(file) }
+                        if (ms != null && ms < 35_000L - 1_500L) {
+                            withContext(Dispatchers.IO) { work.deleteRecursively() }
+                            error = "That video only has ${ms / 1000} seconds of footage; a wallpaper needs at least 35."
+                        } else if (ms == null) {
+                            // Length unknown: keep the whole video, nothing to choose from.
+                            onSaved(com.biasnil.audioforge.data.VideoTrimmer.saveAsWallpaper(context, file, null))
+                            withContext(Dispatchers.IO) { work.deleteRecursively() }
+                            applied = true
+                        } else {
+                            lengthMs = ms
+                            downloaded = file
+                        }
+                    } catch (e: CancellationException) {
+                        withContext(Dispatchers.IO + kotlinx.coroutines.NonCancellable) { work.deleteRecursively() }
+                        throw e
+                    } catch (e: Exception) {
+                        withContext(Dispatchers.IO) { work.deleteRecursively() }
+                        error = (e.message ?: "Download failed.").take(180)
+                    } finally {
+                        busy = false
+                    }
+                }
+            },
+        ) { Text(if (busy) "Downloading\u2026" else "Download & apply to this song") }
+        if (busy) androidx.compose.material3.LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+        if (applied) Text("Applied to this song.", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+    }
+    if (downloaded != null) {
+        VideoCutDialog(
+            durationMs = lengthMs,
+            busy = saving,
+            error = cutError,
+            onUsePart = { from, to -> keep(from to to) },
+            onUseWhole = { keep(null) },
+            onCancel = { discard() },
+        )
+    }
+}

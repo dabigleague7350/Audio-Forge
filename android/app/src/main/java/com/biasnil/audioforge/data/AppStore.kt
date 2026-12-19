@@ -164,6 +164,8 @@ data class AppSettings(
     val lookupApple: Boolean = true,
     val lookupDeezer: Boolean = true,
     val lookupMusicBrainz: Boolean = true,
+    /** TheAudioDB (free, no key): a genre source for Find missing info. */
+    val lookupAudioDb: Boolean = true,
     /** Home: the Beat Bubbles card with the preview song. */
     val homeBeatCard: Boolean = false,
     /** Home: the row of shortcuts to the library tabs. */
@@ -447,6 +449,7 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 lookupApple = root.optBoolean("lookupApple", true),
                 lookupDeezer = root.optBoolean("lookupDeezer", true),
                 lookupMusicBrainz = root.optBoolean("lookupMusicBrainz", true),
+                lookupAudioDb = root.optBoolean("lookupAudioDb", true),
                 homeBeatCard = root.optBoolean("homeBeatCardOptIn", false),
                 homeBrowseChips = root.optBoolean("homeBrowseChips", true),
                 cleanScreenButton = root.optBoolean("cleanScreenButton", true),
@@ -588,6 +591,7 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
             .put("lookupApple", settings.lookupApple)
             .put("lookupDeezer", settings.lookupDeezer)
             .put("lookupMusicBrainz", settings.lookupMusicBrainz)
+            .put("lookupAudioDb", settings.lookupAudioDb)
             .put("homeBeatCardOptIn", settings.homeBeatCard)
             .put("homeBrowseChips", settings.homeBrowseChips)
             .put("cleanScreenButton", settings.cleanScreenButton)

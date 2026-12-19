@@ -182,6 +182,7 @@ fun AudioForgeApp(container: AppContainer) {
             MetadataRepository.useApple = prefs.lookupApple
             MetadataRepository.useDeezer = prefs.lookupDeezer
             MetadataRepository.useMusicBrainz = prefs.lookupMusicBrainz
+            MetadataRepository.useAudioDb = prefs.lookupAudioDb
         }
         val soundContext = LocalContext.current
         LaunchedEffect(Unit) { AeroSounds.init(soundContext) }
@@ -626,7 +627,9 @@ private fun AppBackdrop(modifier: Modifier = Modifier) {
     }
     // A minigame being played (Bubbles Beat's clear mode, Tiles Beat, Bubbles Orbit): no scenery, no light
     // passes, no floating bubbles -- just the plain background, so the game has the whole frame to itself.
-    if (MinigameRun.playing || (UiReveal.cleanScreen && BeatBubbles.gameEnabled)) {
+    // Bubbles Beat's clear mode is the exception: it keeps the look's own background (its bubbles stay off while the
+    // game is on), because a plain theme colour is pure black in the dark appearance.
+    if (MinigameRun.playing) {
         Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
         return
     }

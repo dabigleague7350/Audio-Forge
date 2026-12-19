@@ -25,6 +25,8 @@ data class FoundInfo(
     val source: String = "",
     /** Service-specific result page. Opened inside Track Fusion, never by launching another app. */
     val resourceUrl: String? = null,
+    /** The service's own id for the song's album, when its song results carry one (Deezer: used to ask for the genre). */
+    val albumId: String = "",
 )
 
 fun itunesSongSearchUrl(title: String, artist: String): String =
@@ -62,6 +64,8 @@ fun parseMusicBrainzResults(json: String): List<FoundInfo> {
             artist = artist,
             album = release?.optString("title").orEmpty(),
             year = date.take(4).toIntOrNull() ?: 0,
+            // Community tags are the closest MusicBrainz has to a genre: the most voted one is offered.
+            genre = topTag(obj.optJSONArray("tags")),
             coverUrl = if (releaseId.isNotEmpty()) "https://coverartarchive.org/release/$releaseId/front-500" else null,
             source = "MusicBrainz",
             resourceUrl = if (obj.optString("id").isNotEmpty()) "https://musicbrainz.org/recording/${obj.optString("id")}" else null,
@@ -70,6 +74,50 @@ fun parseMusicBrainzResults(json: String): List<FoundInfo> {
 }
 
 private fun encode(text: String) = URLEncoder.encode(text.trim(), "UTF-8")
+
+/** The most voted tag of a MusicBrainz result ("rock", "synth-pop"), written with a capital; "" when it has none. */
+private fun topTag(tags: org.json.JSONArray?): String {
+    if (tags == null) return ""
+    var best = ""
+    var bestCount = Int.MIN_VALUE
+    for (i in 0 until tags.length()) {
+        val tag = tags.optJSONObject(i) ?: continue
+        val name = tag.optString("name").trim()
+        val count = tag.optInt("count", 0)
+        if (name.isNotEmpty() && count > bestCount) {
+            best = name
+            bestCount = count
+        }
+    }
+    return best.replaceFirstChar { it.titlecase(Locale.ROOT) }
+}
+
+/** TheAudioDB's free search (the public test key "2": no account, a modest number of searches a minute). */
+fun audioDbSongSearchUrl(title: String, artist: String): String =
+    "https://www.theaudiodb.com/api/v1/json/2/searchtrack.php?s=" + encode(artist) + "&t=" + encode(title)
+
+/** TheAudioDB tracks: title, artist, album, genre (or its style when no genre is given) and track number. */
+fun parseAudioDbResults(json: String): List<FoundInfo> {
+    val tracks = JSONObject(json).optJSONArray("track") ?: return emptyList()
+    return (0 until tracks.length()).mapNotNull { i ->
+        val obj = tracks.optJSONObject(i) ?: return@mapNotNull null
+        FoundInfo(
+            title = obj.optString("strTrack"),
+            artist = obj.optString("strArtist"),
+            album = obj.optString("strAlbum"),
+            genre = obj.optString("strGenre").takeIf { it.isNotBlank() && it != "null" }
+                ?: obj.optString("strStyle").takeIf { it.isNotBlank() && it != "null" }.orEmpty(),
+            trackNumber = obj.optString("intTrackNumber").toIntOrNull() ?: 0,
+            source = "TheAudioDB",
+        )
+    }
+}
+
+/** Deezer's album page lists the album's genres; the first one. */
+fun deezerAlbumUrl(albumId: String): String = "https://api.deezer.com/album/" + encode(albumId)
+
+fun parseDeezerAlbumGenre(json: String): String =
+    JSONObject(json).optJSONObject("genres")?.optJSONArray("data")?.optJSONObject(0)?.optString("name").orEmpty()
 
 /** iTunes song (or album) results. Covers come at 100 px; the same URL serves 600 px. */
 fun parseItunesResults(json: String): List<FoundInfo> {
@@ -108,6 +156,7 @@ fun parseDeezerResults(json: String): List<FoundInfo> {
                 coverUrl = albumObj.optString("cover_xl").ifEmpty { albumObj.optString("cover_big") }.ifEmpty { null },
                 source = "Deezer",
                 resourceUrl = obj.optString("link").ifEmpty { null },
+                albumId = albumObj.optString("id"),
             )
         } else {
             FoundInfo(

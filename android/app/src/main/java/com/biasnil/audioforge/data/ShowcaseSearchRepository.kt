@@ -16,7 +16,10 @@ data class ShowcaseVideo(
     val channel: String,
     val thumbnailUrl: String?,
     val duration: String,
+    /** Where the result came from: [SOURCE_YOUTUBE] (YouTube or a Piped mirror) or [SOURCE_ARCHIVE] (Internet Archive). */
+    val source: String = SOURCE_YOUTUBE,
 ) {
+    val isArchive: Boolean get() = source == SOURCE_ARCHIVE
     /** The length in seconds, read from "m:ss" or "h:mm:ss"; null when the result had no length. */
     val seconds: Int? get() {
         val parts = duration.split(':').map { it.trim().toIntOrNull() ?: return null }
@@ -26,8 +29,13 @@ data class ShowcaseVideo(
             else -> null
         }
     }
-    val watchUrl: String get() = "https://www.youtube.com/watch?v=$videoId"
-    val embedUrl: String get() = "https://www.youtube.com/embed/$videoId?autoplay=1&playsinline=1"
+    val watchUrl: String get() = if (isArchive) "https://archive.org/details/$videoId" else "https://www.youtube.com/watch?v=$videoId"
+    val embedUrl: String get() = if (isArchive) "https://archive.org/embed/$videoId" else "https://www.youtube.com/embed/$videoId?autoplay=1&playsinline=1"
+
+    companion object {
+        const val SOURCE_YOUTUBE = "youtube"
+        const val SOURCE_ARCHIVE = "archive"
+    }
 }
 
 /**
@@ -36,13 +44,17 @@ data class ShowcaseVideo(
  */
 object ShowcaseSearchRepository {
     /**
-     * Tries YouTube's own results page first, then public Piped mirrors when that page is blocked, changes
-     * shape or sits behind a consent screen, so one broken route no longer means "never works".
+     * Tries the Internet Archive first (an open API that does not block apps and downloads as a plain file), then
+     * YouTube's own results page, then public Piped mirrors, so one broken route no longer means "never works".
      */
     suspend fun search(query: String, limit: Int = 10): List<ShowcaseVideo> {
         val clean = query.trim()
         require(clean.isNotEmpty()) { "Enter a song or level to search for." }
         var failure: Exception? = null
+        try {
+            val archived = searchArchive(clean, limit)
+            if (archived.isNotEmpty()) return archived
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { failure = e }
         try {
             val direct = searchYoutube(clean, limit)
             if (direct.isNotEmpty()) return direct
@@ -60,9 +72,59 @@ object ShowcaseSearchRepository {
     /** Checks each video route once, for the finder's Connect and test button. */
     suspend fun ping(): List<Pair<String, Boolean>> = withContext(Dispatchers.IO) {
         val out = ArrayList<Pair<String, Boolean>>()
+        out += "Internet Archive" to runCatching { searchArchive("music", 1).isNotEmpty() }.getOrDefault(false)
         out += "YouTube" to runCatching { searchYoutube("test", 1).isNotEmpty() }.getOrDefault(false)
         out += "Piped mirrors" to PIPED_HOSTS.any { host -> runCatching { searchPiped(host, "test", 1).isNotEmpty() }.getOrDefault(false) }
         out
+    }
+
+    /** Internet Archive video search: public, no key. Only items that are videos are asked for. */
+    private suspend fun searchArchive(clean: String, limit: Int): List<ShowcaseVideo> = withContext(Dispatchers.IO) {
+        val query = "(" + clean.replace("\"", " ") + ") AND mediatype:movies"
+        val address = "https://archive.org/advancedsearch.php?q=" + URLEncoder.encode(query, "UTF-8") +
+            "&fl%5B%5D=identifier&fl%5B%5D=title&fl%5B%5D=creator&fl%5B%5D=runtime&sort%5B%5D=downloads+desc&rows=" +
+            limit.coerceIn(1, 20) + "&output=json"
+        val connection = (URL(address).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 8_000
+            readTimeout = 12_000
+            setRequestProperty("User-Agent", "TrackFusion/1.0")
+        }
+        try {
+            if (connection.responseCode !in 200..299) throw IOException("Internet Archive returned HTTP ${connection.responseCode}")
+            val docs = JSONObject(connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
+                .optJSONObject("response")?.optJSONArray("docs") ?: return@withContext emptyList()
+            val out = ArrayList<ShowcaseVideo>()
+            for (i in 0 until docs.length()) {
+                val item = docs.optJSONObject(i) ?: continue
+                val id = item.optString("identifier")
+                if (id.isBlank()) continue
+                // title and creator are sometimes a list; runtime is "m:ss", "h:mm:ss" or a number of seconds.
+                fun text(key: String): String = item.optJSONArray(key)?.optString(0) ?: item.optString(key)
+                out += ShowcaseVideo(
+                    videoId = id,
+                    title = text("title").ifBlank { id },
+                    channel = text("creator"),
+                    thumbnailUrl = "https://archive.org/services/img/$id",
+                    duration = archiveLength(text("runtime")),
+                    source = ShowcaseVideo.SOURCE_ARCHIVE,
+                )
+            }
+            out
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun archiveLength(raw: String): String {
+        val value = raw.trim()
+        if (value.isEmpty()) return ""
+        value.toDoubleOrNull()?.let { total -> return "%d:%02d".format(total.toInt() / 60, total.toInt() % 60) }
+        val parts = value.split(':').map { it.trim().toDoubleOrNull()?.toInt() ?: return "" }
+        return when (parts.size) {
+            2 -> "%d:%02d".format(parts[0], parts[1])
+            3 -> "%d:%02d:%02d".format(parts[0], parts[1], parts[2])
+            else -> ""
+        }
     }
 
     private val PIPED_HOSTS = listOf("https://pipedapi.kavin.rocks", "https://pipedapi.adminforge.de", "https://api.piped.private.coffee")

@@ -206,7 +206,7 @@ fun FindMissingCoversRow() {
 }
 
 /**
- * Settings -> Library -> Music services: the three free services behind Find missing info and Find missing
+ * Settings -> Library -> Music services: the four free services behind Find missing info and Find missing
  * covers, each with a switch. There is nothing to sign in to or paste in: one button turns them all on and
  * checks that each answers. Only the song's title and artist (or the album's name and artist) are sent.
  */
@@ -222,7 +222,7 @@ fun MusicServicesSection() {
     SectionHeader("Music services")
     Column(Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) {
         Text(
-            "Find missing info and covers ask these, in this order. No account, no key: they just work.",
+            "Find missing info and covers ask these, in this order. A song that none of them gives a genre for gets one from Deezer's album, TheAudioDB or MusicBrainz's tags. No account, no key.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -235,11 +235,14 @@ fun MusicServicesSection() {
         ServiceSwitchRow("MusicBrainz", "Open music database: indie, older and rare songs", settings.lookupMusicBrainz) { on ->
             container.store.update { it.copy(lookupMusicBrainz = on) }
         }
+        ServiceSwitchRow("TheAudioDB", "Genres and styles for songs the others have no genre for", settings.lookupAudioDb) { on ->
+            container.store.update { it.copy(lookupAudioDb = on) }
+        }
         FilledTonalButton(
             onClick = {
                 testing = true
                 results = null
-                container.store.update { it.copy(lookupApple = true, lookupDeezer = true, lookupMusicBrainz = true) }
+                container.store.update { it.copy(lookupApple = true, lookupDeezer = true, lookupMusicBrainz = true, lookupAudioDb = true) }
                 scope.launch {
                     results = container.metadata.pingServices()
                     testing = false

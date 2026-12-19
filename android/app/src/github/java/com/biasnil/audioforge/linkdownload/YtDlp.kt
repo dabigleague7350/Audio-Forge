@@ -119,15 +119,17 @@ object YtDlp {
         val request = YoutubeDLRequest(cleaned).apply {
             addOption("--no-playlist")
             addOption("-o", "${workDir.absolutePath}/%(title).120B.%(ext)s")
+            // A single ready-made file first (nothing to merge), so this works even when FFmpeg is not found.
             addOption(
                 "-f",
-                "bv*[height<=1080][ext=mp4]+ba[ext=m4a]/b[height<=1080][ext=mp4]/bv*[height<=1080]+ba/b[height<=1080]",
+                "b[height<=720][ext=mp4]/b[height<=720]/bv*[height<=720][ext=mp4]+ba[ext=m4a]/b[height<=1080]",
             )
             addOption("--merge-output-format", "mp4/mkv")
             addOption("--max-filesize", "350M")
             addOption("--windows-filenames")
             addOption("--no-overwrites")
-            if (section != null) addOption("--download-sections", "*${section.first}-${section.second}")
+            // "--download-sections" needs FFmpeg to cut the video, and failed with "ffmpeg is not installed", so the
+            // whole (small, 720p at most) file is downloaded instead; [section] is kept for callers but not used.
         }
         YoutubeDL.getInstance().execute(request, WALLPAPER_ID) { percent, _, line ->
             onProgress((percent / 100f).coerceIn(0f, 1f), line)

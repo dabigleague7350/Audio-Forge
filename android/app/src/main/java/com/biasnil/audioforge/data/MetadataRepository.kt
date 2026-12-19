@@ -52,12 +52,13 @@ class MetadataRepository(
         }
         if (useDeezer) searches += { bestSongMatch(parseDeezerResults(fetch(deezerSongSearchUrl(title, artist))), title, artist) }
         if (useMusicBrainz) searches += { bestSongMatch(parseMusicBrainzResults(fetch(musicBrainzSongSearchUrl(title, artist))), title, artist) }
+        if (useAudioDb) searches += { bestSongMatch(parseAudioDbResults(fetch(audioDbSongSearchUrl(title, artist))), title, artist) }
         if (searches.isEmpty()) return@withContext null
         for (search in searches) {
             try {
                 val found = search()
                 reached = true
-                if (found != null) return@withContext found
+                if (found != null) return@withContext withGenre(found, title, artist)
             } catch (e: Exception) {
                 Log.w(TAG, "Lookup failed", e)
             }
@@ -92,6 +93,10 @@ class MetadataRepository(
             try { collect(parseMusicBrainzResults(fetch(musicBrainzSongSearchUrl(title, artist)))); reached = true }
             catch (e: Exception) { Log.w(TAG, "MusicBrainz song search failed", e) }
         }
+        if (useAudioDb) {
+            try { collect(parseAudioDbResults(fetch(audioDbSongSearchUrl(title, artist)))); reached = true }
+            catch (e: Exception) { Log.w(TAG, "TheAudioDB song search failed", e) }
+        }
         if (!reached) throw IOException("Music catalogues could not be reached. Check your connection and enabled services.")
         results.values.take(24)
     }
@@ -102,7 +107,28 @@ class MetadataRepository(
             "Apple Music" to runCatching { fetch(itunesSongSearchUrl("Yesterday", "The Beatles")) }.isSuccess,
             "Deezer" to runCatching { fetch(deezerSongSearchUrl("Yesterday", "The Beatles")) }.isSuccess,
             "MusicBrainz" to runCatching { fetch(musicBrainzSongSearchUrl("Yesterday", "The Beatles")) }.isSuccess,
+            "TheAudioDB" to runCatching { fetch(audioDbSongSearchUrl("Yesterday", "The Beatles")) }.isSuccess,
         )
+    }
+
+    /**
+     * A match with no genre (Deezer's and TheAudioDB's songs often have none) is given one from the other genre
+     * sources: the genre of its album on Deezer, then TheAudioDB, then MusicBrainz's most voted tag. Anything
+     * that fails is skipped; the match comes back unchanged when no source knows a genre.
+     */
+    private fun withGenre(found: FoundInfo, title: String, artist: String): FoundInfo {
+        if (found.genre.isNotBlank()) return found
+        val name = found.title.ifBlank { title }
+        val by = found.artist.ifBlank { artist }
+        val sources = ArrayList<() -> String>()
+        if (useDeezer && found.albumId.isNotBlank()) sources += { parseDeezerAlbumGenre(fetch(deezerAlbumUrl(found.albumId))) }
+        if (useAudioDb && found.source != "TheAudioDB") sources += { bestSongMatch(parseAudioDbResults(fetch(audioDbSongSearchUrl(name, by))), name, by)?.genre.orEmpty() }
+        if (useMusicBrainz && found.source != "MusicBrainz") sources += { bestSongMatch(parseMusicBrainzResults(fetch(musicBrainzSongSearchUrl(name, by))), name, by)?.genre.orEmpty() }
+        for (source in sources) {
+            val genre = runCatching { source() }.getOrDefault("")
+            if (genre.isNotBlank()) return found.copy(genre = genre)
+        }
+        return found
     }
 
     /** A song's cover from Apple, else Deezer (title and artist are sent). */
@@ -195,6 +221,7 @@ class MetadataRepository(
         @Volatile var useApple: Boolean = true
         @Volatile var useDeezer: Boolean = true
         @Volatile var useMusicBrainz: Boolean = true
+        @Volatile var useAudioDb: Boolean = true
         const val COVERS_DIR = "covers"
         /** Apple asks for about 20 searches a minute at most. */
         private const val REQUEST_SPACING_MS = 3_000L

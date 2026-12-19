@@ -120,38 +120,85 @@ fun WallpaperVideoImporter(onSaved: (Uri) -> Unit) {
 }
 
 /**
- * Download one search result and let the caller apply it. Only a stretch of 35 to 60 seconds is downloaded (a
- * wallpaper that loops every few seconds is tiring), and a video shorter than 35 seconds is not offered at all.
+ * Download one search result, then let the person choose which part of it to keep (35 seconds to 2 minutes, or the
+ * whole video). The cut is made on the phone, so it needs no FFmpeg. A video shorter than 35 seconds is not offered.
  */
 @Composable
 fun WallpaperVideoDownloadButton(url: String, durationSeconds: Int?, onSaved: (Uri) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember(url) { mutableStateOf(false) }
+    var saving by remember(url) { mutableStateOf(false) }
     var progress by remember(url) { mutableStateOf(0f) }
     var error by remember(url) { mutableStateOf<String?>(null) }
+    var cutError by remember(url) { mutableStateOf<String?>(null) }
     var applied by remember(url) { mutableStateOf(false) }
+    var downloaded by remember(url) { mutableStateOf<File?>(null) }
+    var lengthMs by remember(url) { mutableStateOf(0L) }
     val tooShort = durationSeconds != null && durationSeconds < MIN_FOOTAGE_SECONDS
+    fun discard() {
+        val file = downloaded
+        downloaded = null
+        if (file != null) scope.launch(Dispatchers.IO) { file.parentFile?.deleteRecursively() }
+    }
+    fun keep(range: Pair<Long, Long>?) {
+        val file = downloaded ?: return
+        saving = true
+        cutError = null
+        scope.launch {
+            try {
+                onSaved(com.biasnil.audioforge.data.VideoTrimmer.saveAsWallpaper(context, file, range))
+                applied = true
+                discard()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                cutError = (e.message ?: "The cut failed.").take(180)
+            } finally {
+                saving = false
+            }
+        }
+    }
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
-                enabled = !busy && !tooShort,
+                enabled = !busy && !tooShort && downloaded == null,
                 onClick = {
                     busy = true
                     error = null
                     applied = false
                     scope.launch {
+                        val work = File(context.cacheDir, "wallpaper-video-import-${UUID.randomUUID()}")
                         try {
-                            onSaved(importWallpaperVideo(context, url, durationSeconds, limitToFootage = true) { progress = it })
-                            applied = true
+                            val file = withContext(Dispatchers.IO) {
+                                YtDlp.init(context)
+                                YtDlp.updateOnce(context)
+                                YtDlp.downloadWallpaperVideo(url, work, null) { value, _ -> progress = value }
+                            }
+                            val ms = withContext(Dispatchers.IO) { com.biasnil.audioforge.data.VideoTrimmer.durationMs(file) }
+                            if (ms != null && ms < MIN_FOOTAGE_SECONDS * 1000L - 1500L) {
+                                withContext(Dispatchers.IO) { work.deleteRecursively() }
+                                error = "That video only has ${ms / 1000} seconds of footage; a wallpaper needs at least $MIN_FOOTAGE_SECONDS."
+                            } else if (ms == null) {
+                                onSaved(com.biasnil.audioforge.data.VideoTrimmer.saveAsWallpaper(context, file, null))
+                                withContext(Dispatchers.IO) { work.deleteRecursively() }
+                                applied = true
+                            } else {
+                                lengthMs = ms
+                                downloaded = file
+                            }
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            withContext(Dispatchers.IO + kotlinx.coroutines.NonCancellable) { work.deleteRecursively() }
+                            throw e
                         } catch (e: Exception) {
+                            withContext(Dispatchers.IO) { work.deleteRecursively() }
                             error = (e.message ?: "Download failed.").take(180)
                         } finally {
                             busy = false
                         }
                     }
                 },
-            ) { Text(if (busy) "Downloading…" else if (tooShort) "Under 35 s: too short" else "Download & apply to this song") }
+            ) { Text(if (busy) "Downloading\u2026" else if (tooShort) "Under 35 s: too short" else "Download & apply to this song") }
         }
         if (busy) {
             LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
@@ -159,6 +206,16 @@ fun WallpaperVideoDownloadButton(url: String, durationSeconds: Int?, onSaved: (U
         }
         if (applied) Text("Applied to this song.", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+    }
+    if (downloaded != null) {
+        com.biasnil.audioforge.ui.VideoCutDialog(
+            durationMs = lengthMs,
+            busy = saving,
+            error = cutError,
+            onUsePart = { from, to -> keep(from to to) },
+            onUseWhole = { keep(null) },
+            onCancel = { discard() },
+        )
     }
 }
 
