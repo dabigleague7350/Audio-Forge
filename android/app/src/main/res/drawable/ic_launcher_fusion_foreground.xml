@@ -1,30 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Track Fusion adaptive foreground: glass record, flowing waveform and a centred play mark. -->
+<!-- Vector fallback matching the Track Fusion disc-and-waveform app mark. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:fillAlpha="0.22"
-        android:pathData="M54,17 a37,37 0 1,1 0,74 a37,37 0 1,1 0,-74" />
-    <path
-        android:fillColor="#00000000"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeAlpha="0.95"
-        android:strokeWidth="3.2"
-        android:pathData="M54,19 a35,35 0 1,1 0,70 a35,35 0 1,1 0,-70" />
-    <path
-        android:fillColor="#CFFFFFFF"
-        android:pathData="M31,43 c-3,-10 4,-19 14,-20 c-8,4 -11,11 -8,19 c1,3 -4,5 -6,1 z" />
-    <!-- Waveform bars on the left of the play glyph. -->
-    <path android:fillColor="#FFFFFFFF" android:pathData="M27,49 h4 v10 h-4 z M35,42 h4 v24 h-4 z M43,36 h4 v36 h-4 z" />
-    <!-- Play disc and triangle. -->
-    <path android:fillColor="#E8FFFFFF" android:pathData="M56,31 a22,22 0 1,1 0,44 a22,22 0 1,1 0,-44" />
-    <path android:fillColor="#FF14557E" android:pathData="M52,42 c0,-2.5 2.7,-4 4.8,-2.5 l14.4,10.1 c1.9,1.3 1.9,4.1 0,5.4 l-14.4,10.1 c-2.1,1.5 -4.8,0 -4.8,-2.5 z" />
-    <!-- Three sound arcs and a sparkle give the mark a distinctive silhouette at launcher size. -->
-    <path android:fillColor="#00000000" android:strokeColor="#E6FFFFFF" android:strokeWidth="3" android:strokeLineCap="round" android:pathData="M78,35 q12,19 0,38" />
-    <path android:fillColor="#00000000" android:strokeColor="#A6FFFFFF" android:strokeWidth="2.4" android:strokeLineCap="round" android:pathData="M85,28 q18,26 0,52" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M23,75 l2.1,5.1 l5.1,2.1 l-5.1,2.1 l-2.1,5.1 l-2.1,-5.1 l-5.1,-2.1 l5.1,-2.1 z" />
+    <path android:fillColor="#E60A2C55" android:pathData="M54,13a41,41 0,1 0,0 82a41,41 0,1 0,0 -82z" />
+    <path android:fillColor="#FF20B8F4" android:fillAlpha="0.9"
+        android:pathData="M54,17a37,37 0,1 0,0 74a37,37 0,1 0,0 -74z" />
+    <path android:fillColor="#FF07152F" android:pathData="M54,25a29,29 0,1 0,0 58a29,29 0,1 0,0 -58z" />
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M24,51h5v6h-5z M32,44h5v20h-5z M40,36h5v36h-5z M48,43h4v22h-4z M56,43h4v22h-4z M63,36h5v36h-5z M71,44h5v20h-5z M79,51h5v6h-5z" />
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M49,39c0,-2.2 2.4,-3.5 4.3,-2.2l17,11.7c1.7,1.2 1.7,3.7 0,4.9l-17,11.7c-1.9,1.3 -4.3,0 -4.3,-2.2z" />
+    <path android:fillColor="#FF4AE8FF" android:pathData="M20,27a2.4,2.4 0,1 0,0 4.8a2.4,2.4 0,1 0,0 -4.8z M88,77a2.4,2.4 0,1 0,0 4.8a2.4,2.4 0,1 0,0 -4.8z" />
 </vector>

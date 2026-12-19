@@ -2,14 +2,17 @@ package com.biasnil.audioforge.ui
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 
 /**
- * The few icons the app needs, as Material Design paths -- avoids pulling
- * in the multi-megabyte material-icons-extended library for a handful.
- * Icon() tints them, so the fill color here doesn't matter.
+ * Track Fusion's shared icon family. The compact vector paths are rendered as
+ * rounded outlines by [icon], so every screen uses the same visual language
+ * without pulling in the multi-megabyte material-icons-extended library.
+ * Icon() applies the active app tint at render time.
  */
 object AppIcons {
     /**
@@ -370,7 +373,15 @@ private fun icon(name: String, pathData: String): ImageVector {
         viewportHeight = 24f,
     )
     return try {
-        builder.addPath(pathData = addPathNodes(pathData), fill = SolidColor(Color.Black)).build()
+        builder.addPath(
+            pathData = addPathNodes(pathData),
+            fill = null,
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 2.0f,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = StrokeJoin.Round,
+            strokeLineMiter = 2f,
+        ).build()
     } catch (_: Throwable) {
         ImageVector.Builder(
             name = "$name-fallback",
@@ -378,6 +389,13 @@ private fun icon(name: String, pathData: String): ImageVector {
             defaultHeight = 24.dp,
             viewportWidth = 24f,
             viewportHeight = 24f,
-        ).addPath(pathData = addPathNodes("M6,6h12v12H6z"), fill = SolidColor(Color.Black)).build()
+        ).addPath(
+            pathData = addPathNodes("M6,6h12v12H6z"),
+            fill = null,
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 2.0f,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = StrokeJoin.Round,
+        ).build()
     }
 }

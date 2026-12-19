@@ -36,8 +36,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.IconButton
@@ -528,7 +526,7 @@ private fun ArtistRow(artists: List<TrackGroup>, onOpenPage: (Page) -> Unit) {
                         .clickable { playback.playQueue(top.tracks, 0, from = "Top artists") },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Filled.PlayArrow, contentDescription = "Play ${top.name}", tint = Color.White)
+                    Icon(AppIcons.Play, contentDescription = "Play ${top.name}", tint = Color.White)
                 }
             }
         }
@@ -1108,7 +1106,7 @@ private fun OrbTile(icon: ImageVector, label: String, onClick: () -> Unit, modif
                     .background(Color.White.copy(alpha = 0.85f)),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = tint, modifier = Modifier.size(11.dp))
+                Icon(AppIcons.Play, contentDescription = null, tint = tint, modifier = Modifier.size(11.dp))
             }
         }
         Text(

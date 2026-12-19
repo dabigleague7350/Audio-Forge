@@ -12,8 +12,8 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 
-/** How much smaller than its box every in-app icon is drawn (the layout space stays the same). */
-private const val ICON_SCALE = 0.82f
+/** A shared scale for the new outlined Track Fusion glyph family; hit targets and layout stay unchanged. */
+private const val ICON_SCALE = 0.92f
 
 /**
  * Every `Icon(AppIcons.X, ...)` in the screens lands here (same package, so no screen changed).
@@ -40,7 +40,7 @@ fun Icon(
     androidx.compose.material3.Icon(
         imageVector = imageVector,
         contentDescription = contentDescription,
-        modifier = modifier.size(20.dp).graphicsLayer(scaleX = ICON_SCALE, scaleY = ICON_SCALE),
+        modifier = modifier.size(22.dp).graphicsLayer(scaleX = ICON_SCALE, scaleY = ICON_SCALE),
         tint = colour,
     )
 }
