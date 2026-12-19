@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.biasnil.audioforge.data.ColourStyle
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlin.math.PI
@@ -63,11 +64,15 @@ private fun Color.hueShifted(degrees: Float): Color {
  */
 @Composable
 fun LivingAccent(kind: Int = ThemeObjectKind.NONE) {
-    val playback = LocalAppContainer.current.playback
+    val container = LocalAppContainer.current
+    val playback = container.playback
+    val settings by container.store.settings.collectAsStateWithLifecycle()
     val track by remember { playback.state.map { it.current }.distinctUntilChanged() }.collectAsStateWithLifecycle(initialValue = null)
     val cover = track?.let { rememberCoverArt(it, decodeSize = 64.dp).value }
     val fromCover = remember(cover) { cover?.themeColor() }
-    val colour by animateColorAsState(fromCover ?: MaterialTheme.colorScheme.primary, tween(900), label = "livingAccent")
+    val followsCover = settings.colourStyle == ColourStyle.AudioForge && settings.coverColours && track != null && track?.isRadio == false
+    val targetColour = if (followsCover) fromCover ?: MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primary
+    val colour by animateColorAsState(targetColour, tween(900), label = "livingAccent")
     val moving = LocalBackdropAnimated.current
     val clock = rememberInfiniteTransition(label = "livingAccentDrift")
         .animateFloat(0f, 1f, infiniteRepeatable(tween(40_000, easing = LinearEasing)), label = "drift")

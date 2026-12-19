@@ -207,9 +207,10 @@ fun WallpaperVideoDownloadButton(url: String, durationSeconds: Int?, onSaved: (U
         if (applied) Text("Applied to this song.", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
     }
-    if (downloaded != null) {
+    downloaded?.let { file ->
         com.biasnil.audioforge.ui.VideoCutDialog(
             durationMs = lengthMs,
+            previewUri = Uri.fromFile(file).toString(),
             busy = saving,
             error = cutError,
             onUsePart = { from, to -> keep(from to to) },

@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -888,7 +889,9 @@ fun BeatBubbleOverlay() {
 
 @Composable
 private fun BeatBubbleLayer() {
-    val playback = LocalAppContainer.current.playback
+    val container = LocalAppContainer.current
+    val playback = container.playback
+    val settings by container.store.settings.collectAsStateWithLifecycle()
     val playing by remember { playback.state.map { it.isPlaying }.distinctUntilChanged() }
         .collectAsStateWithLifecycle(initialValue = false)
     val currentUri by remember { playback.state.map { it.current?.uri }.distinctUntilChanged() }
@@ -896,6 +899,11 @@ private fun BeatBubbleLayer() {
     val active = UiReveal.cleanScreen && playing && BeatBubbles.gameEnabled
     // The ordinary background bubbles vanish at once while the game is on, and come back when it stops.
     SideEffect { BeatBubbles.gameMode = active }
+    DisposableEffect(UiReveal.cleanScreen, BeatBubbles.gameEnabled) {
+        val gameOn = UiReveal.cleanScreen && BeatBubbles.gameEnabled
+        if (gameOn) playback.setStopAtTrackEnd(true)
+        onDispose { if (gameOn) playback.setStopAtTrackEnd(false) }
+    }
     DisposableEffect(Unit) { onDispose { BeatBubbles.gameMode = false } }
     var areaSize by remember { mutableStateOf(IntSize.Zero) }
     var tick by remember { mutableIntStateOf(0) }
@@ -953,21 +961,16 @@ private fun BeatBubbleLayer() {
         }
     }
 
-    // The song ran out (it stopped near its end and stayed stopped): the run is over. The preview song then
-    // starts over for another run, so it never ends by itself; your own music just stops, as before.
+    // A finished source track ends the game for both library songs and the preview song.
+    // The old preview auto-restart made a minigame appear to continue after its song was over.
     LaunchedEffect(playing, currentUri, UiReveal.cleanScreen) {
         if (playing || !UiReveal.cleanScreen || !BeatBubbles.gameEnabled || !BeatBubbles.sessionActive) return@LaunchedEffect
-        delay(2200)
+        delay(450)
         val duration = playback.state.value.durationMs
-        if (!playing && duration > 0 && playback.positionMs() >= duration - 1500L) {
+        if (!playback.state.value.isPlaying && duration > 0 && playback.positionMs() >= duration - 1500L) {
             BeatBubbles.endSession(showCard = BeatBubbles.showResultCard)
-            if (UiReveal.cleanScreen && MinigamePreview.isPreview(currentUri)) {
-                delay(4500)
-                if (UiReveal.cleanScreen && !playback.state.value.isPlaying) {
-                    BeatBubbles.result = null
-                    playback.playQueue(listOf(MinigamePreview.track), 0, from = "Beat Bubbles")
-                }
-            }
+            BeatBubbles.gameEnabled = false
+            UiReveal.cleanScreen = false
         }
     }
 
@@ -1074,17 +1077,29 @@ private fun BeatBubbleLayer() {
     }
 
     if (!active && BeatBubbles.version == 0) return
-    Canvas(Modifier.fillMaxSize().onSizeChanged { areaSize = it }) {
-        tick // redraw every frame while the bubbles are moving
-        BeatBubbles.version
-        val now = SystemClock.uptimeMillis()
-        // A broken combo or a milestone shakes the picture a little.
-        val shakeAge = now - BeatBubbles.shakeAt
-        val shakeLeft = if (BeatBubbles.shakeAt != 0L && shakeAge in 0L..320L) 1f - shakeAge / 320f else 0f
-        val shakeX = if (shakeLeft > 0f) kotlin.math.sin(now * 0.11f) * BeatBubbles.shakeAmp * shakeLeft * this.density else 0f
-        val shakeY = if (shakeLeft > 0f) kotlin.math.cos(now * 0.13f) * BeatBubbles.shakeAmp * shakeLeft * this.density else 0f
-        translate(shakeX, shakeY) {
-            drawBeatField(accent, judgeLabels, numberLabels, comboLabel, milestoneLabel, now)
+    Box(Modifier.fillMaxSize()) {
+        Canvas(Modifier.fillMaxSize().onSizeChanged { areaSize = it }) {
+            tick // redraw every frame while the bubbles are moving
+            BeatBubbles.version
+            val now = SystemClock.uptimeMillis()
+            // A broken combo or a milestone shakes the picture a little.
+            val shakeAge = now - BeatBubbles.shakeAt
+            val shakeLeft = if (BeatBubbles.shakeAt != 0L && shakeAge in 0L..320L) 1f - shakeAge / 320f else 0f
+            val shakeX = if (shakeLeft > 0f) kotlin.math.sin(now * 0.11f) * BeatBubbles.shakeAmp * shakeLeft * this.density else 0f
+            val shakeY = if (shakeLeft > 0f) kotlin.math.cos(now * 0.13f) * BeatBubbles.shakeAmp * shakeLeft * this.density else 0f
+            translate(shakeX, shakeY) {
+                drawBeatField(accent, judgeLabels, numberLabels, comboLabel, milestoneLabel, now)
+            }
+        }
+        if (active && BeatBubbles.sessionActive && settings.beatShowHud) {
+            MinigameMetricStrip(
+                score = BeatBubbles.score,
+                combo = BeatBubbles.combo,
+                accuracy = BeatBubbles.accuracy,
+                misses = BeatBubbles.misses,
+                accent = accent,
+                modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
+            )
         }
     }
 }

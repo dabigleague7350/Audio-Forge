@@ -234,9 +234,8 @@ private fun LazyStaggeredGridScope.albumTiles(
     val shown = albums.take(limit)
     items(shown.size, key = { "$key:" + shown[it].name }) { index ->
         val album = shown[index]
-        val hash = album.name.hashCode() and 0x7fffffff
-        // From squarish (1.0) to tall (1.5, height / width), and now and then a short wide one.
-        val ratio = if (index % 5 == 3) 0.78f else 1.0f + (hash % 6) * 0.1f
+        // Keep album covers square so the two staggered columns stay aligned and don't jump visually.
+        val ratio = 1f
         Box(Modifier.padding(horizontal = TILE_GAP)) { AlbumMasonryTile(album, ratio, onOpenPage) }
     }
 }

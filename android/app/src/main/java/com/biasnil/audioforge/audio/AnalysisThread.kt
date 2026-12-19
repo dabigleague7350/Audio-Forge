@@ -7,17 +7,20 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * How many songs Key/BPM analysis, and separately genre detection, work on
- * at once: half the phone's cores, 2 to 4. Each has its own threads, so the
- * two can run side by side.
+ * A small shared pool for key/BPM and genre work. Both pipelines used to
+ * create separate pools, which could keep up to eight background workers
+ * busy on a phone while playback, decoding and Compose also needed CPU time.
  */
 val ANALYSIS_THREADS: Int = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(2, 4)
 
-/** Key/BPM analysis' threads. */
-val AnalysisDispatcher: CoroutineDispatcher = backgroundThreads("TrackFusion-analysis", ANALYSIS_THREADS)
+private val sharedAnalysisDispatcher: CoroutineDispatcher =
+    backgroundThreads("TrackFusion-analysis", ANALYSIS_THREADS)
 
-/** Genre detection's threads. */
-val GenreDispatcher: CoroutineDispatcher = backgroundThreads("TrackFusion-genre", ANALYSIS_THREADS)
+/** Key/BPM analysis dispatcher. */
+val AnalysisDispatcher: CoroutineDispatcher = sharedAnalysisDispatcher
+
+/** Genre detection shares the same bounded workers to prevent CPU overcommit. */
+val GenreDispatcher: CoroutineDispatcher = sharedAnalysisDispatcher
 
 /**
  * Threads at Android's background priority: decoding whole songs is heavy,

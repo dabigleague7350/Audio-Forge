@@ -4,6 +4,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -15,8 +19,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.dp
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
 import kotlin.math.max
 import kotlin.math.min
 
@@ -27,6 +40,7 @@ import kotlin.math.min
 @Composable
 fun VideoCutDialog(
     durationMs: Long,
+    previewUri: String,
     busy: Boolean,
     error: String?,
     onUsePart: (startMs: Long, endMs: Long) -> Unit,
@@ -48,7 +62,12 @@ fun VideoCutDialog(
         onDismissRequest = { if (!busy) onCancel() },
         title = { Text("Choose the part to use") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(
+                Modifier.heightIn(max = 500.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("Preview the full video before choosing your cut.", style = MaterialTheme.typography.labelMedium)
+                LocalVideoPreview(previewUri, Modifier.fillMaxWidth().height(176.dp))
                 Text(
                     "The video is ${clock(totalSec)} long. Pick where the cut starts and how long it lasts; the part you pick loops as the wallpaper.",
                     style = MaterialTheme.typography.bodySmall,
@@ -77,5 +96,36 @@ fun VideoCutDialog(
                 TextButton(enabled = !busy, onClick = onCancel) { Text("Cancel") }
             }
         },
+    )
+}
+
+
+/** Plays the downloaded file in-place, muted, so the user can inspect the footage before trimming it. */
+@OptIn(UnstableApi::class)
+@Composable
+private fun LocalVideoPreview(uri: String, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val player = remember(uri) {
+        ExoPlayer.Builder(context).build().apply {
+            volume = 0f
+            repeatMode = Player.REPEAT_MODE_ONE
+            setMediaItem(MediaItem.fromUri(uri))
+            prepare()
+            playWhenReady = true
+        }
+    }
+    DisposableEffect(player) {
+        onDispose { player.release() }
+    }
+    AndroidView(
+        modifier = modifier,
+        factory = { viewContext ->
+            PlayerView(viewContext).apply {
+                useController = true
+                resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                this.player = player
+            }
+        },
+        update = { it.player = player },
     )
 }

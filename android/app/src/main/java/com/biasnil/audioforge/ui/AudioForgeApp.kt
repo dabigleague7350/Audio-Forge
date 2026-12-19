@@ -52,6 +52,7 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -638,11 +639,8 @@ private fun AppBackdropBody(modifier: Modifier = Modifier) {
         Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
         return
     }
-    // A minigame being played (Bubbles Beat's clear mode, Tiles Beat, Bubbles Orbit): no scenery, no light
-    // passes, no floating bubbles -- just the plain background, so the game has the whole frame to itself.
-    // Bubbles Beat's clear mode is the exception: it keeps the look's own background (its bubbles stay off while the
-    // game is on), because a plain theme colour is pure black in the dark appearance.
-    if (MinigameRun.playing) {
+    // A minigame being played: no scenery, light passes, or floating bubbles behind the play field.
+    if (MinigameRun.playing || (UiReveal.cleanScreen && BeatBubbles.gameEnabled)) {
         Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
         return
     }
@@ -657,10 +655,10 @@ private fun AppBackdropBody(modifier: Modifier = Modifier) {
         // glass sky; the app's own blue leaves it as it is.
         val current = playback.current
         val accent = MaterialTheme.colorScheme.primary
-        val tint: androidx.compose.ui.graphics.Color? =
-            if ((settings.skyTint || settings.colourStyle == ColourStyle.Custom) && (settings.colourStyle != ColourStyle.AudioForge || (settings.coverColours && !BeatBubbles.gameMode && current != null && !current.isRadio))) accent else null
         // Plain main background: with an own colour (custom, Material You, or the cover's) it is a soft gradient of that colour.
         val ownColour = settings.colourStyle != ColourStyle.AudioForge || (settings.coverColours && !BeatBubbles.gameMode && current != null && !current.isRadio)
+        // Decorative scenery uses the same selected accent, not a hard-coded blue, whenever the look has its own colour.
+        val tint: androidx.compose.ui.graphics.Color? = if (settings.skyTint || ownColour) accent else null
         when {
             settings.extraLook == 1 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> AuroraBackground(light = light, veil = veil, tint = tint)
             settings.extraLook == 2 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> MetroBackground(light = light, veil = veil, tint = tint)
@@ -1028,6 +1026,8 @@ private fun MoreList(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit, onOpe
     val container = LocalAppContainer.current
     val library by container.library.tracks.collectAsStateWithLifecycle()
     val moreLabel = stringResource(R.string.tab_more)
+    var pageFilter by rememberSaveable { mutableStateOf("") }
+    val filter = pageFilter.trim().lowercase(Locale.getDefault())
     // Round 11, third design of this page. Round 9 made it a header and a dump of two-column tiles;
     // Round 10 gave every tile a colour and a caption and it became a mosaic; this one is a *shelf*:
     // a card at the top that is about your library (how much, one tap to shuffle it) and four big
@@ -1047,6 +1047,14 @@ private fun MoreList(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit, onOpe
     ).map { (name, wanted) -> name to wanted.filter { it in tabs } }.filter { it.second.isNotEmpty() }
     val shown = groups.flatMap { it.second }.toSet()
     val others = tabs.filterNot { it in shown }
+    val visibleGroups = if (filter.isBlank()) groups else groups.mapNotNull { (name, members) ->
+        val groupMatches = name.lowercase(Locale.getDefault()).contains(filter)
+        val matched = if (groupMatches) members else members.filter { it.name.replace('_', ' ').lowercase(Locale.getDefault()).contains(filter) }
+        (name to matched).takeIf { matched.isNotEmpty() }
+    }
+    val visibleOthers = if (filter.isBlank()) others else others.filter {
+        it.name.replace('_', ' ').lowercase(Locale.getDefault()).contains(filter)
+    }
     val palette = listOf(
         Color(0xFF4C8DFF), Color(0xFFB45BFF), Color(0xFF2FBF8F), Color(0xFFFF9F43),
         Color(0xFF00B3C6), Color(0xFFFF6B9A), Color(0xFF7C6BFF), Color(0xFF3DB2FF),
@@ -1054,12 +1062,20 @@ private fun MoreList(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit, onOpe
     )
     Column(Modifier.fillMaxSize()) {
         TabHeader(stringResource(R.string.tab_more), icon = AppIcons.MoreHoriz)
+        OutlinedTextField(
+            value = pageFilter,
+            onValueChange = { pageFilter = it },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+            placeholder = { Text("Find a page or tool") },
+            leadingIcon = { Icon(AppIcons.Search, contentDescription = null) },
+            singleLine = true,
+        )
         androidx.compose.foundation.lazy.LazyColumn(
             modifier = Modifier.weight(1f),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
         ) {
-            item(key = "card") {
+            if (filter.isBlank()) item(key = "card") {
                 Column(
                     Modifier
                         .fillMaxWidth()
@@ -1136,7 +1152,7 @@ private fun MoreList(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit, onOpe
                     }
                 }
             }
-            groups.forEach { (name, members) ->
+            visibleGroups.forEach { (name, members) ->
                 item(key = "head-$name") {
                     Text(
                         text = name.uppercase(),
@@ -1151,7 +1167,13 @@ private fun MoreList(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit, onOpe
                     MoreRow(tab, palette[(index + name.length) % palette.size], onClick = { AeroSounds.play(AeroSounds.Kind.Tap); onOpen(tab) })
                 }
             }
-            if (others.isNotEmpty()) {
+            if (filter.isNotBlank() && visibleGroups.isEmpty() && visibleOthers.isEmpty()) {
+                item(key = "no-page-results") {
+                    Text("No matching pages. Try a shorter search.", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth().padding(24.dp))
+                }
+            }
+            if (visibleOthers.isNotEmpty()) {
                 item(key = "head-other") {
                     Text(
                         text = "OTHER",
@@ -1162,7 +1184,7 @@ private fun MoreList(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit, onOpe
                         modifier = Modifier.padding(start = 4.dp, top = 10.dp),
                     )
                 }
-                itemsIndexed(others, key = { _, tab -> "other-${tab.name}" }) { index, tab ->
+                itemsIndexed(visibleOthers, key = { _, tab -> "other-${tab.name}" }) { index, tab ->
                     MoreRow(tab, palette[index % palette.size], onClick = { AeroSounds.play(AeroSounds.Kind.Tap); onOpen(tab) })
                 }
             }

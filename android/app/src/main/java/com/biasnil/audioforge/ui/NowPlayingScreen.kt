@@ -35,6 +35,7 @@ import androidx.compose.runtime.State
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -245,8 +246,14 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
         // Until it has loaded the bar shows low placeholder bars; if it can't be made, the slider stays.
         val showWaveform = wantWaveform && (waveformResult.data != null || !waveformResult.finished)
 
-        var editingExtras by remember { mutableStateOf(false) }
         val extraKeys = remember(settings.nowPlayingExtras) { NowPlayingExtras.resolve(settings.nowPlayingExtras) }
+        var skipPulse by remember { mutableStateOf(0) }
+        var skipDirection by remember { mutableStateOf(1) }
+        fun skip(deltaMs: Long) {
+            skipDirection = if (deltaMs < 0L) -1 else 1
+            skipPulse++
+            playback.skipBy(deltaMs)
+        }
 
         val queue by playback.queueState.collectAsStateWithLifecycle()
         val counter = if (track.isRadio) null else {
@@ -265,8 +272,8 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 onPrevious = { slideDir = -1; playback.previous() },
                 onPlayPause = playback::togglePlayPause,
                 onNext = { slideDir = 1; playback.next() },
-                onBack5 = { playback.skipBy(-3_000) },
-                onForward5 = { playback.skipBy(3_000) },
+                onBack5 = { skip(-3_000) },
+                onForward5 = { skip(3_000) },
                 // Start the track over (Round 7), now a small button under the transport (Round 8).
                 onReplay = {
                     AeroSounds.play(AeroSounds.Kind.Tap)
@@ -311,10 +318,12 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             positionNow = playback::positionMs,
                             waveHeight = waveHeight,
                             seekUi = seekUi,
+                            skipPulse = skipPulse,
+                            skipDirection = skipDirection,
                             overlay = if (controlsOnWaveform && showWaveform) controls else null,
                         )
                     }
-                    if (state.isLongTrack && !track.isRadio) SkipButtons(onSkip = playback::skipBy)
+                    if (state.isLongTrack && !track.isRadio) SkipButtons(onSkip = ::skip)
                     if (container.library.isAudiobook(track.uri)) BookBar(track, positionState.value, onOpenPage)
                     if (!controlsOnWaveform || !showWaveform || track.isRadio) controls()
                 }
@@ -337,7 +346,6 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 onRate = playback::setRate,
                 onVolume = playback::setVolume,
                 onVolumeDone = playback::saveVolume,
-                onEdit = { editingExtras = true },
                 slowedReverb = settings.slowedReverb,
             )
             }
@@ -391,6 +399,16 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
             Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
+                // Consume only pointer changes that child controls did not handle. This prevents
+                // blank portions of the full-screen player from activating the page underneath.
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Main)
+                            event.changes.forEach { change -> if (!change.isConsumed) change.consume() }
+                        }
+                    }
+                }
         ) {
             // Turned on its side the screen is laid out in two halves (picture | controls, or controls | lyrics).
             val landscape = maxWidth > maxHeight
@@ -573,8 +591,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                                     val h = (24f * bitmap.height / bitmap.width.coerceAtLeast(1)).toInt().coerceIn(8, 96)
                                     android.graphics.Bitmap.createScaledBitmap(bitmap, w, h, true).asImageBitmap()
                                 }
-                                // The card is full edge to edge, and the whole picture is in it: the cover is scaled to fit
-                                // inside the rounded card (nothing cut off) over that wash, so no empty strips show.
+                                // Crop to cover the rounded card so the picture reaches both side edges; the card itself stays unchanged.
                                 Image(
                                     bitmap = wash,
                                     contentDescription = null,
@@ -585,7 +602,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                                 Image(
                                     bitmap = image,
                                     contentDescription = null,
-                                    contentScale = ContentScale.Fit,
+                                    contentScale = ContentScale.Crop,
                                     filterQuality = FilterQuality.Medium,
                                     modifier = Modifier.fillMaxSize(),
                                 )
@@ -660,7 +677,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             stage(Modifier.fillMaxSize(), roomWidth, deckStage)
                         }
                         Column(
-                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 2.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             AnimatedContent(
@@ -713,16 +730,6 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
             )
         }
 
-        if (editingExtras) {
-            ExtrasEditor(
-                current = extraKeys,
-                onDismiss = { editingExtras = false },
-                onSave = { keys ->
-                    editingExtras = false
-                    container.store.update { it.copy(nowPlayingExtras = keys) }
-                },
-            )
-        }
     }
 }
 
@@ -812,6 +819,8 @@ private fun ProgressBar(
     positionNow: () -> Long,
     waveHeight: Dp,
     seekUi: SeekUi,
+    skipPulse: Int = 0,
+    skipDirection: Int = 1,
     overlay: (@Composable () -> Unit)? = null,
 ) {
     var dragPositionMs by seekUi::dragMs
@@ -839,6 +848,9 @@ private fun ProgressBar(
                     inactiveColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f),
                     barAreaHeight = waveHeight,
                     showPlayhead = overlay == null,
+                    skipPulse = skipPulse,
+                    skipDirection = skipDirection,
+                    sideInset = 10.dp,
                 )
                 overlay?.invoke()
             }
@@ -1212,14 +1224,12 @@ object NowPlayingExtras {
     }
 }
 
-/** One slot of the row: tap = the button, long-press = customize the row. */
-@OptIn(ExperimentalFoundationApi::class)
+/** One slot of the row. The old long-press customizer has been removed. */
 @Composable
 private fun ExtraSlot(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     onClick: () -> Unit,
-    onLongClick: () -> Unit,
     content: @Composable () -> Unit,
 ) {
     // A round dark-glass button of a proper size (48 dp), centred in its share of the row.
@@ -1230,15 +1240,15 @@ private fun ExtraSlot(
                 .clip(CircleShape)
                 .background(Color.Black.copy(alpha = 0.45f))
                 .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape)
-                .combinedClickable(enabled = enabled, onClick = onClick, onLongClick = onLongClick),
+                .clickable(enabled = enabled, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) { content() }
     }
 }
 
 /**
- * The row under the controls: the buttons you picked, in the order you picked
- * (long-press any of them to change that).
+ * The row under the controls. Its order is retained for existing saved preferences;
+ * the removed Customize Buttons dialog is no longer exposed.
  */
 @Composable
 private fun Extras(
@@ -1255,7 +1265,6 @@ private fun Extras(
     onRate: (Float) -> Unit,
     onVolume: (Int) -> Unit,
     onVolumeDone: () -> Unit,
-    onEdit: () -> Unit,
     /** "Slowed + reverb" is on (the speed label says so below 1x). */
     slowedReverb: Boolean = false,
 ) {
@@ -1301,7 +1310,7 @@ private fun Extras(
                         )
                     }
                 }
-                NowPlayingExtras.LYRICS -> ExtraSlot(slot, enabled = lyricsAvailable, onClick = onToggleLyrics, onLongClick = onEdit) {
+                NowPlayingExtras.LYRICS -> ExtraSlot(slot, enabled = lyricsAvailable, onClick = onToggleLyrics) {
                     Icon(
                         imageVector = AppIcons.Lyrics,
                         contentDescription = stringResource(R.string.show_lyrics),
@@ -1313,7 +1322,7 @@ private fun Extras(
                         },
                     )
                 }
-                NowPlayingExtras.VISUALIZER -> ExtraSlot(slot, enabled = !lyricsMode, onClick = onToggleVisualizer, onLongClick = onEdit) {
+                NowPlayingExtras.VISUALIZER -> ExtraSlot(slot, enabled = !lyricsMode, onClick = onToggleVisualizer) {
                     Icon(
                         imageVector = AppIcons.Waveform,
                         contentDescription = stringResource(R.string.visualizer),
@@ -1326,7 +1335,7 @@ private fun Extras(
                 }
                 NowPlayingExtras.VOLUME -> {
                     var menu by remember { mutableStateOf(false) }
-                    ExtraSlot(slot, onClick = { menu = true }, onLongClick = onEdit) {
+                    ExtraSlot(slot, onClick = { menu = true }) {
                         Icon(
                             AppIcons.Speaker,
                             contentDescription = stringResource(R.string.volume),
@@ -1371,51 +1380,6 @@ private fun Extras(
             }
         }
     }
-}
-
-/** Pick which buttons the row shows and in what order. */
-@Composable
-private fun ExtrasEditor(current: List<String>, onDismiss: () -> Unit, onSave: (List<String>) -> Unit) {
-    // Everything, with the chosen ones first in their order, then the unused ones.
-    var order by remember { mutableStateOf(current + NowPlayingExtras.all.filter { it !in current }) }
-    var on by remember { mutableStateOf(current.toSet()) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Customize buttons") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                order.forEachIndexed { index, key ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = key in on, onCheckedChange = { checked -> on = if (checked) on + key else on - key })
-                        Text(extraLabel(key), modifier = Modifier.weight(1f))
-                        IconButton(
-                            enabled = index > 0,
-                            onClick = { order = order.toMutableList().also { list -> list.add(index - 1, list.removeAt(index)) } },
-                        ) { Icon(AppIcons.ChevronRight, contentDescription = null, modifier = Modifier.rotate(-90f)) }
-                        IconButton(
-                            enabled = index < order.lastIndex,
-                            onClick = { order = order.toMutableList().also { list -> list.add(index + 1, list.removeAt(index)) } },
-                        ) { Icon(AppIcons.ChevronRight, contentDescription = null, modifier = Modifier.rotate(90f)) }
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = { onSave(order.filter { it in on }) }) { Text(stringResource(R.string.done)) } },
-        dismissButton = {
-            TextButton(onClick = {
-                order = NowPlayingExtras.default + NowPlayingExtras.all.filter { it !in NowPlayingExtras.default }
-                on = NowPlayingExtras.default.toSet()
-            }) { Text("Reset") }
-        },
-    )
-}
-
-@Composable
-private fun extraLabel(key: String): String = when (key) {
-    NowPlayingExtras.SPEED -> "Speed"
-    NowPlayingExtras.LYRICS -> stringResource(R.string.show_lyrics)
-    NowPlayingExtras.VISUALIZER -> stringResource(R.string.visualizer)
-    else -> stringResource(R.string.volume)
 }
 
 private fun rateText(rate: Float): String =

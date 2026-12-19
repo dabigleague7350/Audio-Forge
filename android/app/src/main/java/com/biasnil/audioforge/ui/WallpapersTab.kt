@@ -96,10 +96,6 @@ fun WallpapersTab(onOpenPage: (Page) -> Unit) {
                 TextButton(onClick = wallpapers::clearGlobal) { Text(stringResource(R.string.wallpaper_clear)) }
             }
         }
-        if (LinkDownloadFeature.AVAILABLE) {
-            LinkDownloadFeature.WallpaperVideoImporter { uri -> wallpapers.setGlobal(uri) }
-        }
-
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
         SectionHeader(stringResource(R.string.wallpaper_per_song))
         if (settings.wallpapers.isEmpty()) {
@@ -278,6 +274,12 @@ private fun LevelShowcase() {
     else listOf("$cleanGame $cleanTitle gameplay", "$cleanGame gameplay", "$cleanTitle gameplay")
     val musicWords = if (edited) listOf("$query music", query)
     else listOf("$cleanTitle $cleanArtist", "$cleanTitle music", cleanTitle)
+    Text(
+        "Search results come from public catalogues. Availability and downloadable formats vary by host; a search result is not a guarantee that its video can be used as a wallpaper.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+    )
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
         Button(
             enabled = !searching && query.isNotBlank(),
@@ -528,9 +530,10 @@ private fun ArchiveDownloadButton(identifier: String, onSaved: (Uri) -> Unit) {
         if (applied) Text("Applied to this song.", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
     }
-    if (downloaded != null) {
+    downloaded?.let { file ->
         VideoCutDialog(
             durationMs = lengthMs,
+            previewUri = Uri.fromFile(file).toString(),
             busy = saving,
             error = cutError,
             onUsePart = { from, to -> keep(from to to) },

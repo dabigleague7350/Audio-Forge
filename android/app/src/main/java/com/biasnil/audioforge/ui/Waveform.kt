@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -234,6 +235,11 @@ fun WaveformSeekBar(
     barAreaHeight: Dp = 44.dp,
     /** Off when the transport buttons sit on the waveform: the line would peek out around the pause button. */
     showPlayhead: Boolean = true,
+    /** A changing value triggers a short directional motion blur after a ±3 second skip. */
+    skipPulse: Int = 0,
+    skipDirection: Int = 1,
+    /** Keep the columns a little in from the card edges without shrinking the card itself. */
+    sideInset: Dp = 0.dp,
 ) {
     val latestPositionNow by rememberUpdatedState(positionNow)
     val latestRate by rememberUpdatedState(rate)
@@ -292,6 +298,13 @@ fun WaveformSeekBar(
     }
     // A new song also dips the brightness a little and brings it back.
     val songFade = remember { Animatable(1f) }
+    val skipMotion = remember { Animatable(0f) }
+    LaunchedEffect(skipPulse) {
+        if (skipPulse > 0) {
+            skipMotion.snapTo(1f)
+            skipMotion.animateTo(0f, tween(durationMillis = 420, easing = FastOutSlowInEasing))
+        }
+    }
     LaunchedEffect(trackKey) {
         songFade.snapTo(0.35f)
         songFade.animateTo(1f, tween(durationMillis = 600, easing = FastOutSlowInEasing))
@@ -351,6 +364,7 @@ fun WaveformSeekBar(
         val barWidth = BAR_DP.dp.toPx()
         val minBar = 4.dp.toPx()
         val centre = width / 2f
+        val inset = sideInset.toPx().coerceAtMost(width * 0.18f)
         val shownMs = latestDrag ?: display.floatValue
         val blend = morph.value
         val from = fromBars[0]
@@ -365,7 +379,7 @@ fun WaveformSeekBar(
             if (n < 0 || (latestDuration > 0 && startMs > latestDuration)) continue
             // x of this bar's left edge; it slides smoothly with the clock.
             val x = centre + (startMs - shownMs) / MS_PER_BAR * pitch
-            if (x < -pitch || x > width) continue
+            if (x + pitch < inset || x > width - inset) continue
             val a = heightAt(from, n)
             val b = heightAt(to, n)
             val amplitude = a + (b - a) * blend
@@ -380,11 +394,30 @@ fun WaveformSeekBar(
                 )
             )
         }
+        // Soft directional echoes create a brief blur in the direction opposite the seek.
+        // They are clipped to the bar region, so the transport panel and playhead stay crisp.
+        val motion = skipMotion.value
+        if (motion > 0.01f) {
+            val travel = if (skipDirection > 0) -1f else 1f
+            for (trail in 1..3) {
+                val shift = travel * trail * 2.2.dp.toPx() * motion
+                withTransform({ translate(left = shift, top = 0f) }) {
+                    clipRect(left = inset, top = 0f, right = width - inset, bottom = height) {
+                        drawPath(path, color = inactiveColor.copy(alpha = 0.055f * motion))
+                        clipRect(right = centre) {
+                            drawPath(path, color = activeColor.copy(alpha = 0.055f * motion))
+                        }
+                    }
+                }
+            }
+        }
         // All the bars once in the "not played yet" colour, then the same shape again
-        // in the "played" colour, but only left of the playhead.
-        drawPath(path, color = inactiveColor.copy(alpha = inactiveColor.alpha * dim))
-        clipRect(left = 0f, top = 0f, right = centre, bottom = height) {
-            drawPath(path, color = activeColor.copy(alpha = activeColor.alpha * dim))
+        // in the "played" colour, but only left of the playhead. The background card is unchanged.
+        clipRect(left = inset, top = 0f, right = width - inset, bottom = height) {
+            drawPath(path, color = inactiveColor.copy(alpha = inactiveColor.alpha * dim))
+            clipRect(right = centre) {
+                drawPath(path, color = activeColor.copy(alpha = activeColor.alpha * dim))
+            }
         }
         // The playhead.
         if (showPlayhead) drawRoundRect(

@@ -219,6 +219,21 @@ fun bestSongMatch(results: List<FoundInfo>, title: String, artist: String): Foun
     }.maxByOrNull { it.second }?.first
 
 /**
+ * Search-page ranking: discard unrelated titles, then put the requested artist first.
+ * Other artists remain visible as possible covers or alternate recordings, but never outrank
+ * a close title + artist match merely because their provider returned them earlier.
+ */
+fun rankSongMatches(results: List<FoundInfo>, title: String, artist: String): List<FoundInfo> =
+    results.mapIndexedNotNull { index, found ->
+        val titleScore = nameScore(found.title, title)
+        if (titleScore == 0) return@mapIndexedNotNull null
+        val artistScore = if (artist.isBlank()) 1 else nameScore(found.artist, artist)
+        val rank = titleScore * 10 + artistScore * 12
+        Triple(found, rank, index)
+    }.sortedWith(compareByDescending<Triple<FoundInfo, Int, Int>> { it.second }.thenBy { it.third })
+        .map { it.first }
+
+/**
  * What Find missing info searches with. [title] / [artist] are the tags
  * cleaned up -- "NSYNC - Bye Bye Bye (Lyrics)" by the channel "7clouds"
  * becomes Bye Bye Bye by NSYNC -- or the tags as they were when cleaning

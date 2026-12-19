@@ -395,38 +395,44 @@ private fun LibrarySettings(onOpenPage: (Page) -> Unit) {
     val scanning by container.library.scanning.collectAsStateWithLifecycle()
     val stats = remember(tracks) { libraryStats(tracks) }
 
-    Text(
-        text = stringResource(R.string.settings_stats, stats.tracks, stats.albums, stats.artists, stats.genres),
-        style = MaterialTheme.typography.bodyLarge,
-        modifier = Modifier.padding(horizontal = 16.dp),
-    )
-    SettingsNote(stringResource(R.string.tags_hint), Modifier.padding(top = 4.dp))
     Row(
-        modifier = Modifier.padding(16.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.46f))
+            .padding(horizontal = 12.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SettingAnchor("library.refresh") {
+        LibraryStat("Songs", stats.tracks.toString(), Modifier.weight(1f))
+        LibraryStat("Albums", stats.albums.toString(), Modifier.weight(1f))
+        LibraryStat("Artists", stats.artists.toString(), Modifier.weight(1f))
+        LibraryStat("Genres", stats.genres.toString(), Modifier.weight(1f))
+    }
+    SettingsNote(stringResource(R.string.tags_hint), Modifier.padding(top = 4.dp))
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SettingAnchor("library.refresh", Modifier.weight(1f)) {
             OutlinedButton(
+                modifier = Modifier.fillMaxWidth(),
                 onClick = {
                     // Files may have been changed elsewhere: covers are read again too.
                     container.coverArt.clearAll()
                     container.library.refresh()
                 },
                 enabled = !scanning,
-            ) {
-                Text(stringResource(R.string.refresh_library))
+            ) { Text(if (scanning) "Scanning…" else stringResource(R.string.refresh_library), maxLines = 1) }
+        }
+        SettingAnchor("library.duplicates", Modifier.weight(1f)) {
+            OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { onOpenPage(Page.Duplicates) }) {
+                Text(stringResource(R.string.duplicates_find), maxLines = 1)
             }
         }
-        Spacer(Modifier.width(12.dp))
-        SettingAnchor("library.duplicates") {
-            OutlinedButton(onClick = { onOpenPage(Page.Duplicates) }) {
-                Text(stringResource(R.string.duplicates_find))
-            }
-        }
-        if (scanning) {
-            Spacer(Modifier.width(16.dp))
-            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-        }
+    }
+    if (scanning) {
+        LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
     }
     SettingAnchor("library.stats") {
         SettingsLinkRow(stringResource(R.string.listening_stats)) { onOpenPage(Page.ListeningStats) }
@@ -437,6 +443,16 @@ private fun LibrarySettings(onOpenPage: (Page) -> Unit) {
     }
     SettingAnchor("library.covers") { FindMissingCoversRow() }
     SettingAnchor("library.services") { MusicServicesSection() }
+}
+
+@Composable
+private fun LibraryStat(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
 }
 
 /** Light / dark, and the home-screen widgets. */
@@ -963,9 +979,9 @@ private fun SmartSettings() {
         modifier = Modifier.padding(horizontal = 16.dp),
     )
     Text(
-        text = "Nothing here needs the full analysis. Each song is measured on its own, seven seconds into " +
-            "its first play, and a song that has not been measured yet simply gets the plain crossfade, the " +
-            "plain shuffle, and no trimming -- so turning these on costs no time and no battery.",
+        text = "Track Fusion analyses each song after playback begins. Until a track has enough analysis data, " +
+            "it uses the normal crossfade and shuffle behaviour. Analysis runs in the background, but it can " +
+            "still use some processing time while your library is being measured.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),

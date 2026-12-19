@@ -20,12 +20,12 @@ import java.nio.channels.FileChannel
  * Detects a song's genre on the phone with YAMNet (Google's AudioSet sound
  * classifier, bundled in assets): a 30 s window of the song at 16 kHz ->
  * 521 label scores per 0.48 s frame -> averaged -> [GenreTaxonomy]. No
- * network. Runs on the CPU (XNNPACK, 2 threads); one instance per run,
+ * network. Runs on the CPU (XNNPACK, one worker thread); one instance per run,
  * closed when the run ends.
  */
 class GenreClassifier(private val context: Context) : Closeable {
 
-    private val interpreterLazy = lazy { Interpreter(loadModel(), Interpreter.Options().setNumThreads(2)) }
+    private val interpreterLazy = lazy { Interpreter(loadModel(), Interpreter.Options().setNumThreads(1)) }
     private val interpreter: Interpreter by interpreterLazy
 
     /** YAMNet's class names (display_name), in output order. */

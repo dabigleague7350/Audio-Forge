@@ -98,7 +98,7 @@ class MetadataRepository(
             catch (e: Exception) { Log.w(TAG, "TheAudioDB song search failed", e) }
         }
         if (!reached) throw IOException("Music catalogues could not be reached. Check your connection and enabled services.")
-        results.values.take(24)
+        rankSongMatches(results.values.toList(), title, artist).take(24)
     }
 
     /** Whether each music service answers right now, as (name, reachable) in the order they are asked. */

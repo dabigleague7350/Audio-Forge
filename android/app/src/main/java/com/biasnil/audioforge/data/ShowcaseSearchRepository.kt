@@ -51,22 +51,48 @@ object ShowcaseSearchRepository {
         val clean = query.trim()
         require(clean.isNotEmpty()) { "Enter a song or level to search for." }
         var failure: Exception? = null
+        val fetchLimit = maxOf(limit.coerceIn(1, 20), 15)
         try {
-            val archived = searchArchive(clean, limit)
+            val archived = rankForQuery(clean, searchArchive(clean, fetchLimit), limit)
             if (archived.isNotEmpty()) return archived
         } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { failure = e }
         try {
-            val direct = searchYoutube(clean, limit)
+            val direct = rankForQuery(clean, searchYoutube(clean, fetchLimit), limit)
             if (direct.isNotEmpty()) return direct
         } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { failure = e }
         for (host in PIPED_HOSTS) {
             try {
-                val found = searchPiped(host, clean, limit)
+                val found = rankForQuery(clean, searchPiped(host, clean, fetchLimit), limit)
                 if (found.isNotEmpty()) return found
             } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { failure = failure ?: e }
         }
         if (failure != null) throw IOException("Video search is unreachable right now (${failure.message}). Check the connection and try again.")
         return emptyList()
+    }
+
+
+    /** Prefer titles that contain the searched game/song words; drop obvious unrelated results. */
+    private fun rankForQuery(query: String, results: List<ShowcaseVideo>, limit: Int): List<ShowcaseVideo> {
+        val ignored = setOf("gameplay", "playthrough", "video", "videos", "full", "official", "music", "soundtrack", "ost", "trailer", "hd", "4k", "the", "and")
+        val wanted = query.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+            .split(Regex("\\s+" )).filter { it.length > 1 && it !in ignored }.toSet()
+        if (wanted.isEmpty()) return results.take(limit.coerceIn(1, 20))
+        return results.mapIndexedNotNull { index, video ->
+            val title = video.title.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+                .split(Regex("\\s+" )).filter { it.isNotBlank() }.toSet()
+            val matches = wanted.intersect(title).size
+            val required = when {
+                wanted.size == 1 -> 1
+                wanted.size == 2 -> 1
+                else -> 2
+            }
+            if (matches < required) null
+            else {
+                val phraseBonus = if (video.title.lowercase().contains(query.lowercase())) 35 else 0
+                Triple(video, (matches * 100 / wanted.size) + phraseBonus, index)
+            }
+        }.sortedWith(compareByDescending<Triple<ShowcaseVideo, Int, Int>> { it.second }.thenBy { it.third })
+            .take(limit.coerceIn(1, 20)).map { it.first }
     }
 
     /** Checks each video route once, for the finder's Connect and test button. */
@@ -82,7 +108,7 @@ object ShowcaseSearchRepository {
     private suspend fun searchArchive(clean: String, limit: Int): List<ShowcaseVideo> = withContext(Dispatchers.IO) {
         val query = "(" + clean.replace("\"", " ") + ") AND mediatype:movies"
         val address = "https://archive.org/advancedsearch.php?q=" + URLEncoder.encode(query, "UTF-8") +
-            "&fl%5B%5D=identifier&fl%5B%5D=title&fl%5B%5D=creator&fl%5B%5D=runtime&sort%5B%5D=downloads+desc&rows=" +
+            "&fl%5B%5D=identifier&fl%5B%5D=title&fl%5B%5D=creator&fl%5B%5D=runtime&rows=" +
             limit.coerceIn(1, 20) + "&output=json"
         val connection = (URL(address).openConnection() as HttpURLConnection).apply {
             connectTimeout = 8_000
@@ -141,7 +167,9 @@ object ShowcaseSearchRepository {
             val out = ArrayList<ShowcaseVideo>()
             for (i in 0 until items.length()) {
                 val item = items.optJSONObject(i) ?: continue
-                val id = item.optString("url").substringAfter("v=", "").substringBefore('&')
+                val rawUrl = item.optString("url")
+                val id = if (rawUrl.contains("v=")) rawUrl.substringAfter("v=").substringBefore('&')
+                    else rawUrl.substringAfterLast('/').substringBefore('?').trim()
                 if (id.isBlank()) continue
                 val seconds = item.optLong("duration", -1)
                 val length = if (seconds >= 0) "%d:%02d".format(seconds / 60, seconds % 60) else ""

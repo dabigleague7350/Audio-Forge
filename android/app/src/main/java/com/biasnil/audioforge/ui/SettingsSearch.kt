@@ -240,9 +240,9 @@ val LocalSettingFocus = staticCompositionLocalOf<String?> { null }
  */
 @OptIn(ExperimentalFoundationApi::class) // BringIntoViewRequester, on older Compose versions
 @Composable
-fun SettingAnchor(id: String, content: @Composable () -> Unit) {
+fun SettingAnchor(id: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     if (LocalSettingFocus.current != id) {
-        Column(settingCard()) { content() }
+        Column(modifier.then(settingCard())) { content() }
         return
     }
     val requester = remember { BringIntoViewRequester() }
@@ -260,7 +260,7 @@ fun SettingAnchor(id: String, content: @Composable () -> Unit) {
         label = "settingHighlight",
     )
     Column(
-        Modifier
+        modifier
             .bringIntoViewRequester(requester)
             .then(settingCard())
             .background(tint)

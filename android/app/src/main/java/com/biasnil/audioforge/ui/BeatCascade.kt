@@ -129,10 +129,10 @@ private class CascadeRun(val plan: CascadePlan, val level: Int, val title: Strin
     var score by mutableIntStateOf(0)
     var combo by mutableIntStateOf(0)
     var maxCombo = 0
-    var n300 = 0
-    var n100 = 0
-    var n50 = 0
-    var misses = 0
+    var n300 by mutableIntStateOf(0)
+    var n100 by mutableIntStateOf(0)
+    var n50 by mutableIntStateOf(0)
+    var misses by mutableIntStateOf(0)
     val judged: Int get() = n300 + n100 + n50 + misses
     val accuracy: Float get() = if (judged == 0) 1f else (300f * n300 + 100f * n100 + 50f * n50) / (300f * judged)
 
@@ -226,7 +226,10 @@ fun BeatCascadePage(onBack: () -> Unit) {
     val view = LocalView.current
     DisposableEffect(Unit) {
         AeroSounds.minigameActive = true
-        onDispose { AeroSounds.minigameActive = false; MinigameRun.playing = false }
+        onDispose {
+            AeroSounds.minigameActive = false
+            MinigameRun.playing = false
+        }
     }
     val measurer = rememberTextMeasurer()
     val accent = rememberStageAccent(track)
@@ -251,6 +254,11 @@ fun BeatCascadePage(onBack: () -> Unit) {
     var pendingTest by remember { mutableStateOf(false) }
     val areaPx = remember { IntArray(2) }
     var intro by remember { mutableStateOf(false) }
+    DisposableEffect(phase) {
+        val playingGame = phase == 1
+        if (playingGame) playback.setStopAtTrackEnd(true)
+        onDispose { if (playingGame) playback.setStopAtTrackEnd(false) }
+    }
     // From Play until the page is left (ready screen excluded): the host draws no background behind the game.
     androidx.compose.runtime.SideEffect { MinigameRun.playing = phase != 0 }
 
@@ -354,7 +362,12 @@ fun BeatCascadePage(onBack: () -> Unit) {
             val state = playback.state.value
             val lastTile = if (r.n > 0) maxOf(r.plan.times[r.n - 1], r.plan.times.indices.maxOfOrNull { r.plan.times[it] + r.plan.holds[it] } ?: 0L) else 0L
             val ended = !state.isPlaying && state.durationMs > 0 && pos >= state.durationMs - 1500L
-            if (r.firstPending >= r.n && r.heldIdx.all { it < 0 } && (ended || pos > lastTile + 2500L)) {
+            if (ended) {
+                finish(showCard = settings.beatResultCard, stopPlayback = true)
+                break
+            }
+            if (r.firstPending >= r.n && r.heldIdx.all { it < 0 } && pos > lastTile + 2500L) {
+                // A genuinely exhausted plan can still finish before a longer source track.
                 finish(showCard = settings.beatResultCard)
                 break
             }
@@ -782,10 +795,14 @@ private fun CascadeHud(run: CascadeRun, accent: Color, title: String, paused: Bo
                 Icon(if (paused) AppIcons.Play else AppIcons.Pause, contentDescription = if (paused) "Resume" else "Pause", tint = Color.White)
             }
         }
-        if (showScore) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Pill("%,d".format(run.score), accent, big = true)
-            Pill(if (run.combo > 1) "${run.combo}x \u00D7%.1f".format(run.multiplier) else "", accent, big = false)
-            Pill(rankFor(run.accuracy, run.misses) + "  %.1f%%".format(run.accuracy * 100f), accent, big = false)
+        if (showScore) {
+            MinigameMetricStrip(
+                score = run.score,
+                combo = run.combo,
+                accuracy = run.accuracy,
+                misses = run.misses,
+                accent = accent,
+            )
         }
         Spacer(Modifier.height(6.dp))
         // How far into the song.

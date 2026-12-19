@@ -148,10 +148,10 @@ private class OrbitRun(val plan: OrbitPlan, val title: String) {
     var score by androidx.compose.runtime.mutableIntStateOf(0)
     var combo by androidx.compose.runtime.mutableIntStateOf(0)
     var maxCombo = 0
-    var n300 = 0
-    var n100 = 0
-    var n50 = 0
-    var misses = 0
+    var n300 by androidx.compose.runtime.mutableIntStateOf(0)
+    var n100 by androidx.compose.runtime.mutableIntStateOf(0)
+    var n50 by androidx.compose.runtime.mutableIntStateOf(0)
+    var misses by androidx.compose.runtime.mutableIntStateOf(0)
     var lastKind = -1
     var lastAt = 0L
     var missFlashAt = 0L
@@ -176,7 +176,10 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
     val view = LocalView.current
     DisposableEffect(Unit) {
         AeroSounds.minigameActive = true
-        onDispose { AeroSounds.minigameActive = false; MinigameRun.playing = false }
+        onDispose {
+            AeroSounds.minigameActive = false
+            MinigameRun.playing = false
+        }
     }
     val accent = rememberStageAccent(track)
     val playable = track != null && !track.isRadio && track.durationMs >= 20_000L
@@ -199,6 +202,11 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
     var result by remember { mutableStateOf<BeatResult?>(null) }
     var pendingTest by remember { mutableStateOf(false) }
     var tick by remember { mutableIntStateOf(0) }
+    DisposableEffect(phase) {
+        val playingGame = phase == 1
+        if (playingGame) playback.setStopAtTrackEnd(true)
+        onDispose { if (playingGame) playback.setStopAtTrackEnd(false) }
+    }
     androidx.compose.runtime.SideEffect { MinigameRun.playing = phase != 0 }
 
     fun finish(showCard: Boolean) {
@@ -305,8 +313,8 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
             while (live.first < live.n && live.state[live.first] != 0) live.first++
             val state = playback.state.value
             val lastTime = live.plan.times.lastOrNull() ?: 0L
-            if ((state.durationMs > 0 && pos >= state.durationMs - 800L && !state.isPlaying) ||
-                (live.first >= live.n && pos > lastTime + 1600L)) {
+            val ended = state.durationMs > 0 && pos >= state.durationMs - 800L && !state.isPlaying
+            if (ended || (live.first >= live.n && pos > lastTime + 1600L)) {
                 finish(settings.beatResultCard)
                 break
             }
@@ -553,11 +561,6 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("BUBBLES ORBIT", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
-                    // Round 9: the score is the score -- it shows whether or not the optional HUD is on.
-                    Text("%,d".format(live.score), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
-                    if (live.combo > 1) {
-                        Text("${live.combo}x COMBO", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                    }
                     if (settings.beatShowJudgement && live.lastKind >= 0 && SystemClock.uptimeMillis() - live.lastAt < 850L) {
                         val judgement = when (live.lastKind) { 3 -> "300"; 2 -> "100"; 1 -> "50"; else -> "MISS" }
                         val judgementColor = when (live.lastKind) { 3 -> Color(0xFF6BE4FF); 2 -> Color(0xFF9CFF8A); 1 -> Color(0xFFFFD54F); else -> Color(0xFFFF6B8B) }
@@ -567,6 +570,16 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
                 FilledIconButton(onClick = { paused = true; playback.pause() }) {
                     Icon(AppIcons.Pause, contentDescription = "Pause", tint = Color.White)
                 }
+            }
+            if (settings.beatShowHud) {
+                MinigameMetricStrip(
+                    score = live.score,
+                    combo = live.combo,
+                    accuracy = live.accuracy,
+                    misses = live.misses,
+                    accent = accent,
+                    modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 58.dp, start = 12.dp, end = 12.dp),
+                )
             }
             if (paused) {
                 GameMenuCard(

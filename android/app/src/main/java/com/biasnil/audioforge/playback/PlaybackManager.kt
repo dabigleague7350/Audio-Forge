@@ -197,6 +197,8 @@ class PlaybackManager(
     private val active: Slot get() = slots[activeIndex]
     private val incoming: Slot get() = slots[1 - activeIndex]
     private var crossfading = false
+    /** Rhythm games own the end of the current song; do not auto-advance their queue. */
+    private var stopAtTrackEnd = false
     /** This crossfade's length, in real time. */
     private var fadeLengthMs = 0f
     /** Gapless: the next song is queued in the active player, which moves to it on the exact sample. */
@@ -328,6 +330,17 @@ class PlaybackManager(
     }
 
     fun pause() = active.player.pause()
+
+    /** Enable while a minigame is on screen; disabling restores normal queue transitions. */
+    fun setStopAtTrackEnd(enabled: Boolean) {
+        if (stopAtTrackEnd == enabled) return
+        stopAtTrackEnd = enabled
+        if (enabled) {
+            abortHandOff()
+            queue.cancelPendingNext()
+            publish()
+        }
+    }
 
     /** A manual skip always hard-cuts, discarding any fade in progress (same as the desktop). */
     fun next() {
@@ -788,11 +801,12 @@ class PlaybackManager(
         }
         if (!player.isPlaying) return
         // Smart transitions: the trimmed end (silence after the music) counts as the end.
-        if (active.endMs < length - 300 && cursor >= active.endMs) {
+        // A minigame must hear the whole current track and finish itself, not jump to another song.
+        if (!stopAtTrackEnd && active.endMs < length - 300 && cursor >= active.endMs) {
             if (gaplessQueued) player.seekToNextMediaItem() else advance(fromAutoAdvance = true)
             return
         }
-        if (sleepTimer != SleepTimer.EndOfTrack && abRepeat == AbRepeat.Off && queue.repeatMode != RepeatMode.One) {
+        if (!stopAtTrackEnd && sleepTimer != SleepTimer.EndOfTrack && abRepeat == AbRepeat.Off && queue.repeatMode != RepeatMode.One) {
             prepareHandOff(cursor, length)
         }
     }
@@ -1241,8 +1255,15 @@ class PlaybackManager(
             wakeTick()
             if (slot !== active) return
             if (playbackState == Player.STATE_ENDED) {
-                // Crossfade-off path, or a fade that couldn't start (end of queue).
-                if (crossfading) finalizeCrossfade() else advance(fromAutoAdvance = true)
+                if (stopAtTrackEnd) {
+                    // Keep the finished track selected for the game's results/exit flow.
+                    abortHandOff()
+                    queue.cancelPendingNext()
+                } else if (crossfading) {
+                    finalizeCrossfade()
+                } else {
+                    advance(fromAutoAdvance = true)
+                }
             }
             publish()
         }
