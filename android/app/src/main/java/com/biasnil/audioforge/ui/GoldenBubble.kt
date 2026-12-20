@@ -90,7 +90,10 @@ fun GoldenFanfareOverlay() {
     val rare = AeroBubbles.lastWasRare
     // The cast, one after another, every golden bubble: no art-style-by-year any more.
     val who = if (rare) RARE_CHARACTER else CAST[(number - 1).coerceAtLeast(0) % CAST.size]
-    val characterImage = ImageBitmap.imageResource(stickerResource(who))
+    val characterImage = stickerResource(who)?.let { ImageBitmap.imageResource(it) }
+    val badgeLetter = remember(version) {
+        measurer.measure(who.name.take(1), TextStyle(fontSize = 76.sp, fontWeight = FontWeight.Black, color = Color.White))
+    }
     LaunchedEffect(version) {
         if (version > 0) {
             progress.snapTo(0f)
@@ -108,7 +111,9 @@ fun GoldenFanfareOverlay() {
     }
     val sub = remember(version) {
         measurer.measure(
-            if (rare) "${who.name} \u00B7 rare find \u00B7 about 1 in ${AeroBubbles.RARE_ONE_IN} golden bubbles" else "${who.name} \u00B7 virtual singer \u00B7 ${AeroBubbles.total} pops in all",
+            if (rare) "${who.name} \u00B7 rare find \u00B7 about 1 in ${AeroBubbles.RARE_ONE_IN} golden bubbles"
+            else if (characterImage == null) "${who.name} \u00B7 guest badge \u00B7 ${AeroBubbles.total} pops in all"
+            else "${who.name} \u00B7 virtual singer \u00B7 ${AeroBubbles.total} pops in all",
             TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
         )
     }
@@ -131,7 +136,7 @@ fun GoldenFanfareOverlay() {
         val exit = ((ms - (total - 380f)) / 380f).coerceIn(0f, 1f)
         val settled = enter >= 1f && exit <= 0f
         val stickerW = (if (landscape) 128.dp else 176.dp).toPx()
-        val stickerH = stickerW * characterImage.height / characterImage.width
+        val stickerH = characterImage?.let { stickerW * it.height / it.width } ?: stickerW * 0.92f
         val top = centre.y - 36.dp.toPx()
         val sizeMul = (easeOutBack(enter) * (1f - exit)).coerceAtLeast(0f)
         // Starts low, inside the bubble, and rises as she grows.
@@ -179,12 +184,37 @@ fun GoldenFanfareOverlay() {
         if (sizeMul > 0.01f) {
             rotate(degrees = rot, pivot = foot) {
                 scale(scaleX = sx * sizeMul, scaleY = sy * sizeMul, pivot = foot) {
-                    drawImage(
-                        image = characterImage,
-                        dstOffset = IntOffset((centre.x - stickerW / 2f).roundToInt(), (foot.y - stickerH).roundToInt()),
-                        dstSize = IntSize(stickerW.roundToInt().coerceAtLeast(1), stickerH.roundToInt().coerceAtLeast(1)),
-                        alpha = (1f - exit * exit).coerceIn(0f, 1f),
-                    )
+                    if (characterImage != null) {
+                        drawImage(
+                            image = characterImage,
+                            dstOffset = IntOffset((centre.x - stickerW / 2f).roundToInt(), (foot.y - stickerH).roundToInt()),
+                            dstSize = IntSize(stickerW.roundToInt().coerceAtLeast(1), stickerH.roundToInt().coerceAtLeast(1)),
+                            alpha = (1f - exit * exit).coerceIn(0f, 1f),
+                        )
+                    } else {
+                        // No solo source image was supplied for Neru/Gumi: celebrate the guest with
+                        // a designed initial badge rather than reusing/cropping another character's art.
+                        val badgeAlpha = (1f - exit * exit).coerceIn(0f, 1f)
+                        val badgeTop = foot.y - stickerH
+                        drawRoundRect(
+                            color = who.hair.copy(alpha = badgeAlpha),
+                            topLeft = Offset(centre.x - stickerW / 2f, badgeTop),
+                            size = Size(stickerW, stickerH),
+                            cornerRadius = CornerRadius(28.dp.toPx(), 28.dp.toPx()),
+                        )
+                        drawRoundRect(
+                            color = Color.White.copy(alpha = 0.72f * badgeAlpha),
+                            topLeft = Offset(centre.x - stickerW / 2f + 4.dp.toPx(), badgeTop + 4.dp.toPx()),
+                            size = Size(stickerW - 8.dp.toPx(), stickerH - 8.dp.toPx()),
+                            cornerRadius = CornerRadius(24.dp.toPx(), 24.dp.toPx()),
+                            style = Stroke(width = 2.dp.toPx()),
+                        )
+                        drawText(
+                            badgeLetter,
+                            topLeft = Offset(centre.x - badgeLetter.size.width / 2f, badgeTop + (stickerH - badgeLetter.size.height) / 2f),
+                            shadow = Shadow(Color.Black.copy(alpha = 0.28f * badgeAlpha), Offset(0f, 3f), 8f),
+                        )
+                    }
                 }
             }
         }
@@ -323,8 +353,8 @@ private fun DrawScope.drawRareBurst(c: Offset, p: Float) {
 
 
 // ---------------------------------------------------------------------------------------------
-// Shared identity data for the Vocal-synth guest cast. Their supplied stickers are the artwork;
-// the palette is retained only for the golden-bubble glow.
+// Shared identity data for the Vocal-synth guest cast. The palette drives guest badges and the fanfare glow;
+// image resources are nullable when no individual source portrait was supplied.
 // ---------------------------------------------------------------------------------------------
 
 private data class Character(
@@ -346,25 +376,27 @@ private val RARE_CHARACTER = Character(
     "Miku Encore", "Encore time! One more song~", Color(0xFF75D9D0),
 )
 
-private fun stickerResource(character: Character): Int = when (character.name) {
+private fun stickerResource(character: Character): Int? = when (character.name) {
     "Miku", "Miku Encore" -> R.drawable.vocaloid_miku
     "Teto" -> R.drawable.vocaloid_teto
-    "Neru" -> R.drawable.vocaloid_neru
-    "Gumi" -> R.drawable.vocaloid_gumi
-    else -> R.drawable.vocaloid_miku
+    // The supplied archive has only a shared ensemble image for these guests, not solo source art.
+    // Keep that group image in the gallery; use an identity badge for Home/fanfare instead.
+    "Neru", "Gumi" -> null
+    else -> null
 }
 
 /** Which character sits on Home as the mascot: round and round the cast, one after another. */
 internal class MascotLook(
-    val image: Int,
+    val image: Int?,
     val name: String,
     val line: String,
+    val color: Color,
 )
 
 internal fun mascotFor(index: Int): MascotLook = lookOf(CAST[index.mod(CAST.size)])
 
 private fun lookOf(ch: Character) = MascotLook(
-    image = stickerResource(ch), name = ch.name, line = ch.line,
+    image = stickerResource(ch), name = ch.name, line = ch.line, color = ch.hair,
 )
 
 /** Everybody in the guest cast, in order, for the minigame roster and Home rotation. */
@@ -394,8 +426,8 @@ private fun DrawScope.drawSpeech(tip: Offset, text: androidx.compose.ui.text.Tex
 }
 
 /**
- * The Vocal-synth guest list on the minigame page. The four singers use the same artwork as Home and
- * the golden-bubble fanfare; the Miku encore cameo stays hidden until it has been found.
+ * The Vocal-synth guest list on the minigame page. Miku/Teto use supplied source art; Neru/Gumi use
+ * identity badges because their solo portraits were not included. The Miku encore stays hidden until found.
  */
 @Composable
 fun AnimeRoster() {

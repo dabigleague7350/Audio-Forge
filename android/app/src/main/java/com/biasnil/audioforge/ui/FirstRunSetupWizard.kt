@@ -63,6 +63,9 @@ import com.biasnil.audioforge.R
 internal data class FirstRunChoices(
     val languageTag: String?,
     val favoriteMascot: String,
+    val mascotAutoRotate: Boolean,
+    val mascotMotion: Boolean,
+    val mascotReactions: Boolean,
     val homeBrowseChips: Boolean,
     val homeBeatCard: Boolean,
     val includePhoneLibrary: Boolean,
@@ -94,6 +97,9 @@ internal fun FirstRunSetupWizard(
     var uiSounds by rememberSaveable { mutableStateOf(true) }
     var mirrorLayout by rememberSaveable { mutableStateOf(initialMirrorLayout || initialLanguage == "ar") }
     var favoriteMascot by rememberSaveable { mutableStateOf(initialFavorite) }
+    var mascotAutoRotate by rememberSaveable { mutableStateOf(true) }
+    var mascotMotion by rememberSaveable { mutableStateOf(true) }
+    var mascotReactions by rememberSaveable { mutableStateOf(true) }
     var crossfade by rememberSaveable { mutableStateOf(false) }
 
     val preset = HomePreset.entries.firstOrNull { it.name == presetName } ?: HomePreset.Balanced
@@ -124,17 +130,14 @@ internal fun FirstRunSetupWizard(
                     Text("AUDIO FORGE", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 2.2.sp)
                     Text("Make it yours.", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Black)
                     Text("A few quick choices before the music starts.", color = Color.White.copy(alpha = 0.76f), fontSize = 13.sp)
+                    Text("Miku, Teto, Neru and Gumi are your guest cast.", color = accent.copy(alpha = 0.94f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 }
-                Box(
-                    Modifier
-                        .size(70.dp)
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(Color.White.copy(alpha = 0.10f))
-                        .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(22.dp)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text("♫", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Black)
-                }
+                Image(
+                    painter = painterResource(R.drawable.vocaloid_miku),
+                    contentDescription = "Original full-frame Hatsune Miku artwork from the supplied archive",
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                    modifier = Modifier.size(width = 104.dp, height = 122.dp).clip(RoundedCornerShape(18.dp)),
+                )
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -205,44 +208,44 @@ internal fun FirstRunSetupWizard(
                                 }
                                 Text("Who should greet you first?", color = deep, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                    listOf("Miku", "Teto", "Neru", "Gumi").forEach { guest ->
+                                    listOf(
+                                        "Miku" to Color(0xFF36BFC2),
+                                        "Teto" to Color(0xFFD94A63),
+                                        "Neru" to Color(0xFFE4B43F),
+                                        "Gumi" to Color(0xFF68AE55),
+                                    ).forEach { (guest, guestColor) ->
                                         val selected = favoriteMascot == guest
-                                        val guestScale by animateFloatAsState(
-                                            targetValue = if (selected) 1.08f else 1f,
-                                            label = "favorite-guest-$guest",
-                                        )
-                                        val avatar = when (guest) {
-                                            "Teto" -> R.drawable.vocaloid_teto
-                                            "Neru" -> R.drawable.vocaloid_neru
-                                            "Gumi" -> R.drawable.vocaloid_gumi
-                                            else -> R.drawable.vocaloid_miku
-                                        }
                                         Column(
                                             Modifier.weight(1f)
                                                 .clip(RoundedCornerShape(14.dp))
-                                                .background(if (selected) Color(0xFFE0F7F5) else Color.White)
-                                                .border(if (selected) 1.5.dp else 1.dp, if (selected) Color(0xFF23A8A2) else deep.copy(alpha = 0.10f), RoundedCornerShape(14.dp))
+                                                .background(if (selected) guestColor.copy(alpha = 0.16f) else Color.White)
+                                                .border(if (selected) 1.8.dp else 1.dp, if (selected) guestColor else deep.copy(alpha = 0.10f), RoundedCornerShape(14.dp))
                                                 .clickable { favoriteMascot = guest }
-                                                .padding(vertical = 8.dp, horizontal = 2.dp),
+                                                .padding(vertical = 10.dp, horizontal = 2.dp),
                                             horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                                            verticalArrangement = Arrangement.spacedBy(5.dp),
                                         ) {
-                                            Image(
-                                                painterResource(avatar),
-                                                contentDescription = guest,
-                                                modifier = Modifier.size(48.dp).graphicsLayer { scaleX = guestScale; scaleY = guestScale },
-                                            )
+                                            Box(
+                                                Modifier.size(34.dp).clip(CircleShape).background(guestColor),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Text(guest.take(1), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black)
+                                            }
                                             Text(guest, color = deep, fontSize = 10.sp, fontWeight = if (selected) FontWeight.Black else FontWeight.Medium)
+                                            if (selected) Text("FIRST", color = guestColor, fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
                                         }
                                     }
                                 }
-                                Text("Your chosen guest starts the welcome. Tap the Home companion anytime to meet the others.", color = deep.copy(alpha = 0.66f), fontSize = 11.sp)
+                                Text("These are character choices, not four cropped portraits. Miku and Teto use supplied full-frame source art; Neru and Gumi use clearly labeled identity cards because no solo images were included.", color = deep.copy(alpha = 0.66f), fontSize = 11.sp)
                             }
                             2 -> {
                                 Text("Set your essentials", color = deep, fontSize = 22.sp, fontWeight = FontWeight.Black)
                                 Text("Start with sensible defaults. You can revisit every switch later.", color = deep.copy(alpha = 0.70f), fontSize = 13.sp)
                                 SetupSwitchRow("Use music on this device", "Include the songs already stored on your phone.", includePhoneLibrary) { includePhoneLibrary = it }
-                                SetupSwitchRow("Lively companion", "Show a rotating character with gentle reactions on Home.", companions) { companions = it }
+                                SetupSwitchRow("Lively companion", "Show the guest artwork and supportive messages on Home.", companions) { companions = it }
+                                SetupSwitchRow("Rotate the guest", "Let Miku, Teto, Neru and Gumi take turns greeting you.", mascotAutoRotate) { mascotAutoRotate = it }
+                                SetupSwitchRow("Animate the guest", "Gentle breathing and a small bounce when tapped.", mascotMotion) { mascotMotion = it }
+                                SetupSwitchRow("Supportive reactions", "Short music-themed messages; never interrupt playback.", mascotReactions) { mascotReactions = it }
                                 SetupSwitchRow("Interface sounds", "Soft taps and page sounds. They duck while music plays.", uiSounds) { uiSounds = it }
                                 SetupSwitchRow("Mirror the layout", "Useful for right-to-left reading or a left-handed layout.", mirrorLayout) { mirrorLayout = it }
                                 SetupSwitchRow("Crossfade tracks", "Blend the end of one song into the next.", crossfade) { crossfade = it }
@@ -253,7 +256,11 @@ internal fun FirstRunSetupWizard(
                                 SummaryRow("Language", languageTag?.let(AppLanguage::nativeName) ?: "System default")
                                 SummaryRow("Home layout", preset.title)
                                 SummaryRow("Device music", if (includePhoneLibrary) "Included" else "Not included")
+                                SummaryRow("First greeting", favoriteMascot)
                                 SummaryRow("Companion", if (companions) "On" else "Off")
+                                SummaryRow("Guest rotation", if (mascotAutoRotate) "On" else "Off")
+                                SummaryRow("Guest animation", if (mascotMotion) "On" else "Off")
+                                SummaryRow("Supportive reactions", if (mascotReactions) "On" else "Off")
                                 SummaryRow("Interface sounds", if (uiSounds) "On" else "Off")
                                 SummaryRow("Right-to-left layout", if (mirrorLayout) "On" else "Off")
                                 SummaryRow("Crossfade", if (crossfade) "On" else "Off")
@@ -280,6 +287,9 @@ internal fun FirstRunSetupWizard(
                         onClick = {
                             presetName = HomePreset.Balanced.name
                             favoriteMascot = "Miku"
+                            mascotAutoRotate = true
+                            mascotMotion = true
+                            mascotReactions = true
                             includePhoneLibrary = true
                             companions = true
                             uiSounds = true
@@ -296,6 +306,9 @@ internal fun FirstRunSetupWizard(
                             FirstRunChoices(
                                 languageTag = languageTag,
                                 favoriteMascot = favoriteMascot,
+                                mascotAutoRotate = mascotAutoRotate,
+                                mascotMotion = mascotMotion,
+                                mascotReactions = mascotReactions,
                                 homeBrowseChips = preset.browse,
                                 homeBeatCard = preset.beatCard,
                                 includePhoneLibrary = includePhoneLibrary,

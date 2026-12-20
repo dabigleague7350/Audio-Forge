@@ -124,7 +124,7 @@ data class AppSettings(
     val frutigerAero: Boolean = true,
     /** The Aqua look: an underwater world. */
     val aquaLook: Boolean = false,
-    /** One of the extra Frutiger looks on top of Aero: 0 none, 1 Aurora, 2 Metro, 3 Dark Aero, 4 Technozen, 6 Cosmos. */
+    /** One of the four extra Frutiger looks on top of Aero: 0 none, 1 Aurora, 2 Metro, 3 Dark Aero, 4 Technozen. */
     val extraLook: Int = 0,
     /** The Eco look: green hills, wind turbines and a blue sky. */
     val ecoLook: Boolean = false,
@@ -146,7 +146,7 @@ data class AppSettings(
     val beatShowJudgement: Boolean = true,
     /** Beat Bubbles: the results card at the end of a song. */
     val beatResultCard: Boolean = true,
-    /** 0 slow, 1 normal, 2 fast, 3 furious. */
+    /** 0 slow, 1 normal, 2 fast. */
     val beatApproach: Int = 1,
     /** Beat Bubbles difficulty: 0 Easy (only the main tune, slow rings, big bubbles), 1 Normal, 2 Hard (every beat and note). */
     val beatDifficulty: Int = 0,
@@ -156,18 +156,20 @@ data class AppSettings(
     val beatBubbleDelayMs: Int = 350,
     /** Which notes the bubbles follow: 0 lead, 1 backing, 2 both. */
     val beatTuneFocus: Int = 2,
-    /** How many notes get a bubble: 0 sparse, 1 normal, 2 dense. */
-    val beatDensity: Int = 1,
-    /** Bubble size on top of the difficulty: 0 small, 1 normal, 2 large. */
-    val beatSize: Int = 1,
     /** Background bubbles of the glass looks: 0 off, 1 calm, 2 classic. */
     val bubbleLook: Int = 1,
     /** The anime mascot beside the greeting on Home. */
     val animeMascot: Boolean = true,
-    /** First-run preferences have been chosen. False only for a fresh installation. */
+    /** Legacy onboarding completion flag. New builds use onboardingVersion for upgrade-safe gating. */
     val onboardingComplete: Boolean = false,
     /** Which vocal-synth guest greets the user first; tapping the Home companion still rotates the cast. */
     val mascotFavorite: String = "Miku",
+    /** New-user welcome flow version. A versioned gate also appears on upgrades from older mascot patches. */
+    val onboardingVersion: Int = 0,
+    /** Companion presentation preferences. */
+    val mascotAutoRotate: Boolean = true,
+    val mascotMotion: Boolean = true,
+    val mascotReactions: Boolean = true,
     /** Music services behind Find missing info / covers: Apple (iTunes), Deezer and MusicBrainz, each on or off. */
     val lookupApple: Boolean = true,
     val lookupDeezer: Boolean = true,
@@ -435,7 +437,7 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 frutigerAero = root.optBoolean("frutigerAero", true) ||
                     root.optBoolean("windows7Look", false) || root.optBoolean("aeroSeven", false),
                 aquaLook = root.optBoolean("aquaLook", false),
-                extraLook = when (val saved = root.optInt("extraLook", 0)) { 5 -> 1; in 0..4 -> saved; 6 -> 6; else -> 0 }, // 0 none, 1 Aurora, 2 Metro, 3 Dark Aero, 4 Technozen, 6 Cosmos (5 was Neo, long gone: Aurora). Dark Aero used to be turned into Metro here after every restart.
+                extraLook = when (val saved = root.optInt("extraLook", 0)) { 3 -> 2; 5 -> 1; 4 -> 4; in 0..2 -> saved; else -> 0 }, // Neo (5) and Dark Aero (3) are gone: fall back to Aurora / Metro
                 ecoLook = root.optBoolean("ecoLook", false),
                 bubblesPopped = root.optInt("bubblesPopped", 0).coerceAtLeast(0),
                 goldenBubbles = root.optInt("goldenBubbles", 0).coerceAtLeast(0),
@@ -447,18 +449,20 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 beatShowHud = root.optBoolean("beatShowHud", true),
                 beatShowJudgement = root.optBoolean("beatShowJudgement", true),
                 beatResultCard = root.optBoolean("beatResultCard", true),
-                beatApproach = root.optInt("beatApproach", 1).coerceIn(0, 3),
-                beatDifficulty = root.optInt("beatDifficulty", 0).coerceIn(0, 3),
+                beatApproach = root.optInt("beatApproach", 1).coerceIn(0, 2),
+                beatDifficulty = root.optInt("beatDifficulty", 0).coerceIn(0, 2),
                 beatSyncMs = root.optInt("beatSyncMs", 0).coerceIn(-300, 300),
                 beatBubbleDelayMs = root.optInt("beatBubbleDelayMs", 350).coerceIn(0, 800),
-                beatTuneFocus = root.optInt("beatTuneFocus", 2).coerceIn(0, 3),
-                beatDensity = root.optInt("beatDensity", 1).coerceIn(0, 2),
-                beatSize = root.optInt("beatSize", 1).coerceIn(0, 2),
+                beatTuneFocus = root.optInt("beatTuneFocus", 2).coerceIn(0, 2),
                 bubbleLook = root.optInt("bubbleLook", 1).coerceIn(0, 2),
                 animeMascot = root.optBoolean("animeMascot", true),
-                // Existing installs should keep their current Home: only a new store file runs setup.
-                onboardingComplete = root.optBoolean("onboardingComplete", true),
+                // Versioned separately from the legacy boolean so older installs see the updated setup once.
+                onboardingComplete = root.optBoolean("onboardingComplete", false),
                 mascotFavorite = root.optString("mascotFavorite", "Miku").takeIf { it in setOf("Miku", "Teto", "Neru", "Gumi") } ?: "Miku",
+                onboardingVersion = root.optInt("onboardingVersion", 0).coerceAtLeast(0),
+                mascotAutoRotate = root.optBoolean("mascotAutoRotate", true),
+                mascotMotion = root.optBoolean("mascotMotion", true),
+                mascotReactions = root.optBoolean("mascotReactions", true),
                 lookupApple = root.optBoolean("lookupApple", true),
                 lookupDeezer = root.optBoolean("lookupDeezer", true),
                 lookupMusicBrainz = root.optBoolean("lookupMusicBrainz", true),
@@ -599,12 +603,14 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
             .put("beatSyncMs", settings.beatSyncMs)
             .put("beatBubbleDelayMs", settings.beatBubbleDelayMs)
             .put("beatTuneFocus", settings.beatTuneFocus)
-            .put("beatDensity", settings.beatDensity)
-            .put("beatSize", settings.beatSize)
             .put("bubbleLook", settings.bubbleLook)
             .put("animeMascot", settings.animeMascot)
             .put("onboardingComplete", settings.onboardingComplete)
             .put("mascotFavorite", settings.mascotFavorite)
+            .put("onboardingVersion", settings.onboardingVersion)
+            .put("mascotAutoRotate", settings.mascotAutoRotate)
+            .put("mascotMotion", settings.mascotMotion)
+            .put("mascotReactions", settings.mascotReactions)
             .put("lookupApple", settings.lookupApple)
             .put("lookupDeezer", settings.lookupDeezer)
             .put("lookupMusicBrainz", settings.lookupMusicBrainz)

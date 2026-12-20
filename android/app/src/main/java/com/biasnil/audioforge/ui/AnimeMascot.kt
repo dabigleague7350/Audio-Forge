@@ -2,13 +2,18 @@ package com.biasnil.audioforge.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -24,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -51,20 +57,59 @@ internal class FigureMotion {
 
 /** Draws the selected Vocal-synth guest with the same motion in Home and the roster. */
 @Composable
-internal fun AnimeFigure(look: MascotLook, motion: FigureMotion, modifier: Modifier = Modifier) {
-    Image(
-        painter = painterResource(look.image),
-        contentDescription = "${look.name}, Track Fusion listening companion",
-        contentScale = ContentScale.Fit,
-        modifier = modifier.fillMaxSize().graphicsLayer {
-            val breathing = sin(motion.clock * 1.6f)
-            val hop = if (motion.hop <= 0f) 0f else sin(motion.hop * PI.toFloat())
-            translationY = -(breathing * 0.006f + hop * 0.065f) * size.height
-            rotationZ = sin(motion.clock * 1.15f) * motion.groove * 1.3f
-            scaleX = 1f + breathing * 0.004f
-            scaleY = 1f - breathing * 0.004f
+internal fun AnimeFigure(look: MascotLook, motion: FigureMotion, modifier: Modifier = Modifier, motionEnabled: Boolean = true) {
+    Box(
+        modifier.fillMaxSize().graphicsLayer {
+            if (motionEnabled) {
+                val breathing = sin(motion.clock * 1.6f)
+                val hop = if (motion.hop <= 0f) 0f else sin(motion.hop * PI.toFloat())
+                translationY = -(breathing * 0.006f + hop * 0.065f) * size.height
+                rotationZ = sin(motion.clock * 1.15f) * motion.groove * 1.3f
+                scaleX = 1f + breathing * 0.004f
+                scaleY = 1f - breathing * 0.004f
+            } else {
+                translationY = 0f
+                rotationZ = 0f
+                scaleX = 1f
+                scaleY = 1f
+            }
         },
-    )
+        contentAlignment = Alignment.Center,
+    ) {
+        val sourceImage = look.image
+        if (sourceImage != null) {
+            Image(
+                painter = painterResource(sourceImage),
+                contentDescription = "${look.name}, original supplied Vocal-synth artwork",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            // No solo source image was supplied for this guest. Use a designed identity card,
+            // not a crop or a reused picture of another character.
+            val shape = RoundedCornerShape(20.dp)
+            Column(
+                Modifier.fillMaxWidth(0.94f)
+                    .clip(shape)
+                    .background(Brush.verticalGradient(listOf(look.color, look.color.copy(alpha = 0.78f))))
+                    .border(1.dp, Color.White.copy(alpha = 0.76f), shape)
+                    .padding(horizontal = 5.dp, vertical = 7.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                Box(
+                    Modifier.size(42.dp).clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.18f))
+                        .border(1.5.dp, Color.White.copy(alpha = 0.78f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(look.name.take(1), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black)
+                }
+                Text(look.name.uppercase(), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                Text("SOURCE ART NOT INCLUDED", color = Color.White.copy(alpha = 0.92f), fontSize = 6.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, textAlign = TextAlign.Center)
+            }
+        }
+    }
 }
 
 /** Advances the figure's idle motion and one-shot tap hop while it is visible. */
@@ -108,9 +153,13 @@ fun AnimeMascot(modifier: Modifier = Modifier, onSay: (String?) -> Unit = {}) {
     var reaction by remember { mutableStateOf(looks.first().line) }
     val selectedLook = looks[selectedIndex.mod(looks.size)]
     val motion = remember { FigureMotion() }
-    RunFigureClock(motion)
+    if (settings.mascotMotion) RunFigureClock(motion)
 
-    LaunchedEffect(selectedIndex, playing) {
+    LaunchedEffect(selectedIndex, playing, settings.mascotReactions) {
+        if (!settings.mascotReactions) {
+            onSay(null)
+            return@LaunchedEffect
+        }
         val idleLines = listOf("Take your time~", "Your next favorite is nearby.", "A little music break?", "We saved your spot.")
         val grooveLines = when (selectedLook.name) {
             "Miku" -> listOf("The beat is beat-ing!", "Playlist = emotional support.", "Certified loop material.", "One more chorus, please!")
@@ -129,51 +178,68 @@ fun AnimeMascot(modifier: Modifier = Modifier, onSay: (String?) -> Unit = {}) {
             onSay(reaction)
         }
     }
-    LaunchedEffect(playing) {
-        while (true) {
-            delay(if (playing) 8_000L else 12_000L)
-            selectedIndex = (selectedIndex + 1) % looks.size
-        }
-    }
-    LaunchedEffect(Unit) {
-        var last = 0L
-        while (true) {
-            withFrameNanos { now ->
-                if (last != 0L) {
-                    val dt = ((now - last) / 1_000_000_000.0).toFloat().coerceIn(0f, 0.05f)
-                    val target = if (playingNow) 0.85f else 0.22f
-                    motion.groove += (target - motion.groove) * (dt * 3.0f).coerceAtMost(1f)
-                }
-                last = now
+    LaunchedEffect(playing, settings.mascotAutoRotate) {
+        if (settings.mascotAutoRotate) {
+            while (true) {
+                delay(if (playing) 8_000L else 12_000L)
+                selectedIndex = (selectedIndex + 1) % looks.size
             }
         }
     }
+    LaunchedEffect(playing, settings.mascotMotion) {
+        if (settings.mascotMotion) {
+            var last = 0L
+            while (true) {
+                withFrameNanos { now ->
+                    if (last != 0L) {
+                        val dt = ((now - last) / 1_000_000_000.0).toFloat().coerceIn(0f, 0.05f)
+                        val target = if (playingNow) 0.85f else 0.22f
+                        motion.groove += (target - motion.groove) * (dt * 3.0f).coerceAtMost(1f)
+                    }
+                    last = now
+                }
+            }
+        } else {
+            motion.groove = 0f
+        }
+    }
 
-    Box(
-        modifier
-            .fillMaxWidth()
+    Column(
+        modifier.fillMaxWidth()
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                 AeroSounds.play(AeroSounds.Kind.Tap)
                 selectedIndex = (selectedIndex + 1) % looks.size
-                motion.hop = 0.001f
+                if (settings.mascotMotion) motion.hop = 0.001f
             },
-        contentAlignment = Alignment.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
-        AnimeFigure(selectedLook, motion, Modifier.fillMaxSize().padding(bottom = 17.dp))
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            AnimeFigure(selectedLook, motion, Modifier.fillMaxSize().padding(bottom = 2.dp), motionEnabled = settings.mascotMotion)
+        }
+        if (settings.mascotReactions) {
+            Text(
+                text = reaction,
+                color = Color(0xFF18344A),
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .padding(horizontal = 2.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color.White.copy(alpha = 0.94f))
+                    .padding(horizontal = 7.dp, vertical = 3.dp),
+            )
+        }
         Text(
-            text = reaction,
-            color = Color(0xFF18344A),
-            fontSize = 9.sp,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
+            text = "${selectedLook.name.uppercase()}  ·  TAP TO MEET THE CAST",
+            color = Color.White.copy(alpha = 0.82f),
+            fontSize = 7.sp,
+            fontWeight = FontWeight.Black,
+            letterSpacing = 0.7.sp,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(horizontal = 2.dp)
-                .clip(RoundedCornerShape(50))
-                .background(Color.White.copy(alpha = 0.94f))
-                .padding(horizontal = 7.dp, vertical = 3.dp),
         )
     }
 }
@@ -189,6 +255,11 @@ internal fun RosterFigure(look: MascotLook, index: Int) {
             withFrameNanos { now ->
                 if (last != 0L) {
                     val dt = ((now - last) / 1_000_000_000.0).toFloat().coerceIn(0f, 0.05f)
+                    motion.clock += dt
+                    if (motion.hop > 0f) {
+                        motion.hop += dt * 1.9f
+                        if (motion.hop >= 1f) motion.hop = 0f
+                    }
                     motion.groove = 0.35f + 0.65f * (0.5f + 0.5f * sin((motion.clock + index) * 0.8f))
                 }
                 last = now

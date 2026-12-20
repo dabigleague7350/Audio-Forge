@@ -1,42 +1,34 @@
-# Audio Forge — Cumulative Vocal-synth Patch
+# Rebuilt patch manifest
 
-This is the single cumulative overlay for the Audio Forge Android project. It supersedes the earlier mascot-only and gallery-only ZIPs from this conversation; do not stack the older ZIPs on top of this one.
+This archive is the replacement patch for the earlier mascot, gallery and onboarding patches from this conversation.
 
-## Included work
+## Kotlin/source changes
 
-- **Mascot integration:** Miku, Teto, Neru, and Gumi compact guest stickers; Home rotation, tap reactions, and playback-aware motion; matching Golden Bubble and minigame guest presentation.
-- **Artwork gallery:** a Guests gallery with 102 locally bundled, optimized illustrations, full-size preview, and source-post links.
-- **First-run setup:** a four-step welcome wizard for language, Home layout, initial greeter, and essential preferences; saved installs bypass the wizard.
-- **Settings and localization resources:** the related settings/search integration and updated Android strings resource.
-- **Content filtering:** G is the default locally screened gallery lane. The opt-in S lane is present but intentionally empty because the supplied archive did not include official rating metadata. The labels are not verified Danbooru ratings.
-- **Maintenance:** cleanup scripts for the eight named legacy mascot image files, plus the artwork and first-run notes.
+- `android/app/src/main/java/com/biasnil/audioforge/data/AppStore.kt` — persisted onboarding version and companion settings.
+- `android/app/src/main/java/com/biasnil/audioforge/ui/AudioForgeApp.kt` — versioned first-run gate and save/flush behavior.
+- `android/app/src/main/java/com/biasnil/audioforge/ui/FirstRunSetupWizard.kt` — four-stage language/Home/preferences/review setup.
+- `android/app/src/main/java/com/biasnil/audioforge/ui/AnimeMascot.kt` — Home companion motion, reactions, tap switching, and animated roster clock.
+- `android/app/src/main/java/com/biasnil/audioforge/ui/GoldenBubble.kt` — guest source-image mapping and roster/fanfare.
+- `android/app/src/main/java/com/biasnil/audioforge/ui/HomeScreen.kt` — larger Home companion area.
+- `android/app/src/main/java/com/biasnil/audioforge/ui/SettingsTab.kt` and `SettingsSearch.kt` — guest controls and replay setup.
+- `android/app/src/main/java/com/biasnil/audioforge/ui/GameStart.kt` — Guests tab and gallery integration.
+- `android/app/src/main/java/com/biasnil/audioforge/ui/VocaloidArtGallery.kt` — full-frame gallery, Art/Memes/G/S filters, previews and source links.
+- `android/app/src/main/res/values/strings.xml` — settings/search labels.
 
-## Package contents
+## Resources
 
-- 10 Kotlin source files
-- 102 `vocaloid_art_<post-id>.webp` gallery images
-- 4 compact guest sticker WebPs
-- 1 Android `strings.xml`
-- 3 Markdown documentation files plus this manifest
-- 2 legacy-resource cleanup scripts
+- Three original source compositions: `vocaloid_miku.webp`, `vocaloid_teto.webp`, `vocaloid_ensemble.webp`. Neru/Gumi use designed letter badges where no solo source image was supplied.
+- Twenty gallery images: see `VOCALOID_MASCOT_ASSETS.md`.
+- All resources are optimized WebP derivatives of images supplied by the user. No generated art and no crop-based mascot quadrants are included.
 
-## Apply
+## Cleanup
 
-1. Extract this ZIP into the root of the same Audio Forge repository revision used for the uploaded source archive. Preserve paths and overwrite matching files.
-2. Optionally run `cleanup_legacy_mascots.sh` (Linux/macOS/Git Bash) or `cleanup_legacy_mascots.ps1` (PowerShell) from the repository root to delete the eight obsolete image resources. These scripts are not automatically run by the existing patch-unpack workflow.
-3. Build and test the Android GitHub flavor in GitHub Actions. Existing installs should retain their settings and skip first-run setup; fresh installs should see the wizard.
+`cleanup_legacy_mascots.sh` and `.ps1` remove old generic mascot images, false `vocaloid_gumi.webp` / `vocaloid_neru.webp` slices, and unselected `vocaloid_art_*.webp` files left by earlier 102-image patches. The scripts use an explicit allowlist and do not remove unrelated files.
 
-## Audit status
+## Validation status
 
-Verified in this preparation environment:
-
-- ZIP CRC/integrity check
-- Fresh extraction of the original uploaded source ZIP followed by overlay application
-- 102 gallery resource IDs match the artwork catalogue
-- All 102 gallery WebPs and all 4 guest sticker WebPs decode
-- Android strings XML parses
-
-Not verified:
-
-- Full Gradle/Kotlin compilation. Gradle 8.14.3 could not be downloaded because `services.gradle.org` was not resolvable in this environment.
-- Artist permissions or redistribution licenses. The source archive contains image pixels and post IDs, but not permission metadata. Source links are provenance, not redistribution grants.
+- ZIP CRC/integrity checked.
+- Fresh overlay application simulated against the uploaded project.
+- WebP image decoding and XML parsing checked.
+- Drawable references audited against packaged resources.
+- Full Android Gradle compilation remains unverified because Gradle 8.14.3 could not be downloaded in this environment (`services.gradle.org` DNS resolution failed).

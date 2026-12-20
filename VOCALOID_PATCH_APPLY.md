@@ -1,10 +1,24 @@
-# Applying the Vocal-synth guest patch
+# Audio Forge — rebuilt Vocal-synth patch
 
-1. Start from the same `Audio-Forge-main` source revision used to prepare this patch, preferably on a new feature branch.
-2. Extract `patch.zip` into the repository root and allow the included files to overwrite their matching paths. The ZIP entries are already rooted correctly; do not extract into an extra `Audio-Forge-main/` subfolder.
-3. To remove the eight unused legacy mascot image files, run `sh cleanup_legacy_mascots.sh` from the repository root (Git Bash, macOS, or Linux), or run `./cleanup_legacy_mascots.ps1` from PowerShell. These scripts delete only the old `anime_*.webp` and `track_fusion_mascot.webp` resources. The existing GitHub Actions patch-unpack step does not execute cleanup scripts automatically, so run and commit this cleanup separately when using that workflow.
-4. On a fresh install, review the four-step welcome flow. It offers language selection, Minimal/Balanced/Playful Home presets, the first greeting guest, device-library inclusion, companion, interface-sound, RTL/mirrored layout, and crossfade options. Existing installs with saved settings skip the welcome flow.
-5. Build the GitHub Android flavor with **Actions → Build APK → Run workflow**. Verify first-run completion and language changes, Home preset visibility, preferred guest selection, guest rotation/tap reactions, the golden-bubble fanfare, and both G/S gallery lanes. The S lane is opt-in and currently empty; no sensitive artwork is bundled. It stays out of Home/gameplay reactions.
-6. Review source-post ratings and artist/license terms for every image before publishing or redistributing an APK. The source archive contained neither ratings nor license metadata; Danbooru post links are provenance, not rating verification or redistribution permission. The S lane remains empty until age-appropriate, licensed assets with verified ratings are supplied.
+This is a source overlay for the Android project. It replaces the earlier mascot/setup patches; do not apply those older ZIPs afterward.
 
-The patch is checked for ZIP integrity, XML validity, complete image-resource references, and successful WebP decoding. A full Android compile is not verified in this environment because the Gradle wrapper distribution cannot be downloaded here; use the GitHub Actions build result for compile verification.
+## Apply
+
+1. Make a Git branch or backup of the repository.
+2. Extract this ZIP at the repository root, preserving the `android/...` paths and overwriting matching files.
+3. Run `cleanup_legacy_mascots.sh` (Linux/macOS/Git Bash) or `cleanup_legacy_mascots.ps1` (PowerShell) from the repository root. These scripts remove only obsolete mascot files and superseded `vocaloid_art_*.webp` assets from earlier patch versions. They do not touch music, playlists, user data, or unrelated Android resources.
+4. Review the diff, then build with `cd android && ./gradlew :app:assembleDebug`.
+
+## What the rebuild changes
+
+- The welcome setup is now gated by `onboardingVersion` (current value 4), not the old `onboardingComplete` boolean. This intentionally prompts existing installs that used the previous patch, whose JSON decoder defaulted that legacy boolean to `true`.
+- The welcome setup appears before the existing animated intro. It asks for language, Home density, first guest, and key preferences. Completing setup writes those choices to the existing settings store. A Settings action can replay the setup at any time.
+- Home's guest card is larger. The user can tap to rotate the cast; auto-rotation, animation, and reactions each have their own setting.
+- Roster animation now advances its frame clock, so the idle bounce actually moves.
+- The gallery is reduced to 20 selected full-frame source images, including the archive's original Miku reaction meme. It has Art/Memes/All and rating filters, full-size previews, and links to the original post/source.
+- Guests without individual source portraits use clearly labeled color-and-initial identity badges; the original ensemble art is shown only as one complete gallery image, never as repeated or divided portraits.
+- Old sliced mascot quadrants and the old 102-image gallery bundle are explicitly removed by the cleanup scripts.
+
+## Build verification
+
+The patch was source- and resource-checked. A full Gradle build could not be completed in the preparation environment because the Gradle 8.14.3 distribution host (`services.gradle.org`) was not resolvable there. Run the build locally or in GitHub Actions before merging.

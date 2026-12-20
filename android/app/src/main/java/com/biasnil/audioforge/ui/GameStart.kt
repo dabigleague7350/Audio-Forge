@@ -168,13 +168,13 @@ fun GameStartScreen(
             Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Difficulty", color = white, fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val names = listOf("Easy", "Normal", "Hard", "Extreme")
+                    val names = listOf("Easy", "Normal", "Hard")
                     val lines = when (mode) {
-                        0 -> listOf("Smaller targets, gentle movement", "Balanced size and movement", "More variation and challenge", "Tiny rings, wild paths, no mercy")
-                        1 -> listOf("Slow fall, calm lanes", "Quicker fall, any lane", "Fast fall, chords", "Very fast fall, many chords")
-                        else -> listOf("Longer windows, relaxed chains", "Balanced chain spacing", "Tighter rhythm, quicker routes", "Relentless chains, wide sweeps")
+                        0 -> listOf("Smaller targets, gentle movement", "Balanced size and movement", "More variation and challenge")
+                        1 -> listOf("Slow fall, calm lanes", "Quicker fall, any lane", "Fast fall, chords")
+                        else -> listOf("Longer windows, relaxed chains", "Balanced chain spacing", "Tighter rhythm, quicker routes")
                     }
-                    val sizes = listOf(34, 38, 42, 46)
+                    val sizes = listOf(34, 38, 42)
                     names.forEachIndexed { i, name ->
                         val chosen = settings.beatDifficulty == i
                         val shape = RoundedCornerShape(16.dp)
@@ -183,19 +183,19 @@ fun GameStartScreen(
                                 .background(if (chosen) accent.copy(alpha = 0.26f) else Color.White.copy(alpha = 0.06f))
                                 .border(if (chosen) 2.dp else 1.dp, if (chosen) accent else Color.White.copy(alpha = 0.2f), shape)
                                 .clickable { AeroSounds.play(AeroSounds.Kind.Tap); container.store.update { it.copy(beatDifficulty = i) } }
-                                .padding(vertical = 10.dp, horizontal = 3.dp),
+                                .padding(vertical = 10.dp, horizontal = 6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            Canvas(Modifier.size(50.dp)) {
+                            Canvas(Modifier.size(58.dp)) {
                                 val r = sizes[i].dp.toPx() / 2f
                                 val c = Offset(size.width / 2f, size.height / 2f)
                                 drawCircle(accent.copy(alpha = 0.22f), radius = r, center = c)
                                 drawCircle(Color.White.copy(alpha = 0.85f), radius = r, center = c, style = Stroke(2.dp.toPx()))
                                 drawCircle(Color.White.copy(alpha = 0.4f), radius = size.width / 2f - 1.dp.toPx(), center = c, style = Stroke(1.5.dp.toPx()))
                             }
-                            Text(name, color = if (chosen) accent else white, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
-                            Text(lines[i], color = soft, fontSize = 11.sp, textAlign = TextAlign.Center, minLines = 4)
+                            Text(name, color = if (chosen) accent else white, fontWeight = FontWeight.Bold)
+                            Text(lines[i], color = soft, fontSize = 11.sp, textAlign = TextAlign.Center, minLines = 3)
                         }
                     }
                 }
@@ -204,71 +204,20 @@ fun GameStartScreen(
             // What the notes come from.
             Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Notes follow", color = white, fontWeight = FontWeight.SemiBold)
-                val sources = listOf("Melody", "Rhythm", "Mix", "Everything")
+                val sources = listOf("Melody", "Rhythm", "Mix")
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     sources.forEachIndexed { index, label ->
                         SegmentedButton(
                             selected = settings.beatTuneFocus == index,
                             onClick = { container.store.update { it.copy(beatTuneFocus = index) } },
                             shape = SegmentedButtonDefaults.itemShape(index, sources.size),
-                        ) { Text(label, maxLines = 1, fontSize = 12.sp) }
+                        ) { Text(label, maxLines = 1) }
                     }
                 }
                 Text(
-                    "Mix listens to bass, chords, melody and highs separately, so no single instrument takes over, and adds notes where the song plays on quietly. Melody and Rhythm favour one side. Everything keeps every note the song offers, from every part at once. This is frequency-band detection, not stem separation.",
+                    "Mix listens to bass, chords, melody and highs separately, so no single instrument takes over, and adds notes where the song plays on quietly. Melody and Rhythm favour one side. This is frequency-band detection, not stem separation.",
                     color = soft, fontSize = 12.sp,
                 )
-            }
-
-            // How early the bubbles show.
-            Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Approach speed", color = white, fontWeight = FontWeight.SemiBold)
-                val speeds = listOf("Slow", "Normal", "Fast", "Furious")
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    speeds.forEachIndexed { index, label ->
-                        SegmentedButton(
-                            selected = settings.beatApproach == index,
-                            onClick = { container.store.update { it.copy(beatApproach = index) } },
-                            shape = SegmentedButtonDefaults.itemShape(index, speeds.size),
-                        ) { Text(label, maxLines = 1, fontSize = 12.sp) }
-                    }
-                }
-                Text("How early a bubble shows before its note. Furious leaves the least time to see it coming.", color = soft, fontSize = 12.sp)
-            }
-
-            // How many notes get a bubble.
-            Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Note density", color = white, fontWeight = FontWeight.SemiBold)
-                val densities = listOf("Sparse", "Normal", "Dense")
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    densities.forEachIndexed { index, label ->
-                        SegmentedButton(
-                            selected = settings.beatDensity == index,
-                            onClick = {
-                                com.biasnil.audioforge.audio.NoteMap.density = index
-                                container.store.update { it.copy(beatDensity = index) }
-                            },
-                            shape = SegmentedButtonDefaults.itemShape(index, densities.size),
-                        ) { Text(label, maxLines = 1, fontSize = 12.sp) }
-                    }
-                }
-                Text("Sparse keeps only the strongest notes, Dense lets in more of the small ones. Works in every minigame.", color = soft, fontSize = 12.sp)
-            }
-
-            // Bubble size on top of the difficulty (Bubbles Beat).
-            if (mode == 0) Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Bubble size", color = white, fontWeight = FontWeight.SemiBold)
-                val bubbleSizes = listOf("Small", "Normal", "Large")
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    bubbleSizes.forEachIndexed { index, label ->
-                        SegmentedButton(
-                            selected = settings.beatSize == index,
-                            onClick = { container.store.update { it.copy(beatSize = index) } },
-                            shape = SegmentedButtonDefaults.itemShape(index, bubbleSizes.size),
-                        ) { Text(label, maxLines = 1, fontSize = 12.sp) }
-                    }
-                }
-                Text("Changes the size of every bubble, whatever the difficulty.", color = soft, fontSize = 12.sp)
             }
 
             // Timing.
@@ -325,7 +274,7 @@ fun GameStartScreen(
                 Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Guest cast", color = white, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     Text(
-                        "Miku, Teto, Neru and Gumi keep the same Home and golden-bubble identities. The hidden encore appears after you find one.",
+                        "Miku and Teto use the original supplied art. Neru and Gumi use distinct identity badges until solo source artwork is supplied. The original four-person image stays whole in the gallery.",
                         color = soft, fontSize = 12.sp,
                     )
                     AnimeRoster()

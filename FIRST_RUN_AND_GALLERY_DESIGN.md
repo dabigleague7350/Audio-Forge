@@ -1,24 +1,22 @@
-# First-run and guest experience
+# First-run, guests and gallery behavior
 
 ## First-run setup
 
-Fresh installs see a four-page setup before the app's existing animated intro. The flow is intentionally short and only writes settings already understood by the app plus two onboarding fields. Existing installations with a settings JSON that predates onboarding are migrated to `onboardingComplete = true`, so their current experience is not interrupted.
+`AudioForgeApp` shows `FirstRunSetupWizard` while `onboardingVersion < CURRENT_ONBOARDING_VERSION` (currently 4). This is deliberately separate from the legacy `onboardingComplete` boolean. Older builds decoded that boolean with a `true` default for existing settings files, which made the previous wizard disappear on upgrade. The version key defaults to 0, so users upgrading from those builds see the corrected setup once.
 
-1. **Language:** system default plus every language already supported by `AppLanguage`.
-2. **Home:** Minimal, Balanced or Playful; plus the first guest to greet the listener.
-3. **Essentials:** include phone music, companion visibility, UI sounds, mirrored layout, and crossfade.
-4. **Review:** a summary before entering the existing intro and library.
+The four pages are:
 
-The guest preference is only the starting point. Tapping the Home companion moves through all four guests. A selected companion has a small breathing/sway animation and context-aware, friendly reactions; active playback increases its groove. The golden-bubble animation continues to use the four compact stickers, separate from the larger gallery art.
+1. **Language** — system default or one of the app's supported languages. Selecting Arabic enables the mirrored layout by default.
+2. **Home** — Minimal, Balanced or Playful preset, plus first greeting guest.
+3. **Essentials** — local music, guest presence/rotation/motion/reactions, UI sounds, mirrored layout and crossfade.
+4. **Review** — confirms choices before entering the existing animated intro.
 
-## Gallery categories
+Completion writes preferences through `AppStore`, flushes them before a possible language recreation, and then allows the existing intro/app content to render. Settings provides **Replay welcome setup**, which resets only the setup version; it does not clear the music library or playlists.
 
-- **G:** general visual-screening lane; shown by default.
-- **S:** reserved for sensitive artwork; requires explicit confirmation, and this build ships no S images because the source rating, age/context suitability, and redistribution permission could not be established.
-- **Q/E:** not included.
+## Guest behavior
 
-The source ZIP did not carry rating metadata. App G/S must not be presented as Danbooru's verified ratings. The G collection is visually screened for general presentation, and source post IDs remain linked for review. Future S assets should be age-appropriate and licensed for redistribution.
+Home has a larger tappable guest panel. Tapping advances the guest immediately; automatic rotation and motion/reactions can each be disabled independently. Playback increases the sway. The golden-bubble fanfare uses original source art for Miku and Teto. Neru and Gumi use color-and-initial identity badges because the supplied archive contains no separate solo portraits for them. The ensemble artwork is shown only as one complete gallery item.
 
-## Asset size and provenance
+## Gallery behavior
 
-The full source archive is intentionally not bundled. Only 106 optimized WebP illustrations, the four compact transparent character stickers, and code are included. No attribution or redistribution license can be inferred from the Danbooru URL. Verify the original artist's terms and permission before shipping a public build.
+The Guests tab has All, Art, Memes, source-verified G and S filters. It uses locally bundled optimized images and `ContentScale.Fit` so each image remains whole. Tapping opens a larger preview and source-post link. Only the two source-verified General posts get the `SOURCE G` marker. Other archive images are marked by type or `SCREENED`; S remains empty because reliable S metadata was not present in the archive.

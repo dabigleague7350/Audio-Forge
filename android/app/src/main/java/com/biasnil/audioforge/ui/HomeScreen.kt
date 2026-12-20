@@ -323,12 +323,14 @@ private fun Greeting(songs: Int, albums: Int, onShuffleAll: () -> Unit) {
         // The rotating Vocal-synth guest: tap to switch companions, or let the cast rotate on its own.
         Box(
             Modifier
-                .width(112.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(Color.White.copy(alpha = 0.08f)),
+                .width(142.dp)
+                .height(138.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .background(Color.White.copy(alpha = 0.10f))
+                .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(22.dp)),
             contentAlignment = Alignment.Center,
         ) {
-            AnimeMascot(Modifier.fillMaxWidth().height(96.dp))
+            AnimeMascot(Modifier.fillMaxWidth().fillMaxSize().padding(horizontal = 4.dp, vertical = 3.dp))
         }
     }
         // One tap to start: the same white pill the cards below use for their play button.
@@ -890,20 +892,15 @@ private fun QuickPlays(tracks: List<Track>, albums: List<TrackGroup>, data: Home
                 playback.playQueue(current.picked, 0, from = current.from)
                 preview = null
             },
-            // Tapping a song plays the mix from that song straight away.
-            onPlayFrom = { index ->
-                playback.playQueue(current.picked, index, from = current.from)
-                preview = null
-            },
             onAgain = { preview = MixPreview(current.from, current.source, current.source.shuffled().take(40)) },
             onDismiss = { preview = null },
         )
     }
 }
 
-/** The songs of a mix in a glass panel, with "Shuffle again" and "Play". Tapping a song plays the mix from it. */
+/** The songs of a mix in a glass panel, with "Shuffle again" and "Play". Nothing plays until Play is pressed. */
 @Composable
-private fun MixPreviewDialog(preview: MixPreview, onPlay: () -> Unit, onPlayFrom: (Int) -> Unit, onAgain: () -> Unit, onDismiss: () -> Unit) {
+private fun MixPreviewDialog(preview: MixPreview, onPlay: () -> Unit, onAgain: () -> Unit, onDismiss: () -> Unit) {
     val accent = MaterialTheme.colorScheme.primary
     val shape = RoundedCornerShape(28.dp)
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
@@ -929,22 +926,15 @@ private fun MixPreviewDialog(preview: MixPreview, onPlay: () -> Unit, onPlayFrom
                 modifier = Modifier.padding(horizontal = 22.dp),
             )
             Text(
-                "${preview.picked.size} songs. Tap one to play from it.",
+                "${preview.picked.size} songs. Look them over, then play.",
                 style = MaterialTheme.typography.bodySmall,
                 color = Color.White.copy(alpha = 0.8f),
                 modifier = Modifier.padding(horizontal = 22.dp, vertical = 2.dp),
             )
             LazyColumn(Modifier.heightIn(max = 380.dp).padding(top = 8.dp)) {
-                items(preview.picked.size, key = { preview.picked[it].uri }) { index ->
-                    val track = preview.picked[index]
+                items(preview.picked, key = { it.uri }) { track ->
                     Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                AeroSounds.play(AeroSounds.Kind.Tap)
-                                onPlayFrom(index)
-                            }
-                            .padding(horizontal = 18.dp, vertical = 5.dp),
+                        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         CoverImage(track = track, decodeSize = 40.dp, cornerRadius = 8.dp, modifier = Modifier.size(40.dp))

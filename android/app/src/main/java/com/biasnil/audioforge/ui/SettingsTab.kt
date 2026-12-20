@@ -115,38 +115,45 @@ enum class SettingsSection(val key: String, @StringRes val title: Int, val icon:
 fun SettingsTab(onOpenPage: (Page) -> Unit) {
     val container = LocalAppContainer.current
     val tracks by container.library.tracks.collectAsStateWithLifecycle()
-    // Round 10: no search box here any more (search stays on the Songs page only) and the seven categories
-    // sit in three small groups, so the page reads as a short list instead of one long column.
-    val available = SettingsSection.entries.filter { it.available && it !in ABSORBED }
-    val groups = listOf(
-        "Look and sound" to listOf(SettingsSection.Appearance, SettingsSection.Visualizer),
-        "Music and library" to listOf(SettingsSection.Playback, SettingsSection.Library),
-        "The app" to listOf(SettingsSection.Tabs, SettingsSection.Extras, SettingsSection.About),
-    )
+    var query by rememberSaveable { mutableStateOf("") }
+    /** A search result was Language: it's highlighted on this page. */
+    var focusLanguage by remember { mutableStateOf(false) }
+
     Column(
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(bottom = 16.dp)
     ) {
-        SettingsGroup {
-            SettingAnchor("language") { LanguageRow() }
-        }
-        groups.forEach { (label, members) ->
-            val shown = members.filter { it in available }
-            if (shown.isNotEmpty()) {
-                SettingsGroupLabel(label)
-                SettingsGroup {
-                    shown.forEachIndexed { index, section ->
-                        if (index > 0) SettingsGroupDivider()
-                        SettingsCategoryRow(
-                            icon = section.icon,
-                            title = sectionTitle(section),
-                            summary = sectionSummary(section, tracks.size),
-                            onClick = { onOpenPage(Page.SettingsSectionPage(section.key)) },
-                        )
-                    }
+        SettingsSearchField(query, onQueryChange = {
+            query = it
+            focusLanguage = false
+        })
+        if (query.isNotBlank()) {
+            SettingsSearchResults(query) { result ->
+                if (result.sectionKey.isEmpty()) {
+                    query = ""
+                    focusLanguage = true
+                } else {
+                    onOpenPage(Page.SettingsSectionPage(result.sectionKey, result.id))
                 }
+            }
+            return@Column
+        }
+        SettingsGroup {
+            CompositionLocalProvider(LocalSettingFocus provides if (focusLanguage) "language" else null) {
+                SettingAnchor("language") { LanguageRow() }
+            }
+        }
+        SettingsGroup {
+            SettingsSection.entries.filter { it.available && it !in ABSORBED }.forEachIndexed { index, section ->
+                if (index > 0) SettingsGroupDivider()
+                SettingsCategoryRow(
+                    icon = section.icon,
+                    title = sectionTitle(section),
+                    summary = sectionSummary(section, tracks.size),
+                    onClick = { onOpenPage(Page.SettingsSectionPage(section.key)) },
+                )
             }
         }
     }
@@ -246,7 +253,12 @@ private fun ExtrasSettings(onOpenPage: (Page) -> Unit) {
     val store = LocalAppContainer.current.store
     val settings by store.settings.collectAsStateWithLifecycle()
 
-    // Round 10: the three "Open Bubbles Beat / Tiles Beat / Bubbles Orbit" rows are gone: More -> Games opens the same pages.
+    SettingsGroupLabel("Rhythm games")
+    SettingAnchor("extras.rhythm_games") {
+        SettingsLinkRow("Open Bubbles Beat") { onOpenPage(Page.BeatGame) }
+        SettingsLinkRow("Open Tiles Beat") { onOpenPage(Page.BeatTiles) }
+        SettingsLinkRow("Open Bubbles Orbit") { onOpenPage(Page.BeatCatch) }
+    }
     SettingAnchor("extras.anime_mascot") {
         SettingsSwitchRow(
             label = "Vocal-synth guests on Home",
@@ -268,6 +280,43 @@ private fun ExtrasSettings(onOpenPage: (Page) -> Unit) {
                     )
                 }
             }
+        }
+    }
+    SettingAnchor("extras.guest_rotation") {
+        SettingsSwitchRow(
+            label = "Rotate the greeting guest",
+            info = "Let Miku, Teto, Neru and Gumi take turns on Home. Tap the artwork to switch immediately.",
+            checked = settings.mascotAutoRotate,
+            onCheckedChange = { on -> store.update { it.copy(mascotAutoRotate = on) } },
+        )
+    }
+    SettingAnchor("extras.guest_motion") {
+        SettingsSwitchRow(
+            label = "Companion animations",
+            info = "Gentle breathing, a playback sway and a small hop when tapped.",
+            checked = settings.mascotMotion,
+            onCheckedChange = { on -> store.update { it.copy(mascotMotion = on) } },
+        )
+    }
+    SettingAnchor("extras.guest_reactions") {
+        SettingsSwitchRow(
+            label = "Supportive reactions",
+            info = "Short music-themed encouragement beneath the companion artwork.",
+            checked = settings.mascotReactions,
+            onCheckedChange = { on -> store.update { it.copy(mascotReactions = on) } },
+        )
+    }
+    SettingAnchor("extras.replay_welcome") {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Welcome setup", style = MaterialTheme.typography.titleSmall)
+            Text("Replay language, Home layout and companion choices. Your library and playlists stay untouched.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            OutlinedButton(
+                onClick = {
+                    store.update { it.copy(onboardingVersion = 0, onboardingComplete = false) }
+                    store.flush()
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Replay welcome setup") }
         }
     }
     SettingAnchor("extras.rare_girl") {
@@ -504,7 +553,9 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
     }
     // Round 11: the waveform switch moved to the Visualizer page, where the waveforms are, so that page
     // is not two rows and Appearance is not seventeen.
-    // Round 10: the Widgets row is gone from here; More -> Widgets is the one place for it.
+    SettingAnchor("appearance.widgets") {
+        SettingsLinkRow(stringResource(R.string.widgets_settings_row)) { onOpenPage(Page.Widgets) }
+    }
     }
 
     OnTab(1) {
@@ -517,39 +568,64 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
         else -> 0
     }
     SettingAnchor("appearance.look") {
-        // Round 10: one grid of nine looks, three to a row, so every name fits and nothing is hidden behind a
-        // sideways scroll (Dark Aero was missing from the old two rows, and Cosmos is new).
-        // Each entry: name, which base look it sits on (0 Classic, 1 Aero, 2 Aqua, 3 Eco), and its sub-look number.
-        val looks = listOf(
-            Triple("Classic", 0, 0), Triple("Aero", 1, 0), Triple("Aqua", 2, 0),
-            Triple("Eco", 3, 0), Triple("Aurora", 1, 1), Triple("Metro", 1, 2),
-            Triple("Dark Aero", 1, 3), Triple("Technozen", 1, 4), Triple("Cosmos", 1, 6),
-        )
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+        // The original segmented bar for the four classic looks, and a second one just like it under it for
+        // the four Frutiger sub-looks.
+        val looks = listOf("Classic", "Aero", "Aqua", "Eco")
+        // Round 8: Neo and Dark Aero are gone. Neo is a lighting pass now (see below), not a look.
+        val subLooks = listOf("Aurora", "Metro", "Technozen")
+        val subLookValues = listOf(1, 2, 4)
+        // Round 9: the four looks were segmented buttons, and on a narrow screen a segmented button
+        // clips its own label -- "Classic" came out as "Classi...". Chips size themselves to the word and
+        // the row scrolls, so no look's name is ever cut off again.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            looks.chunked(3).forEach { rowLooks ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    rowLooks.forEach { (label, base, extra) ->
-                        FilterChip(
-                            modifier = Modifier.weight(1f),
-                            selected = lookIndex == base && settings.extraLook == extra,
-                            onClick = {
-                                // A sub-look is a Frutiger look: it turns Aero on and Eco/Aqua off.
-                                store.update {
-                                    it.copy(
-                                        extraLook = extra,
-                                        frutigerAero = base == 1,
-                                        aquaLook = base == 2,
-                                        ecoLook = base == 3,
-                                    )
-                                }
-                            },
-                            label = { Text(label, maxLines = 1, softWrap = false, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth()) },
-                        )
-                    }
-                }
+            looks.forEachIndexed { index, label ->
+                FilterChip(
+                    selected = lookIndex == index && settings.extraLook == 0,
+                    onClick = {
+                        store.update {
+                            it.copy(
+                                extraLook = 0,
+                                frutigerAero = index == 1,
+                                aquaLook = index == 2,
+                                ecoLook = index == 3,
+                            )
+                        }
+                    },
+                    label = { Text(label, maxLines = 1, softWrap = false) },
+                )
+            }
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            subLooks.forEachIndexed { index, label ->
+                FilterChip(
+                    selected = settings.extraLook == subLookValues[index],
+                    // Round 10: picking Aurora, Metro or Technozen while Classic was on changed only the
+                    // sub-look number, so the look never appeared ("the theme doesn't apply sometimes").
+                    // A sub-look is a Frutiger look: it turns Aero on and Eco/Aqua off.
+                    onClick = {
+                        store.update {
+                            it.copy(
+                                extraLook = subLookValues[index],
+                                frutigerAero = true,
+                                ecoLook = false,
+                                aquaLook = false,
+                            )
+                        }
+                    },
+                    label = { Text(label, maxLines = 1, softWrap = false) },
+                )
             }
         }
         // Neo: a lighting pass over the look, not a look of its own.
