@@ -3,9 +3,9 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- Monochrome status-bar mark: waveform peaks orbiting a play triangle. -->
-    <path android:fillColor="#FFFFFFFF"
-        android:pathData="M2.8,10h2v4h-2z M6.2,7h2v10h-2z M9.6,5h2v14h-2z M13,8h2v8h-2z M16.4,6h2v12h-2z M19.8,10h1.5v4h-1.5z" />
-    <path android:fillColor="#FFFFFFFF"
-        android:pathData="M10.6,8.5c0,-0.7 0.75,-1.1 1.35,-0.72l4.4,3c0.55,0.38 0.55,1.18 0,1.56l-4.4,3c-0.6,0.38 -1.35,-0.02 -1.35,-0.72z" />
+    <!-- Monochrome status-bar mark, the launcher icon's bubble rim and waveform. -->
+    <path android:pathData="M12,12m-10,0a10,10 0,1 1,20 0a10,10 0,1 1,-20 0"
+        android:strokeColor="#FFFFFFFF" android:strokeWidth="1.6" />
+    <path android:pathData="M7.2,11 L7.2,13 M9.6,9.6 L9.6,14.4 M12,7.6 L12,16.4 M14.4,9 L14.4,15 M16.8,10.4 L16.8,13.6"
+        android:strokeColor="#FFFFFFFF" android:strokeWidth="1.7" android:strokeLineCap="round" />
 </vector>

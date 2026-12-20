@@ -21,7 +21,7 @@ object ArchiveDownloader {
         require(identifier.matches(Regex("[A-Za-z0-9._-]{1,200}"))) { "That is not a valid Internet Archive item." }
         workDir.deleteRecursively()
         workDir.mkdirs()
-        val name = pickFile(identifier) ?: throw IOException("This item has no MP4 video small enough to use as a wallpaper.")
+        val name = pickFile(identifier) ?: throw IOException("This item has no MP4 under 200 MB (the Archive often keeps only huge or non-MP4 copies). Try another result.")
         val address = "https://archive.org/download/$identifier/" + name.split('/').joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
         val target = File(workDir, "archive.mp4")
         val connection = (URL(address).openConnection() as HttpURLConnection).apply {

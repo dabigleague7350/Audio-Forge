@@ -73,3 +73,4 @@ This is the merged successor to Patch 1 and Patch 2, built as an overlay for the
 - Metro and Dark Aero: every blue in the scenery follows the accent tint.
 - New vector launcher icon (glass bubble with a half-played waveform, aqua-to-blue sky), with a themed monochrome version.
 - Minigame bubbles are silent (AeroSounds.GAME_BUBBLES_SILENT).
+- Round 7: launcher shortcuts and the notification mark restyled to match the new launcher icon; showcase search needs 60% of the query words in a title and drops toy/reaction/review/unboxing results; the Archive "no MP4" message says what to do.

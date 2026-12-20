@@ -1,21 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Launcher shortcut icon: a round accent badge with a white symbol. -->
+<!-- Launcher shortcut icon, in the launcher icon's style: an aqua-to-blue glass bubble with a white symbol. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="48dp"
     android:height="48dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <path
-        android:fillColor="#0A2442"
-        android:pathData="M12,0.8a11.2,11.2 0,1 0,0 22.4a11.2,11.2 0,1 0,0 -22.4z" />
-    <path android:fillColor="#00000000" android:strokeColor="#36D9FF" android:strokeWidth="0.8" android:pathData="M12,1.2a10.8,10.8 0,1 0,0 21.6a10.8,10.8 0,1 0,0 -21.6z" />
-    <group
-        android:pivotX="12"
-        android:pivotY="12"
-        android:scaleX="0.58"
-        android:scaleY="0.58">
-        <path
-            android:fillColor="#F4FCFF"
-            android:pathData="M10.59,9.17L5.41,4 4,5.41l5.17,5.17 1.42,-1.41zM14.5,4l2.04,2.04L4,18.59 5.41,20 17.96,7.46 20,9.5L20,4h-5.5zM14.83,13.41l-1.41,1.41 3.13,3.13L14.5,20L20,20v-5.5l-2.04,2.04 -3.13,-3.13z" />
+    <path android:pathData="M12,12m-11.2,0a11.2,11.2 0,1 1,22.4 0a11.2,11.2 0,1 1,-22.4 0">
+        <aapt:attr name="android:fillColor">
+            <gradient android:startX="4" android:startY="1" android:endX="20" android:endY="23" android:type="linear">
+                <item android:offset="0.0" android:color="#FF4FE0FF" />
+                <item android:offset="0.55" android:color="#FF1E8CF0" />
+                <item android:offset="1.0" android:color="#FF0B2A78" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M12,12m-11.2,0a11.2,11.2 0,1 1,22.4 0a11.2,11.2 0,1 1,-22.4 0"
+        android:strokeColor="#99FFFFFF" android:strokeWidth="0.6" />
+    <path android:pathData="M5.2,9.6 A8,8 0 0 1 10,4.2"
+        android:strokeColor="#E6FFFFFF" android:strokeWidth="0.9" android:strokeLineCap="round" />
+    <group android:pivotX="12" android:pivotY="12" android:scaleX="0.56" android:scaleY="0.56">
+        <path android:fillColor="#FFFFFFFF" android:pathData="M10.59,9.17L5.41,4 4,5.41l5.17,5.17 1.42,-1.41zM14.5,4l2.04,2.04L4,18.59 5.41,20 17.96,7.46 20,9.5L20,4h-5.5zM14.83,13.41l-1.41,1.41 3.13,3.13L14.5,20L20,20v-5.5l-2.04,2.04 -3.13,-3.13z" />
     </group>
 </vector>

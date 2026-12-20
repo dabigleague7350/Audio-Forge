@@ -81,15 +81,19 @@ object ShowcaseSearchRepository {
             val title = video.title.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ")
                 .split(Regex("\\s+" )).filter { it.isNotBlank() }.toSet()
             val matches = wanted.intersect(title).size
+            // Most of what was asked for has to be in the title (a long query used to pass on two words, so a
+            // toy-brick trailer matched "super mario 64").
             val required = when {
-                wanted.size == 1 -> 1
-                wanted.size == 2 -> 1
-                else -> 2
+                wanted.size <= 2 -> 1
+                else -> kotlin.math.ceil(wanted.size * 0.6).toInt()
             }
+            // Things that are almost never what is wanted behind a song or a level, unless they were asked for.
+            val unwanted = setOf("lego", "reaction", "reacts", "review", "unboxing", "toy", "toys", "tutorial", "react", "meme", "memes")
+            val noise = title.count { it in unwanted && it !in query.lowercase() }
             if (matches < required) null
             else {
                 val phraseBonus = if (video.title.lowercase().contains(query.lowercase())) 35 else 0
-                Triple(video, (matches * 100 / wanted.size) + phraseBonus, index)
+                Triple(video, (matches * 100 / wanted.size) + phraseBonus - noise * 60, index)
             }
         }.sortedWith(compareByDescending<Triple<ShowcaseVideo, Int, Int>> { it.second }.thenBy { it.third })
             .take(limit.coerceIn(1, 20)).map { it.first }
