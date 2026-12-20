@@ -406,10 +406,10 @@ fun MetroBackground(
         val random = Random(41)
         List(26) { LookDot(random.nextFloat(), random.nextFloat(), 2f + random.nextFloat() * 4f, 1 + random.nextInt(3), random.nextFloat()) }
     }
-    val ink = if (light) Color(0xFF17191C) else Color(0xFF2FC2FF)
+    val ink = if (light) Color(0xFF17191C) else blueTo(Color(0xFF2FC2FF), tint)
     val pink = if (light) Color(0xFFE8368F) else Color(0xFFFFFFFF)
-    val teal = if (light) Color(0xFF1FB5C9) else Color(0xFF1E7BFF)
-    val leafColour = if (light) Color(0xFF17191C) else Color(0xFF7FDBFF)
+    val teal = if (light) blueTo(Color(0xFF1FB5C9), tint) else blueTo(Color(0xFF1E7BFF), tint)
+    val leafColour = if (light) Color(0xFF17191C) else blueTo(Color(0xFF7FDBFF), tint)
 
     Canvas(modifier.fillMaxSize()) {
         val w = size.width
@@ -425,13 +425,13 @@ fun MetroBackground(
         } else {
             drawRect(Color(0xFF04060B))
             drawCircle(
-                Brush.radialGradient(listOf(Color(0xFF0E5FA8).copy(alpha = 0.55f), Color.Transparent), center = Offset(w * 0.2f, h * 0.85f), radius = w * 0.9f),
+                Brush.radialGradient(listOf(blueTo(Color(0xFF0E5FA8), tint).copy(alpha = 0.55f), Color.Transparent), center = Offset(w * 0.2f, h * 0.85f), radius = w * 0.9f),
                 radius = w * 0.9f,
                 center = Offset(w * 0.2f, h * 0.85f),
             )
         }
         // A flat sun and two flat hills.
-        drawCircle(if (light) Color(0xFFFFC93C) else Color(0xFF1E7BFF).copy(alpha = 0.55f), radius = w * 0.13f, center = Offset(w * 0.30f, h * 0.13f))
+        drawCircle(if (light) Color(0xFFFFC93C) else blueTo(Color(0xFF1E7BFF), tint).copy(alpha = 0.55f), radius = w * 0.13f, center = Offset(w * 0.30f, h * 0.13f))
         for (layer in 0 until 2) {
             val hill = Path()
             hill.moveTo(0f, h)
@@ -444,7 +444,7 @@ fun MetroBackground(
             hill.close()
             drawPath(
                 hill,
-                if (light) (if (layer == 0) Color(0xFF9BE04A) else Color(0xFF63C13B)) else (if (layer == 0) Color(0xFF0B2F5A) else Color(0xFF061A33)),
+                if (light) (if (layer == 0) Color(0xFF9BE04A) else Color(0xFF63C13B)) else (if (layer == 0) blueTo(Color(0xFF0B2F5A), tint) else blueTo(Color(0xFF061A33), tint)),
             )
         }
         // The halftone patch, its dots shrinking away from the corner.
@@ -472,7 +472,7 @@ fun MetroBackground(
             val cx = ((t + i * 0.33f) % 1f * 1.5f - 0.25f) * w
             val cy = h * (0.07f + 0.13f * i)
             val cs = w * (0.05f + 0.012f * i)
-            val cloud = if (light) Color.White.copy(alpha = 0.85f) else Color(0xFF1B4F8F).copy(alpha = 0.55f)
+            val cloud = if (light) Color.White.copy(alpha = 0.85f) else blueTo(Color(0xFF1B4F8F), tint).copy(alpha = 0.55f)
             drawCircle(cloud, radius = cs * 0.8f, center = Offset(cx - cs * 0.9f, cy))
             drawCircle(cloud, radius = cs, center = Offset(cx, cy - cs * 0.35f))
             drawCircle(cloud, radius = cs * 0.8f, center = Offset(cx + cs * 0.9f, cy))
@@ -491,7 +491,7 @@ fun MetroBackground(
         val a1 = Offset(w * 0.02f, h * 1.02f)
         val tip1 = Offset(w * 0.34f + sw1 * w * 0.03f, h * 0.70f)
         vine(path, a1, Offset(w * 0.40f, h * 0.98f), Offset(w * 0.02f + sw1 * w * 0.04f, h * 0.78f), tip1, ink, 4.dp.toPx(), leafColour, 7, 22.dp.toPx(), sw1)
-        flower(tip1, 20.dp.toPx(), t * 360f, pink, if (light) Color(0xFFFFE066) else Color(0xFF1E7BFF))
+        flower(tip1, 20.dp.toPx(), t * 360f, pink, if (light) Color(0xFFFFE066) else blueTo(Color(0xFF1E7BFF), tint))
         val a2 = Offset(w * 1.02f, h * 1.02f)
         val tip2 = Offset(w * 0.70f + sw2 * w * 0.03f, h * 0.66f)
         vine(path, a2, Offset(w * 0.55f, h * 0.99f), Offset(w * 1.02f + sw2 * w * 0.04f, h * 0.74f), tip2, ink, 4.dp.toPx(), leafColour, 8, 24.dp.toPx(), sw2)
@@ -501,7 +501,7 @@ fun MetroBackground(
         vine(path, Offset(-w * 0.02f, h * 0.30f), Offset(w * 0.20f, h * 0.24f + sw3 * h * 0.01f), Offset(w * 0.30f, h * 0.38f), Offset(w * 0.16f, h * 0.45f + sw3 * h * 0.01f), pink, 2.5.dp.toPx(), pink, 4, 14.dp.toPx(), sw3)
 
         // A row of flowers growing along the bottom, each swaying on its own beat.
-        val petals = if (light) listOf(pink, Color(0xFFFFC93C), teal) else listOf(pink, Color(0xFF7FDBFF), Color(0xFF1E7BFF))
+        val petals = if (light) listOf(pink, Color(0xFFFFC93C), teal) else listOf(pink, blueTo(Color(0xFF7FDBFF), tint), blueTo(Color(0xFF1E7BFF), tint))
         for (i in 0 until 8) {
             val bx = (i + 0.5f) / 8f * w
             val by = h * 1.0f
@@ -603,7 +603,7 @@ fun DarkAeroBackground(
         val h = size.height
         drawRect(Brush.verticalGradient(if (light) listOf(Color(0xFFF9FBFF), Color(0xFFDCE7F2), Color(0xFFF1E7F8)) else listOf(Color(0xFF040405), Color(0xFF000000), Color(0xFF05070B))))
         drawCircle(
-            Brush.radialGradient(listOf(Color(0xFF1FB8FF).copy(alpha = 0.30f), Color.Transparent), center = Offset(0f, h * 0.95f), radius = w * 0.95f),
+            Brush.radialGradient(listOf(blueTo(Color(0xFF1FB8FF), tint).copy(alpha = 0.30f), Color.Transparent), center = Offset(0f, h * 0.95f), radius = w * 0.95f),
             radius = w * 0.95f, center = Offset(0f, h * 0.95f),
         )
         drawCircle(
@@ -614,13 +614,13 @@ fun DarkAeroBackground(
         val hy = h * 0.80f
         drawRect(Brush.verticalGradient(if (light) listOf(Color(0xFFEAF0F7), Color(0xFFC9D5E4)) else listOf(Color(0xFF0B0C10), Color(0xFF000000)), startY = hy, endY = h), topLeft = Offset(0f, hy), size = Size(w, h - hy))
         for (k in -8..8) {
-            drawLine(Color(0xFF38D6FF).copy(alpha = 0.10f), Offset(w / 2f + k * w * 0.03f, hy), Offset(w / 2f + k * w * 0.30f, h), strokeWidth = 1.dp.toPx())
+            drawLine(blueTo(Color(0xFF38D6FF), tint).copy(alpha = 0.10f), Offset(w / 2f + k * w * 0.03f, hy), Offset(w / 2f + k * w * 0.30f, h), strokeWidth = 1.dp.toPx())
         }
         for (j in 1..6) {
             val y = hy + (h - hy) * (j / 6f) * (j / 6f)
-            drawLine(Color(0xFF38D6FF).copy(alpha = 0.10f), Offset(0f, y), Offset(w, y), strokeWidth = 1.dp.toPx())
+            drawLine(blueTo(Color(0xFF38D6FF), tint).copy(alpha = 0.10f), Offset(0f, y), Offset(w, y), strokeWidth = 1.dp.toPx())
         }
-        drawLine(Color(0xFF38D6FF).copy(alpha = 0.55f), Offset(0f, hy), Offset(w, hy), strokeWidth = 1.5.dp.toPx())
+        drawLine(blueTo(Color(0xFF38D6FF), tint).copy(alpha = 0.55f), Offset(0f, hy), Offset(w, hy), strokeWidth = 1.5.dp.toPx())
         if (tint != null) drawRect(tint.copy(alpha = 0.12f))
     }
 
@@ -647,7 +647,7 @@ fun DarkAeroBackground(
         cubes.forEachIndexed { i, d ->
             val bob = wave(t, 2f, d.phase) * 10.dp.toPx()
             val deg = d.phase * 360f + t * 360f * d.cycles * (if (i % 3 == 0) 1 else 1)
-            val glint = when (i) { 2 -> Color(0xFF38D6FF); 6 -> Color(0xFFFF4FD8); 9 -> Color(0xFF38D6FF); else -> null }
+            val glint = when (i) { 2 -> blueTo(Color(0xFF38D6FF), tint); 6 -> Color(0xFFFF4FD8); 9 -> blueTo(Color(0xFF38D6FF), tint); else -> null }
             glossCube(Offset(d.x * w, d.y * h + bob), d.size.dp.toPx(), deg, glint, path)
         }
         drawRect(veil)
@@ -849,4 +849,20 @@ fun TechnozenBackground(
         BackdropTouch.version
         drawBackdropTouchEffect()
     }
+}
+
+
+/**
+ * Looks that are painted in blue keep their blues from being fixed: with a tint (the cover's colour, a custom or
+ * Material You accent) every blue in the scene turns to that colour's hue, lightness and strength unchanged, so
+ * the scenery and the app are one colour scheme. Without a tint it returns the blue as it was.
+ */
+internal fun blueTo(blue: Color, tint: Color?): Color {
+    if (tint == null) return blue
+    val from = FloatArray(3)
+    val to = FloatArray(3)
+    android.graphics.Color.colorToHSV(android.graphics.Color.argb((blue.alpha * 255).toInt(), (blue.red * 255).toInt(), (blue.green * 255).toInt(), (blue.blue * 255).toInt()), from)
+    android.graphics.Color.colorToHSV(android.graphics.Color.rgb((tint.red * 255).toInt(), (tint.green * 255).toInt(), (tint.blue * 255).toInt()), to)
+    val argb = android.graphics.Color.HSVToColor((blue.alpha * 255).toInt(), floatArrayOf(to[0], from[1].coerceAtLeast(to[1] * 0.8f), from[2]))
+    return Color(argb)
 }

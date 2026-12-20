@@ -1,17 +1,46 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Vector fallback matching the Track Fusion disc-and-waveform app mark. -->
+<!-- Track Fusion launcher mark: a glass bubble holding a waveform that is half played, with small bubbles and a sparkle.
+     Everything lives inside the 66 dp safe zone, so any launcher mask (circle, squircle, teardrop) keeps all of it. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path android:fillColor="#E60A2C55" android:pathData="M54,13a41,41 0,1 0,0 82a41,41 0,1 0,0 -82z" />
-    <path android:fillColor="#FF20B8F4" android:fillAlpha="0.9"
-        android:pathData="M54,17a37,37 0,1 0,0 74a37,37 0,1 0,0 -74z" />
-    <path android:fillColor="#FF07152F" android:pathData="M54,25a29,29 0,1 0,0 58a29,29 0,1 0,0 -58z" />
+    <!-- the bubble's body: clear at the edge, milky where the light hits -->
+    <path android:pathData="M54,54m-31,0a31,31 0,1 1,62 0a31,31 0,1 1,-62 0">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="44" android:centerY="40"
+                android:gradientRadius="50"
+                android:type="radial">
+                <item android:offset="0.0" android:color="#66FFFFFF" />
+                <item android:offset="0.65" android:color="#1FFFFFFF" />
+                <item android:offset="1.0" android:color="#33062A6B" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- the bubble's rim -->
+    <path android:pathData="M54,54m-31,0a31,31 0,1 1,62 0a31,31 0,1 1,-62 0"
+        android:strokeColor="#B3FFFFFF" android:strokeWidth="1.6" />
+    <!-- the highlight -->
+    <path android:pathData="M33,44 A24,24 0 0 1 47,30"
+        android:strokeColor="#F2FFFFFF" android:strokeWidth="2.6" android:strokeLineCap="round" />
+    <path android:pathData="M31.5,50 L31.5,50.2"
+        android:strokeColor="#F2FFFFFF" android:strokeWidth="2.6" android:strokeLineCap="round" />
+    <!-- the waveform: played bars white, the rest glassy -->
+    <path android:pathData="M37,50 L37,58 M44,46 L44,62 M51,40 L51,68"
+        android:strokeColor="#FFFFFFFF" android:strokeWidth="4.4" android:strokeLineCap="round" />
+    <path android:pathData="M58,44 L58,64 M65,48 L65,60 M72,51 L72,57"
+        android:strokeColor="#99FFFFFF" android:strokeWidth="4.4" android:strokeLineCap="round" />
+    <!-- small bubbles -->
+    <path android:pathData="M82,32m-5.5,0a5.5,5.5 0,1 1,11 0a5.5,5.5 0,1 1,-11 0"
+        android:fillColor="#33FFFFFF" android:strokeColor="#CCFFFFFF" android:strokeWidth="1.2" />
+    <path android:pathData="M27,80m-3.6,0a3.6,3.6 0,1 1,7.2 0a3.6,3.6 0,1 1,-7.2 0"
+        android:fillColor="#33FFFFFF" android:strokeColor="#B3FFFFFF" android:strokeWidth="1" />
+    <path android:pathData="M86,76m-2.4,0a2.4,2.4 0,1 1,4.8 0a2.4,2.4 0,1 1,-4.8 0"
+        android:fillColor="#99FFFFFF" />
+    <!-- a sparkle -->
     <path android:fillColor="#FFFFFFFF"
-        android:pathData="M24,51h5v6h-5z M32,44h5v20h-5z M40,36h5v36h-5z M48,43h4v22h-4z M56,43h4v22h-4z M63,36h5v36h-5z M71,44h5v20h-5z M79,51h5v6h-5z" />
-    <path android:fillColor="#FFFFFFFF"
-        android:pathData="M49,39c0,-2.2 2.4,-3.5 4.3,-2.2l17,11.7c1.7,1.2 1.7,3.7 0,4.9l-17,11.7c-1.9,1.3 -4.3,0 -4.3,-2.2z" />
-    <path android:fillColor="#FF4AE8FF" android:pathData="M20,27a2.4,2.4 0,1 0,0 4.8a2.4,2.4 0,1 0,0 -4.8z M88,77a2.4,2.4 0,1 0,0 4.8a2.4,2.4 0,1 0,0 -4.8z" />
+        android:pathData="M30,28 L31.3,31.7 L35,33 L31.3,34.3 L30,38 L28.7,34.3 L25,33 L28.7,31.7 Z" />
 </vector>

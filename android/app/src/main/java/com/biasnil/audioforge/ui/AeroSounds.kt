@@ -28,6 +28,12 @@ object AeroSounds {
         Pop1, Pop2, Pop3,
     }
 
+    /**
+     * The bubbles inside the minigames (Bubbles Beat, Bubbles Orbit, Tiles Beat) make no sound of their own: no
+     * hit chimes and no miss bloop, so the song plays alone. Set to false to bring the hit cues back.
+     */
+    const val GAME_BUBBLES_SILENT = true
+
     /** Bubble pops have their own gain so they stay clear in the library without competing with music. */
     private const val BUBBLE_GAIN = 1.12f
 
@@ -216,6 +222,7 @@ object AeroSounds {
 
     /** A 300/100/50 hit. A quick reaction gets a brighter cue; the combo gently changes pitch. */
     fun playHit(kind: Int, combo: Int, quick: Boolean) {
+        if (GAME_BUBBLES_SILENT) return
         if (!allowed(gameplay = true)) return
         val semitones = comboScale[combo.coerceAtLeast(0) % comboScale.size]
         val rate = Math.pow(2.0, semitones / 12.0).toFloat()
@@ -229,6 +236,7 @@ object AeroSounds {
 
     /** A missed bubble fades with a quiet descending bloop. */
     fun playMiss() {
+        if (GAME_BUBBLES_SILENT) return
         if (!allowed(gameplay = true)) return
         playId(ids[Kind.Miss] ?: return, 0.40f * BUBBLE_GAIN, 1f, gameplay = true)
     }

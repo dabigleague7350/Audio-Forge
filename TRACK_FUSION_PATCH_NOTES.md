@@ -65,3 +65,11 @@ This is the merged successor to Patch 1 and Patch 2, built as an overlay for the
 - The scenery behind the Song UI holds still instead of animating where it can't be seen.
 - yt-dlp: warnings are no longer shown as the error (the real ERROR line is); an update that failed is retried on the next download.
 - TheAudioDB: retried as a browser, and any server answer counts as reached in Connect and test.
+
+## Round 6 (20 December 2026, on top of the user's newest tree)
+- Song UI: whole cover in the card with softly faded sides over a wash of its own colours, more room for the card, title lower, shorter waveform with transport buttons at most two thirds of its height, time row without a background, speed and the three round buttons in one tidy glass panel.
+- Find this song: loosens the search step by step (cleaned title, album, title alone) when the first search finds nothing; the album is passed in.
+- More: two-column tiles with a spring press.
+- Metro and Dark Aero: every blue in the scenery follows the accent tint.
+- New vector launcher icon (glass bubble with a half-played waveform, aqua-to-blue sky), with a themed monochrome version.
+- Minigame bubbles are silent (AeroSounds.GAME_BUBBLES_SILENT).

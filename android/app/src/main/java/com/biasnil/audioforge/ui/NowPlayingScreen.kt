@@ -4,6 +4,8 @@ import android.graphics.Bitmap
 import com.biasnil.audioforge.data.Track
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -543,7 +545,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 // both are capped, so tall phones do not get a huge picture and no room for the bars.
                 // Round 11: the waveform is the thing you look at while a song plays, so it got the room: it nearly
                 // doubled, and the deck it sits in grew with it.
-                val deckWave = (maxHeight * 0.215f).coerceIn(104.dp, 176.dp)
+                val deckWave = (maxHeight * 0.16f).coerceIn(84.dp, 124.dp)
                 // The art/video always fills the stage. The size preference now controls only the
                 // floating empty frame, which keeps the source cover's real aspect ratio.
                 // Picture size (Settings > Wallpaper): 100% fills the whole stage edge to edge; less shows the cover, the
@@ -591,7 +593,8 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                                     val h = (24f * bitmap.height / bitmap.width.coerceAtLeast(1)).toInt().coerceIn(8, 96)
                                     android.graphics.Bitmap.createScaledBitmap(bitmap, w, h, true).asImageBitmap()
                                 }
-                                // Crop to cover the rounded card so the picture reaches both side edges; the card itself stays unchanged.
+                                // The whole cover is in the card: scaled to fit, its left and right edges fade softly into a
+                                // wash of its own colours, so nothing is cut off and there is no hard seam.
                                 Image(
                                     bitmap = wash,
                                     contentDescription = null,
@@ -602,9 +605,9 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                                 Image(
                                     bitmap = image,
                                     contentDescription = null,
-                                    contentScale = ContentScale.Crop,
+                                    contentScale = ContentScale.Fit,
                                     filterQuality = FilterQuality.Medium,
-                                    modifier = Modifier.fillMaxSize(),
+                                    modifier = Modifier.fillMaxSize().fadingSides(),
                                 )
                             }
                         }
@@ -677,7 +680,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             stage(Modifier.fillMaxSize(), roomWidth, deckStage)
                         }
                         Column(
-                            Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 2.dp),
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 14.dp, bottom = 2.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             AnimatedContent(
@@ -723,6 +726,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                     SourceLinkButtons(
                         artist = track.artist,
                         title = track.title,
+                        album = track.album,
                         modifier = Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState()),
                     )
                 },
@@ -785,6 +789,15 @@ private fun TitleBlock(title: String, artist: String, large: Boolean, modifier: 
         )
     }
 }
+
+/** Fades the left and right edges of a picture out, so a fitted cover melts into the wash behind it. */
+private fun Modifier.fadingSides(fraction: Float = 0.07f): Modifier = this
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        val stops = arrayOf(0f to Color.Transparent, fraction to Color.Black, 1f - fraction to Color.Black, 1f to Color.Transparent)
+        drawRect(Brush.horizontalGradient(colorStops = stops), blendMode = BlendMode.DstIn)
+    }
 
 /** Radio in place of the seek bar: a live stream has no position to show. */
 @Composable
@@ -900,9 +913,7 @@ private fun TimeRow(state: PlaybackState, seekUi: SeekUi, position: State<Long>)
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(50))
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.42f))
-            .padding(horizontal = 16.dp, vertical = 4.dp),
+            .padding(horizontal = 18.dp, vertical = 2.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(formatTime(shown), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = Color.White)
@@ -1011,16 +1022,17 @@ private fun Controls(
                 Icon(icon, contentDescription = description, tint = Color.White, modifier = Modifier.size(iconSize))
             }
         }
-        val outer = if (dense) 40.dp else 50.dp
-        val inner = if (dense) 46.dp else 58.dp
-        val playSize = if (dense) 60.dp else 80.dp
+        // The whole row stays within two thirds of the (now shorter) waveform it sits on.
+        val outer = if (dense) 32.dp else 38.dp
+        val inner = if (dense) 38.dp else 46.dp
+        val playSize = if (dense) 50.dp else 62.dp
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(if (dense) 3.dp else 4.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Skip(outer, AppIcons.FastRewind, "-3 s", if (dense) 22.dp else 26.dp, onBack5)
-            Skip(inner, AppIcons.SkipPrevious, stringResource(R.string.previous), if (dense) 24.dp else 28.dp, onPrevious)
+            Skip(outer, AppIcons.FastRewind, "-3 s", if (dense) 18.dp else 21.dp, onBack5)
+            Skip(inner, AppIcons.SkipPrevious, stringResource(R.string.previous), if (dense) 20.dp else 24.dp, onPrevious)
             // Plain black play button, white icon, no halo.
             Box(
                 modifier = Modifier
@@ -1035,11 +1047,11 @@ private fun Controls(
                     imageVector = if (state.isPlaying) AppIcons.Pause else AppIcons.Play,
                     contentDescription = stringResource(if (state.isPlaying) R.string.pause else R.string.play),
                     tint = Color.White,
-                    modifier = Modifier.size(if (dense) 28.dp else 34.dp),
+                    modifier = Modifier.size(if (dense) 24.dp else 30.dp),
                 )
             }
-            Skip(inner, AppIcons.SkipNext, stringResource(R.string.next), if (dense) 24.dp else 28.dp, onNext)
-            Skip(outer, AppIcons.FastForward, "+3 s", if (dense) 22.dp else 26.dp, onForward5)
+            Skip(inner, AppIcons.SkipNext, stringResource(R.string.next), if (dense) 20.dp else 24.dp, onNext)
+            Skip(outer, AppIcons.FastForward, "+3 s", if (dense) 18.dp else 21.dp, onForward5)
         }
         if (showSecondary) Row(
             modifier = Modifier.padding(top = if (dense) 6.dp else 9.dp),
@@ -1233,10 +1245,10 @@ private fun ExtraSlot(
     content: @Composable () -> Unit,
 ) {
     // A round dark-glass button of a proper size (48 dp), centred in its share of the row.
-    Box(modifier.height(52.dp), contentAlignment = Alignment.Center) {
+    Box(modifier.height(48.dp), contentAlignment = Alignment.Center) {
         Box(
             modifier = Modifier
-                .size(48.dp)
+                .size(44.dp)
                 .clip(CircleShape)
                 .background(Color.Black.copy(alpha = 0.45f))
                 .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape)
@@ -1271,8 +1283,14 @@ private fun Extras(
     val accent = MaterialTheme.colorScheme.primary
     val normal = Color.White
     val visible = keys.filter { key -> key != NowPlayingExtras.SPEED || !live }
+    // One tidy glass panel holds everything: speed on the left, the round buttons evenly spaced on the right.
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(30.dp))
+            .background(Color.Black.copy(alpha = 0.30f))
+            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(30.dp))
+            .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         for (item in visible) key(item) {
@@ -1281,10 +1299,7 @@ private fun Extras(
                 NowPlayingExtras.SPEED -> {
                     // Any speed from 0.25× to 4×: a bar, not a list of fixed choices. Tap the number for 1×.
                     Column(
-                        Modifier.weight(2.6f).padding(end = 6.dp).clip(RoundedCornerShape(26.dp))
-                            .background(Color.Black.copy(alpha = 0.38f))
-                            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(26.dp))
-                            .padding(horizontal = 14.dp, vertical = 4.dp),
+                        Modifier.weight(2.4f).padding(start = 6.dp, end = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

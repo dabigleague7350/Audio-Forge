@@ -71,7 +71,43 @@ class MetadataRepository(
      * Search the enabled catalogues and return real matches for the in-app "Find this song" tool.
      * Each provider is queried independently: one unavailable service does not hide another service's results.
      */
-    suspend fun searchSongs(title: String, artist: String): List<FoundInfo> = withContext(Dispatchers.IO) {
+    /**
+     * Asks the catalogues for a song, and when a strict search finds nothing (game soundtracks, "(Mega Drive Version)",
+     * "01 - " numbering, files named after the game) keeps trying looser ones: the cleaned-up title with the artist,
+     * then with the album, then the title alone. The first search that finds anything wins.
+     */
+    suspend fun searchSongs(title: String, artist: String, album: String = ""): List<FoundInfo> {
+        val cleaned = cleanSongTitle(title)
+        val tries = LinkedHashSet<Pair<String, String>>()
+        tries += title to artist
+        tries += cleaned to artist
+        if (album.isNotBlank() && !album.equals(title, ignoreCase = true)) tries += "$cleaned $album" to ""
+        tries += cleaned to ""
+        var reachedAny = false
+        var failure: IOException? = null
+        for ((t, a) in tries) {
+            if (t.isBlank()) continue
+            try {
+                val found = searchSongsOnce(t, a)
+                reachedAny = true
+                if (found.isNotEmpty()) return found
+            } catch (e: IOException) {
+                failure = e
+            }
+        }
+        if (!reachedAny && failure != null) throw failure
+        return emptyList()
+    }
+
+    /** "01 - Marble Zone (Mega Drive Version) [Remastered]" -> "Marble Zone". */
+    private fun cleanSongTitle(raw: String): String = raw
+        .replace(Regex("^\\s*\\d{1,3}\\s*[-.)_:]*\\s+"), "")
+        .replace(Regex("\\s*[(\\[][^)\\]]*[)\\]]"), "")
+        .replace(Regex("\\s+"), " ")
+        .trim()
+        .ifBlank { raw.trim() }
+
+    private suspend fun searchSongsOnce(title: String, artist: String): List<FoundInfo> = withContext(Dispatchers.IO) {
         val results = LinkedHashMap<String, FoundInfo>()
         var reached = false
         fun collect(items: List<FoundInfo>) {

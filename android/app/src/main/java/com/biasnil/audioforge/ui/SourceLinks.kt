@@ -33,7 +33,7 @@ import kotlinx.coroutines.launch
  * include covers or alternate recordings, so they are suggestions rather than verified matches.
  */
 @Composable
-fun SourceLinkButtons(artist: String, title: String, modifier: Modifier = Modifier) {
+fun SourceLinkButtons(artist: String, title: String, modifier: Modifier = Modifier, album: String = "") {
     val container = LocalAppContainer.current
     val scope = rememberCoroutineScope()
     var results by remember(title, artist) { mutableStateOf<List<com.biasnil.audioforge.data.FoundInfo>?>(null) }
@@ -54,7 +54,7 @@ fun SourceLinkButtons(artist: String, title: String, modifier: Modifier = Modifi
                 results = null
                 scope.launch {
                     try {
-                        results = container.metadata.searchSongs(title, artist)
+                        results = container.metadata.searchSongs(title, artist, album)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
