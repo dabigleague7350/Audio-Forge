@@ -156,6 +156,8 @@ data class AppSettings(
     val beatBubbleDelayMs: Int = 350,
     /** Which notes the bubbles follow: 0 lead, 1 backing, 2 both. */
     val beatTuneFocus: Int = 2,
+    /** Beat Bubbles note density: 0 sparse, 1 normal, 2 dense. */
+    val beatDensity: Int = 1,
     /** Background bubbles of the glass looks: 0 off, 1 calm, 2 classic. */
     val bubbleLook: Int = 1,
     /** The anime mascot beside the greeting on Home. */
@@ -454,6 +456,7 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 beatSyncMs = root.optInt("beatSyncMs", 0).coerceIn(-300, 300),
                 beatBubbleDelayMs = root.optInt("beatBubbleDelayMs", 350).coerceIn(0, 800),
                 beatTuneFocus = root.optInt("beatTuneFocus", 2).coerceIn(0, 2),
+                beatDensity = root.optInt("beatDensity", 1).coerceIn(0, 2),
                 bubbleLook = root.optInt("bubbleLook", 1).coerceIn(0, 2),
                 animeMascot = root.optBoolean("animeMascot", true),
                 // Versioned separately from the legacy boolean so older installs see the updated setup once.
@@ -603,6 +606,7 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
             .put("beatSyncMs", settings.beatSyncMs)
             .put("beatBubbleDelayMs", settings.beatBubbleDelayMs)
             .put("beatTuneFocus", settings.beatTuneFocus)
+            .put("beatDensity", settings.beatDensity)
             .put("bubbleLook", settings.bubbleLook)
             .put("animeMascot", settings.animeMascot)
             .put("onboardingComplete", settings.onboardingComplete)
