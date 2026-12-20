@@ -247,7 +247,7 @@ private fun SettingsSectionContent(section: SettingsSection, onBack: () -> Unit,
     }
 }
 
-/** Games & extras: rhythm games and the anime-character options. */
+/** Games & extras: rhythm games and the Vocal-synth guest options. */
 @Composable
 private fun ExtrasSettings(onOpenPage: (Page) -> Unit) {
     val store = LocalAppContainer.current.store
@@ -261,16 +261,31 @@ private fun ExtrasSettings(onOpenPage: (Page) -> Unit) {
     }
     SettingAnchor("extras.anime_mascot") {
         SettingsSwitchRow(
-            label = "Anime mascot on Home",
+            label = "Vocal-synth guests on Home",
             checked = settings.animeMascot,
-            info = "Shows a little anime girl beside the greeting on Home. Tap her and she says something.",
+            info = "Shows a rotating Miku, Teto, Neru, or Gumi companion. Tap to switch guests; browse the expanded art set in Bubbles Beat → Guests.",
             onCheckedChange = { on -> store.update { it.copy(animeMascot = on) } },
         )
+    }
+    SettingAnchor("extras.guest_favorite") {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("First greeting guest", style = MaterialTheme.typography.titleSmall)
+            Text("Choose who starts on Home. Tap the companion there to rotate through everyone.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Miku", "Teto", "Neru", "Gumi").forEach { guest ->
+                    FilterChip(
+                        selected = settings.mascotFavorite == guest,
+                        onClick = { store.update { it.copy(mascotFavorite = guest) } },
+                        label = { Text(guest) },
+                    )
+                }
+            }
+        }
     }
     SettingAnchor("extras.rare_girl") {
         SettingsSwitchRow(
             label = stringResource(R.string.extras_rare_girl),
-            info = "About 1 golden bubble in ${AeroBubbles.RARE_ONE_IN} brings a rare Anime Character instead of the usual six. You have found ${settings.rareFinds} so far.",
+            info = "About 1 golden bubble in ${AeroBubbles.RARE_ONE_IN} reveals a hidden Miku encore cameo. You have found ${settings.rareFinds} so far.",
             checked = settings.rareGirlEnabled,
             onCheckedChange = { on -> store.update { it.copy(rareGirlEnabled = on) } },
         )

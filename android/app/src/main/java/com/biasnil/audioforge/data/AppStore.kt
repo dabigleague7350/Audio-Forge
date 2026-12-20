@@ -160,6 +160,10 @@ data class AppSettings(
     val bubbleLook: Int = 1,
     /** The anime mascot beside the greeting on Home. */
     val animeMascot: Boolean = true,
+    /** First-run preferences have been chosen. False only for a fresh installation. */
+    val onboardingComplete: Boolean = false,
+    /** Which vocal-synth guest greets the user first; tapping the Home companion still rotates the cast. */
+    val mascotFavorite: String = "Miku",
     /** Music services behind Find missing info / covers: Apple (iTunes), Deezer and MusicBrainz, each on or off. */
     val lookupApple: Boolean = true,
     val lookupDeezer: Boolean = true,
@@ -446,6 +450,9 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 beatTuneFocus = root.optInt("beatTuneFocus", 2).coerceIn(0, 2),
                 bubbleLook = root.optInt("bubbleLook", 1).coerceIn(0, 2),
                 animeMascot = root.optBoolean("animeMascot", true),
+                // Existing installs should keep their current Home: only a new store file runs setup.
+                onboardingComplete = root.optBoolean("onboardingComplete", true),
+                mascotFavorite = root.optString("mascotFavorite", "Miku").takeIf { it in setOf("Miku", "Teto", "Neru", "Gumi") } ?: "Miku",
                 lookupApple = root.optBoolean("lookupApple", true),
                 lookupDeezer = root.optBoolean("lookupDeezer", true),
                 lookupMusicBrainz = root.optBoolean("lookupMusicBrainz", true),
@@ -588,6 +595,8 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
             .put("beatTuneFocus", settings.beatTuneFocus)
             .put("bubbleLook", settings.bubbleLook)
             .put("animeMascot", settings.animeMascot)
+            .put("onboardingComplete", settings.onboardingComplete)
+            .put("mascotFavorite", settings.mascotFavorite)
             .put("lookupApple", settings.lookupApple)
             .put("lookupDeezer", settings.lookupDeezer)
             .put("lookupMusicBrainz", settings.lookupMusicBrainz)

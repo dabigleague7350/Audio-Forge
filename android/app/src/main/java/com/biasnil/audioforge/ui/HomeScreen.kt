@@ -320,7 +320,7 @@ private fun Greeting(songs: Int, albums: Int, onShuffleAll: () -> Unit) {
             Text(hello, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Black)
             Text("$songs songs  ·  $albums albums", color = Color.White.copy(alpha = 0.84f), fontSize = 13.sp)
         }
-        // The mascot, always here: tap her and she says something; she changes with the song.
+        // The rotating Vocal-synth guest: tap to switch companions, or let the cast rotate on its own.
         Box(
             Modifier
                 .width(112.dp)

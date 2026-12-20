@@ -82,7 +82,7 @@
     <string name="settings_slowed_reverb">Slowed + reverb</string>
     <string name="settings_keep_screen_on">Keep the screen on</string>
     <string name="settings_rhythm_games">Beat Bubbles and Beat Tiles</string>
-    <string name="settings_anime_mascot">Anime mascot on Home</string>
+    <string name="settings_anime_mascot">Vocal-synth guests on Home</string>
     <string name="settings_music_services">Music services</string>
 
     <!-- Playback -->
@@ -876,8 +876,8 @@
         <item quantity="other">Add all %d</item>
     </plurals>
     <string name="settings_extras">Games &amp; extras</string>
-    <string name="settings_extras_summary">Anime characters and rhythm games</string>
-    <string name="extras_rare_girl">Rare anime character</string>
+    <string name="settings_extras_summary">Vocal-synth guests and rhythm games</string>
+    <string name="extras_rare_girl">Secret Vocal-synth cameo</string>
     <string name="extras_beat_hud">Score bar</string>
     <string name="extras_beat_judgement">Hit labels (300, 100, 50, Miss)</string>
     <string name="extras_beat_result">Results card after a song</string>

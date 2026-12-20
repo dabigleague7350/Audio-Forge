@@ -270,6 +270,17 @@ fun GameStartScreen(
             }
 
             }
+            if (tab == 3) {
+                Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Guest cast", color = white, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Miku, Teto, Neru and Gumi keep the same Home and golden-bubble identities. The hidden encore appears after you find one.",
+                        color = soft, fontSize = 12.sp,
+                    )
+                    AnimeRoster()
+                }
+                VocaloidArtGallery(accent)
+            }
         }
         // The test song, slid right down to the very end of the screen: it stays there however long the page is.
         if (tab == 0) {
@@ -308,7 +319,7 @@ fun GameStartScreen(
 @Composable
 private fun GameStartTabs(selected: Int, accent: Color, onSelect: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.10f)).padding(4.dp)) {
-        listOf("Play", "Settings", "Info").forEachIndexed { index, label ->
+        listOf("Play", "Settings", "Info", "Guests").forEachIndexed { index, label ->
             val isSelected = index == selected
             Box(
                 Modifier.weight(1f).clip(RoundedCornerShape(50))
