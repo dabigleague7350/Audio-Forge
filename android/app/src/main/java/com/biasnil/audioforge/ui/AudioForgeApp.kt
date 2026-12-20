@@ -43,6 +43,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -99,6 +100,7 @@ import com.biasnil.audioforge.data.genreGroups
 import com.biasnil.audioforge.data.tracksByArtist
 import com.biasnil.audioforge.data.tracksInAlbum
 import com.biasnil.audioforge.data.tracksInGenre
+import com.biasnil.audioforge.data.withDetectedGenres
 import com.biasnil.audioforge.playback.PlaybackError
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -166,6 +168,7 @@ fun AudioForgeApp(container: AppContainer) {
             AeroBubbles.rareEnabled = prefs.rareGirlEnabled
             AeroBubbles.bubbleLook = prefs.bubbleLook
             BackdropTouch.theme = when {
+                prefs.extraLook == 6 && prefs.frutigerAero && !prefs.ecoLook && !prefs.aquaLook -> 0 // Cosmos: the glass ripple
                 prefs.extraLook > 0 && prefs.frutigerAero && !prefs.ecoLook && !prefs.aquaLook -> 2 + prefs.extraLook // 3 Aurora, 4 Metro, 5 Dark Aero, 6 Technozen
                 prefs.ecoLook -> 2
                 prefs.aquaLook -> 1
@@ -182,6 +185,8 @@ fun AudioForgeApp(container: AppContainer) {
             BeatBubbles.syncMs = prefs.beatSyncMs
             BeatBubbles.bubbleDelayMs = prefs.beatBubbleDelayMs
             BeatBubbles.tuneFocus = prefs.beatTuneFocus
+            BeatBubbles.userSize = prefs.beatSize
+            com.biasnil.audioforge.audio.NoteMap.density = prefs.beatDensity
             MetadataRepository.useApple = prefs.lookupApple
             MetadataRepository.useDeezer = prefs.lookupDeezer
             MetadataRepository.useMusicBrainz = prefs.lookupMusicBrainz
@@ -605,10 +610,11 @@ private fun AudioForgeAppContent(container: AppContainer) {
 private fun PageBackdrop(page: Page?) {
     val container = LocalAppContainer.current
     val tracks by container.library.tracks.collectAsStateWithLifecycle()
+    val detectedGenres by container.genres.genres.collectAsStateWithLifecycle()
     val group = when (page) {
         is Page.AlbumDetail -> remember(tracks, page.name) { tracksInAlbum(tracks, page.name) }
         is Page.ArtistDetail -> remember(tracks, page.name) { tracksByArtist(tracks, page.name) }
-        is Page.GenreDetail -> remember(tracks, page.name) { tracksInGenre(tracks, page.name) }
+        is Page.GenreDetail -> remember(tracks, detectedGenres, page.name) { tracksInGenre(withDetectedGenres(tracks, container.genres), page.name) }
         else -> null
     }
     if (group != null) {
@@ -666,6 +672,7 @@ private fun AppBackdropBody(modifier: Modifier = Modifier) {
             settings.extraLook == 2 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> MetroBackground(light = light, veil = veil, tint = tint)
             settings.extraLook == 3 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> DarkAeroBackground(light = light, veil = veil, tint = tint)
             settings.extraLook == 4 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> TechnozenBackground(light = light, veil = veil, tint = tint)
+            settings.extraLook == 6 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> CosmosBackground(light = light, veil = veil, tint = tint)
             settings.ecoLook -> EcoBackground(light = light, veil = veil, tint = tint)
             settings.aquaLook -> AquaBackground(light = light, veil = veil, tint = tint)
             settings.frutigerAero -> FrutigerAeroBackground(light = light, veil = veil, tint = tint)
@@ -681,6 +688,7 @@ private fun AppBackdropBody(modifier: Modifier = Modifier) {
             settings.ecoLook -> 5
             settings.aquaLook -> 6
             !settings.frutigerAero -> 7
+            settings.extraLook == 6 -> 8 // Cosmos: the plain clear glass
             settings.extraLook > 0 -> settings.extraLook
             else -> 0
         }
@@ -688,7 +696,7 @@ private fun AppBackdropBody(modifier: Modifier = Modifier) {
         // Aero, Aqua, Eco, Aurora and Dark Aero already float their field inside their own scenery.
         // Metro, Technozen and Classic never had one, so they get the same seven bubbles here.
         val sceneHasBubbles = settings.ecoLook || settings.aquaLook ||
-            (settings.frutigerAero && settings.extraLook != 2 && settings.extraLook != 4)
+            (settings.frutigerAero && settings.extraLook != 2 && settings.extraLook != 4 && settings.extraLook != 6)
         if (!sceneHasBubbles && !BackdropPolicy.albumPage && !BackdropPolicy.nowPlayingPage && !BackdropPolicy.minigamePage) {
             BubbleField(Modifier.fillMaxSize())
         }
@@ -699,6 +707,7 @@ private fun AppBackdropBody(modifier: Modifier = Modifier) {
                 settings.extraLook == 2 && !settings.ecoLook && !settings.aquaLook -> ThemeObjectKind.METRO
                 settings.extraLook == 3 && !settings.ecoLook && !settings.aquaLook -> ThemeObjectKind.DARK_AERO
                 settings.extraLook == 4 && !settings.ecoLook && !settings.aquaLook -> ThemeObjectKind.TECHNOZEN
+                settings.extraLook == 6 && !settings.ecoLook && !settings.aquaLook -> ThemeObjectKind.NONE
                 settings.ecoLook -> ThemeObjectKind.ECO
                 settings.aquaLook -> ThemeObjectKind.AQUA
                 else -> ThemeObjectKind.AERO
@@ -740,6 +749,7 @@ private fun SeeThroughScreens(content: @Composable () -> Unit) {
 private fun PageContent(page: Page, onOpenPage: (Page) -> Unit, onBack: () -> Unit, onCloseAll: () -> Unit = onBack) {
     val container = LocalAppContainer.current
     val tracks by container.library.tracks.collectAsStateWithLifecycle()
+    val detectedGenres by container.genres.genres.collectAsStateWithLifecycle()
     when (page) {
         Page.NowPlaying -> NowPlayingScreen(onBack = onBack, onOpenPage = onOpenPage)
         Page.UpNext -> UpNextPage(onBack = onBack)
@@ -765,7 +775,7 @@ private fun PageContent(page: Page, onOpenPage: (Page) -> Unit, onBack: () -> Un
         )
         is Page.GenreDetail -> GroupPage(
             title = page.name.ifEmpty { stringResource(R.string.unknown_genre) },
-            tracks = remember(tracks, page.name) { tracksInGenre(tracks, page.name) },
+            tracks = remember(tracks, detectedGenres, page.name) { tracksInGenre(withDetectedGenres(tracks, container.genres), page.name) },
             onBack = onBack,
             onOpenPage = onOpenPage,
             icon = AppIcons.Genre,
@@ -811,6 +821,10 @@ private fun LibraryScreen(onOpenPage: (Page) -> Unit, onRequestAudioPermission: 
     val settings by container.store.settings.collectAsStateWithLifecycle()
     val tracks by container.library.tracks.collectAsStateWithLifecycle()
     val libraryGroups by container.library.groups.collectAsStateWithLifecycle()
+    // Songs without a GENRE tag join the genre the detector found for them, one song at a time as results arrive.
+    val detectedGenres by container.genres.genres.collectAsStateWithLifecycle()
+    val genreTracks = remember(tracks, detectedGenres) { withDetectedGenres(tracks, container.genres) }
+    val genreGroupsLive = remember(genreTracks) { genreGroups(genreTracks) }
     val scanning by container.library.scanning.collectAsStateWithLifecycle()
     val playback by container.playback.state.collectAsStateWithLifecycle()
 
@@ -991,14 +1005,18 @@ private fun LibraryScreen(onOpenPage: (Page) -> Unit, onRequestAudioPermission: 
                         roundArtwork = true,
                         showAlbumCount = true,
                     )
-                    LibraryTab.Genres -> GroupsTab(
-                        groups = libraryGroups.genres,
-                        ready = libraryGroups.ready || tracks.isEmpty(),
-                        unknownName = R.string.unknown_genre,
-                        onOpenGroup = { onOpenPage(Page.GenreDetail(it)) },
-                        tracksOf = { tracksInGenre(tracks, it.name) },
-                        onRequestAudioPermission = onRequestAudioPermission,
-                    )
+                    LibraryTab.Genres -> {
+                        // Opening the tab starts the detector on every song that has no result yet.
+                        LaunchedEffect(tracks.size) { container.genreAnalyzer.start(tracks) }
+                        GroupsTab(
+                            groups = genreGroupsLive,
+                            ready = libraryGroups.ready || tracks.isEmpty(),
+                            unknownName = R.string.unknown_genre,
+                            onOpenGroup = { onOpenPage(Page.GenreDetail(it)) },
+                            tracksOf = { tracksInGenre(genreTracks, it.name) },
+                            onRequestAudioPermission = onRequestAudioPermission,
+                        )
+                    }
                     LibraryTab.Folders -> FoldersTab(onRequestAudioPermission)
                     LibraryTab.Playlists -> PlaylistsTab(onOpenPage)
                     LibraryTab.Equalizer -> EqualizerTab()
@@ -1019,142 +1037,53 @@ private fun LibraryScreen(onOpenPage: (Page) -> Unit, onRequestAudioPermission: 
 private const val MORE_KEY = "More"
 
 /**
- * The More tab: the tabs that don't fit in the bar, plus the four pages people look for most.
- * Round 9 turned it into a page of its own, with a header that fills the space above the mini-player.
+ * The More tab, round 9: one search box and short lists of plain rows, grouped by what the pages are for. The
+ * hero card, the four big shortcut boxes and the two-column tiles (the same pages shown in three different ways)
+ * are gone; the four shortcuts are now a "Tools" list at the top.
  */
 @Composable
-private fun MoreList(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit, onOpenPage: (Page) -> Unit) {
-    val accent = MaterialTheme.colorScheme.primary
-    val container = LocalAppContainer.current
-    val library by container.library.tracks.collectAsStateWithLifecycle()
-    val moreLabel = stringResource(R.string.tab_more)
-    var pageFilter by rememberSaveable { mutableStateOf("") }
-    val filter = pageFilter.trim().lowercase(Locale.getDefault())
-    // Round 11, third design of this page. Round 9 made it a header and a dump of two-column tiles;
-    // Round 10 gave every tile a colour and a caption and it became a mosaic; this one is a *shelf*:
-    // a card at the top that is about your library (how much, one tap to shuffle it) and four big
-    // shortcuts, then the pages themselves in one readable column, grouped by what they are for.
-    // Fewer things to read at once, and every one of them says what is inside it.
-    val quick = listOf(
-        Triple("Stats", AppIcons.TrendingUp, Page.ListeningStats),
-        Triple("Widgets", AppIcons.Home, Page.Widgets),
-        Triple("Duplicates", AppIcons.Album, Page.Duplicates),
-        Triple("Games", AppIcons.SurroundSound, Page.BeatGame),
-    )
-    val groups = listOf(
-        "Your library" to listOf(LibraryTab.Songs, LibraryTab.Albums, LibraryTab.Artists, LibraryTab.Genres, LibraryTab.Folders, LibraryTab.Playlists),
-        "Listening" to listOf(LibraryTab.Podcasts, LibraryTab.Audiobooks, LibraryTab.Radio, LibraryTab.Charts),
-        "Sound" to listOf(LibraryTab.Equalizer, LibraryTab.Effects),
-        "Look and extras" to listOf(LibraryTab.Wallpapers, LibraryTab.Settings),
-    ).map { (name, wanted) -> name to wanted.filter { it in tabs } }.filter { it.second.isNotEmpty() }
-    val shown = groups.flatMap { it.second }.toSet()
-    val others = tabs.filterNot { it in shown }
-    val visibleGroups = if (filter.isBlank()) groups else groups.mapNotNull { (name, members) ->
-        val groupMatches = name.lowercase(Locale.getDefault()).contains(filter)
-        val matched = if (groupMatches) members else members.filter { it.name.replace('_', ' ').lowercase(Locale.getDefault()).contains(filter) }
-        (name to matched).takeIf { matched.isNotEmpty() }
-    }
-    val visibleOthers = if (filter.isBlank()) others else others.filter {
-        it.name.replace('_', ' ').lowercase(Locale.getDefault()).contains(filter)
-    }
+private fun MoreList(allTabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit, onOpenPage: (Page) -> Unit) {
+    // Podcasts and Charts were asked to go (nobody uses them); the pages stay in the code but are no longer listed.
+    val tabs = allTabs.filter { it != LibraryTab.Podcasts && it != LibraryTab.Charts }
     val palette = listOf(
         Color(0xFF4C8DFF), Color(0xFFB45BFF), Color(0xFF2FBF8F), Color(0xFFFF9F43),
         Color(0xFF00B3C6), Color(0xFFFF6B9A), Color(0xFF7C6BFF), Color(0xFF3DB2FF),
         Color(0xFFFFC247), Color(0xFFEF5D6B), Color(0xFF39C08A), Color(0xFF9C7BFF),
     )
+    val toolEntries = listOf(
+        MoreEntry("Stats", "What you listen to most", AppIcons.TrendingUp, palette[0]) { onOpenPage(Page.ListeningStats) },
+        MoreEntry("Widgets", "Home screen widgets", AppIcons.Home, palette[1]) { onOpenPage(Page.Widgets) },
+        MoreEntry("Duplicates", "Songs you have twice", AppIcons.Album, palette[2]) { onOpenPage(Page.Duplicates) },
+        MoreEntry("Games", "Rhythm minigames on your songs", AppIcons.SurroundSound, palette[3]) { onOpenPage(Page.BeatGame) },
+    )
+    val groupDefs = listOf(
+        "Your library" to listOf(LibraryTab.Songs, LibraryTab.Albums, LibraryTab.Artists, LibraryTab.Genres, LibraryTab.Folders, LibraryTab.Playlists),
+        "Listening" to listOf(LibraryTab.Audiobooks, LibraryTab.Radio),
+        "Sound" to listOf(LibraryTab.Equalizer, LibraryTab.Effects),
+        "Look and extras" to listOf(LibraryTab.Wallpapers, LibraryTab.Settings),
+    ).map { (name, wanted) -> name to wanted.filter { it in tabs } }.filter { it.second.isNotEmpty() }
+    val shown = groupDefs.flatMap { it.second }.toSet()
+    val others = tabs.filterNot { it in shown }
+    val tabGroups: List<Pair<String, List<MoreEntry>>> = groupDefs.mapIndexed { groupIndex, (name, members) ->
+        name to members.mapIndexed { i, tab ->
+            MoreEntry(stringResource(tab.title), moreCaption(tab), tab.icon, palette[(groupIndex * 3 + i + 4) % palette.size]) { onOpen(tab) }
+        }
+    }
+    val otherGroup: List<Pair<String, List<MoreEntry>>> = if (others.isEmpty()) emptyList() else listOf(
+        "Other" to others.mapIndexed { i, tab ->
+            MoreEntry(stringResource(tab.title), moreCaption(tab), tab.icon, palette[(i + 8) % palette.size]) { onOpen(tab) }
+        }
+    )
+    val allGroups: List<Pair<String, List<MoreEntry>>> = listOf("Tools" to toolEntries) + tabGroups + otherGroup
+    val visible = allGroups
     Column(Modifier.fillMaxSize()) {
         TabHeader(stringResource(R.string.tab_more), icon = AppIcons.MoreHoriz)
-        OutlinedTextField(
-            value = pageFilter,
-            onValueChange = { pageFilter = it },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-            placeholder = { Text("Find a page or tool") },
-            leadingIcon = { Icon(AppIcons.Search, contentDescription = null) },
-            singleLine = true,
-        )
         androidx.compose.foundation.lazy.LazyColumn(
             modifier = Modifier.weight(1f),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
         ) {
-            if (filter.isBlank()) item(key = "card") {
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(26.dp))
-                        .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.42f), MaterialTheme.colorScheme.surface.copy(alpha = 0.14f))))
-                        .aeroGloss(26.dp, strength = 0.65f)
-                        .padding(16.dp),
-                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
-                ) {
-                    Text("EVERYTHING ELSE", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.66f), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
-                    Text(
-                        text = "${library.size} songs  \u00B7  ${tabs.size} pages",
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Black,
-                    )
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
-                            .background(Color.White.copy(alpha = 0.92f))
-                            .clickable {
-                                if (library.isNotEmpty()) {
-                                    AeroSounds.play(AeroSounds.Kind.Tap)
-                                    container.playback.playShuffled(library, from = moreLabel)
-                                }
-                            }
-                            .padding(vertical = 11.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
-                    ) {
-                        Icon(AppIcons.Shuffle, contentDescription = null, tint = Color(0xFF11151C), modifier = Modifier.size(17.dp))
-                        Spacer(Modifier.size(8.dp))
-                        Text("Shuffle everything", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF11151C))
-                    }
-                    Text(
-                        "QUICK ACCESS",
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.58f),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Black,
-                        letterSpacing = 1.5.sp,
-                    )
-                    Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                        quick.chunked(2).forEachIndexed { rowIndex, quickRow ->
-                            Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                                quickRow.forEachIndexed { columnIndex, (label, icon, page) ->
-                                    val index = rowIndex * 2 + columnIndex
-                                    val tint = palette[index % palette.size]
-                                    Row(
-                                        Modifier
-                                            .weight(1f)
-                                            .heightIn(min = 62.dp)
-                                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(17.dp))
-                                            .background(Color.White.copy(alpha = 0.13f))
-                                            .clickable { AeroSounds.play(AeroSounds.Kind.Tap); onOpenPage(page) }
-                                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Box(
-                                            Modifier.size(38.dp)
-                                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
-                                                .background(Brush.linearGradient(listOf(tint.copy(alpha = 0.96f), tint.copy(alpha = 0.44f)))),
-                                            contentAlignment = Alignment.Center,
-                                        ) { Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp)) }
-                                        Spacer(Modifier.width(10.dp))
-                                        Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onSurface, maxLines = 1,
-                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                                    }
-                                }
-                                if (quickRow.size == 1) Spacer(Modifier.weight(1f))
-                            }
-                        }
-                    }
-                }
-            }
-            visibleGroups.forEach { (name, members) ->
+            visible.forEach { (name, entries) ->
                 item(key = "head-$name") {
                     Text(
                         text = name.uppercase(),
@@ -1162,47 +1091,23 @@ private fun MoreList(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit, onOpe
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Black,
                         letterSpacing = 1.6.sp,
-                        modifier = Modifier.padding(start = 4.dp, top = 10.dp),
+                        modifier = Modifier.padding(start = 4.dp, top = 8.dp),
                     )
                 }
-                // Round 12: two tiles to a row, so the whole shelf fits in about half the scrolling.
-                itemsIndexed(members.chunked(2), key = { _, pair -> "pair-${pair.first().name}" }) { rowIndex, pair ->
-                    Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
-                        pair.forEachIndexed { column, tab ->
-                            MoreTile(
-                                tab, palette[(rowIndex * 2 + column + name.length) % palette.size],
-                                Modifier.weight(1f),
-                                onClick = { AeroSounds.play(AeroSounds.Kind.Tap); onOpen(tab) },
-                            )
+                item(key = "group-$name") {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(22.dp))
+                            .background(glassColor())
+                            .aeroGloss(22.dp, strength = 0.65f),
+                    ) {
+                        entries.forEachIndexed { i, entry ->
+                            MoreLine(entry)
+                            if (i < entries.lastIndex) {
+                                Box(Modifier.padding(start = 64.dp).fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.10f)))
+                            }
                         }
-                        if (pair.size == 1) Spacer(Modifier.weight(1f))
-                    }
-                }
-            }
-            if (filter.isNotBlank() && visibleGroups.isEmpty() && visibleOthers.isEmpty()) {
-                item(key = "no-page-results") {
-                    Text("No matching pages. Try a shorter search.", color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.fillMaxWidth().padding(24.dp))
-                }
-            }
-            if (visibleOthers.isNotEmpty()) {
-                item(key = "head-other") {
-                    Text(
-                        text = "OTHER",
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Black,
-                        letterSpacing = 1.6.sp,
-                        modifier = Modifier.padding(start = 4.dp, top = 10.dp),
-                    )
-                }
-                itemsIndexed(visibleOthers.chunked(2), key = { _, pair -> "other-${pair.first().name}" }) { rowIndex, pair ->
-                    Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
-                        pair.forEachIndexed { column, tab ->
-                            MoreTile(tab, palette[(rowIndex * 2 + column) % palette.size], Modifier.weight(1f),
-                                onClick = { AeroSounds.play(AeroSounds.Kind.Tap); onOpen(tab) })
-                        }
-                        if (pair.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
             }
@@ -1210,90 +1115,37 @@ private fun MoreList(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit, onOpe
     }
 }
 
-/** One page on the More shelf as a tile: a bright icon, the name, and one line about what is inside. */
-@Composable
-private fun MoreTile(tab: LibraryTab, tint: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp)
-    // A tile gives under the finger and springs back, like a soft glass button.
-    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    val press by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (pressed) 0.94f else 1f,
-        animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 500f),
-        label = "moreTilePress",
-    )
-    Column(
-        modifier = modifier
-            .graphicsLayer { scaleX = press; scaleY = press }
-            .heightIn(min = 112.dp)
-            .clip(shape)
-            .background(Brush.linearGradient(listOf(tint.copy(alpha = 0.22f), glassColor())))
-            .aeroGloss(22.dp, strength = 0.65f)
-            .clickable(interactionSource = source, indication = null, onClick = onClick)
-            .padding(14.dp),
-        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
-    ) {
-        Box(
-            Modifier
-                .size(44.dp)
-                .clip(androidx.compose.foundation.shape.CircleShape)
-                .background(Brush.linearGradient(listOf(tint.copy(alpha = 0.95f), tint.copy(alpha = 0.50f)))),
-            contentAlignment = Alignment.Center,
-        ) { Icon(tab.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(23.dp)) }
-        Text(
-            text = stringResource(tab.title),
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-        )
-        val caption = moreCaption(tab)
-        if (caption.isNotEmpty()) {
-            Text(
-                text = caption,
-                fontSize = 11.sp,
-                lineHeight = 14.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
+/** One line of the More list: what it is, what is inside it, and where it goes. */
+private class MoreEntry(
+    val label: String,
+    val caption: String,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val tint: Color,
+    val open: () -> Unit,
+)
 
-/** One page on the More shelf: icon, name, what is inside it, and a chevron. */
 @Composable
-private fun MoreRow(tab: LibraryTab, tint: Color, onClick: () -> Unit) {
+private fun MoreLine(entry: MoreEntry) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
-            .background(glassColor())
-            .aeroGloss(18.dp, strength = 0.65f)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 14.dp),
+            .clickable { AeroSounds.play(AeroSounds.Kind.Tap); entry.open() }
+            .padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             Modifier
-                .size(42.dp)
-                .clip(androidx.compose.foundation.shape.RoundedCornerShape(13.dp))
-                .background(Brush.linearGradient(listOf(tint.copy(alpha = 0.85f), tint.copy(alpha = 0.42f)))),
+                .size(38.dp)
+                .clip(androidx.compose.foundation.shape.CircleShape)
+                .background(Brush.linearGradient(listOf(entry.tint.copy(alpha = 0.95f), entry.tint.copy(alpha = 0.50f)))),
             contentAlignment = Alignment.Center,
-        ) {
-            Icon(tab.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(21.dp))
-        }
+        ) { Icon(entry.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp)) }
         Spacer(Modifier.size(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(
-                text = stringResource(tab.title),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-            )
-            val caption = moreCaption(tab)
-            if (caption.isNotEmpty()) {
+            Text(entry.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            if (entry.caption.isNotEmpty()) {
                 Text(
-                    text = caption,
+                    text = entry.caption,
                     fontSize = 11.sp,
                     lineHeight = 14.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1302,7 +1154,7 @@ private fun MoreRow(tab: LibraryTab, tint: Color, onClick: () -> Unit) {
                 )
             }
         }
-        Icon(AppIcons.ChevronRight, contentDescription = null, tint = tint.copy(alpha = 0.9f), modifier = Modifier.size(18.dp))
+        Icon(AppIcons.ChevronRight, contentDescription = null, tint = entry.tint.copy(alpha = 0.9f), modifier = Modifier.size(18.dp))
     }
 }
 

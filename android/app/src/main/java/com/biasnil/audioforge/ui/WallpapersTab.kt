@@ -137,6 +137,8 @@ fun WallpapersTab(onOpenPage: (Page) -> Unit) {
         // The level showcase: one look for every song of the album (a game level, a record) that is
         // playing, found and pinned as each song's own live wallpaper.
         LevelShowcase()
+        // The cut menu for a downloaded video lives here, not in a result row, so it survives song changes.
+        WallpaperDraftHost()
     }
 
     removingId?.let { id ->
@@ -173,9 +175,11 @@ private fun LevelShowcase() {
     val levelTracks = remember(tracks, level) {
         if (level.isEmpty()) emptyList() else tracks.filter { it.album == level }
     }
-    var results by remember(level, current?.title, current?.artist) { mutableStateOf<List<com.biasnil.audioforge.data.ShowcaseVideo>?>(null) }
-    var searching by remember(level, current?.title, current?.artist) { mutableStateOf(false) }
-    var searchError by remember(level, current?.title, current?.artist) { mutableStateOf<String?>(null) }
+    // These stay put when the song changes, so a download that is running (or a result list being read) is not
+    // thrown away by the next track starting. Each download is applied to the song that was playing when it began.
+    var results by remember { mutableStateOf<List<com.biasnil.audioforge.data.ShowcaseVideo>?>(null) }
+    var searching by remember { mutableStateOf(false) }
+    var searchError by remember { mutableStateOf<String?>(null) }
     // The search words start as the playing song itself, cleaned of track numbers and "(Original Soundtrack)"
     // style extras; the two buttons add what they look for. Once the words are edited by hand, the buttons
     // use exactly those words instead.
@@ -302,10 +306,10 @@ private fun LevelShowcase() {
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
     }
     results?.let { matches ->
-        // A wallpaper needs at least 35 seconds of footage, so shorter videos are left out of the list.
-        val usable = matches.filter { (it.seconds ?: Int.MAX_VALUE) >= 35 }
+        // A wallpaper needs at least 3 seconds of footage; there is no upper limit.
+        val usable = matches.filter { (it.seconds ?: Int.MAX_VALUE) >= MIN_WALLPAPER_SECONDS }
         if (usable.isEmpty()) {
-            Text("No videos of 35 seconds or more found. Try other search words, or import a video file.",
+            Text("No videos of $MIN_WALLPAPER_SECONDS seconds or more found. Try other search words, or import a video file.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         } else {
@@ -454,45 +458,20 @@ private fun showcaseTerm(raw: String): String =
         .replace(Regex("""\s+"""), " ")
         .trim()
 
+private const val MIN_WALLPAPER_SECONDS = 3
+
 /** Download & apply for an Internet Archive video: downloaded, then you choose which part of it to keep. */
 @Composable
 private fun ArchiveDownloadButton(identifier: String, onSaved: (Uri) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember(identifier) { mutableStateOf(false) }
-    var saving by remember(identifier) { mutableStateOf(false) }
     var progress by remember(identifier) { mutableStateOf(0f) }
     var error by remember(identifier) { mutableStateOf<String?>(null) }
-    var cutError by remember(identifier) { mutableStateOf<String?>(null) }
     var applied by remember(identifier) { mutableStateOf(false) }
-    var downloaded by remember(identifier) { mutableStateOf<java.io.File?>(null) }
-    var lengthMs by remember(identifier) { mutableStateOf(0L) }
-    fun discard() {
-        val file = downloaded
-        downloaded = null
-        if (file != null) scope.launch(Dispatchers.IO) { file.parentFile?.deleteRecursively() }
-    }
-    fun keep(range: Pair<Long, Long>?) {
-        val file = downloaded ?: return
-        saving = true
-        cutError = null
-        scope.launch {
-            try {
-                onSaved(com.biasnil.audioforge.data.VideoTrimmer.saveAsWallpaper(context, file, range))
-                applied = true
-                discard()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                cutError = (e.message ?: "The cut failed.").take(180)
-            } finally {
-                saving = false
-            }
-        }
-    }
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
         OutlinedButton(
-            enabled = !busy && downloaded == null,
+            enabled = !busy,
             onClick = {
                 busy = true
                 error = null
@@ -502,17 +481,23 @@ private fun ArchiveDownloadButton(identifier: String, onSaved: (Uri) -> Unit) {
                     try {
                         val file = com.biasnil.audioforge.data.ArchiveDownloader.download(identifier, work) { progress = it }
                         val ms = withContext(Dispatchers.IO) { com.biasnil.audioforge.data.VideoTrimmer.durationMs(file) }
-                        if (ms != null && ms < 35_000L - 1_500L) {
+                        if (ms != null && ms < MIN_WALLPAPER_SECONDS * 1000L - 500L) {
                             withContext(Dispatchers.IO) { work.deleteRecursively() }
-                            error = "That video only has ${ms / 1000} seconds of footage; a wallpaper needs at least 35."
+                            error = "That video only has ${ms / 1000} seconds of footage; a wallpaper needs at least $MIN_WALLPAPER_SECONDS."
                         } else if (ms == null) {
                             // Length unknown: keep the whole video, nothing to choose from.
                             onSaved(com.biasnil.audioforge.data.VideoTrimmer.saveAsWallpaper(context, file, null))
                             withContext(Dispatchers.IO) { work.deleteRecursively() }
                             applied = true
                         } else {
-                            lengthMs = ms
-                            downloaded = file
+                            val hint = withContext(Dispatchers.IO) { com.biasnil.audioforge.data.VideoTrimmer.smoothnessNote(file) }
+                            // Kept (outside this row) until the Wallpapers tab is left.
+                            WallpaperDrafts.offer(
+                                WallpaperDraft(file = file, workDir = work, durationMs = ms, hint = hint) { saved ->
+                                    onSaved(saved)
+                                    applied = true
+                                },
+                            )
                         }
                     } catch (e: CancellationException) {
                         withContext(Dispatchers.IO + kotlinx.coroutines.NonCancellable) { work.deleteRecursively() }
@@ -529,16 +514,5 @@ private fun ArchiveDownloadButton(identifier: String, onSaved: (Uri) -> Unit) {
         if (busy) androidx.compose.material3.LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
         if (applied) Text("Applied to this song.", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-    }
-    downloaded?.let { file ->
-        VideoCutDialog(
-            durationMs = lengthMs,
-            previewUri = Uri.fromFile(file).toString(),
-            busy = saving,
-            error = cutError,
-            onUsePart = { from, to -> keep(from to to) },
-            onUseWhole = { keep(null) },
-            onCancel = { discard() },
-        )
     }
 }

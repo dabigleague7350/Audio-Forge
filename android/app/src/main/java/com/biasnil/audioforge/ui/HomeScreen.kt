@@ -890,15 +890,20 @@ private fun QuickPlays(tracks: List<Track>, albums: List<TrackGroup>, data: Home
                 playback.playQueue(current.picked, 0, from = current.from)
                 preview = null
             },
+            // Tapping a song plays the mix from that song straight away.
+            onPlayFrom = { index ->
+                playback.playQueue(current.picked, index, from = current.from)
+                preview = null
+            },
             onAgain = { preview = MixPreview(current.from, current.source, current.source.shuffled().take(40)) },
             onDismiss = { preview = null },
         )
     }
 }
 
-/** The songs of a mix in a glass panel, with "Shuffle again" and "Play". Nothing plays until Play is pressed. */
+/** The songs of a mix in a glass panel, with "Shuffle again" and "Play". Tapping a song plays the mix from it. */
 @Composable
-private fun MixPreviewDialog(preview: MixPreview, onPlay: () -> Unit, onAgain: () -> Unit, onDismiss: () -> Unit) {
+private fun MixPreviewDialog(preview: MixPreview, onPlay: () -> Unit, onPlayFrom: (Int) -> Unit, onAgain: () -> Unit, onDismiss: () -> Unit) {
     val accent = MaterialTheme.colorScheme.primary
     val shape = RoundedCornerShape(28.dp)
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
@@ -924,15 +929,22 @@ private fun MixPreviewDialog(preview: MixPreview, onPlay: () -> Unit, onAgain: (
                 modifier = Modifier.padding(horizontal = 22.dp),
             )
             Text(
-                "${preview.picked.size} songs. Look them over, then play.",
+                "${preview.picked.size} songs. Tap one to play from it.",
                 style = MaterialTheme.typography.bodySmall,
                 color = Color.White.copy(alpha = 0.8f),
                 modifier = Modifier.padding(horizontal = 22.dp, vertical = 2.dp),
             )
             LazyColumn(Modifier.heightIn(max = 380.dp).padding(top = 8.dp)) {
-                items(preview.picked, key = { it.uri }) { track ->
+                items(preview.picked.size, key = { preview.picked[it].uri }) { index ->
+                    val track = preview.picked[index]
                     Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 5.dp),
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                AeroSounds.play(AeroSounds.Kind.Tap)
+                                onPlayFrom(index)
+                            }
+                            .padding(horizontal = 18.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         CoverImage(track = track, decodeSize = 40.dp, cornerRadius = 8.dp, modifier = Modifier.size(40.dp))

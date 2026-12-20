@@ -519,6 +519,8 @@ object NoteMap {
         floatArrayOf(0.15f, 0.85f, 1.00f, 0.25f),
         floatArrayOf(1.00f, 0.25f, 0.25f, 0.90f),
         floatArrayOf(0.95f, 0.90f, 1.00f, 0.70f),
+        // 3 Everything: every part counts in full.
+        floatArrayOf(1.00f, 1.00f, 1.00f, 1.00f),
     )
 
     /** The least time between two notes of the same part (the bass is thinned the most, the melody the least). */
@@ -534,7 +536,17 @@ object NoteMap {
      * plays on without any peak ([Notes.fill]) are always kept, so the bubbles do not stop while there is sound.
      * Long notes become holds (see [Picked.holdMs]). The difficulty does not thin the notes out.
      */
-    fun pick(notes: Notes, focus: Int): Picked = pickPart(notes, focus.coerceIn(0, 2), 1, 0)
+    fun pick(notes: Notes, focus: Int): Picked = pickPart(notes, focus.coerceIn(0, 3), 1, 0)
+
+    /** How many notes get a bubble: 0 sparse, 1 normal, 2 dense (set from the game settings). */
+    @Volatile
+    var density = 1
+
+    /** Shrinks or stretches the least time between notes: sparse thins them, dense and Everything let more through. */
+    private fun gapScale(focus: Int): Float {
+        val d = when (density.coerceIn(0, 2)) { 0 -> 1.35f; 2 -> 0.72f; else -> 1f }
+        return if (focus == 3) d * 0.7f else d
+    }
 
     private fun pickPart(notes: Notes, focus: Int, fillMod: Int, fillRem: Int): Picked {
         val n = notes.size
@@ -547,7 +559,7 @@ object NoteMap {
                 if (notes.fill[i]) 0f
                 else notes.bands[v][i] * w[v] * (0.55f + 0.25f * notes.grid[i] + 0.20f * notes.phrase[i])
             }
-            for (i in chooseIdx(notes.timesMs, catchy, VOICE_GAP_MS[v], 0.10f)) score[i] = max(score[i], catchy[i])
+            for (i in chooseIdx(notes.timesMs, catchy, (VOICE_GAP_MS[v] * gapScale(focus)).toInt(), if (focus == 3) 0.05f else 0.10f)) score[i] = max(score[i], catchy[i])
         }
         for (i in 0 until n) if (notes.fill[i] && i % fillMod == fillRem) score[i] = 0.12f
         val idx = ArrayList<Int>()
@@ -606,7 +618,7 @@ object NoteMap {
         val catchy = FloatArray(n) { i ->
             val base = when (focus) {
                 1 -> notes.backing[i] + notes.lead[i] * 0.15f
-                2 -> (notes.lead[i] + notes.backing[i]) * 0.85f
+                2, 3 -> (notes.lead[i] + notes.backing[i]) * 0.85f
                 else -> notes.lead[i] + notes.backing[i] * 0.15f
             }
             base * (0.55f + 0.25f * notes.grid[i] + 0.20f * notes.phrase[i])

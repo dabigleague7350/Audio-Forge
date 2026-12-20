@@ -23,6 +23,7 @@ val AuroraAccent = Color(0xFF4FD6C8)
 val MetroAccent = Color(0xFFE8368F)
 val DarkAeroAccent = Color(0xFF3AA0FF)
 val TechnozenAccent = Color(0xFF9BE03A)
+val CosmosAccent = Color(0xFFB07CFF)
 
 /**
  * Re-colours the whole app after the cover of the song that is playing: its main
@@ -53,6 +54,7 @@ fun CoverThemed(content: @Composable () -> Unit) {
         extra == 2 -> MetroAccent
         extra == 3 -> DarkAeroAccent
         extra == 4 -> TechnozenAccent
+        extra == 6 -> CosmosAccent
         settings.frutigerAero -> AeroAccent
         else -> null
     }

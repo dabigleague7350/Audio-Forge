@@ -76,7 +76,7 @@ private fun wrapAngle(a: Float): Float {
 private fun angleGap(a: Float, b: Float): Float = abs(wrapAngle(a - b))
 
 /** How wide the catching shell is (half of it, in radians): wide on Easy, narrow on Hard. */
-private fun shellHalf(level: Int): Float = when (level.coerceIn(0, 2)) { 0 -> 0.80f; 1 -> 0.64f; else -> 0.52f }
+private fun shellHalf(level: Int): Float = when (level.coerceIn(0, 3)) { 0 -> 0.80f; 1 -> 0.64f; 3 -> 0.44f; else -> 0.52f }
 
 /** The planned shots of one song: when each bubble reaches the ring, and at which angle of the ring. */
 private class OrbitPlan(
@@ -92,10 +92,10 @@ private class OrbitPlan(
  * two notes. Notes in a fast passage form a sweep: small bubbles on neighbouring angles, tighter on Hard.
  */
 private fun buildOrbitPlan(notes: NoteMap.Notes, difficulty: Int, focus: Int, seed: Int): OrbitPlan {
-    val picked = NoteMap.pick(notes, focus.coerceIn(0, 2))
-    val level = difficulty.coerceIn(0, 2)
-    val minGap = when (level) { 0 -> 205L; 1 -> 150L; else -> 105L }
-    val maxJump = when (level) { 0 -> 1.2f; 1 -> 2.0f; else -> 2.9f }
+    val picked = NoteMap.pick(notes, focus.coerceIn(0, 3))
+    val level = difficulty.coerceIn(0, 3)
+    val minGap = when (level) { 0 -> 205L; 1 -> 150L; 3 -> 80L; else -> 105L }
+    val maxJump = when (level) { 0 -> 1.2f; 1 -> 2.0f; 3 -> 3.4f; else -> 2.9f }
     val rng = Random(seed)
     val times = ArrayList<Long>()
     val angles = ArrayList<Float>()
@@ -191,7 +191,7 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
         NoteMap.get(context, MinigamePreview.URI)
     }
     // The plan is only rebuilt when something it depends on changes (and is cheap: it never touches the audio).
-    val plan = remember(notes, track?.uri, settings.beatDifficulty, settings.beatTuneFocus) {
+    val plan = remember(notes, track?.uri, settings.beatDifficulty, settings.beatTuneFocus, settings.beatDensity) {
         notes?.let { buildOrbitPlan(it, settings.beatDifficulty, settings.beatTuneFocus, track?.uri.hashCode()) }
     }
 
@@ -351,7 +351,7 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
                 BackHandler(onBack = onBack)
             }
         } else if (phase == 1 && live != null) {
-            val approachMs = when (settings.beatApproach.coerceIn(0, 2)) { 0 -> 1550f; 1 -> 1250f; else -> 980f }
+            val approachMs = when (settings.beatApproach.coerceIn(0, 3)) { 0 -> 1550f; 1 -> 1250f; 3 -> 760f; else -> 980f }
             val half = shellHalf(settings.beatDifficulty)
             val sync = settings.beatSyncMs
             Canvas(

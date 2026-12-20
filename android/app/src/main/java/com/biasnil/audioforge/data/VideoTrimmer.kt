@@ -31,6 +31,31 @@ object VideoTrimmer {
         }
     }.getOrNull()
 
+    /**
+     * A one-line note on how well [file] should play as a looping wallpaper. Length does not matter (the video is
+     * streamed from storage); picture size and bitrate do.
+     */
+    fun smoothnessNote(file: File): String? = runCatching {
+        val retriever = MediaMetadataRetriever()
+        try {
+            retriever.setDataSource(file.absolutePath)
+            val w = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+            val h = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+            val bits = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_BITRATE)?.toLongOrNull() ?: 0L
+            val rate = "%.0f".format(bits / 1_000_000.0)
+            val big = maxOf(w, h)
+            if (big >= 3000 || bits > 40_000_000L) {
+                "Heavy video: ${w}x${h}, about $rate Mbit/s. It may stutter on some phones; the picture size and bitrate matter, not the length."
+            } else if (big > 0) {
+                "${w}x${h}: should play smoothly at any length, because the wallpaper streams from storage."
+            } else {
+                null
+            }
+        } finally {
+            retriever.release()
+        }
+    }.getOrNull()
+
     fun trim(source: File, target: File, startMs: Long, endMs: Long) {
         require(endMs > startMs) { "The end of the cut must come after its start." }
         val rotation = runCatching {

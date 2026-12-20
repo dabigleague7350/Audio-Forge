@@ -88,7 +88,7 @@ object BeatBubbles {
     @Volatile
     var difficulty = 0
 
-    private val level get() = difficulty.coerceIn(0, 2)
+    private val level get() = difficulty.coerceIn(0, 3)
 
     /** Hit windows, measured from the moment the ring closes on the bubble (the same on every level). */
     private const val PERFECT_MS = 165L
@@ -96,9 +96,11 @@ object BeatBubbles {
     /** How long the approach ring takes to close (quick: the bubbles are planned from the analysed song). */
     /** 0 slow, 1 normal, 2 fast: how early a bubble shows before its note. */
     @Volatile var approach = 1
+    /** Bubble size chosen on top of the difficulty: 0 small, 1 normal, 2 large. */
+    @Volatile var userSize = 1
     /** Difficulty speeds the rings up: Hard closes them in about two thirds of the time of Easy. */
-    internal val ringScale get() = when (level) { 0 -> 1.00f; 1 -> 0.86f; else -> 0.72f }
-    internal val RING_MS: Long get() = (when (approach) { 0 -> 1180L; 1 -> 930L; else -> 730L } * ringScale).toLong()
+    internal val ringScale get() = when (level) { 0 -> 1.00f; 1 -> 0.86f; 3 -> 0.64f; else -> 0.72f }
+    internal val RING_MS: Long get() = (when (approach) { 0 -> 1180L; 1 -> 930L; 3 -> 600L; else -> 730L } * ringScale).toLong()
     /** How long a bubble stays: the ring's time plus the late side of the hit window and a moment more, so bubbles never pile up. */
     internal val LIFE_MS: Long get() = RING_MS + GOOD_MS + 250L
     internal const val IN_MS = 170L
@@ -106,14 +108,14 @@ object BeatBubbles {
     /** Only a guard against one note being found twice: bubbles otherwise follow the music freely. */
     internal const val MIN_GAP_MS = 110L
     /** Bubble size by difficulty: Easy a little smaller, Hard a little bigger (the steps are small). */
-    internal val SIZE_SCALE get() = when (level) { 0 -> 0.94f; 1 -> 1.00f; else -> 1.06f }
+    internal val SIZE_SCALE get() = when (level) { 0 -> 0.94f; 1 -> 1.00f; 3 -> 1.10f; else -> 1.06f } * (when (userSize) { 0 -> 0.88f; 2 -> 1.14f; else -> 1f })
     /**
      * How unpredictable the bubbles are: Easy follows a calm path, Hard jumps around the whole field.
      * Round 8: a little more scatter on every level, so a run never looks like the same path twice.
      */
     internal val RANDOMNESS get() = when (level) { 0 -> 0.28f; 1 -> 0.68f; else -> 1f }
     /** How much each bubble's size varies around the level's size (+- this share). */
-    internal val SIZE_JITTER get() = when (level) { 0 -> 0.02f; 1 -> 0.05f; else -> 0.08f }
+    internal val SIZE_JITTER get() = when (level) { 0 -> 0.02f; 1 -> 0.05f; 3 -> 0.12f; else -> 0.08f }
     /** How far from a bubble's edge a tap still counts (the same on every level). */
     private const val REACH = 1.45f
 
@@ -161,7 +163,7 @@ object BeatBubbles {
     internal val gateDelayMs: Int get() = max(90, RING_MS.toInt() - PIPELINE_MS + syncMs + bubbleDelayMs.coerceIn(0, 800))
 
     /** How long the music plays after each beat: a bit shorter on Hard, where the beats come quicker. */
-    internal val gateHoldMs: Int get() = when (level) { 0 -> 260; 1 -> 220; else -> 170 }
+    internal val gateHoldMs: Int get() = when (level) { 0 -> 260; 1 -> 220; 3 -> 140; else -> 170 }
 
     /** True while Beat Bubbles is on screen (Clean screen with a song playing): the ordinary bubbles step aside. */
     var gameMode by mutableStateOf(false)
@@ -818,7 +820,7 @@ private class OnsetDetector {
         }
         // The visualizer provides frequency bands, not isolated stems: lead emphasizes the midrange;
         // backing emphasizes bass and high percussion. Both combines the two.
-        val flux = when (BeatBubbles.tuneFocus.coerceIn(0, 2)) {
+        val flux = when (BeatBubbles.tuneFocus.coerceIn(0, 3)) {
             0 -> leadFlux + backingFlux * 0.12f
             1 -> backingFlux + leadFlux * 0.12f
             else -> leadFlux + backingFlux
@@ -1012,13 +1014,13 @@ private fun BeatBubbleLayer() {
                     val dead = with(density) { DEAD_ZONE_DP.dp.toPx() }
                     BeatBubbles.deadLo = if (land) width / 2f - dead / 2f else Float.NaN
                     BeatBubbles.deadHi = if (land) width / 2f + dead / 2f else Float.NaN
-                    val key = BeatBubbles.tuneFocus.coerceIn(0, 2) * 10 + (if (land) 1 else 0)
+                    val key = BeatBubbles.tuneFocus.coerceIn(0, 3) * 10 + NoteMap.density * 100 + (if (land) 1 else 0)
                     if (lanes.isEmpty() || key != planKey || found !== lastNotes) {
                         lanes = if (land) {
                             val (melody, backing) = NoteMap.pickSides(found)
                             listOf(BeatLane(melody, 1), BeatLane(backing, 2))
                         } else {
-                            listOf(BeatLane(NoteMap.pick(found, BeatBubbles.tuneFocus.coerceIn(0, 2)), 0))
+                            listOf(BeatLane(NoteMap.pick(found, BeatBubbles.tuneFocus.coerceIn(0, 3)), 0))
                         }
                         planKey = key
                         lastNotes = found

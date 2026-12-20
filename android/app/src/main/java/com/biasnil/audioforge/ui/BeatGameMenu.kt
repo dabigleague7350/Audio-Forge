@@ -146,16 +146,21 @@ internal fun GameMenuCard(title: String, intro: Boolean, onStart: () -> Unit, on
                 Text(if (intro) title else "Paused", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
                 if (intro && about.isNotEmpty()) Text(about, color = Color.White.copy(alpha = 0.82f), textAlign = TextAlign.Center)
                 Text("Difficulty", color = Color.White, style = MaterialTheme.typography.labelLarge)
-                Choices(listOf("Easy", "Normal", "Hard"), settings.beatDifficulty) { i ->
+                Choices(listOf("Easy", "Normal", "Hard", "Extreme"), settings.beatDifficulty) { i ->
                     container.store.update { it.copy(beatDifficulty = i) }
                 }
                 Text("Bubbles follow", color = Color.White, style = MaterialTheme.typography.labelLarge)
-                Choices(listOf("Melody", "Rhythm", "Mix"), settings.beatTuneFocus) { i ->
+                Choices(listOf("Melody", "Rhythm", "Mix", "Everything"), settings.beatTuneFocus) { i ->
                     container.store.update { it.copy(beatTuneFocus = i) }
                 }
                 Text("Approach speed", color = Color.White, style = MaterialTheme.typography.labelLarge)
-                Choices(listOf("Slow", "Normal", "Fast"), settings.beatApproach) { i ->
+                Choices(listOf("Slow", "Normal", "Fast", "Furious"), settings.beatApproach) { i ->
                     container.store.update { it.copy(beatApproach = i) }
+                }
+                Text("Note density", color = Color.White, style = MaterialTheme.typography.labelLarge)
+                Choices(listOf("Sparse", "Normal", "Dense"), settings.beatDensity) { i ->
+                    com.biasnil.audioforge.audio.NoteMap.density = i
+                    container.store.update { it.copy(beatDensity = i) }
                 }
                 Toggle("Score display", settings.beatShowHud) { on -> container.store.update { it.copy(beatShowHud = on) } }
                 Toggle("300 / 100 / 50 labels", settings.beatShowJudgement) { on -> container.store.update { it.copy(beatShowJudgement = on) } }
@@ -174,19 +179,25 @@ internal fun GameMenuCard(title: String, intro: Boolean, onStart: () -> Unit, on
 
 @Composable
 private fun Choices(labels: List<String>, selected: Int, onPick: (Int) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        labels.forEachIndexed { i, label ->
-            FilterChip(
-                selected = i == selected,
-                onClick = { onPick(i) },
-                label = { Text(label, color = Color.White) },
-                colors = FilterChipDefaults.filterChipColors(
-                    containerColor = Color.White.copy(alpha = 0.10f),
-                    labelColor = Color.White,
-                    selectedContainerColor = Color(0xFF167CF1),
-                    selectedLabelColor = Color.White,
-                ),
-            )
+    // Four choices go two by two, so the longest label never runs off the card.
+    val perRow = if (labels.size > 3) 2 else labels.size
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        labels.indices.chunked(perRow).forEach { rowIndices ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                rowIndices.forEach { i ->
+                    FilterChip(
+                        selected = i == selected,
+                        onClick = { onPick(i) },
+                        label = { Text(labels[i], color = Color.White) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = Color.White.copy(alpha = 0.10f),
+                            labelColor = Color.White,
+                            selectedContainerColor = Color(0xFF167CF1),
+                            selectedLabelColor = Color.White,
+                        ),
+                    )
+                }
+            }
         }
     }
 }

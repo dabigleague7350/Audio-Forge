@@ -120,49 +120,24 @@ fun WallpaperVideoImporter(onSaved: (Uri) -> Unit) {
 }
 
 /**
- * Download one search result, then let the person choose which part of it to keep (35 seconds to 2 minutes, or the
- * whole video). The cut is made on the phone, so it needs no FFmpeg. A video shorter than 35 seconds is not offered.
+ * Download one search result, then let the person choose which part of it to keep (3 seconds up to the whole
+ * video). The downloaded video is handed to [com.biasnil.audioforge.ui.WallpaperDrafts], which keeps it (even when
+ * the song changes) until the Wallpapers tab is left, and the cut menu is shown by the tab itself. The cut is made on
+ * the phone, so it needs no FFmpeg.
  */
 @Composable
 fun WallpaperVideoDownloadButton(url: String, durationSeconds: Int?, onSaved: (Uri) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember(url) { mutableStateOf(false) }
-    var saving by remember(url) { mutableStateOf(false) }
     var progress by remember(url) { mutableStateOf(0f) }
     var error by remember(url) { mutableStateOf<String?>(null) }
-    var cutError by remember(url) { mutableStateOf<String?>(null) }
     var applied by remember(url) { mutableStateOf(false) }
-    var downloaded by remember(url) { mutableStateOf<File?>(null) }
-    var lengthMs by remember(url) { mutableStateOf(0L) }
     val tooShort = durationSeconds != null && durationSeconds < MIN_FOOTAGE_SECONDS
-    fun discard() {
-        val file = downloaded
-        downloaded = null
-        if (file != null) scope.launch(Dispatchers.IO) { file.parentFile?.deleteRecursively() }
-    }
-    fun keep(range: Pair<Long, Long>?) {
-        val file = downloaded ?: return
-        saving = true
-        cutError = null
-        scope.launch {
-            try {
-                onSaved(com.biasnil.audioforge.data.VideoTrimmer.saveAsWallpaper(context, file, range))
-                applied = true
-                discard()
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                cutError = (e.message ?: "The cut failed.").take(180)
-            } finally {
-                saving = false
-            }
-        }
-    }
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
-                enabled = !busy && !tooShort && downloaded == null,
+                enabled = !busy && !tooShort,
                 onClick = {
                     busy = true
                     error = null
@@ -176,7 +151,7 @@ fun WallpaperVideoDownloadButton(url: String, durationSeconds: Int?, onSaved: (U
                                 YtDlp.downloadWallpaperVideo(url, work, null) { value, _ -> progress = value }
                             }
                             val ms = withContext(Dispatchers.IO) { com.biasnil.audioforge.data.VideoTrimmer.durationMs(file) }
-                            if (ms != null && ms < MIN_FOOTAGE_SECONDS * 1000L - 1500L) {
+                            if (ms != null && ms < MIN_FOOTAGE_SECONDS * 1000L - 500L) {
                                 withContext(Dispatchers.IO) { work.deleteRecursively() }
                                 error = "That video only has ${ms / 1000} seconds of footage; a wallpaper needs at least $MIN_FOOTAGE_SECONDS."
                             } else if (ms == null) {
@@ -184,8 +159,13 @@ fun WallpaperVideoDownloadButton(url: String, durationSeconds: Int?, onSaved: (U
                                 withContext(Dispatchers.IO) { work.deleteRecursively() }
                                 applied = true
                             } else {
-                                lengthMs = ms
-                                downloaded = file
+                                val hint = withContext(Dispatchers.IO) { com.biasnil.audioforge.data.VideoTrimmer.smoothnessNote(file) }
+                                com.biasnil.audioforge.ui.WallpaperDrafts.offer(
+                                    com.biasnil.audioforge.ui.WallpaperDraft(file = file, workDir = work, durationMs = ms, hint = hint) { saved ->
+                                        onSaved(saved)
+                                        applied = true
+                                    },
+                                )
                             }
                         } catch (e: kotlinx.coroutines.CancellationException) {
                             withContext(Dispatchers.IO + kotlinx.coroutines.NonCancellable) { work.deleteRecursively() }
@@ -198,7 +178,7 @@ fun WallpaperVideoDownloadButton(url: String, durationSeconds: Int?, onSaved: (U
                         }
                     }
                 },
-            ) { Text(if (busy) "Downloading\u2026" else if (tooShort) "Under 35 s: too short" else "Download & apply to this song") }
+            ) { Text(if (busy) "Downloading\u2026" else if (tooShort) "Under $MIN_FOOTAGE_SECONDS s: too short" else "Download & apply to this song") }
         }
         if (busy) {
             LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
@@ -207,20 +187,9 @@ fun WallpaperVideoDownloadButton(url: String, durationSeconds: Int?, onSaved: (U
         if (applied) Text("Applied to this song.", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
     }
-    downloaded?.let { file ->
-        com.biasnil.audioforge.ui.VideoCutDialog(
-            durationMs = lengthMs,
-            previewUri = Uri.fromFile(file).toString(),
-            busy = saving,
-            error = cutError,
-            onUsePart = { from, to -> keep(from to to) },
-            onUseWhole = { keep(null) },
-            onCancel = { discard() },
-        )
-    }
 }
 
-private const val MIN_FOOTAGE_SECONDS = 35
+private const val MIN_FOOTAGE_SECONDS = 3
 private const val MAX_FOOTAGE_SECONDS = 60
 
 /** Which stretch to download: all of a short video, else 60 s (starting 30 s in, past the intro, when it is long enough). */

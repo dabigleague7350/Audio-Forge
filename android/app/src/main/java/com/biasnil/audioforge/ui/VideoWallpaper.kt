@@ -37,8 +37,10 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.biasnil.audioforge.R
 import kotlinx.coroutines.delay
@@ -65,6 +67,10 @@ fun WallpaperStage(
     onFailed: (String) -> Unit,
     onShowing: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    /** True shows the whole picture (letterboxed inside the card); false fills the card and crops the overflow. */
+    fit: Boolean = false,
+    /** The front video's width / height, once known, so the card can take the picture's real shape. */
+    onAspect: (Float) -> Unit = {},
 ) {
     var nextId by remember { mutableIntStateOf(0) }
     val layers = remember { mutableStateListOf<WallpaperLayerEntry>() }
@@ -142,6 +148,9 @@ fun WallpaperStage(
                         onFailed(layer.uri)
                     },
                     onFirstFrame = { if (layer.id !in ready) ready.add(layer.id) },
+                    fit = fit,
+                    onAspect = onAspect,
+                    reportAspect = feeds,
                     modifier = Modifier
                         .fillMaxSize()
                         .graphicsLayer {
@@ -187,6 +196,9 @@ private fun WallpaperLayer(
     onFailed: () -> Unit,
     onFirstFrame: () -> Unit,
     modifier: Modifier = Modifier,
+    fit: Boolean = false,
+    onAspect: (Float) -> Unit = {},
+    reportAspect: Boolean = false,
 ) {
     val context = LocalContext.current
     val player = remember {
@@ -202,10 +214,21 @@ private fun WallpaperLayer(
     val currentOnFirstFrame by rememberUpdatedState(onFirstFrame)
     val shouldPlay by rememberUpdatedState(playing)
     var firstFrameShown by remember { mutableStateOf(false) }
+    var aspect by remember { mutableStateOf(0f) }
+    val currentOnAspect by rememberUpdatedState(onAspect)
     var playerView by remember { mutableStateOf<PlayerView?>(null) }
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) = currentOnFailed()
+            override fun onVideoSizeChanged(videoSize: VideoSize) {
+                val w = videoSize.width
+                val h = videoSize.height
+                if (w > 0 && h > 0) {
+                    var shape = w * videoSize.pixelWidthHeightRatio / h
+                    if (videoSize.unappliedRotationDegrees == 90 || videoSize.unappliedRotationDegrees == 270) shape = 1f / shape
+                    aspect = shape
+                }
+            }
             override fun onRenderedFirstFrame() {
                 firstFrameShown = true
                 currentOnFirstFrame()
@@ -216,6 +239,10 @@ private fun WallpaperLayer(
             player.removeListener(listener)
             player.release()
         }
+    }
+
+    LaunchedEffect(aspect, reportAspect) {
+        if (reportAspect && aspect > 0f) currentOnAspect(aspect)
     }
 
     LaunchedEffect(videoUri) {
@@ -272,6 +299,9 @@ private fun WallpaperLayer(
             }
         },
         modifier = modifier,
+        update = { view ->
+            view.resizeMode = if (fit) AspectRatioFrameLayout.RESIZE_MODE_FIT else AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+        },
     )
 }
 

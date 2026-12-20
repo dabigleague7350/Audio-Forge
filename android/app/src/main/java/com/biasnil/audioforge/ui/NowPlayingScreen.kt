@@ -50,6 +50,7 @@ import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -192,6 +193,10 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
         // Small blurred copy of the playing video's frames, for the backdrop.
         val backdropFrames = remember { BackdropFrames() }
         var videoShowing by remember { mutableStateOf(false) }
+        // The playing video's width / height once known. The picture card takes this shape (16:9, 4:3, 9:16, ...)
+        // so the whole picture is visible. Double-tap the picture to fill the card and crop instead.
+        var videoAspect by remember { mutableStateOf(0f) }
+        var fillPicture by rememberSaveable { mutableStateOf(false) }
 
         // Which way the last song change went (+1 next / auto-advance, -1 previous), so
         // the title slides the right way. It resets itself a moment later.
@@ -333,6 +338,29 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 }
             }
         }
+        // Round 10: the card under the waveform (up next + tempo/key/genre). The analysis arrives a few seconds into a
+        // song, so it is looked up again a few times instead of once.
+        var songFacts by remember(track.uri) { mutableStateOf(container.analysis.analysisFor(track)) }
+        LaunchedEffect(track.uri) {
+            var tries = 0
+            while (songFacts == null && tries < 8) {
+                delay(4_000)
+                songFacts = container.analysis.analysisFor(track)
+                tries++
+            }
+        }
+        val factsCard: @Composable () -> Unit = {
+            val chips = buildList {
+                songFacts?.bpm?.let { add("${it.roundToInt()} BPM") }
+                songFacts?.key?.let { add(it.shortName) }
+                if (track.genre.isNotBlank()) add(track.genre)
+            }.take(3)
+            SongFactsCard(
+                next = queue.upcoming.firstOrNull()?.item,
+                facts = chips,
+                onUpNext = { onOpenPage(Page.UpNext) },
+            )
+        }
         val extrasRow: @Composable () -> Unit = {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Extras(
@@ -345,6 +373,8 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 visualizerOn = showVisualizer,
                 onToggleLyrics = { showLyrics = !showLyrics },
                 onToggleVisualizer = { showVisualizer = !showVisualizer },
+                wallpaperOn = settings.videoWallpaperEnabled,
+                onToggleWallpaper = { container.store.update { it.copy(videoWallpaperEnabled = !it.videoWallpaperEnabled) } },
                 onRate = playback::setRate,
                 onVolume = playback::setVolume,
                 onVolumeDone = playback::saveVolume,
@@ -562,19 +592,29 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         val availableAspect = (maxWidth.value / maxHeight.value.coerceAtLeast(1f)).coerceAtLeast(0.1f)
                         val sourceAspect = cover?.let { it.width.toFloat() / it.height.coerceAtLeast(1) } ?: availableAspect
-                        val frameWidth: Dp
-                        val frameHeight: Dp
-                        // The cover and the wallpaper fill the whole stage (the green outline), whatever the
-                        // picture's own shape; the frame is invisible (no border), only the size setting shrinks it.
-                        frameWidth = maxWidth * frameScale
-                        frameHeight = maxHeight * frameScale
+                        // The card takes the shape of the picture (the video, else the cover), as large as fits the stage,
+                        // so a 16:9 or 4:3 picture is shown whole instead of cropped to a square. Double-tap fills the
+                        // whole stage and crops instead.
+                        val boxW = maxWidth * frameScale
+                        val boxH = maxHeight * frameScale
+                        val boxAspect = (boxW.value / boxH.value.coerceAtLeast(1f)).coerceAtLeast(0.1f)
+                        val mediaAspect = if (videoUri != null && videoShowing && videoAspect > 0f) videoAspect else sourceAspect
+                        val shapeAspect = if (fillPicture || showVisualizer) boxAspect else mediaAspect.coerceIn(0.45f, 2.4f)
+                        val targetW = if (shapeAspect > boxAspect) boxW else boxH * shapeAspect
+                        val targetH = if (shapeAspect > boxAspect) boxW / shapeAspect else boxH
+                        val cardW by animateDpAsState(targetW, tween(380, easing = FastOutSlowInEasing), label = "pictureWidth")
+                        val cardH by animateDpAsState(targetH, tween(380, easing = FastOutSlowInEasing), label = "pictureHeight")
+                        val exactShape = !fillPicture && !showVisualizer && kotlin.math.abs(shapeAspect - mediaAspect) < 0.02f
                         Box(
-                            modifier = (if (full) Modifier.fillMaxSize() else Modifier.size(frameWidth, frameHeight))
+                            modifier = Modifier.size(cardW, cardH)
                                 // Every picture size is the same rounded card with a soft shadow, never a faded edge.
                                 .shadow(14.dp, frameShape, clip = false, ambientColor = Color.Black, spotColor = Color.Black)
                                 .clip(frameShape)
                                 .pointerInput(track.uri) {
-                                    detectTapGestures(onLongPress = { if (!track.isRadio) trackActions.showMenu(track) })
+                                    detectTapGestures(
+                                        onDoubleTap = { fillPicture = !fillPicture },
+                                        onLongPress = { if (!track.isRadio) trackActions.showMenu(track) },
+                                    )
                                 },
                         ) {
                     if (showVisualizer) {
@@ -605,9 +645,9 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                                 Image(
                                     bitmap = image,
                                     contentDescription = null,
-                                    contentScale = ContentScale.Fit,
+                                    contentScale = if (fillPicture) ContentScale.Crop else ContentScale.Fit,
                                     filterQuality = FilterQuality.Medium,
-                                    modifier = Modifier.fillMaxSize().fadingSides(),
+                                    modifier = if (exactShape || fillPicture) Modifier.fillMaxSize() else Modifier.fillMaxSize().fadingSides(),
                                 )
                             }
                         }
@@ -617,6 +657,8 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             frames = backdropFrames,
                             onFailed = { failed -> failedVideos = failedVideos + failed },
                             onShowing = { videoShowing = it },
+                            fit = !fillPicture,
+                            onAspect = { videoAspect = it },
                             // The wallpaper opacity setting: 100% is the video as it is, lower lets the cover show through.
                             modifier = Modifier.fillMaxSize().alpha(settings.videoWallpaperOpacityPercent / 100f),
                         )
@@ -695,6 +737,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             }
                             modeStrip(false)
                             transport(deckWave)
+                            if (!track.isRadio && LocalConfiguration.current.screenHeightDp >= 720) factsCard()
                             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { extrasRow() }
                             bottomNav()
                         }
@@ -864,8 +907,8 @@ private fun ProgressBar(
                     skipPulse = skipPulse,
                     skipDirection = skipDirection,
                     sideInset = 10.dp,
+                    overlay = overlay,
                 )
-                overlay?.invoke()
             }
         } else {
             Slider(
@@ -1224,15 +1267,18 @@ object NowPlayingExtras {
     const val LYRICS = "lyrics"
     const val VISUALIZER = "visualizer"
     const val VOLUME = "volume"
+    const val WALLPAPER = "wallpaper"
 
-    val all = listOf(SPEED, LYRICS, VISUALIZER, VOLUME)
-    val default = listOf(SPEED, LYRICS, VISUALIZER, VOLUME)
+    val all = listOf(SPEED, LYRICS, VISUALIZER, VOLUME, WALLPAPER)
+    val default = listOf(SPEED, LYRICS, VISUALIZER, VOLUME, WALLPAPER)
 
     /** Migrate the old Love slot to Volume, preserve the remaining order, and discard unknown entries. */
     fun resolve(saved: List<String>?): List<String> {
         if (saved == null) return default
         val migrated = saved.map { if (it == LOVE) VOLUME else it }.filter { it in all }.distinct()
-        return migrated.takeIf { it.isNotEmpty() } ?: default
+        // Layouts saved before the wallpaper button existed get it added at the end.
+        val withWallpaper = if (migrated.isNotEmpty() && WALLPAPER !in migrated) migrated + WALLPAPER else migrated
+        return withWallpaper.takeIf { it.isNotEmpty() } ?: default
     }
 }
 
@@ -1274,6 +1320,8 @@ private fun Extras(
     visualizerOn: Boolean,
     onToggleLyrics: () -> Unit,
     onToggleVisualizer: () -> Unit,
+    wallpaperOn: Boolean = true,
+    onToggleWallpaper: () -> Unit = {},
     onRate: (Float) -> Unit,
     onVolume: (Int) -> Unit,
     onVolumeDone: () -> Unit,
@@ -1348,6 +1396,13 @@ private fun Extras(
                         },
                     )
                 }
+                NowPlayingExtras.WALLPAPER -> ExtraSlot(slot, onClick = onToggleWallpaper) {
+                    Icon(
+                        imageVector = AppIcons.Movie,
+                        contentDescription = "Wallpaper on or off",
+                        tint = if (wallpaperOn) accent else normal.copy(alpha = 0.55f),
+                    )
+                }
                 NowPlayingExtras.VOLUME -> {
                     var menu by remember { mutableStateOf(false) }
                     ExtraSlot(slot, onClick = { menu = true }) {
@@ -1417,5 +1472,65 @@ private fun NowPlayingVisualizer(track: Track, color: Color, cover: Bitmap?, mod
     } else {
         val image = remember(cover) { cover?.asImageBitmap() }
         VisualizerView(settings.visualizerStyle, frame, color, image, modifier)
+    }
+}
+
+/**
+ * Round 10: the part of the player under the waveform used to be a bare speed bar. This card fills it with what
+ * is useful while a song plays: what comes next (tap to open the queue) and what the app knows about this song
+ * (tempo, key, genre, once the analysis has run).
+ */
+@Composable
+private fun SongFactsCard(next: Track?, facts: List<String>, onUpNext: () -> Unit, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(22.dp)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Color.Black.copy(alpha = 0.22f))
+            .border(1.dp, Color.White.copy(alpha = 0.10f), shape)
+            .clickable(onClick = onUpNext)
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = if (next != null) "UP NEXT" else "QUEUE ENDS HERE",
+                color = Color.White.copy(alpha = 0.6f),
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = 1.4.sp,
+            )
+            Text(
+                text = next?.title ?: "Nothing queued after this song",
+                color = Color.White,
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+            if (next != null && next.artist.isNotBlank()) {
+                Text(
+                    text = next.artist,
+                    color = Color.White.copy(alpha = 0.7f),
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+            }
+        }
+        facts.forEach { fact ->
+            Text(
+                text = fact,
+                color = Color.White,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(Color.White.copy(alpha = 0.14f))
+                    .padding(horizontal = 9.dp, vertical = 4.dp),
+            )
+        }
     }
 }

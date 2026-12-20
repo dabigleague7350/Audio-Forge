@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -35,7 +36,8 @@ import kotlin.math.min
 
 /**
  * Asks which part of a downloaded video to keep as the wallpaper: where the cut starts and how long it is
- * (35 seconds to 2 minutes). "Whole video" keeps all of it. [onUsePart] gets the start and end in milliseconds.
+ * (from 3 seconds up to the whole video). "Whole video" keeps all of it. [onUsePart] gets the start and end in
+ * milliseconds. Tapping outside or pressing back only closes the menu ([onCancel]); the video itself is kept.
  */
 @Composable
 fun VideoCutDialog(
@@ -43,15 +45,16 @@ fun VideoCutDialog(
     previewUri: String,
     busy: Boolean,
     error: String?,
+    hint: String? = null,
     onUsePart: (startMs: Long, endMs: Long) -> Unit,
     onUseWhole: () -> Unit,
     onCancel: () -> Unit,
 ) {
     val totalSec = max(1f, durationMs / 1000f)
-    val minLength = min(35f, totalSec)
-    val maxLength = min(120f, totalSec)
-    var length by remember { mutableFloatStateOf(min(60f, maxLength)) }
-    var start by remember { mutableFloatStateOf(if (totalSec >= 120f) 30f else 0f) }
+    val minLength = min(3f, totalSec)
+    val maxLength = totalSec
+    var length by remember(durationMs) { mutableFloatStateOf(min(60f, maxLength)) }
+    var start by remember(durationMs) { mutableFloatStateOf(if (totalSec >= 120f) 30f else 0f) }
     val startMax = max(0f, totalSec - length)
     val shownStart = min(start, startMax)
     fun clock(seconds: Float): String {
@@ -60,6 +63,7 @@ fun VideoCutDialog(
     }
     AlertDialog(
         onDismissRequest = { if (!busy) onCancel() },
+        properties = DialogProperties(dismissOnClickOutside = false),
         title = { Text("Choose the part to use") },
         text = {
             Column(
@@ -78,6 +82,7 @@ fun VideoCutDialog(
                 Slider(value = shownStart, onValueChange = { start = it }, valueRange = 0f..max(startMax, 0.01f), enabled = !busy && startMax > 0.5f)
                 Text("Length", style = MaterialTheme.typography.labelMedium)
                 Slider(value = length, onValueChange = { length = it }, valueRange = minLength..max(maxLength, minLength + 0.01f), enabled = !busy && maxLength > minLength + 0.5f)
+                hint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
                 Text(
                     "The cut begins at the nearest keyframe, which can be a second or two earlier.",
                     style = MaterialTheme.typography.labelSmall,

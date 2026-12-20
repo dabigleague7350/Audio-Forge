@@ -58,6 +58,23 @@ fun artistGroups(tracks: List<Track>): List<TrackGroup> = tracks
 /** Like the iOS Genres tab: "" (no genre tag) is the Unknown Genre group, last. */
 fun genreGroups(tracks: List<Track>): List<TrackGroup> = groupsBy(tracks) { it.genre }
 
+/**
+ * [tracks] with the detected genre (Settings -> Detect Genres) filled in for songs whose GENRE tag is empty. Detection
+ * results arrive one song at a time, so the Genres tab fills up as they come instead of after the whole library.
+ */
+fun withDetectedGenres(tracks: List<Track>, store: GenreStore): List<Track> {
+    if (store.genres.value.isEmpty()) return tracks
+    return tracks.map { t ->
+        if (t.genre.isNotBlank()) {
+            t
+        } else {
+            val found = store.genreFor(t)
+            val broad = if (found != null && found.status == DetectedGenre.Status.OK) found.broad else null
+            if (broad.isNullOrBlank()) t else t.copy(genre = broad)
+        }
+    }
+}
+
 /** A genre's tracks, album by album like an artist's. */
 fun tracksInGenre(tracks: List<Track>, genre: String): List<Track> =
     tracks.filter { it.genre.trim() == genre }

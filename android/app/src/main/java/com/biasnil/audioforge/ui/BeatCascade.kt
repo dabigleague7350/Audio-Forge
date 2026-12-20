@@ -96,8 +96,8 @@ object BeatCascade {
     internal const val RING_MS = 460L
     /** How long a tile takes from the top of the screen to its pad, by difficulty (0 Easy, 1 Normal, 2 Hard). */
     internal fun approachMs(level: Int): Long {
-        val base = when (level) { 0 -> 1500L; 1 -> 1250L; else -> 1000L }
-        return base * when (BeatBubbles.approach) { 0 -> 135L; 1 -> 115L; else -> 100L } / 100L
+        val base = when (level) { 0 -> 1500L; 1 -> 1250L; 3 -> 800L; else -> 1000L }
+        return base * when (BeatBubbles.approach) { 0 -> 135L; 1 -> 115L; 3 -> 82L; else -> 100L } / 100L
     }
     internal const val FEVER_COMBO = 25
 }
@@ -172,8 +172,8 @@ private fun milestoneFor(c: Int): String = when (c) {
  * start before the first one has had its fall.
  */
 private fun buildPlan(notes: NoteMap.Notes, level: Int, seed: Int, focus: Int): CascadePlan {
-    val picked = NoteMap.pick(notes, focus.coerceIn(0, 2))
-    val gap = when (level) { 0 -> 340L; 1 -> 220L; else -> 145L }
+    val picked = NoteMap.pick(notes, focus.coerceIn(0, 3))
+    val gap = when (level) { 0 -> 340L; 1 -> 220L; 3 -> 105L; else -> 145L }
     val earliest = BeatCascade.approachMs(level) + 500L
     val rng = Random(seed)
     val times = ArrayList<Long>()
@@ -201,7 +201,7 @@ private fun buildPlan(notes: NoteMap.Notes, level: Int, seed: Int, focus: Int): 
         times += tm; lanes += lane; strengths += s; holds += hold
         if (hold > 0) busyUntil[lane] = tm + hold + 200L
         // A chord on a very strong note (Hard, and rarely Normal), never right after another one or on a hold.
-        val chordAt = if (level == 2) 0.80f else if (level == 1) 0.93f else 2f
+        val chordAt = if (level >= 3) 0.66f else if (level == 2) 0.80f else if (level == 1) 0.93f else 2f
         if (hold == 0 && s >= chordAt && tm - last >= gap * 2) {
             var other = rng.nextInt(BeatCascade.LANES)
             if (other == lane) other = (lane + 2) % BeatCascade.LANES
@@ -237,12 +237,12 @@ fun BeatCascadePage(onBack: () -> Unit) {
     // A song with no length (radio) or a very short one cannot be played.
     val playable = track != null && !track.isRadio && track.durationMs >= 20_000L
 
-    val level = settings.beatDifficulty.coerceIn(0, 2)
+    val level = settings.beatDifficulty.coerceIn(0, 3)
     var notes by remember(track?.uri) { mutableStateOf(track?.let { NoteMap.cached(it.uri) }) }
     LaunchedEffect(track?.uri) {
         if (playable && notes == null && track != null) notes = NoteMap.get(appContext, track.uri)
     }
-    val plan = remember(notes, level, settings.beatTuneFocus) { notes?.let { buildPlan(it, level, track?.uri.hashCode(), settings.beatTuneFocus) } }
+    val plan = remember(notes, level, settings.beatTuneFocus, settings.beatDensity) { notes?.let { buildPlan(it, level, track?.uri.hashCode(), settings.beatTuneFocus) } }
 
     // 0 = ready screen, 1 = playing, 2 = results.
     var phase by remember { mutableIntStateOf(0) }
@@ -870,7 +870,7 @@ private fun ReadyScreen(
             Text(artist, color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp, maxLines = 1)
             Spacer(Modifier.height(18.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Easy", "Normal", "Hard").forEachIndexed { i, label ->
+                listOf("Easy", "Normal", "Hard", "Extreme").forEachIndexed { i, label ->
                     FilterChip(selected = level == i, onClick = { onLevel(i) }, label = { Text(label, maxLines = 1) })
                 }
             }

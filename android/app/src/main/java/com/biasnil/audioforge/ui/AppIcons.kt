@@ -1,6 +1,7 @@
 package com.biasnil.audioforge.ui
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -20,7 +21,8 @@ object AppIcons {
      * icons read as Track Fusion's rather than as plain Material glyphs. It is a full circle, drawn
      * with one relative arc so it needs no special path handling.
      */
-    private const val BUBBLE_DOT = "M19.45,3.9a1.65,1.65 0 1,1 -0.1,0.02z"
+    // Round 9: the floating bubble on the corner of some icons made them look goofy; it is gone (kept empty so the paths still read the same).
+    private const val BUBBLE_DOT = ""
     val Play = icon("Play", "M9.3,5.5c-1.15-.66-2.55.16-2.55,1.48v10.04c0,1.32 1.4,2.14 2.55,1.48l8.7-5.02c1.12-.65 1.12-2.31 0-2.96z")
     val Pause = icon("Pause", "M9.5,4.6c-.72,0-1.3.58-1.3,1.3v12.2c0,.72.58,1.3 1.3,1.3.72,0 1.3-.58 1.3-1.3V5.9c0-.72-.58-1.3-1.3-1.3zM14.5,4.6c-.72,0-1.3.58-1.3,1.3v12.2c0,.72.58,1.3 1.3,1.3.72,0 1.3-.58 1.3-1.3V5.9c0-.72-.58-1.3-1.3-1.3z")
     val SkipNext = icon("SkipNext", "M5.7,6.4v11.2c0,1.12 1.22,1.8 2.16,1.2l7.9-5.6c.84-.6.84-1.8 0-2.4l-7.9-5.6c-.94-.6-2.16.08-2.16 1.2zM18.3,5.3c-.7,0-1.25.55-1.25,1.25v10.9c0,.7.55,1.25 1.25,1.25.7,0 1.25-.55 1.25-1.25V6.55c0-.7-.55-1.25-1.25-1.25z")
@@ -373,11 +375,14 @@ private fun icon(name: String, pathData: String): ImageVector {
         viewportHeight = 24f,
     )
     return try {
+        // Round 9: solid glyphs (the paths are drawn as filled shapes) with a hairline round edge, instead of a
+        // 2-unit outline traced around an already outlined shape, which made the icons look blobby.
         builder.addPath(
             pathData = addPathNodes(pathData),
-            fill = null,
+            pathFillType = PathFillType.EvenOdd,
+            fill = SolidColor(Color.Black),
             stroke = SolidColor(Color.Black),
-            strokeLineWidth = 2.0f,
+            strokeLineWidth = 0.5f,
             strokeLineCap = StrokeCap.Round,
             strokeLineJoin = StrokeJoin.Round,
             strokeLineMiter = 2f,
