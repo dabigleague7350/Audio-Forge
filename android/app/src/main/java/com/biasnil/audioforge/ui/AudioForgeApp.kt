@@ -1,7 +1,5 @@
 package com.biasnil.audioforge.ui
 
-import com.biasnil.audioforge.AppLanguage
-
 import java.util.Locale
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -10,6 +8,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import android.os.SystemClock
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.delay
@@ -212,46 +211,18 @@ fun AudioForgeApp(container: AppContainer) {
             }
         }
         Box(Modifier.fillMaxSize()) {
-            if (!prefs.onboardingComplete) {
-                val setupContext = LocalContext.current
-                FirstRunSetupWizard(
-                    initialLanguage = AppLanguage.current(setupContext),
-                    initialMirrorLayout = prefs.mirrorLayout,
-                    initialFavorite = prefs.mascotFavorite,
-                ) { choice ->
-                    container.store.update { current ->
-                        current.copy(
-                            onboardingComplete = true,
-                            mascotFavorite = choice.favoriteMascot,
-                            includePhoneLibrary = choice.includePhoneLibrary,
-                            homeBrowseChips = choice.homeBrowseChips,
-                            homeBeatCard = choice.homeBeatCard,
-                            animeMascot = choice.animeMascot,
-                            uiSounds = choice.uiSounds,
-                            mirrorLayout = choice.mirrorLayout,
-                            crossfadeEnabled = choice.crossfadeEnabled,
-                        )
-                    }
-                    container.store.flush()
-                    val activity = hostActivity(setupContext)
-                    if (activity != null && choice.languageTag != AppLanguage.current(setupContext)) {
-                        AppLanguage.set(activity, choice.languageTag)
-                    }
-                }
-            } else {
-                CoverThemed { AudioForgeAppContent(container) }
-                // The golden bubble's fanfare (and its girl) plays over everything and takes no touches.
-                GoldenFanfareOverlay()
-                // Clean screen's counters and its way back, and the golden counter after a rare pop.
-                CleanScreenOverlay()
-                GoldenCounterBadge()
-                // The bubble transition that goes with the intro sound (once per launch).
-                BubbleIntroOverlay()
-                // Clean screen with a song playing: a bubble on every beat, to pop in time (like osu!).
-                BeatBubbleOverlay()
-                // Bubbles Beat's intro menu, pause button and pause menu.
-                BeatGameMenu()
-            }
+            CoverThemed { AudioForgeAppContent(container) }
+            // The golden bubble's fanfare (and its girl) plays over everything and takes no touches.
+            GoldenFanfareOverlay()
+            // Clean screen's counters and its way back, and the golden counter after a rare pop.
+            CleanScreenOverlay()
+            GoldenCounterBadge()
+            // The bubble transition that goes with the intro sound (once per launch).
+            BubbleIntroOverlay()
+            // Clean screen with a song playing: a bubble on every beat, to pop in time (like osu!).
+            BeatBubbleOverlay()
+            // Bubbles Beat's intro menu, pause button and pause menu.
+            BeatGameMenu()
         }
     }
 }
@@ -1194,8 +1165,18 @@ private fun MoreList(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit, onOpe
                         modifier = Modifier.padding(start = 4.dp, top = 10.dp),
                     )
                 }
-                itemsIndexed(members, key = { _, tab -> "tab-${tab.name}" }) { index, tab ->
-                    MoreRow(tab, palette[(index + name.length) % palette.size], onClick = { AeroSounds.play(AeroSounds.Kind.Tap); onOpen(tab) })
+                // Round 12: two tiles to a row, so the whole shelf fits in about half the scrolling.
+                itemsIndexed(members.chunked(2), key = { _, pair -> "pair-${pair.first().name}" }) { rowIndex, pair ->
+                    Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
+                        pair.forEachIndexed { column, tab ->
+                            MoreTile(
+                                tab, palette[(rowIndex * 2 + column + name.length) % palette.size],
+                                Modifier.weight(1f),
+                                onClick = { AeroSounds.play(AeroSounds.Kind.Tap); onOpen(tab) },
+                            )
+                        }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
                 }
             }
             if (filter.isNotBlank() && visibleGroups.isEmpty() && visibleOthers.isEmpty()) {
@@ -1215,10 +1196,66 @@ private fun MoreList(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit, onOpe
                         modifier = Modifier.padding(start = 4.dp, top = 10.dp),
                     )
                 }
-                itemsIndexed(visibleOthers, key = { _, tab -> "other-${tab.name}" }) { index, tab ->
-                    MoreRow(tab, palette[index % palette.size], onClick = { AeroSounds.play(AeroSounds.Kind.Tap); onOpen(tab) })
+                itemsIndexed(visibleOthers.chunked(2), key = { _, pair -> "other-${pair.first().name}" }) { rowIndex, pair ->
+                    Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
+                        pair.forEachIndexed { column, tab ->
+                            MoreTile(tab, palette[(rowIndex * 2 + column) % palette.size], Modifier.weight(1f),
+                                onClick = { AeroSounds.play(AeroSounds.Kind.Tap); onOpen(tab) })
+                        }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
                 }
             }
+        }
+    }
+}
+
+/** One page on the More shelf as a tile: a bright icon, the name, and one line about what is inside. */
+@Composable
+private fun MoreTile(tab: LibraryTab, tint: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp)
+    // A tile gives under the finger and springs back, like a soft glass button.
+    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val press by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (pressed) 0.94f else 1f,
+        animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 500f),
+        label = "moreTilePress",
+    )
+    Column(
+        modifier = modifier
+            .graphicsLayer { scaleX = press; scaleY = press }
+            .heightIn(min = 112.dp)
+            .clip(shape)
+            .background(Brush.linearGradient(listOf(tint.copy(alpha = 0.22f), glassColor())))
+            .aeroGloss(22.dp, strength = 0.65f)
+            .clickable(interactionSource = source, indication = null, onClick = onClick)
+            .padding(14.dp),
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+    ) {
+        Box(
+            Modifier
+                .size(44.dp)
+                .clip(androidx.compose.foundation.shape.CircleShape)
+                .background(Brush.linearGradient(listOf(tint.copy(alpha = 0.95f), tint.copy(alpha = 0.50f)))),
+            contentAlignment = Alignment.Center,
+        ) { Icon(tab.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(23.dp)) }
+        Text(
+            text = stringResource(tab.title),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+        )
+        val caption = moreCaption(tab)
+        if (caption.isNotEmpty()) {
+            Text(
+                text = caption,
+                fontSize = 11.sp,
+                lineHeight = 14.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
         }
     }
 }
