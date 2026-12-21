@@ -17,9 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledIconButton
@@ -29,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,6 +35,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -144,8 +144,8 @@ internal fun GameMenuCard(title: String, intro: Boolean, onStart: () -> Unit, on
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp).fillMaxWidth().widthIn(max = 420.dp).heightIn(max = 720.dp),
         ) {
             Column(
-                Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 18.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(if (intro) title else "Paused", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
@@ -161,7 +161,20 @@ internal fun GameMenuCard(title: String, intro: Boolean, onStart: () -> Unit, on
                 GameOptionGrid(GameOptions.approach, settings.beatApproach, accent, { GameOptions.setApproach(container.store, it) })
                 GameOptionHeading("Note density")
                 GameOptionGrid(GameOptions.density, settings.beatDensity, accent, { GameOptions.setDensity(container.store, it) })
-                Spacer(Modifier.height(4.dp))
+                var syncOffset by remember(settings.beatSyncMs) { mutableFloatStateOf(settings.beatSyncMs.toFloat()) }
+                Text(
+                    "Sound timing: ${if (syncOffset.toInt() > 0) "+" else ""}${syncOffset.toInt()} ms",
+                    color = Color.White.copy(alpha = 0.86f),
+                    style = MaterialTheme.typography.labelMedium,
+                )
+                Slider(
+                    value = syncOffset,
+                    onValueChange = { syncOffset = (it / 10f).toInt() * 10f },
+                    onValueChangeFinished = { container.store.update { it.copy(beatSyncMs = syncOffset.toInt()) } },
+                    valueRange = -300f..300f,
+                    modifier = Modifier.fillMaxWidth().height(30.dp),
+                    colors = androidx.compose.material3.SliderDefaults.colors(activeTrackColor = accent),
+                )
                 Toggle("Score display", settings.beatShowHud) { on -> container.store.update { it.copy(beatShowHud = on) } }
                 Toggle("300 / 100 / 50 labels", settings.beatShowJudgement) { on -> container.store.update { it.copy(beatShowJudgement = on) } }
                 Toggle("Result card", settings.beatResultCard) { on -> container.store.update { it.copy(beatResultCard = on) } }

@@ -3,7 +3,6 @@ package com.biasnil.audioforge.ui
 
 import com.biasnil.audioforge.AppLanguage
 
-import java.util.Locale
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -57,7 +56,6 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -151,6 +149,14 @@ internal const val CURRENT_ONBOARDING_VERSION = 4
 fun AudioForgeApp(container: AppContainer) {
     CompositionLocalProvider(LocalAppContainer provides container) {
         val prefs by container.store.settings.collectAsStateWithLifecycle()
+        // Ask for music-library access before showing first-run intro/setup. Opening the sound gate is
+        // deliberately deferred until setup has completed so its intro plays in the app, not behind setup.
+        val requestAudioPermission = rememberAudioPermissionRequest()
+        LaunchedEffect(prefs.onboardingVersion, UiReveal.permissionPending) {
+            if (prefs.onboardingVersion >= CURRENT_ONBOARDING_VERSION && !UiReveal.permissionPending) {
+                AeroSounds.openIntroGate()
+            }
+        }
         // Read here, while composing (inside the SideEffect it was never tracked, so the sounds kept
         // thinking no music was playing and "Duck while music plays" did nothing).
         val musicPlaying by remember { container.playback.state.map { it.isPlaying }.distinctUntilChanged() }
@@ -218,7 +224,9 @@ fun AudioForgeApp(container: AppContainer) {
             }
         }
         Box(Modifier.fillMaxSize()) {
-            if (prefs.onboardingVersion < CURRENT_ONBOARDING_VERSION) {
+            if (UiReveal.permissionPending) {
+                StartupPermissionScreen()
+            } else if (prefs.onboardingVersion < CURRENT_ONBOARDING_VERSION) {
                 val setupContext = LocalContext.current
                 FirstRunSetupWizard(
                     initialLanguage = AppLanguage.current(setupContext),
@@ -249,7 +257,7 @@ fun AudioForgeApp(container: AppContainer) {
                     }
                 }
             } else {
-                CoverThemed { AudioForgeAppContent(container) }
+                CoverThemed { AudioForgeAppContent(container, requestAudioPermission) }
                 // The golden bubble's fanfare (and its girl) plays over everything and takes no touches.
                 GoldenFanfareOverlay()
                 // Clean screen's counters and its way back, and the golden counter after a rare pop.
@@ -273,7 +281,7 @@ private tailrec fun hostActivity(context: android.content.Context): android.app.
 }
 
 @Composable
-private fun AudioForgeAppContent(container: AppContainer) {
+private fun AudioForgeAppContent(container: AppContainer, requestAudioPermission: () -> Unit) {
     CompositionLocalProvider(LocalAppContainer provides container) {
         var stack by rememberSaveable(stateSaver = PageStackSaver) { mutableStateOf(emptyList<Page>()) }
         val openedAt = remember { longArrayOf(0L) }
@@ -355,7 +363,6 @@ private fun AudioForgeAppContent(container: AppContainer) {
         // Only the song itself (not every playback tick) matters here: it colours Now Playing's sheet.
         val currentSong by remember { container.playback.state.map { it.current }.distinctUntilChanged() }
             .collectAsStateWithLifecycle(initialValue = null)
-        val requestAudioPermission = rememberAudioPermissionRequest()
         // The waveform bar of the playing song (and the next) is worked out in the background, kept for next time.
         WaveformPrewarm()
         val snackbarHostState = remember { SnackbarHostState() }
@@ -974,7 +981,6 @@ private fun LibraryScreen(onOpenPage: (Page) -> Unit, onRequestAudioPermission: 
                         }
                     },
                     onOpenPage = onOpenPage,
-                    onShuffleAll = { container.playback.playShuffled(tracks, from = null) },
                     onRequestAudioPermission = onRequestAudioPermission,
                 )
                 return@Column
@@ -1204,6 +1210,27 @@ private fun moreCaption(tab: LibraryTab): String = when (tab) {
     LibraryTab.Settings -> "Every switch in the app"
 }
 
+@Composable
+private fun StartupPermissionScreen() {
+    Column(
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+            .padding(horizontal = 32.dp, vertical = 48.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.height(20.dp))
+        Text("Music library access", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Choose whether Audio Forge can find music on this device. The introduction will begin after setup.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+    }
+}
+
 /**
  * Asks for [audioPermission] (READ_MEDIA_AUDIO, or storage on Android 12). Asked once at startup if the phone library is
  * on and access isn't granted yet; after that, only from the "Allow access"
@@ -1216,7 +1243,6 @@ private fun rememberAudioPermissionRequest(): () -> Unit {
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         library.onAppResumed() // rescans if access changed
         UiReveal.permissionPending = false
-        AeroSounds.openIntroGate()
     }
     val request = remember(launcher) { { launcher.launch(audioPermission) } }
     var askedAtStartup by rememberSaveable { mutableStateOf(false) }
@@ -1230,9 +1256,8 @@ private fun rememberAudioPermissionRequest(): () -> Unit {
                 request()
             }
         } else {
-            // No OS prompt is needed: begin the normal intro/reveal flow immediately.
+            // No OS prompt is needed; setup remains first, then AudioForgeApp opens the intro gate.
             UiReveal.permissionPending = false
-            AeroSounds.openIntroGate()
         }
     }
     return request

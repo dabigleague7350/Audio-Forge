@@ -166,7 +166,7 @@ fun ThemeSettings() {
     // can look like nothing else on the phone without editing a file.
     // -----------------------------------------------------------------------------------------
     SettingAnchor("appearance.theme_packs") {
-        ThemeGroupLabel("Theme packs")
+        ThemeGroupLabel("Special themes")
         Row(
             modifier = Modifier
                 .fillMaxWidth()

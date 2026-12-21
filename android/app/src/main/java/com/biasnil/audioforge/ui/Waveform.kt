@@ -244,6 +244,7 @@ fun WaveformSeekBar(
     /** A changing value triggers a short directional motion blur after a ±3 second skip. */
     skipPulse: Int = 0,
     skipDirection: Int = 1,
+    skipTargetMs: Long = 0L,
     /** Keep the columns a little in from the card edges without shrinking the card itself. */
     sideInset: Dp = 0.dp,
     /** The transport buttons that lie over the bar; they share its gestures. */
@@ -268,14 +269,17 @@ fun WaveformSeekBar(
                 val now = withFrameNanos { it }
                 val dt = (now - last) / 1_000_000f
                 last = now
-                var next = display.floatValue + dt * latestRate
+                // A tap/skip owns the playhead briefly while its glide runs. Advancing the clock
+                // underneath that animation used to double the motion, then snap to the engine's
+                // delayed seek position: the waveform appeared to teleport and jitter.
                 if (now > holdUntil[0]) {
+                    var next = display.floatValue + dt * latestRate
                     val target = latestPositionNow().toFloat()
                     val error = target - next
                     // Far off (a seek from elsewhere, a new song): jump. Otherwise ease in.
                     next = if (abs(error) > 400f) target else next + error * 0.08f
+                    display.floatValue = next.coerceAtLeast(0f)
                 }
-                display.floatValue = next.coerceAtLeast(0f)
             } else {
                 last = System.nanoTime()
                 if (last > holdUntil[0]) display.floatValue = latestPositionNow().toFloat()
@@ -307,10 +311,23 @@ fun WaveformSeekBar(
     // A new song also dips the brightness a little and brings it back.
     val songFade = remember { Animatable(1f) }
     val skipMotion = remember { Animatable(0f) }
+    val skipGlide = remember { Animatable(1f) }
     LaunchedEffect(skipPulse) {
         if (skipPulse > 0) {
             skipMotion.snapTo(1f)
-            skipMotion.animateTo(0f, tween(durationMillis = 420, easing = FastOutSlowInEasing))
+            skipMotion.animateTo(0f, tween(durationMillis = 320, easing = FastOutSlowInEasing))
+        }
+    }
+    LaunchedEffect(skipPulse, skipTargetMs) {
+        if (skipPulse > 0) {
+            val from = display.floatValue
+            val target = skipTargetMs.coerceIn(0L, latestDuration).toFloat()
+            holdUntil[0] = System.nanoTime() + 650_000_000L
+            skipGlide.snapTo(0f)
+            skipGlide.animateTo(1f, tween(durationMillis = 240, easing = FastOutSlowInEasing)) {
+                display.floatValue = from + (target - from) * value
+            }
+            display.floatValue = target
         }
     }
     LaunchedEffect(trackKey) {

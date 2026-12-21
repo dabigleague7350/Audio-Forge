@@ -277,10 +277,13 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
         val extraKeys = remember(settings.nowPlayingExtras) { NowPlayingExtras.resolve(settings.nowPlayingExtras) }
         var skipPulse by remember { mutableStateOf(0) }
         var skipDirection by remember { mutableStateOf(1) }
+        var skipTargetMs by remember { mutableStateOf(0L) }
         fun skip(deltaMs: Long) {
             skipDirection = if (deltaMs < 0L) -1 else 1
+            val duration = playback.state.value.durationMs.takeIf { it > 0L } ?: Long.MAX_VALUE
+            skipTargetMs = (playback.positionMs() + deltaMs).coerceIn(0L, duration)
             skipPulse++
-            playback.skipBy(deltaMs)
+            playback.seekTo(skipTargetMs)
         }
 
         val queue by playback.queueState.collectAsStateWithLifecycle()
@@ -348,6 +351,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             seekUi = seekUi,
                             skipPulse = skipPulse,
                             skipDirection = skipDirection,
+                            skipTargetMs = skipTargetMs,
                             overlay = if (controlsOnWaveform && showWaveform) controls else null,
                         )
                     }
@@ -941,6 +945,7 @@ private fun ProgressBar(
     seekUi: SeekUi,
     skipPulse: Int = 0,
     skipDirection: Int = 1,
+    skipTargetMs: Long = 0L,
     overlay: (@Composable () -> Unit)? = null,
 ) {
     var dragPositionMs by seekUi::dragMs
@@ -970,6 +975,7 @@ private fun ProgressBar(
                     showPlayhead = overlay == null,
                     skipPulse = skipPulse,
                     skipDirection = skipDirection,
+                    skipTargetMs = skipTargetMs,
                     sideInset = 10.dp,
                     overlay = overlay,
                 )
@@ -1050,7 +1056,7 @@ private fun SkipButton(icon: ImageVector, description: String, onClick: () -> Un
     IconButton(onClick = onClick) {
         Box(contentAlignment = Alignment.Center) {
             Icon(icon, contentDescription = description, tint = Color.White, modifier = Modifier.size(32.dp))
-            Text("15", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
+            Text("3", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
         }
     }
 }

@@ -101,7 +101,6 @@ fun HomeScreen(
     tabs: List<LibraryTab>,
     onOpen: (LibraryTab) -> Unit,
     onOpenPage: (Page) -> Unit,
-    onShuffleAll: () -> Unit,
     onRequestAudioPermission: () -> Unit,
 ) {
     val container = LocalAppContainer.current
@@ -135,8 +134,8 @@ fun HomeScreen(
             return@Column
         }
         val data = sections ?: HomeSections()
-        // Home is one continuous listening feed; the mascot and player card stay close to the top.
-        // Home is one masonry: the wide cards (greeting, player, shortcuts, artists) run the full width,
+        // Home is a compact listening feed: resume controls and quick actions first, album shelves stay intact below.
+        // Home is one masonry: the wide cards (player, shortcuts, artists) run the full width,
         // and every album and song in between is its own tile of its own height, so the two columns
         // stagger and each new tile drops into whichever column is shorter.
         val gridState = androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState()
@@ -150,7 +149,6 @@ fun HomeScreen(
             verticalItemSpacing = 10.dp,
             horizontalArrangement = Arrangement.spacedBy(0.dp),
         ) {
-            item(key = "greeting", span = full) { FullBleed { Greeting(songs = tracks.size, albums = groups.albums.size, onShuffleAll = onShuffleAll) } }
             playbackState.current?.let { current ->
                 item(key = "continue-listening", span = full) {
                     FullBleed {
@@ -286,69 +284,6 @@ private fun SongMasonryTile(songs: List<Track>, index: Int, heightPerWidth: Floa
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = 6.dp, end = 6.dp, bottom = 2.dp),
         )
-    }
-}
-
-/** A compact welcome row: greeting and reply on the left, the animated mascot contained on the right. */
-@Composable
-private fun Greeting(songs: Int, albums: Int, onShuffleAll: () -> Unit) {
-    val hour = remember { java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }
-    val hello = when (hour) {
-        in 5..11 -> "Good morning"
-        in 12..17 -> "Good afternoon"
-        in 18..22 -> "Good evening"
-        else -> "Still up?"
-    }
-    val accent = MaterialTheme.colorScheme.primary
-    val shape = RoundedCornerShape(28.dp)
-    // Round 9: this card is the whole top of Home now. The separate "Shuffle everything" banner is
-    // gone; the way to start everything lives here, where the greeting already is, so the page opens
-    // with one card instead of two and the albums below start that much higher.
-    Column(
-        Modifier
-            .padding(horizontal = 16.dp)
-            .fillMaxWidth()
-            .clip(shape)
-            .background(Brush.linearGradient(listOf(androidx.compose.ui.graphics.lerp(accent, Color.Black, 0.72f), accent.copy(alpha = 0.90f), androidx.compose.ui.graphics.lerp(accent, Color.Black, 0.45f))))
-            .aeroGloss(28.dp, strength = 0.7f)
-            .border(1.dp, Color.White.copy(alpha = 0.30f), shape)
-            .padding(start = 20.dp, end = 16.dp, top = 16.dp, bottom = 14.dp),
-    ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("YOUR LISTENING SPACE", color = Color.White.copy(alpha = 0.72f), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
-            Text(hello, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Black)
-            Text("$songs songs  ·  $albums albums", color = Color.White.copy(alpha = 0.84f), fontSize = 13.sp)
-        }
-        // The rotating Vocal-synth guest: tap to switch companions, or let the cast rotate on its own.
-        Box(
-            Modifier
-                .width(142.dp)
-                .height(138.dp)
-                .clip(RoundedCornerShape(22.dp))
-                .background(Color.White.copy(alpha = 0.10f))
-                .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(22.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
-            AnimeMascot(Modifier.fillMaxWidth().fillMaxSize().padding(horizontal = 4.dp, vertical = 3.dp))
-        }
-    }
-        // One tap to start: the same white pill the cards below use for their play button.
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(top = 10.dp)
-                .clip(RoundedCornerShape(50))
-                .background(Color.White.copy(alpha = 0.92f))
-                .clickable { AeroSounds.play(AeroSounds.Kind.Tap); onShuffleAll() }
-                .padding(vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-        ) {
-            Icon(AppIcons.Shuffle, contentDescription = null, tint = Color(0xFF1F4C71), modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text("Shuffle everything", color = Color(0xFF1F4C71), fontSize = 13.sp, fontWeight = FontWeight.Black)
-        }
     }
 }
 

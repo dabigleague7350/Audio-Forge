@@ -42,7 +42,7 @@ internal object GameOptions {
     }
     val focusLines = listOf("The tune on top", "Drums and bass", "Every band, balanced", "Every part in full")
     val approachLines = listOf("Most time to read", "The usual pace", "Less warning", "Barely any warning")
-    val densityLines = listOf("Fewer, clearer notes", "As detected", "More notes through")
+    val densityLines = listOf("Fewer, clearer notes", "As detected", "More notes through", "Every detected note")
 
     fun setDifficulty(store: AppStore, i: Int) = store.update { it.copy(beatDifficulty = i.coerceIn(0, 3)) }
     fun setFocus(store: AppStore, i: Int) = store.update { it.copy(beatTuneFocus = i.coerceIn(0, 3)) }
@@ -69,7 +69,7 @@ internal fun GameOptionGrid(
     lines: List<String>? = null,
 ) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
-        val minCell = if (lines != null) 136.dp else 72.dp
+        val minCell = if (lines != null) 136.dp else 60.dp
         val fit = ((maxWidth + 8.dp) / (minCell + 8.dp)).toInt().coerceAtLeast(1)
         // Balanced rows: 4 -> 4 or 2+2, 3 -> 3 or 2+1, never 3+1.
         val perRow = when {
@@ -99,7 +99,7 @@ internal fun GameOptionGrid(
                                 labels[i],
                                 color = Color.White,
                                 fontWeight = if (chosen) FontWeight.Black else FontWeight.Bold,
-                                fontSize = 14.sp,
+                                fontSize = if (labels.size >= 4 && lines == null) 12.sp else 14.sp,
                                 maxLines = 1,
                                 softWrap = false,
                                 textAlign = TextAlign.Center,
