@@ -609,7 +609,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 // both are capped, so tall phones do not get a huge picture and no room for the bars.
                 // Round 11: the waveform is the thing you look at while a song plays, so it got the room: it nearly
                 // doubled, and the deck it sits in grew with it.
-                val deckWave = (maxHeight * 0.16f).coerceIn(84.dp, 124.dp)
+                val deckWave = (maxHeight * 0.19f).coerceIn(96.dp, 148.dp)
                 // The art/video always fills the stage. The size preference now controls only the
                 // floating empty frame, which keeps the source cover's real aspect ratio.
                 // Picture size (Settings > Wallpaper): 100% fills the whole stage edge to edge; less shows the cover, the
@@ -617,7 +617,6 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 val full = settings.videoWallpaperSizePercent >= 98
                 val frameScale = (0.55f + 0.45f * settings.videoWallpaperSizePercent / 100f).coerceIn(0.55f, 1f)
                 val frameShape = RoundedCornerShape(34.dp)
-                val deckStage = (maxHeight * 0.40f).coerceIn(140.dp, 390.dp)
                 val stage: @Composable (Modifier, Dp, Dp) -> Unit = { outer, roomWidth, stageHeight ->
                 Box(
                     modifier = outer,
@@ -724,28 +723,14 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                     // then the song centred under it with its cover ribbon, the transport, the extra buttons
                     // and the dock. Nothing bleeds off the edges and nothing sits where it hides a control.
                     val ink = MaterialTheme.colorScheme.onSurface
-                    // Round 12: the picture is as wide as the page and takes the media's own shape (16:9, 4:3,
-                    // 1:1, 9:16 ...); its height follows from that instead of being whatever room the deck left,
-                    // which squeezed every cover into a small square. The page scrolls if a tall picture and the
-                    // deck do not both fit.
-                    val pageWidth = roomWidth - 36.dp
-                    val coverAspect = cover?.let { it.width.toFloat() / it.height.coerceAtLeast(1) } ?: 1f
-                    val pictureAspect = when {
-                        showVisualizer || fillPicture -> 1f
-                        videoUri != null && videoShowing && videoAspect > 0f -> videoAspect
-                        else -> coverAspect
-                    }.coerceIn(0.4f, 3f)
-                    val pictureHeight by animateDpAsState(
-                        (pageWidth / pictureAspect).coerceIn(160.dp, maxHeight * 0.62f),
-                        tween(380, easing = FastOutSlowInEasing),
-                        label = "pictureHeight",
-                    )
+                    // Keep the player itself fixed to the viewport. The art receives only the flexible
+                    // space left after the title, transport, extras and dock; it shrinks to fit instead
+                    // of making the whole Now Playing screen scroll.
                     Column(
                         Modifier
                             .fillMaxSize()
                             .navigationBarsPadding()
-                            .statusBarsPadding()
-                            .verticalScroll(rememberScrollState()),
+                            .statusBarsPadding(),
                     ) {
                         // Header: a clear "close" (chevron down) on the left, where the song sits in the
                         // queue in the middle, the queue on the right. Both buttons are full 48dp targets.
@@ -779,17 +764,16 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                                 Icon(AppIcons.ListBullet, contentDescription = stringResource(R.string.up_next), tint = Color.White)
                             }
                         }
-                        Box(
-                            Modifier
-                                .fillMaxWidth()
-                                .height(pictureHeight)
-                                .padding(horizontal = 18.dp),
+                        BoxWithConstraints(
+                            Modifier.fillMaxWidth().weight(1f).heightIn(min = 80.dp)
+                                .padding(horizontal = 18.dp, vertical = 4.dp),
+                            contentAlignment = Alignment.Center,
                         ) {
-                            stage(Modifier.fillMaxSize(), roomWidth, pictureHeight)
+                            stage(Modifier.fillMaxSize(), roomWidth - 36.dp, maxHeight)
                         }
                         Column(
-                            Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 16.dp, bottom = 8.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 4.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             AnimatedContent(
                                 targetState = track,

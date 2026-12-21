@@ -155,6 +155,7 @@ internal fun GameMenuCard(title: String, intro: Boolean, onStart: () -> Unit, on
                 val accent = Color(0xFF167CF1)
                 GameOptionHeading("Difficulty")
                 GameOptionGrid(GameOptions.difficulty, settings.beatDifficulty, accent, { GameOptions.setDifficulty(container.store, it) })
+                Text("Combo multiplier ceiling: ${GameOptions.maximumComboMultiplier(settings.beatDifficulty)}x", color = Color.White.copy(alpha = 0.76f), style = MaterialTheme.typography.labelSmall)
                 GameOptionHeading("Bubbles follow")
                 GameOptionGrid(GameOptions.focus, settings.beatTuneFocus, accent, { GameOptions.setFocus(container.store, it) })
                 GameOptionHeading("Approach speed")
