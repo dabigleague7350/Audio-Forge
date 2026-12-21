@@ -116,7 +116,7 @@ fun AeroDock(
                     label = "dockLift",
                 )
                 val pill = RoundedCornerShape(if (taskbar) 8.dp else 22.dp)
-                val orb = key == HOME_TAB_KEY && (win7 || mix)
+                val orb = false // Home uses the same plain icon style as the other tabs
                 Column(
                     modifier = Modifier
                         .weight(1f)
