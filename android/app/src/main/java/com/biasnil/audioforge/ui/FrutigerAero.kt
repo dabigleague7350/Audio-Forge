@@ -43,6 +43,8 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.IntSize
+import com.biasnil.audioforge.R
 
 /** The Frutiger Aero accent: glossy aqua, the colour of the sky and the water in the background. */
 val AeroAccent = Color(0xFF5FD9F0)
@@ -439,18 +441,20 @@ fun FrutigerAeroBackground(
         animationSpec = infiniteRepeatable(tween(240_000, easing = LinearEasing)),
     )
 
-    // Layer 1, never redrawn: the sky, the sun with its halo and flare, the haze and two glossy green hills,
-    // all drawn here (no picture).
+    // Layer 1: restore the older, richly textured Aero sky, then let the live scene and chosen
+    // accent tint blend over it. This keeps the old background quality without losing new colour sync.
+    val oldBackdrop = ImageBitmap.imageResource(R.drawable.bg_aero)
     Canvas(modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
+        drawImage(oldBackdrop, dstSize = IntSize(w.toInt(), h.toInt()))
         drawRect(
             Brush.verticalGradient(
-                0f to Color(0xFF0847B8),
-                0.34f to Color(0xFF2284E6),
-                0.62f to Color(0xFF7CCBFF),
-                0.80f to Color(0xFFD6F3FF),
-                1f to Color(0xFFF2FFF2),
+                0f to Color(0xFF0847B8).copy(alpha = 0.16f),
+                0.34f to Color(0xFF2284E6).copy(alpha = 0.16f),
+                0.62f to Color(0xFF7CCBFF).copy(alpha = 0.13f),
+                0.80f to Color(0xFFD6F3FF).copy(alpha = 0.12f),
+                1f to Color(0xFFF2FFF2).copy(alpha = 0.14f),
             ),
         )
         // The sun, with a halo, a ring and a few flare discs along the line to the middle of the screen.

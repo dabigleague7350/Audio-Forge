@@ -456,7 +456,7 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 beatSyncMs = root.optInt("beatSyncMs", 0).coerceIn(-300, 300),
                 beatBubbleDelayMs = root.optInt("beatBubbleDelayMs", 350).coerceIn(0, 800),
                 beatTuneFocus = root.optInt("beatTuneFocus", 2).coerceIn(0, 3), // 3 Everything
-                beatDensity = root.optInt("beatDensity", 1).coerceIn(0, 2),
+                beatDensity = root.optInt("beatDensity", 1).coerceIn(0, 3),
                 bubbleLook = root.optInt("bubbleLook", 1).coerceIn(0, 2),
                 animeMascot = root.optBoolean("animeMascot", true),
                 // Versioned separately from the legacy boolean so older installs see the updated setup once.

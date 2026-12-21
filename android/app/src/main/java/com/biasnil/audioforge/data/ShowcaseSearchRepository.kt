@@ -66,6 +66,14 @@ object ShowcaseSearchRepository {
                 if (found.isNotEmpty()) return found
             } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { failure = failure ?: e }
         }
+        // YouTube's search HTML is blocked on some mobile networks. Try public Invidious APIs too;
+        // each host is isolated so one dead mirror never prevents the remaining providers from working.
+        for (host in INVIDIOUS_HOSTS) {
+            try {
+                val found = rankForQuery(clean, searchInvidious(host, clean, fetchLimit), limit)
+                if (found.isNotEmpty()) return found
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { failure = failure ?: e }
+        }
         if (failure != null) throw IOException("Video search is unreachable right now (${failure.message}). Check the connection and try again.")
         return emptyList()
     }
@@ -105,6 +113,7 @@ object ShowcaseSearchRepository {
         out += "Internet Archive" to runCatching { searchArchive("music", 1).isNotEmpty() }.getOrDefault(false)
         out += "YouTube" to runCatching { searchYoutube("test", 1).isNotEmpty() }.getOrDefault(false)
         out += "Piped mirrors" to PIPED_HOSTS.any { host -> runCatching { searchPiped(host, "test", 1).isNotEmpty() }.getOrDefault(false) }
+        out += "Invidious mirrors" to INVIDIOUS_HOSTS.any { host -> runCatching { searchInvidious(host, "test", 1).isNotEmpty() }.getOrDefault(false) }
         out
     }
 
@@ -158,6 +167,37 @@ object ShowcaseSearchRepository {
     }
 
     private val PIPED_HOSTS = listOf("https://pipedapi.kavin.rocks", "https://pipedapi.adminforge.de", "https://api.piped.private.coffee")
+    private val INVIDIOUS_HOSTS = listOf("https://inv.nadeko.net", "https://yewtu.be", "https://invidious.nerdvpn.de")
+
+    private suspend fun searchInvidious(host: String, clean: String, limit: Int): List<ShowcaseVideo> = withContext(Dispatchers.IO) {
+        val address = "$host/api/v1/search?q=" + URLEncoder.encode(clean, "UTF-8") + "&type=video"
+        val connection = (URL(address).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 7_000
+            readTimeout = 10_000
+            setRequestProperty("User-Agent", "AudioForge/1.0 (Android)")
+        }
+        try {
+            if (connection.responseCode !in 200..299) throw IOException("HTTP ${connection.responseCode}")
+            val items = JSONArray(connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
+            val out = ArrayList<ShowcaseVideo>()
+            for (i in 0 until items.length()) {
+                val item = items.optJSONObject(i) ?: continue
+                if (item.optString("type") != "video") continue
+                val id = item.optString("videoId")
+                if (id.isBlank()) continue
+                val thumbs = item.optJSONArray("videoThumbnails")
+                val thumb = thumbs?.optJSONObject(thumbs.length().coerceAtLeast(1) - 1)?.optString("url")
+                    ?.takeIf { it.isNotBlank() }
+                val seconds = item.optInt("lengthSeconds", 0).coerceAtLeast(0)
+                val duration = if (seconds > 0) "%d:%02d".format(seconds / 60, seconds % 60) else ""
+                out += ShowcaseVideo(id, item.optString("title"), item.optString("author"), thumb, duration)
+                if (out.size >= limit.coerceIn(1, 20)) break
+            }
+            out
+        } finally {
+            connection.disconnect()
+        }
+    }
 
     private suspend fun searchPiped(host: String, clean: String, limit: Int): List<ShowcaseVideo> = withContext(Dispatchers.IO) {
         val connection = (URL("$host/search?q=" + URLEncoder.encode(clean, "UTF-8") + "&filter=videos").openConnection() as HttpURLConnection).apply {

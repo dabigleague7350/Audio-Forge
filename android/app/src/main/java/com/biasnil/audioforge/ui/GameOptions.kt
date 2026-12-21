@@ -33,7 +33,7 @@ internal object GameOptions {
     val difficulty = listOf("Easy", "Normal", "Hard", "Extreme")
     val focus = listOf("Melody", "Rhythm", "Mix", "Everything")
     val approach = listOf("Slow", "Normal", "Fast", "Furious")
-    val density = listOf("Sparse", "Normal", "Dense")
+    val density = listOf("Sparse", "Normal", "Dense", "Every")
 
     fun difficultyLines(mode: Int): List<String> = when (mode) {
         0 -> listOf("Big targets, gentle movement", "Balanced size and movement", "More variation and challenge", "Small targets, no mercy")
@@ -42,14 +42,16 @@ internal object GameOptions {
     }
     val focusLines = listOf("The tune on top", "Drums and bass", "Every band, balanced", "Every part in full")
     val approachLines = listOf("Most time to read", "The usual pace", "Less warning", "Barely any warning")
-    val densityLines = listOf("Fewer, clearer notes", "As detected", "More notes through")
+    val densityLines = listOf("Fewer, clearer notes", "As detected", "More notes through", "Every detected note")
 
     fun setDifficulty(store: AppStore, i: Int) = store.update { it.copy(beatDifficulty = i.coerceIn(0, 3)) }
     fun setFocus(store: AppStore, i: Int) = store.update { it.copy(beatTuneFocus = i.coerceIn(0, 3)) }
     fun setApproach(store: AppStore, i: Int) = store.update { it.copy(beatApproach = i.coerceIn(0, 3)) }
     fun setDensity(store: AppStore, i: Int) {
-        NoteMap.density = i.coerceIn(0, 2)
-        store.update { it.copy(beatDensity = i.coerceIn(0, 2)) }
+        // Density 3 is the unrestricted “Every” mode; NoteMap uses 0..2 for its tuned presets.
+        val choice = i.coerceIn(0, 3)
+        NoteMap.density = choice
+        store.update { it.copy(beatDensity = choice) }
     }
 }
 
@@ -67,7 +69,7 @@ internal fun GameOptionGrid(
     lines: List<String>? = null,
 ) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
-        val minCell = if (lines != null) 136.dp else 72.dp
+        val minCell = if (lines != null) 136.dp else 60.dp
         val fit = ((maxWidth + 8.dp) / (minCell + 8.dp)).toInt().coerceAtLeast(1)
         // Balanced rows: 4 -> 4 or 2+2, 3 -> 3 or 2+1, never 3+1.
         val perRow = when {
@@ -97,7 +99,7 @@ internal fun GameOptionGrid(
                                 labels[i],
                                 color = Color.White,
                                 fontWeight = if (chosen) FontWeight.Black else FontWeight.Bold,
-                                fontSize = 14.sp,
+                                fontSize = if (labels.size >= 4 && lines == null) 12.sp else 14.sp,
                                 maxLines = 1,
                                 softWrap = false,
                                 textAlign = TextAlign.Center,

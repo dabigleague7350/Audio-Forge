@@ -405,6 +405,10 @@ private fun SettingsGroupDivider() {
 @Composable
 private fun SettingsCategoryRow(icon: ImageVector, title: String, summary: String, onClick: () -> Unit) {
     val accent = MaterialTheme.colorScheme.primary
+    val categoryTint = listOf(
+        Color(0xFF35BFD0), Color(0xFF8B68E8), Color(0xFFE08A43), Color(0xFF4AB68A),
+        Color(0xFFE26582), Color(0xFF578FE1),
+    )[title.hashCode().ushr(1) % 6]
     val shape = RoundedCornerShape(24.dp)
     Column(
         Modifier
@@ -412,13 +416,13 @@ private fun SettingsCategoryRow(icon: ImageVector, title: String, summary: Strin
             .heightIn(min = 156.dp)
             .clip(shape)
             .background(glassColor())
-            .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.26f), Color.Transparent)))
-            .border(1.dp, accent.copy(alpha = 0.25f), shape)
+            .background(Brush.linearGradient(listOf(categoryTint.copy(alpha = 0.22f), accent.copy(alpha = 0.10f), Color.Transparent)))
+            .border(1.dp, categoryTint.copy(alpha = 0.30f), shape)
             .clickable(onClick = onClick)
             .padding(16.dp),
     ) {
-        Box(Modifier.size(48.dp).clip(RoundedCornerShape(50)).background(accent.copy(alpha = 0.24f)), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(25.dp))
+        Box(Modifier.size(48.dp).clip(RoundedCornerShape(50)).background(categoryTint.copy(alpha = 0.24f)), contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = null, tint = categoryTint, modifier = Modifier.size(25.dp))
         }
         Spacer(Modifier.height(10.dp))
         Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)

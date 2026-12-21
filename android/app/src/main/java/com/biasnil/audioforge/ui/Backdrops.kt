@@ -108,17 +108,18 @@ fun AquaBackground(
         label = "aquaBubbles",
     )
 
-    // Layer 1, never redrawn: the water, the bright surface, a faint rainbow, and the sandy floor with
-    // its coral, all drawn here (no picture).
+    // Blend the original, textured Aqua artwork with the newer live rays, marine life and tint.
+    val oldBackdrop = ImageBitmap.imageResource(R.drawable.bg_aqua)
     Canvas(modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
+        drawImage(oldBackdrop, dstSize = androidx.compose.ui.unit.IntSize(w.toInt(), h.toInt()))
         drawRect(
             Brush.verticalGradient(
-                0f to Color(0xFF52D6EE),
-                0.30f to Color(0xFF19A0D8),
-                0.70f to Color(0xFF0B64B0),
-                1f to Color(0xFF07407F),
+                0f to Color(0xFF52D6EE).copy(alpha = 0.15f),
+                0.30f to Color(0xFF19A0D8).copy(alpha = 0.15f),
+                0.70f to Color(0xFF0B64B0).copy(alpha = 0.14f),
+                1f to Color(0xFF07407F).copy(alpha = 0.16f),
             ),
         )
         // The surface glows above, where the sun is.
@@ -474,16 +475,19 @@ fun EcoBackground(
         label = "ecoBubbles",
     )
 
-    // Layer 1, never redrawn: the sky, the sun's glow and the three hills.
+    // The original valley artwork supplies the painterly background; the live hills and theme
+    // tint are layered on top to retain the newer look's animation and colour-follow behavior.
+    val oldBackdrop = ImageBitmap.imageResource(R.drawable.bg_eco)
     Canvas(modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
+        drawImage(oldBackdrop, dstSize = androidx.compose.ui.unit.IntSize(w.toInt(), h.toInt()))
         drawRect(
             Brush.verticalGradient(
-                0f to Color(0xFF1B93D6),
-                0.45f to Color(0xFF6FD0E6),
-                0.72f to Color(0xFFCFF2C9),
-                1f to Color(0xFFF3F7B8),
+                0f to Color(0xFF1B93D6).copy(alpha = 0.14f),
+                0.45f to Color(0xFF6FD0E6).copy(alpha = 0.14f),
+                0.72f to Color(0xFFCFF2C9).copy(alpha = 0.12f),
+                1f to Color(0xFFF3F7B8).copy(alpha = 0.14f),
             ),
         )
         val sun = Offset(w * 0.78f, h * 0.17f)

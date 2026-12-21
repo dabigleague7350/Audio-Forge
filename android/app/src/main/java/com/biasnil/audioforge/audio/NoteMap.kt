@@ -544,7 +544,7 @@ object NoteMap {
 
     /** Shrinks or stretches the least time between notes: sparse thins them, dense and Everything let more through. */
     private fun gapScale(focus: Int): Float {
-        val d = when (density.coerceIn(0, 2)) { 0 -> 1.35f; 2 -> 0.72f; else -> 1f }
+        val d = when (density.coerceIn(0, 3)) { 0 -> 1.35f; 2 -> 0.72f; 3 -> 0f; else -> 1f }
         return if (focus == 3) d * 0.7f else d
     }
 
@@ -566,9 +566,10 @@ object NoteMap {
         for (i in 0 until n) if (score[i] > 0f) idx.add(i)
         // Two notes closer than the global gap are the same sound: the stronger stays.
         val kept = ArrayList<Int>()
+        val globalGap = if (density >= 3) 0L else GLOBAL_GAP_MS
         for (i in idx) {
             val last = kept.lastOrNull()
-            if (last != null && notes.timesMs[i] - notes.timesMs[last] < GLOBAL_GAP_MS) {
+            if (last != null && notes.timesMs[i] - notes.timesMs[last] < globalGap) {
                 if (score[i] > score[last]) { kept.removeAt(kept.size - 1); kept.add(i) }
             } else kept.add(i)
         }
@@ -623,7 +624,7 @@ object NoteMap {
             }
             base * (0.55f + 0.25f * notes.grid[i] + 0.20f * notes.phrase[i])
         }
-        return choose(notes, catchy, MIN_GAP_MS)
+        return choose(notes, catchy, if (density >= 3) 0 else MIN_GAP_MS)
     }
 
     /** Indices of the catchiest notes (score above [minCatchy]), none closer than [gapMs] to a better one. */
