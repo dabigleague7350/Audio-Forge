@@ -1,5 +1,6 @@
 package com.biasnil.audioforge.ui
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import android.app.Activity
 import androidx.compose.ui.graphics.vector.ImageVector
