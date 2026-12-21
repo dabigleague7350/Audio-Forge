@@ -44,7 +44,6 @@ import kotlin.math.sin
 import kotlin.random.Random
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.IntSize
-import com.biasnil.audioforge.R
 
 /** The Frutiger Aero accent: glossy aqua, the colour of the sky and the water in the background. */
 val AeroAccent = Color(0xFF5FD9F0)
