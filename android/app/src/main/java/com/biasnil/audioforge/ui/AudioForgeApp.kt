@@ -647,7 +647,7 @@ private fun PageBackdrop(page: Page?) {
     val group = when (page) {
         is Page.AlbumDetail -> remember(tracks, page.name) { tracksInAlbum(tracks, page.name) }
         is Page.ArtistDetail -> remember(tracks, page.name) { tracksByArtist(tracks, page.name) }
-        is Page.GenreDetail -> remember(tracks, page.name) { tracksInGenre(tracks, page.name) }
+        is Page.GenreDetail -> rememberTagged(tracks).let { t -> remember(t, page.name) { tracksInGenre(t, page.name) } }
         else -> null
     }
     if (group != null) {
@@ -811,7 +811,7 @@ private fun PageContent(page: Page, onOpenPage: (Page) -> Unit, onBack: () -> Un
         )
         is Page.GenreDetail -> GroupPage(
             title = page.name.ifEmpty { stringResource(R.string.unknown_genre) },
-            tracks = remember(tracks, page.name) { tracksInGenre(tracks, page.name) },
+            tracks = rememberTagged(tracks).let { t -> remember(t, page.name) { tracksInGenre(t, page.name) } },
             onBack = onBack,
             onOpenPage = onOpenPage,
             icon = AppIcons.Genre,
@@ -1037,14 +1037,19 @@ private fun LibraryScreen(onOpenPage: (Page) -> Unit, onRequestAudioPermission: 
                         roundArtwork = true,
                         showAlbumCount = true,
                     )
-                    LibraryTab.Genres -> GroupsTab(
-                        groups = libraryGroups.genres,
+                    LibraryTab.Genres -> {
+                        // Detected genres appear song by song while the analysis is still running.
+                        val tagged = rememberTagged(tracks)
+                        val genreList = remember(tagged) { genreGroups(tagged) }
+                        GroupsTab(
+                        groups = genreList,
                         ready = libraryGroups.ready || tracks.isEmpty(),
                         unknownName = R.string.unknown_genre,
                         onOpenGroup = { onOpenPage(Page.GenreDetail(it)) },
-                        tracksOf = { tracksInGenre(tracks, it.name) },
+                        tracksOf = { tracksInGenre(tagged, it.name) },
                         onRequestAudioPermission = onRequestAudioPermission,
                     )
+                    }
                     LibraryTab.Folders -> FoldersTab(onRequestAudioPermission)
                     LibraryTab.Playlists -> PlaylistsTab(onOpenPage)
                     LibraryTab.Equalizer -> EqualizerTab()
@@ -1348,4 +1353,11 @@ private fun rememberAudioPermissionRequest(): () -> Unit {
         }
     }
     return request
+}
+
+@Composable
+private fun rememberTagged(tracks: List<com.biasnil.audioforge.data.Track>): List<com.biasnil.audioforge.data.Track> {
+    val store = LocalAppContainer.current.genres
+    val detected by store.genres.collectAsStateWithLifecycle()
+    return remember(tracks, detected) { com.biasnil.audioforge.data.withDetectedGenres(tracks, store) }
 }
