@@ -544,7 +544,7 @@ object NoteMap {
 
     /** Shrinks or stretches the least time between notes: sparse thins them, dense and Everything let more through. */
     private fun gapScale(focus: Int): Float {
-        val d = when (density.coerceIn(0, 2)) { 0 -> 1.35f; 2 -> 0.72f; else -> 1f }
+        val d = when (density.coerceIn(0, 3)) { 0 -> 1.35f; 2 -> 0.72f; else -> 1f }
         return if (focus == 3) d * 0.7f else d
     }
 

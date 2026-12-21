@@ -33,7 +33,7 @@ internal object GameOptions {
     val difficulty = listOf("Easy", "Normal", "Hard", "Extreme")
     val focus = listOf("Melody", "Rhythm", "Mix", "Everything")
     val approach = listOf("Slow", "Normal", "Fast", "Furious")
-    val density = listOf("Sparse", "Normal", "Dense")
+    val density = listOf("Sparse", "Normal", "Dense", "Every")
 
     fun difficultyLines(mode: Int): List<String> = when (mode) {
         0 -> listOf("Big targets, gentle movement", "Balanced size and movement", "More variation and challenge", "Small targets, no mercy")
@@ -48,8 +48,10 @@ internal object GameOptions {
     fun setFocus(store: AppStore, i: Int) = store.update { it.copy(beatTuneFocus = i.coerceIn(0, 3)) }
     fun setApproach(store: AppStore, i: Int) = store.update { it.copy(beatApproach = i.coerceIn(0, 3)) }
     fun setDensity(store: AppStore, i: Int) {
-        NoteMap.density = i.coerceIn(0, 2)
-        store.update { it.copy(beatDensity = i.coerceIn(0, 2)) }
+        // Density 3 is the unrestricted “Every” mode; NoteMap uses 0..2 for its tuned presets.
+        val choice = i.coerceIn(0, 3)
+        NoteMap.density = choice
+        store.update { it.copy(beatDensity = choice) }
     }
 }
 

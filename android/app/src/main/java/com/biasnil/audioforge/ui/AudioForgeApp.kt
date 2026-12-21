@@ -188,7 +188,7 @@ fun AudioForgeApp(container: AppContainer) {
             BeatBubbles.bubbleDelayMs = prefs.beatBubbleDelayMs
             BeatBubbles.tuneFocus = prefs.beatTuneFocus
             // Note density was only applied when changed from the in-game menu; apply the saved choice too.
-            com.biasnil.audioforge.audio.NoteMap.density = prefs.beatDensity.coerceIn(0, 2)
+            com.biasnil.audioforge.audio.NoteMap.density = prefs.beatDensity.coerceIn(0, 3)
             MetadataRepository.useApple = prefs.lookupApple
             MetadataRepository.useDeezer = prefs.lookupDeezer
             MetadataRepository.useMusicBrainz = prefs.lookupMusicBrainz
@@ -1076,38 +1076,14 @@ private const val MORE_KEY = "More"
 @Composable
 private fun MoreList(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit, onOpenPage: (Page) -> Unit) {
     val accent = MaterialTheme.colorScheme.primary
-    val container = LocalAppContainer.current
-    val library by container.library.tracks.collectAsStateWithLifecycle()
-    val moreLabel = stringResource(R.string.tab_more)
-    var pageFilter by rememberSaveable { mutableStateOf("") }
-    val filter = pageFilter.trim().lowercase(Locale.getDefault())
-    // Round 11, third design of this page. Round 9 made it a header and a dump of two-column tiles;
-    // Round 10 gave every tile a colour and a caption and it became a mosaic; this one is a *shelf*:
-    // a card at the top that is about your library (how much, one tap to shuffle it) and four big
-    // shortcuts, then the pages themselves in one readable column, grouped by what they are for.
-    // Fewer things to read at once, and every one of them says what is inside it.
-    val quick = listOf(
-        Triple("Stats", AppIcons.TrendingUp, Page.ListeningStats),
-        Triple("Widgets", AppIcons.Home, Page.Widgets),
-        Triple("Duplicates", AppIcons.Album, Page.Duplicates),
-        Triple("Games", AppIcons.SurroundSound, Page.BeatGame),
-    )
+    // Keep this as a focused list of destinations; search and the oversized “Everything else”
+    // header made the useful library/settings pages harder to reach.
     val groups = listOf(
         "Your library" to listOf(LibraryTab.Songs, LibraryTab.Albums, LibraryTab.Artists, LibraryTab.Genres, LibraryTab.Folders, LibraryTab.Playlists),
         "Listening" to listOf(LibraryTab.Podcasts, LibraryTab.Audiobooks, LibraryTab.Radio, LibraryTab.Charts),
         "Sound" to listOf(LibraryTab.Equalizer, LibraryTab.Effects),
         "Look and extras" to listOf(LibraryTab.Wallpapers, LibraryTab.Settings),
     ).map { (name, wanted) -> name to wanted.filter { it in tabs } }.filter { it.second.isNotEmpty() }
-    val shown = groups.flatMap { it.second }.toSet()
-    val others = tabs.filterNot { it in shown }
-    val visibleGroups = if (filter.isBlank()) groups else groups.mapNotNull { (name, members) ->
-        val groupMatches = name.lowercase(Locale.getDefault()).contains(filter)
-        val matched = if (groupMatches) members else members.filter { it.name.replace('_', ' ').lowercase(Locale.getDefault()).contains(filter) }
-        (name to matched).takeIf { matched.isNotEmpty() }
-    }
-    val visibleOthers = if (filter.isBlank()) others else others.filter {
-        it.name.replace('_', ' ').lowercase(Locale.getDefault()).contains(filter)
-    }
     val palette = listOf(
         Color(0xFF4C8DFF), Color(0xFFB45BFF), Color(0xFF2FBF8F), Color(0xFFFF9F43),
         Color(0xFF00B3C6), Color(0xFFFF6B9A), Color(0xFF7C6BFF), Color(0xFF3DB2FF),
@@ -1115,92 +1091,12 @@ private fun MoreList(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit, onOpe
     )
     Column(Modifier.fillMaxSize()) {
         TabHeader(stringResource(R.string.tab_more), icon = AppIcons.MoreHoriz)
-        OutlinedTextField(
-            value = pageFilter,
-            onValueChange = { pageFilter = it },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-            placeholder = { Text("Find a page or tool") },
-            leadingIcon = { Icon(AppIcons.Search, contentDescription = null) },
-            singleLine = true,
-        )
         androidx.compose.foundation.lazy.LazyColumn(
             modifier = Modifier.weight(1f),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
         ) {
-            if (filter.isBlank()) item(key = "card") {
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(26.dp))
-                        .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.42f), MaterialTheme.colorScheme.surface.copy(alpha = 0.14f))))
-                        .aeroGloss(26.dp, strength = 0.65f)
-                        .padding(16.dp),
-                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
-                ) {
-                    Text("EVERYTHING ELSE", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.66f), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
-                    Text(
-                        text = "${library.size} songs  \u00B7  ${tabs.size} pages",
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Black,
-                    )
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
-                            .background(Color.White.copy(alpha = 0.92f))
-                            .clickable {
-                                if (library.isNotEmpty()) {
-                                    AeroSounds.play(AeroSounds.Kind.Tap)
-                                    container.playback.playShuffled(library, from = moreLabel)
-                                }
-                            }
-                            .padding(vertical = 11.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
-                    ) {
-                        Icon(AppIcons.Shuffle, contentDescription = null, tint = Color(0xFF11151C), modifier = Modifier.size(17.dp))
-                        Spacer(Modifier.size(8.dp))
-                        Text("Shuffle everything", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF11151C))
-                    }
-                    Text(
-                        "QUICK ACCESS",
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.58f),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Black,
-                        letterSpacing = 1.5.sp,
-                    )
-                    // Four shortcuts in one row: icon over label, each a full-height tap target.
-                    Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                        quick.forEachIndexed { index, (label, icon, page) ->
-                            val tint = palette[index % palette.size]
-                            Column(
-                                Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 76.dp)
-                                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
-                                    .background(Color.White.copy(alpha = 0.13f))
-                                    .clickable(onClickLabel = label) { AeroSounds.play(AeroSounds.Kind.Tap); onOpenPage(page) }
-                                    .padding(horizontal = 4.dp, vertical = 10.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
-                            ) {
-                                Box(
-                                    Modifier.size(38.dp)
-                                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
-                                        .background(Brush.linearGradient(listOf(tint.copy(alpha = 0.96f), tint.copy(alpha = 0.44f)))),
-                                    contentAlignment = Alignment.Center,
-                                ) { Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp)) }
-                                Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface, maxLines = 1,
-                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                            }
-                        }
-                    }
-                }
-            }
-            visibleGroups.forEach { (name, members) ->
+            groups.forEach { (name, members) ->
                 item(key = "head-$name") { MoreSectionHeader(name, members.size) }
                 // One grouped card per section (rows divided by hairlines) instead of a stack of
                 // separate floating cards: the sections read as sections and the page is shorter.
@@ -1210,20 +1106,7 @@ private fun MoreList(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit, onOpe
                     }
                 }
             }
-            if (filter.isNotBlank() && visibleGroups.isEmpty() && visibleOthers.isEmpty()) {
-                item(key = "no-page-results") {
-                    Text("No matching pages. Try a shorter search.", color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.fillMaxWidth().padding(24.dp))
-                }
-            }
-            if (visibleOthers.isNotEmpty()) {
-                item(key = "head-other") { MoreSectionHeader("Other", visibleOthers.size) }
-                item(key = "group-other") {
-                    MoreGroupCard(visibleOthers) { index, tab ->
-                        MoreRow(tab, palette[index % palette.size], onClick = { AeroSounds.play(AeroSounds.Kind.Tap); onOpen(tab) })
-                    }
-                }
-            }
+
         }
     }
 }
