@@ -160,8 +160,9 @@ internal fun FirstRunSetupWizard(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = cardShape,
-                colors = CardDefaults.cardColors(containerColor = Color(0xFFF7FBFF)),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF12314F)),
                 elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
             ) {
                 AnimatedContent(
                     targetState = page,
@@ -177,10 +178,10 @@ internal fun FirstRunSetupWizard(
                     ) {
                         when (visiblePage) {
                             0 -> {
-                                Text("Choose your language", color = deep, fontSize = 22.sp, fontWeight = FontWeight.Black)
-                                Text("Pick the language Audio Forge should use. You can change it later in Settings.", color = deep.copy(alpha = 0.70f), fontSize = 13.sp)
+                                Text("Choose your language", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
+                                Text("Pick the language Audio Forge should use. You can change it later in Settings.", color = Color.White.copy(alpha = 0.70f), fontSize = 13.sp)
                                 LanguageChoice("System default", language == "system") { language = "system" }
-                                HorizontalDivider(color = deep.copy(alpha = 0.10f))
+                                HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
                                 AppLanguage.TAGS.forEach { tag ->
                                     LanguageChoice(AppLanguage.nativeName(tag), language == tag) {
                                         language = tag
@@ -189,28 +190,28 @@ internal fun FirstRunSetupWizard(
                                 }
                             }
                             1 -> {
-                                Text("How should Home feel?", color = deep, fontSize = 22.sp, fontWeight = FontWeight.Black)
-                                Text("Choose a starting layout. Nothing is permanent; every option stays available in Settings.", color = deep.copy(alpha = 0.70f), fontSize = 13.sp)
+                                Text("How should Home feel?", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
+                                Text("Choose a starting layout. Nothing is permanent; every option stays available in Settings.", color = Color.White.copy(alpha = 0.70f), fontSize = 13.sp)
                                 HomePreset.entries.forEach { option ->
                                     val selected = preset == option
                                     Column(
                                         Modifier
                                             .fillMaxWidth()
                                             .clip(RoundedCornerShape(18.dp))
-                                            .background(if (selected) Color(0xFFE0F7F5) else Color.White)
-                                            .border(if (selected) 1.5.dp else 1.dp, if (selected) Color(0xFF23A8A2) else deep.copy(alpha = 0.10f), RoundedCornerShape(18.dp))
+                                            .background(if (selected) accent.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.07f))
+                                            .border(if (selected) 1.5.dp else 1.dp, if (selected) Color(0xFF23A8A2) else Color.White.copy(alpha = 0.14f), RoundedCornerShape(18.dp))
                                             .clickable { presetName = option.name }
                                             .padding(14.dp),
                                         verticalArrangement = Arrangement.spacedBy(3.dp),
                                     ) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text(option.title, modifier = Modifier.weight(1f), color = deep, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                            Text(option.title, modifier = Modifier.weight(1f), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                                             RadioButton(selected = selected, onClick = { presetName = option.name })
                                         }
-                                        Text(option.summary, color = deep.copy(alpha = 0.68f), fontSize = 12.sp)
+                                        Text(option.summary, color = Color.White.copy(alpha = 0.68f), fontSize = 12.sp)
                                     }
                                 }
-                                Text("Who should greet you first?", color = deep, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                Text("Who should greet you first?", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                     listOf(
                                         "Miku" to Color(0xFF36BFC2),
@@ -222,8 +223,8 @@ internal fun FirstRunSetupWizard(
                                         Column(
                                             Modifier.weight(1f)
                                                 .clip(RoundedCornerShape(14.dp))
-                                                .background(if (selected) guestColor.copy(alpha = 0.16f) else Color.White)
-                                                .border(if (selected) 1.8.dp else 1.dp, if (selected) guestColor else deep.copy(alpha = 0.10f), RoundedCornerShape(14.dp))
+                                                .background(if (selected) guestColor.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.07f))
+                                                .border(if (selected) 1.8.dp else 1.dp, if (selected) guestColor else Color.White.copy(alpha = 0.14f), RoundedCornerShape(14.dp))
                                                 .clickable { favoriteMascot = guest }
                                                 .padding(vertical = 10.dp, horizontal = 2.dp),
                                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -235,16 +236,16 @@ internal fun FirstRunSetupWizard(
                                             ) {
                                                 Text(guest.take(1), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black)
                                             }
-                                            Text(guest, color = deep, fontSize = 10.sp, fontWeight = if (selected) FontWeight.Black else FontWeight.Medium)
+                                            Text(guest, color = Color.White, fontSize = 10.sp, fontWeight = if (selected) FontWeight.Black else FontWeight.Medium)
                                             if (selected) Text("FIRST", color = guestColor, fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
                                         }
                                     }
                                 }
-                                Text("These are character choices, not four cropped portraits. Miku and Teto use supplied full-frame source art; Neru and Gumi use clearly labeled identity cards because no solo images were included.", color = deep.copy(alpha = 0.66f), fontSize = 11.sp)
+                                Text("These are character choices, not four cropped portraits. Miku and Teto use supplied full-frame source art; Neru and Gumi use clearly labeled identity cards because no solo images were included.", color = Color.White.copy(alpha = 0.66f), fontSize = 11.sp)
                             }
                             2 -> {
-                                Text("Set your essentials", color = deep, fontSize = 22.sp, fontWeight = FontWeight.Black)
-                                Text("Start with sensible defaults. You can revisit every switch later.", color = deep.copy(alpha = 0.70f), fontSize = 13.sp)
+                                Text("Set your essentials", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
+                                Text("Start with sensible defaults. You can revisit every switch later.", color = Color.White.copy(alpha = 0.70f), fontSize = 13.sp)
                                 SetupSwitchRow("Use music on this device", "Include the songs already stored on your phone.", includePhoneLibrary) { includePhoneLibrary = it }
                                 SetupSwitchRow("Lively companion", "Show the guest artwork and supportive messages on Home.", companions) { companions = it }
                                 SetupSwitchRow("Rotate the guest", "Let Miku, Teto, Neru and Gumi take turns greeting you.", mascotAutoRotate) { mascotAutoRotate = it }
@@ -255,8 +256,8 @@ internal fun FirstRunSetupWizard(
                                 SetupSwitchRow("Crossfade tracks", "Blend the end of one song into the next.", crossfade) { crossfade = it }
                             }
                             else -> {
-                                Text("Your listening space is ready", color = deep, fontSize = 22.sp, fontWeight = FontWeight.Black)
-                                Text("Here is the setup you chose. You can change any of it later without losing your music.", color = deep.copy(alpha = 0.70f), fontSize = 13.sp)
+                                Text("Your listening space is ready", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
+                                Text("Here is the setup you chose. You can change any of it later without losing your music.", color = Color.White.copy(alpha = 0.70f), fontSize = 13.sp)
                                 SummaryRow("Language", languageTag?.let(AppLanguage::nativeName) ?: "System default")
                                 SummaryRow("Home layout", preset.title)
                                 SummaryRow("Device music", if (includePhoneLibrary) "Included" else "Not included")
@@ -268,10 +269,10 @@ internal fun FirstRunSetupWizard(
                                 SummaryRow("Interface sounds", if (uiSounds) "On" else "Off")
                                 SummaryRow("Right-to-left layout", if (mirrorLayout) "On" else "Off")
                                 SummaryRow("Crossfade", if (crossfade) "On" else "Off")
-                                Surface(color = Color(0xFFEAF8F8), shape = RoundedCornerShape(16.dp)) {
+                                Surface(color = accent.copy(alpha = 0.14f), shape = RoundedCornerShape(16.dp)) {
                                     Text(
                                         "Next up: the animated intro, then your library. Your choices remain editable in Settings.",
-                                        Modifier.padding(14.dp), color = Color(0xFF1A5960), fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                                        Modifier.padding(14.dp), color = accent, fontSize = 12.sp, fontWeight = FontWeight.Medium,
                                     )
                                 }
                             }
@@ -348,7 +349,7 @@ private fun LanguageChoice(label: String, selected: Boolean, onClick: () -> Unit
     ) {
         RadioButton(selected = selected, onClick = onClick)
         Spacer(Modifier.width(8.dp))
-        Text(label, color = Color(0xFF10324E), fontSize = 14.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+        Text(label, color = Color.White, fontSize = 14.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
     }
 }
 
@@ -356,8 +357,8 @@ private fun LanguageChoice(label: String, selected: Boolean, onClick: () -> Unit
 private fun SetupSwitchRow(title: String, description: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, color = Color(0xFF10324E), fontSize = 14.sp, fontWeight = FontWeight.Bold)
-            Text(description, color = Color(0xFF10324E).copy(alpha = 0.68f), fontSize = 11.sp)
+            Text(title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text(description, color = Color.White.copy(alpha = 0.68f), fontSize = 11.sp)
         }
         Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
@@ -366,7 +367,7 @@ private fun SetupSwitchRow(title: String, description: String, checked: Boolean,
 @Composable
 private fun SummaryRow(label: String, value: String) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = Color(0xFF10324E).copy(alpha = 0.68f), fontSize = 12.sp)
-        Text(value, color = Color(0xFF10324E), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = Color.White.copy(alpha = 0.68f), fontSize = 12.sp)
+        Text(value, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
     }
 }
