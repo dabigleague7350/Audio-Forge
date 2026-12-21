@@ -142,105 +142,39 @@ fun AnimeMascot(modifier: Modifier = Modifier, onSay: (String?) -> Unit = {}) {
     val container = LocalAppContainer.current
     val settings by container.store.settings.collectAsStateWithLifecycle()
     if (!settings.animeMascot) return
-
     val playing by remember { container.playback.state.map { it.isPlaying }.distinctUntilChanged() }
         .collectAsStateWithLifecycle(initialValue = false)
-    val playingNow by rememberUpdatedState(playing)
-    val looks = remember { castLooks() }
-    if (looks.isEmpty()) return
-
-    var selectedIndex by remember(settings.mascotFavorite) { mutableIntStateOf(looks.indexOfFirst { it.name == settings.mascotFavorite }.coerceAtLeast(0)) }
-    var reaction by remember { mutableStateOf(looks.first().line) }
-    val selectedLook = looks[selectedIndex.mod(looks.size)]
-    val motion = remember { FigureMotion() }
-    if (settings.mascotMotion) RunFigureClock(motion)
-
-    LaunchedEffect(selectedIndex, playing, settings.mascotReactions) {
-        if (!settings.mascotReactions) {
-            onSay(null)
-            return@LaunchedEffect
-        }
-        val idleLines = listOf("Take your time~", "Your next favorite is nearby.", "A little music break?", "We saved your spot.")
-        val grooveLines = when (selectedLook.name) {
-            "Miku" -> listOf("The beat is beat-ing!", "Playlist = emotional support.", "Certified loop material.", "One more chorus, please!")
-            "Teto" -> listOf("Certified banger detected.", "No skips, just vibes.", "The queue understood the assignment.", "This one has extra crunch!")
-            "Neru" -> listOf("Queue it. I dare you.", "Main-character energy.", "One more track?", "That bass has a point.")
-            else -> listOf("You've got the groove!", "Green lights, good vibes.", "That chorus? Again.", "We are so back!")
-        }
-        val lines = if (playing) grooveLines else idleLines
-        var lineIndex = 0
-        reaction = selectedLook.line
-        onSay(reaction)
-        while (true) {
-            delay(if (playing) 6_500L else 10_000L)
-            reaction = lines[lineIndex % lines.size]
-            lineIndex++
-            onSay(reaction)
-        }
-    }
-    LaunchedEffect(playing, settings.mascotAutoRotate) {
-        if (settings.mascotAutoRotate) {
-            while (true) {
-                delay(if (playing) 8_000L else 12_000L)
-                selectedIndex = (selectedIndex + 1) % looks.size
-            }
-        }
-    }
+    var taps by remember { mutableIntStateOf(0) }
+    val lines = if (playing) listOf("This one's warm!", "Turn up the glow.", "Forged for replay.")
+        else listOf("Take your time~", "Spark a song?", "I saved your spot.")
+    val line = lines[taps % lines.size]
+    LaunchedEffect(line, settings.mascotReactions) { onSay(if (settings.mascotReactions) line else null) }
+    val beat = remember { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(playing, settings.mascotMotion) {
-        if (settings.mascotMotion) {
-            var last = 0L
-            while (true) {
-                withFrameNanos { now ->
-                    if (last != 0L) {
-                        val dt = ((now - last) / 1_000_000_000.0).toFloat().coerceIn(0f, 0.05f)
-                        val target = if (playingNow) 0.85f else 0.22f
-                        motion.groove += (target - motion.groove) * (dt * 3.0f).coerceAtMost(1f)
-                    }
-                    last = now
-                }
-            }
-        } else {
-            motion.groove = 0f
+        beat.snapTo(0f)
+        while (settings.mascotMotion) {
+            val ms = if (playing) 420 else 1600
+            beat.animateTo(1f, androidx.compose.animation.core.tween(ms))
+            beat.animateTo(0f, androidx.compose.animation.core.tween(ms))
         }
     }
-
-    Column(
-        modifier.fillMaxWidth()
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                AeroSounds.play(AeroSounds.Kind.Tap)
-                selectedIndex = (selectedIndex + 1) % looks.size
-                if (settings.mascotMotion) motion.hop = 0.001f
-            },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+    androidx.compose.foundation.layout.Column(
+        modifier.clickable { taps++ },
+        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            AnimeFigure(selectedLook, motion, Modifier.fillMaxSize().padding(bottom = 2.dp), motionEnabled = settings.mascotMotion)
-        }
-        if (settings.mascotReactions) {
-            Text(
-                text = reaction,
-                color = Color(0xFF18344A),
-                fontSize = 9.sp,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .padding(horizontal = 2.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(Color.White.copy(alpha = 0.94f))
-                    .padding(horizontal = 7.dp, vertical = 3.dp),
-            )
-        }
-        Text(
-            text = "${selectedLook.name.uppercase()}  ·  TAP TO MEET THE CAST",
-            color = Color.White.copy(alpha = 0.82f),
-            fontSize = 7.sp,
-            fontWeight = FontWeight.Black,
-            letterSpacing = 0.7.sp,
-            maxLines = 1,
+        androidx.compose.foundation.Image(
+            painter = androidx.compose.ui.res.painterResource(
+                if (playing) com.biasnil.audioforge.R.drawable.mascot_ember_happy else com.biasnil.audioforge.R.drawable.mascot_ember,
+            ),
+            contentDescription = "Ember",
+            modifier = androidx.compose.ui.Modifier.weight(1f).graphicsLayer {
+                scaleY = 1f + 0.05f * beat.value
+                translationY = -4.dp.toPx() * beat.value
+            },
         )
+        if (settings.mascotReactions) {
+            androidx.compose.material3.Text(line, color = androidx.compose.ui.graphics.Color.White, fontSize = 11.sp, maxLines = 1)
+        }
     }
 }
 

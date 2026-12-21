@@ -134,7 +134,7 @@ internal fun FirstRunSetupWizard(
                     Text("AUDIO FORGE", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 2.2.sp)
                     Text("Make it yours.", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Black)
                     Text("A few quick choices before the music starts.", color = Color.White.copy(alpha = 0.76f), fontSize = 13.sp)
-                    Text("Miku, Teto, Neru and Gumi are your guest cast.", color = accent.copy(alpha = 0.94f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Ember is your listening companion.", color = accent.copy(alpha = 0.94f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 }
                 Image(
                     painter = painterResource(R.drawable.mascot_ember),
@@ -211,44 +211,12 @@ internal fun FirstRunSetupWizard(
                                         Text(option.summary, color = Color.White.copy(alpha = 0.68f), fontSize = 12.sp)
                                     }
                                 }
-                                Text("Who should greet you first?", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                    listOf(
-                                        "Miku" to Color(0xFF36BFC2),
-                                        "Teto" to Color(0xFFD94A63),
-                                        "Neru" to Color(0xFFE4B43F),
-                                        "Gumi" to Color(0xFF68AE55),
-                                    ).forEach { (guest, guestColor) ->
-                                        val selected = favoriteMascot == guest
-                                        Column(
-                                            Modifier.weight(1f)
-                                                .clip(RoundedCornerShape(14.dp))
-                                                .background(if (selected) guestColor.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.07f))
-                                                .border(if (selected) 1.8.dp else 1.dp, if (selected) guestColor else Color.White.copy(alpha = 0.14f), RoundedCornerShape(14.dp))
-                                                .clickable { favoriteMascot = guest }
-                                                .padding(vertical = 10.dp, horizontal = 2.dp),
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.spacedBy(5.dp),
-                                        ) {
-                                            Box(
-                                                Modifier.size(34.dp).clip(CircleShape).background(guestColor),
-                                                contentAlignment = Alignment.Center,
-                                            ) {
-                                                Text(guest.take(1), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black)
-                                            }
-                                            Text(guest, color = Color.White, fontSize = 10.sp, fontWeight = if (selected) FontWeight.Black else FontWeight.Medium)
-                                            if (selected) Text("FIRST", color = guestColor, fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                                        }
-                                    }
-                                }
-                                Text("These are character choices, not four cropped portraits. Miku and Teto use supplied full-frame source art; Neru and Gumi use clearly labeled identity cards because no solo images were included.", color = Color.White.copy(alpha = 0.66f), fontSize = 11.sp)
                             }
                             2 -> {
                                 Text("Set your essentials", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
                                 Text("Start with sensible defaults. You can revisit every switch later.", color = Color.White.copy(alpha = 0.70f), fontSize = 13.sp)
                                 SetupSwitchRow("Use music on this device", "Include the songs already stored on your phone.", includePhoneLibrary) { includePhoneLibrary = it }
                                 SetupSwitchRow("Lively companion", "Show the guest artwork and supportive messages on Home.", companions) { companions = it }
-                                SetupSwitchRow("Rotate the guest", "Let Miku, Teto, Neru and Gumi take turns greeting you.", mascotAutoRotate) { mascotAutoRotate = it }
                                 SetupSwitchRow("Animate the guest", "Gentle breathing and a small bounce when tapped.", mascotMotion) { mascotMotion = it }
                                 SetupSwitchRow("Supportive reactions", "Short music-themed messages; never interrupt playback.", mascotReactions) { mascotReactions = it }
                                 SetupSwitchRow("Interface sounds", "Soft taps and page sounds. They duck while music plays.", uiSounds) { uiSounds = it }
