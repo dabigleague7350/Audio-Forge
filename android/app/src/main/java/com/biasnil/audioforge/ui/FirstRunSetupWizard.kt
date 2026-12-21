@@ -137,8 +137,8 @@ internal fun FirstRunSetupWizard(
                     Text("Miku, Teto, Neru and Gumi are your guest cast.", color = accent.copy(alpha = 0.94f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 }
                 Image(
-                    painter = painterResource(R.drawable.vocaloid_miku),
-                    contentDescription = "Original full-frame Hatsune Miku artwork from the supplied archive",
+                    painter = painterResource(R.drawable.mascot_ember),
+                    contentDescription = "Ember, the Audio Forge mascot",
                     contentScale = androidx.compose.ui.layout.ContentScale.Fit,
                     modifier = Modifier.size(width = 104.dp, height = 122.dp).clip(RoundedCornerShape(18.dp)),
                 )
