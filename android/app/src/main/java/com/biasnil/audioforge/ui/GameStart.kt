@@ -175,6 +175,7 @@ fun GameStartScreen(
                     lines = GameOptions.difficultyLines(mode),
                     onPick = { GameOptions.setDifficulty(container.store, it) },
                 )
+                Text("Combo multiplier ceiling: ${GameOptions.maximumComboMultiplier(settings.beatDifficulty)}x", color = soft, fontSize = 12.sp)
             }
 
             // What the notes come from.

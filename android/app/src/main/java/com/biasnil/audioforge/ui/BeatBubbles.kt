@@ -497,7 +497,7 @@ object BeatBubbles {
         ys[i] = endY[i]
         poppedAt[i] = now
         val bonus = 150 + holdLen[i] / 8
-        score += bonus + bonus * minOf(combo, 100) / 25
+        score += bonus + bonus * GameOptions.comboBonus(combo, difficulty)
         combo++
         if (combo > maxCombo) maxCombo = combo
         comboPopAt = now
@@ -546,8 +546,8 @@ object BeatBubbles {
     var holds by mutableIntStateOf(0)
         private set
 
-    /** The score's multiplier from the combo (the same sum that scores every hit), shown as x1.0 to x5.0. */
-    val multiplier: Float get() = 1f + minOf(combo, 100) / 25f
+    /** The score's combo multiplier; its ceiling follows difficulty from 3x (Easy) up to 10x (Extreme). */
+    val multiplier: Float get() = GameOptions.comboMultiplier(combo, difficulty)
 
     /** The play area: below the score pills and above the Show buttons pill. */
     private const val TOP_FRACTION = 0.17f
@@ -693,7 +693,7 @@ object BeatBubbles {
         val speedBonus = (50f * (1f - (reactionMs / (ringOf(i) * 1.1f)).coerceIn(0f, 1f))).toInt()
         lastHitKind = kind
         lastSpeedBonus = speedBonus
-        score += base + base * minOf(combo, 100) / 25 + speedBonus
+        score += base + base * GameOptions.comboBonus(combo, difficulty) + speedBonus
         combo++
         if (combo > maxCombo) maxCombo = combo
         when (kind) { 3 -> n300++; 2 -> n100++; else -> n50++ }

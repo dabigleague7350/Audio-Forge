@@ -122,7 +122,7 @@ private class CascadeRun(val plan: CascadePlan, val level: Int, val title: Strin
     /** The tile each lane is holding right now (-1 for none). */
     val heldIdx = IntArray(BeatCascade.LANES) { -1 }
     var holds by mutableIntStateOf(0)
-    val multiplier: Float get() = 1f + minOf(combo, 100) / 25f
+    val multiplier: Float get() = GameOptions.comboMultiplier(combo, level)
     val kind = IntArray(n)
     val doneAt = LongArray(n)
     var firstPending = 0
@@ -396,7 +396,7 @@ fun BeatCascadePage(onBack: () -> Unit) {
         val base = when (kind) { 3 -> 300; 2 -> 100; else -> 50 }
         // Speed tiles pay half as much again, and a hit close to the line earns up to 30 more, like a quick bubble.
         val closeBonus = (30f * (1f - (off / BeatCascade.OK_MS.toFloat()).coerceIn(0f, 1f))).toInt()
-        val basePoints = base + base * minOf(r.combo, 100) / 25 + closeBonus
+        val basePoints = base + base * GameOptions.comboBonus(r.combo, r.level) + closeBonus
         r.score += if (r.plan.isSpeed(hit)) basePoints * 3 / 2 else basePoints
         r.combo++
         if (r.combo > r.maxCombo) r.maxCombo = r.combo
@@ -569,7 +569,7 @@ private fun finishHold(r: CascadeRun, lane: Int, now: Long, areaPx: IntArray) {
     r.state[h] = 1
     r.doneAt[h] = now
     val bonus = 150 + r.plan.holds[h] / 8
-    r.score += bonus + bonus * minOf(r.combo, 100) / 25
+    r.score += bonus + bonus * GameOptions.comboBonus(r.combo, r.level)
     r.combo++
     if (r.combo > r.maxCombo) r.maxCombo = r.combo
     r.holds++

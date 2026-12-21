@@ -609,7 +609,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 // both are capped, so tall phones do not get a huge picture and no room for the bars.
                 // Round 11: the waveform is the thing you look at while a song plays, so it got the room: it nearly
                 // doubled, and the deck it sits in grew with it.
-                val deckWave = (maxHeight * 0.16f).coerceIn(84.dp, 124.dp)
+                val deckWave = (maxHeight * 0.19f).coerceIn(96.dp, 148.dp)
                 // The art/video always fills the stage. The size preference now controls only the
                 // floating empty frame, which keeps the source cover's real aspect ratio.
                 // Picture size (Settings > Wallpaper): 100% fills the whole stage edge to edge; less shows the cover, the

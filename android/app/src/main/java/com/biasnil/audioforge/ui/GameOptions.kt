@@ -44,6 +44,13 @@ internal object GameOptions {
     val approachLines = listOf("Most time to read", "The usual pace", "Less warning", "Barely any warning")
     val densityLines = listOf("Fewer, clearer notes", "As detected", "More notes through", "Every detected note")
 
+    // Combo-based score multiplier ceilings by difficulty: Easy 3x, Normal 5x, Hard 7x, Extreme 10x.
+    private val comboCaps = intArrayOf(50, 100, 150, 225)
+    fun comboBonus(combo: Int, difficulty: Int): Int =
+        minOf(combo.coerceAtLeast(0), comboCaps[difficulty.coerceIn(0, 3)]) / 25
+    fun comboMultiplier(combo: Int, difficulty: Int): Float = 1f + comboBonus(combo, difficulty)
+    fun maximumComboMultiplier(difficulty: Int): Int = 1 + comboCaps[difficulty.coerceIn(0, 3)] / 25
+
     fun setDifficulty(store: AppStore, i: Int) = store.update { it.copy(beatDifficulty = i.coerceIn(0, 3)) }
     fun setFocus(store: AppStore, i: Int) = store.update { it.copy(beatTuneFocus = i.coerceIn(0, 3)) }
     fun setApproach(store: AppStore, i: Int) = store.update { it.copy(beatApproach = i.coerceIn(0, 3)) }

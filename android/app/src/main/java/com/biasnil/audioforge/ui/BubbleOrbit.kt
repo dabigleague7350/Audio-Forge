@@ -257,7 +257,7 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
     fun caught(r: OrbitRun, i: Int, kind: Int, now: Long) {
         when (kind) { 3 -> r.n300++; 2 -> r.n100++; else -> r.n50++ }
         val base = when (kind) { 3 -> 300; 2 -> 100; else -> 50 }
-        var points = base + base * minOf(r.combo, 100) / 25
+        var points = base + base * GameOptions.comboBonus(r.combo, settings.beatDifficulty)
         if (r.plan.speed[i]) points = points * 3 / 2
         if (r.plan.gold[i]) points *= 2
         r.score += points
