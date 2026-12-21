@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -136,32 +139,29 @@ internal fun GameMenuCard(title: String, intro: Boolean, onStart: () -> Unit, on
             shape = RoundedCornerShape(28.dp),
             color = Color(0xFF071426).copy(alpha = 0.98f),
             contentColor = Color.White,
-            modifier = Modifier.padding(20.dp).widthIn(max = 420.dp),
+            // Fills the width up to 420dp (it used to wrap its content, so the option rows set the card's
+            // width and pushed past the screen), and never taller than the screen: the inside scrolls.
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp).fillMaxWidth().widthIn(max = 420.dp).heightIn(max = 720.dp),
         ) {
             Column(
-                Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
+                Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(if (intro) title else "Paused", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
                 if (intro && about.isNotEmpty()) Text(about, color = Color.White.copy(alpha = 0.82f), textAlign = TextAlign.Center)
-                Text("Difficulty", color = Color.White, style = MaterialTheme.typography.labelLarge)
-                Choices(listOf("Easy", "Normal", "Hard", "Extreme"), settings.beatDifficulty) { i ->
-                    container.store.update { it.copy(beatDifficulty = i) }
-                }
-                Text("Bubbles follow", color = Color.White, style = MaterialTheme.typography.labelLarge)
-                Choices(listOf("Melody", "Rhythm", "Mix", "Everything"), settings.beatTuneFocus) { i ->
-                    container.store.update { it.copy(beatTuneFocus = i) }
-                }
-                Text("Approach speed", color = Color.White, style = MaterialTheme.typography.labelLarge)
-                Choices(listOf("Slow", "Normal", "Fast", "Furious"), settings.beatApproach) { i ->
-                    container.store.update { it.copy(beatApproach = i) }
-                }
-                Text("Note density", color = Color.White, style = MaterialTheme.typography.labelLarge)
-                Choices(listOf("Sparse", "Normal", "Dense"), settings.beatDensity) { i ->
-                    com.biasnil.audioforge.audio.NoteMap.density = i
-                    container.store.update { it.copy(beatDensity = i) }
-                }
+                // Round 12: the same options as the start screen's Settings tab (GameOptions), as full-width
+                // grids under left-aligned headings; the old centred chip rows overflowed the card.
+                val accent = Color(0xFF167CF1)
+                GameOptionHeading("Difficulty")
+                GameOptionGrid(GameOptions.difficulty, settings.beatDifficulty, accent, { GameOptions.setDifficulty(container.store, it) })
+                GameOptionHeading("Bubbles follow")
+                GameOptionGrid(GameOptions.focus, settings.beatTuneFocus, accent, { GameOptions.setFocus(container.store, it) })
+                GameOptionHeading("Approach speed")
+                GameOptionGrid(GameOptions.approach, settings.beatApproach, accent, { GameOptions.setApproach(container.store, it) })
+                GameOptionHeading("Note density")
+                GameOptionGrid(GameOptions.density, settings.beatDensity, accent, { GameOptions.setDensity(container.store, it) })
+                Spacer(Modifier.height(4.dp))
                 Toggle("Score display", settings.beatShowHud) { on -> container.store.update { it.copy(beatShowHud = on) } }
                 Toggle("300 / 100 / 50 labels", settings.beatShowJudgement) { on -> container.store.update { it.copy(beatShowJudgement = on) } }
                 Toggle("Result card", settings.beatResultCard) { on -> container.store.update { it.copy(beatResultCard = on) } }
@@ -172,31 +172,6 @@ internal fun GameMenuCard(title: String, intro: Boolean, onStart: () -> Unit, on
                 ) { Text(if (intro) "Start" else "Resume", color = Color.White) }
                 if (!intro) TextButton(onClick = onRestart, colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) { Text("Restart song", color = Color.White) }
                 TextButton(onClick = onQuit, colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) { Text("Quit", color = Color.White) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun Choices(labels: List<String>, selected: Int, onPick: (Int) -> Unit) {
-    // Four choices go two by two, so the longest label never runs off the card.
-    val perRow = if (labels.size > 3) 2 else labels.size
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        labels.indices.chunked(perRow).forEach { rowIndices ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                rowIndices.forEach { i ->
-                    FilterChip(
-                        selected = i == selected,
-                        onClick = { onPick(i) },
-                        label = { Text(labels[i], color = Color.White) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = Color.White.copy(alpha = 0.10f),
-                            labelColor = Color.White,
-                            selectedContainerColor = Color(0xFF167CF1),
-                            selectedLabelColor = Color.White,
-                        ),
-                    )
-                }
             }
         }
     }

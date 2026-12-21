@@ -1,5 +1,6 @@
 package com.biasnil.audioforge.ui
 
+import androidx.compose.ui.graphics.Brush
 import android.app.Activity
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.draw.clip
@@ -23,6 +24,8 @@ import com.biasnil.audioforge.AppLanguage
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -140,20 +143,26 @@ fun SettingsTab(onOpenPage: (Page) -> Unit) {
             }
             return@Column
         }
+        SettingsGroupLabel("General")
         SettingsGroup {
             CompositionLocalProvider(LocalSettingFocus provides if (focusLanguage) "language" else null) {
                 SettingAnchor("language") { LanguageRow() }
             }
         }
-        SettingsGroup {
-            SettingsSection.entries.filter { it.available && it !in ABSORBED }.forEachIndexed { index, section ->
-                if (index > 0) SettingsGroupDivider()
-                SettingsCategoryRow(
-                    icon = section.icon,
-                    title = sectionTitle(section),
-                    summary = sectionSummary(section, tracks.size),
-                    onClick = { onOpenPage(Page.SettingsSectionPage(section.key)) },
-                )
+        SettingsGroupLabel("All settings")
+        SettingsSection.entries.filter { it.available && it !in ABSORBED }.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp)) {
+                pair.forEachIndexed { index, section ->
+                    if (index > 0) Spacer(Modifier.width(10.dp))
+                    Box(Modifier.weight(1f)) {
+                        SettingsCategoryRow(
+                            icon = section.icon,
+                            title = sectionTitle(section),
+                            summary = sectionSummary(section, tracks.size),
+                            onClick = { onOpenPage(Page.SettingsSectionPage(section.key)) },
+                        )
+                    }
+                }
             }
         }
     }
@@ -375,7 +384,7 @@ private fun ExtrasSettings(onOpenPage: (Page) -> Unit) {
 private fun SettingsGroup(content: @Composable () -> Unit) {
     Column(
         Modifier
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .padding(horizontal = 16.dp, vertical = 4.dp)
             .clip(RoundedCornerShape(20.dp))
             .background(glassColor())
             .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.13f))
@@ -394,37 +403,25 @@ private fun SettingsGroupDivider() {
 /** "[icon]  Playback / ReplayGain, crossfade...  >" */
 @Composable
 private fun SettingsCategoryRow(icon: ImageVector, title: String, summary: String, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
+    val accent = MaterialTheme.colorScheme.primary
+    val shape = RoundedCornerShape(24.dp)
+    Column(
+        Modifier
             .fillMaxWidth()
+            .heightIn(min = 156.dp)
+            .clip(shape)
+            .background(glassColor())
+            .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.26f), Color.Transparent)))
+            .border(1.dp, accent.copy(alpha = 0.25f), shape)
             .clickable(onClick = onClick)
-            .heightIn(min = 72.dp)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(16.dp),
     ) {
-        // Each category's icon sits in a soft rounded tile of the accent colour, like a launcher.
-        Box(
-            modifier = Modifier
-                .size(42.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
-                .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f), RoundedCornerShape(14.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(23.dp))
+        Box(Modifier.size(48.dp).clip(RoundedCornerShape(50)).background(accent.copy(alpha = 0.24f)), contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(25.dp))
         }
-        Spacer(Modifier.width(16.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(
-                text = summary,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Icon(AppIcons.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(10.dp))
+        Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -572,8 +569,9 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
         // the four Frutiger sub-looks.
         val looks = listOf("Classic", "Aero", "Aqua", "Eco")
         // Round 8: Neo and Dark Aero are gone. Neo is a lighting pass now (see below), not a look.
-        val subLooks = listOf("Aurora", "Metro", "Technozen")
-        val subLookValues = listOf(1, 2, 4)
+        val subLooks = listOf("Aurora", "Metro", "Technozen", "Cosmos", "Synthwave")
+        // Cosmos (6) is the same nebula scene as the Cosmos theme pack, now pickable as a colour theme too.
+        val subLookValues = listOf(1, 2, 4, 6, 7)
         // Round 9: the four looks were segmented buttons, and on a narrow screen a segmented button
         // clips its own label -- "Classic" came out as "Classi...". Chips size themselves to the word and
         // the row scrolls, so no look's name is ever cut off again.
@@ -1203,7 +1201,7 @@ internal fun SettingsLinkRow(label: String, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, modifier = Modifier.weight(1f))
-        Icon(AppIcons.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(AppIcons.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f), modifier = Modifier.size(20.dp))
     }
 }
 

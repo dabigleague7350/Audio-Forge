@@ -105,6 +105,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.platform.LocalContext
@@ -196,7 +197,27 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
         // The playing video's width / height once known. The picture card takes this shape (16:9, 4:3, 9:16, ...)
         // so the whole picture is visible. Double-tap the picture to fill the card and crop instead.
         var videoAspect by remember { mutableStateOf(0f) }
+        // A new wallpaper reports its own shape; until then the card follows the cover, not the last video.
+        LaunchedEffect(videoUri) { videoAspect = 0f }
         var fillPicture by rememberSaveable { mutableStateOf(false) }
+        // Live wallpaper colours: while a video plays, the page's tint and accent are read off its frames
+        // (the same small blurred copy that feeds the mirror backdrop), sampled about once a second and
+        // eased between samples, so the background follows the video instead of the static cover.
+        val videoColour by produceState<Color?>(null, backdropFrames, videoUri) {
+            value = null
+            while (true) {
+                delay(900)
+                if (videoUri != null && backdropFrames.live) {
+                    backdropFrames.dominantColour()?.let { value = it }
+                }
+            }
+        }
+        val liveColour = if (videoUri != null && videoShowing && backdropFrames.live && !showVisualizer) videoColour else null
+        val pageAccent by animateColorAsState(
+            targetValue = liveColour ?: themeColor ?: MaterialTheme.colorScheme.primary,
+            animationSpec = tween(900),
+            label = "pageAccent",
+        )
 
         // Which way the last song change went (+1 next / auto-advance, -1 previous), so
         // the title slides the right way. It resets itself a moment later.
@@ -338,7 +359,8 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 }
             }
         }
-        // Round 10: the card under the waveform (up next + tempo/key/genre). The analysis arrives a few seconds into a
+        // The tempo/key/genre chips under the title (the "Up next" card that used to hold them is gone; the
+        // queue button in the header opens Up Next). The analysis arrives a few seconds into a
         // song, so it is looked up again a few times instead of once.
         var songFacts by remember(track.uri) { mutableStateOf(container.analysis.analysisFor(track)) }
         LaunchedEffect(track.uri) {
@@ -355,11 +377,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 songFacts?.key?.let { add(it.shortName) }
                 if (track.genre.isNotBlank()) add(track.genre)
             }.take(3)
-            SongFactsCard(
-                next = queue.upcoming.firstOrNull()?.item,
-                facts = chips,
-                onUpNext = { onOpenPage(Page.UpNext) },
-            )
+            if (chips.isNotEmpty()) SongFactChips(chips)
         }
         val extrasRow: @Composable () -> Unit = {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -427,6 +445,8 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
             )
         }
 
+        // The controls take the live wallpaper's colour while one plays (else the cover's, as before).
+        AudioForgeTheme(darkTheme = true, style = settings.themeStyle, accent = if (liveColour != null) pageAccent else themeColor) {
         BoxWithConstraints(
             Modifier
                 .fillMaxSize()
@@ -465,20 +485,30 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 }
             }
             val mirrorAlpha by animateFloatAsState(
-                targetValue = if (backdropFrames.live && videoShowing && !lyricsMode && !showVisualizer) 0.7f else 0f,
+                targetValue = if (backdropFrames.live && videoShowing && !lyricsMode && !showVisualizer) 0.85f else 0f,
                 animationSpec = tween(700),
                 label = "mirror",
             )
             if (mirrorAlpha > 0.01f) {
                 VideoBackdrop(backdropFrames, Modifier.fillMaxSize().alpha(mirrorAlpha))
-                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.18f * mirrorAlpha / 0.7f)))
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.18f * mirrorAlpha / 0.85f)))
             }
             val tint by animateColorAsState(
-                targetValue = themeColor?.copy(alpha = 0.35f) ?: Color.Transparent,
-                animationSpec = tween(700),
+                targetValue = (liveColour ?: themeColor)?.copy(alpha = if (liveColour != null) 0.42f else 0.35f) ?: Color.Transparent,
+                animationSpec = tween(900),
                 label = "tint",
             )
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(tint, Color.Transparent))))
+            // Top wash in the picture's colour, and a deeper one under the deck so the controls sit on a
+            // calm, matching ground instead of whatever the backdrop happens to show there.
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(tint, Color.Transparent, Color.Transparent))))
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(
+                        0.45f to Color.Transparent,
+                        1f to lerp(Color.Black, tint.copy(alpha = 1f), 0.22f).copy(alpha = 0.55f),
+                    ),
+                ),
+            )
 
             if (lyricsMode && landscape) {
                 // Turned on its side with the lyrics open: the player (cover, title, transport, mode) on the left,
@@ -599,7 +629,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                         val boxH = maxHeight * frameScale
                         val boxAspect = (boxW.value / boxH.value.coerceAtLeast(1f)).coerceAtLeast(0.1f)
                         val mediaAspect = if (videoUri != null && videoShowing && videoAspect > 0f) videoAspect else sourceAspect
-                        val shapeAspect = if (fillPicture || showVisualizer) boxAspect else mediaAspect.coerceIn(0.45f, 2.4f)
+                        val shapeAspect = if (fillPicture || showVisualizer) boxAspect else mediaAspect.coerceIn(0.4f, 3f)
                         val targetW = if (shapeAspect > boxAspect) boxW else boxH * shapeAspect
                         val targetH = if (shapeAspect > boxAspect) boxW / shapeAspect else boxH
                         val cardW by animateDpAsState(targetW, tween(380, easing = FastOutSlowInEasing), label = "pictureWidth")
@@ -690,40 +720,72 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                     // then the song centred under it with its cover ribbon, the transport, the extra buttons
                     // and the dock. Nothing bleeds off the edges and nothing sits where it hides a control.
                     val ink = MaterialTheme.colorScheme.onSurface
-                    Column(Modifier.fillMaxSize().navigationBarsPadding().statusBarsPadding()) {
+                    // Round 12: the picture is as wide as the page and takes the media's own shape (16:9, 4:3,
+                    // 1:1, 9:16 ...); its height follows from that instead of being whatever room the deck left,
+                    // which squeezed every cover into a small square. The page scrolls if a tall picture and the
+                    // deck do not both fit.
+                    val pageWidth = roomWidth - 36.dp
+                    val coverAspect = cover?.let { it.width.toFloat() / it.height.coerceAtLeast(1) } ?: 1f
+                    val pictureAspect = when {
+                        showVisualizer || fillPicture -> 1f
+                        videoUri != null && videoShowing && videoAspect > 0f -> videoAspect
+                        else -> coverAspect
+                    }.coerceIn(0.4f, 3f)
+                    val pictureHeight by animateDpAsState(
+                        (pageWidth / pictureAspect).coerceIn(160.dp, maxHeight * 0.62f),
+                        tween(380, easing = FastOutSlowInEasing),
+                        label = "pictureHeight",
+                    )
+                    Column(
+                        Modifier
+                            .fillMaxSize()
+                            .navigationBarsPadding()
+                            .statusBarsPadding()
+                            .verticalScroll(rememberScrollState()),
+                    ) {
+                        // Header: a clear "close" (chevron down) on the left, where the song sits in the
+                        // queue in the middle, the queue on the right. Both buttons are full 48dp targets.
                         Row(
                             Modifier
                                 .fillMaxWidth()
-                                .offset(y = (-6).dp)
-                                .padding(horizontal = 18.dp),
+                                .padding(horizontal = 10.dp, vertical = 2.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
-                                Icon(AppIcons.ChevronRight, contentDescription = stringResource(R.string.back), tint = Color.White, modifier = Modifier.rotate(90f))
+                            IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+                                Icon(AppIcons.ChevronRight, contentDescription = stringResource(R.string.back), tint = Color.White, modifier = Modifier.size(26.dp).rotate(90f))
                             }
-                            Text(
-                                counter ?: "",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = ink.copy(alpha = 0.7f),
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                modifier = Modifier.weight(1f),
-                            )
-                            IconButton(onClick = { onOpenPage(Page.UpNext) }, modifier = Modifier.size(40.dp)) {
+                            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    "NOW PLAYING",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Black,
+                                    letterSpacing = 1.8.sp,
+                                    color = ink.copy(alpha = 0.6f),
+                                )
+                                if (counter != null) {
+                                    Text(
+                                        counter,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = ink.copy(alpha = 0.85f),
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    )
+                                }
+                            }
+                            IconButton(onClick = { onOpenPage(Page.UpNext) }, modifier = Modifier.size(48.dp)) {
                                 Icon(AppIcons.ListBullet, contentDescription = stringResource(R.string.up_next), tint = Color.White)
                             }
                         }
-                        // The picture: a card with room round it instead of a cover torn off at the edges.
                         Box(
                             Modifier
-                                .weight(1f)
                                 .fillMaxWidth()
-                                .padding(start = 18.dp, end = 18.dp, top = 0.dp, bottom = 12.dp),
+                                .height(pictureHeight)
+                                .padding(horizontal = 18.dp),
                         ) {
-                            stage(Modifier.fillMaxSize(), roomWidth, deckStage)
+                            stage(Modifier.fillMaxSize(), roomWidth, pictureHeight)
                         }
                         Column(
-                            Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 14.dp, bottom = 2.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 16.dp, bottom = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             AnimatedContent(
                                 targetState = track,
@@ -735,15 +797,17 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                                 val (title, subtitle) = nowPlayingText(shown, state.liveTitle)
                                 TitleBlock(title, subtitle, large = true, modifier = Modifier.fillMaxWidth())
                             }
+                            if (!track.isRadio) factsCard()
                             modeStrip(false)
                             transport(deckWave)
-                            if (!track.isRadio && LocalConfiguration.current.screenHeightDp >= 720) factsCard()
                             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { extrasRow() }
                             bottomNav()
                         }
                     }
                 }
             }
+        }
+
         }
 
         if (gamePicker) {
@@ -1475,61 +1539,26 @@ private fun NowPlayingVisualizer(track: Track, color: Color, cover: Bitmap?, mod
     }
 }
 
-/**
- * Round 10: the part of the player under the waveform used to be a bare speed bar. This card fills it with what
- * is useful while a song plays: what comes next (tap to open the queue) and what the app knows about this song
- * (tempo, key, genre, once the analysis has run).
- */
+/** Tempo, key and genre as a small centred row of glass chips under the title. */
 @Composable
-private fun SongFactsCard(next: Track?, facts: List<String>, onUpNext: () -> Unit, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(22.dp)
+private fun SongFactChips(facts: List<String>, modifier: Modifier = Modifier) {
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(Color.Black.copy(alpha = 0.22f))
-            .border(1.dp, Color.White.copy(alpha = 0.10f), shape)
-            .clickable(onClick = onUpNext)
-            .padding(horizontal = 14.dp, vertical = 9.dp),
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = if (next != null) "UP NEXT" else "QUEUE ENDS HERE",
-                color = Color.White.copy(alpha = 0.6f),
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Black,
-                letterSpacing = 1.4.sp,
-            )
-            Text(
-                text = next?.title ?: "Nothing queued after this song",
-                color = Color.White,
-                style = MaterialTheme.typography.titleSmall,
-                maxLines = 1,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-            )
-            if (next != null && next.artist.isNotBlank()) {
-                Text(
-                    text = next.artist,
-                    color = Color.White.copy(alpha = 0.7f),
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                )
-            }
-        }
         facts.forEach { fact ->
             Text(
                 text = fact,
-                color = Color.White,
+                color = Color.White.copy(alpha = 0.92f),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
-                    .background(Color.White.copy(alpha = 0.14f))
-                    .padding(horizontal = 9.dp, vertical = 4.dp),
+                    .background(Color.White.copy(alpha = 0.12f))
+                    .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(50))
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
             )
         }
     }

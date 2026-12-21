@@ -164,59 +164,52 @@ fun GameStartScreen(
             Spacer(Modifier.height(130.dp))
             }
             if (tab == 1) {
-            // Difficulty: three cards, each with its bubble at the real relative size.
+            // Round 12: every option the in-game menu has, here too, from the same list (GameOptions), so the
+            // two menus can never disagree. Cards wrap two per row instead of squeezing four names into one.
             Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Difficulty", color = white, fontWeight = FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val names = listOf("Easy", "Normal", "Hard")
-                    val lines = when (mode) {
-                        0 -> listOf("Smaller targets, gentle movement", "Balanced size and movement", "More variation and challenge")
-                        1 -> listOf("Slow fall, calm lanes", "Quicker fall, any lane", "Fast fall, chords")
-                        else -> listOf("Longer windows, relaxed chains", "Balanced chain spacing", "Tighter rhythm, quicker routes")
-                    }
-                    val sizes = listOf(34, 38, 42)
-                    names.forEachIndexed { i, name ->
-                        val chosen = settings.beatDifficulty == i
-                        val shape = RoundedCornerShape(16.dp)
-                        Column(
-                            Modifier.weight(1f).clip(shape)
-                                .background(if (chosen) accent.copy(alpha = 0.26f) else Color.White.copy(alpha = 0.06f))
-                                .border(if (chosen) 2.dp else 1.dp, if (chosen) accent else Color.White.copy(alpha = 0.2f), shape)
-                                .clickable { AeroSounds.play(AeroSounds.Kind.Tap); container.store.update { it.copy(beatDifficulty = i) } }
-                                .padding(vertical = 10.dp, horizontal = 6.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Canvas(Modifier.size(58.dp)) {
-                                val r = sizes[i].dp.toPx() / 2f
-                                val c = Offset(size.width / 2f, size.height / 2f)
-                                drawCircle(accent.copy(alpha = 0.22f), radius = r, center = c)
-                                drawCircle(Color.White.copy(alpha = 0.85f), radius = r, center = c, style = Stroke(2.dp.toPx()))
-                                drawCircle(Color.White.copy(alpha = 0.4f), radius = size.width / 2f - 1.dp.toPx(), center = c, style = Stroke(1.5.dp.toPx()))
-                            }
-                            Text(name, color = if (chosen) accent else white, fontWeight = FontWeight.Bold)
-                            Text(lines[i], color = soft, fontSize = 11.sp, textAlign = TextAlign.Center, minLines = 3)
-                        }
-                    }
-                }
+                GameOptionGrid(
+                    labels = GameOptions.difficulty,
+                    selected = settings.beatDifficulty,
+                    accent = accent,
+                    lines = GameOptions.difficultyLines(mode),
+                    onPick = { GameOptions.setDifficulty(container.store, it) },
+                )
             }
 
             // What the notes come from.
             Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Notes follow", color = white, fontWeight = FontWeight.SemiBold)
-                val sources = listOf("Melody", "Rhythm", "Mix")
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    sources.forEachIndexed { index, label ->
-                        SegmentedButton(
-                            selected = settings.beatTuneFocus == index,
-                            onClick = { container.store.update { it.copy(beatTuneFocus = index) } },
-                            shape = SegmentedButtonDefaults.itemShape(index, sources.size),
-                        ) { Text(label, maxLines = 1) }
-                    }
-                }
+                Text(if (mode == 1) "Tiles follow" else "Bubbles follow", color = white, fontWeight = FontWeight.SemiBold)
+                GameOptionGrid(
+                    labels = GameOptions.focus,
+                    selected = settings.beatTuneFocus,
+                    accent = accent,
+                    lines = GameOptions.focusLines,
+                    onPick = { GameOptions.setFocus(container.store, it) },
+                )
                 Text(
-                    "Mix listens to bass, chords, melody and highs separately, so no single instrument takes over, and adds notes where the song plays on quietly. Melody and Rhythm favour one side. This is frequency-band detection, not stem separation.",
+                    "Mix listens to bass, chords, melody and highs separately, so no single instrument takes over, and adds notes where the song plays on quietly. Melody and Rhythm favour one side; Everything lets every part count in full. This is frequency-band detection, not stem separation.",
                     color = soft, fontSize = 12.sp,
+                )
+            }
+
+            // How fast notes arrive, and how many.
+            Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Approach speed", color = white, fontWeight = FontWeight.SemiBold)
+                GameOptionGrid(
+                    labels = GameOptions.approach,
+                    selected = settings.beatApproach,
+                    accent = accent,
+                    onPick = { GameOptions.setApproach(container.store, it) },
+                )
+                Spacer(Modifier.height(4.dp))
+                Text("Note density", color = white, fontWeight = FontWeight.SemiBold)
+                GameOptionGrid(
+                    labels = GameOptions.density,
+                    selected = settings.beatDensity,
+                    accent = accent,
+                    lines = GameOptions.densityLines,
+                    onPick = { GameOptions.setDensity(container.store, it) },
                 )
             }
 

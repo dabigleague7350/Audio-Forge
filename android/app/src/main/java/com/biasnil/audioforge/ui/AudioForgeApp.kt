@@ -41,6 +41,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -186,6 +187,8 @@ fun AudioForgeApp(container: AppContainer) {
             BeatBubbles.syncMs = prefs.beatSyncMs
             BeatBubbles.bubbleDelayMs = prefs.beatBubbleDelayMs
             BeatBubbles.tuneFocus = prefs.beatTuneFocus
+            // Note density was only applied when changed from the in-game menu; apply the saved choice too.
+            com.biasnil.audioforge.audio.NoteMap.density = prefs.beatDensity.coerceIn(0, 2)
             MetadataRepository.useApple = prefs.lookupApple
             MetadataRepository.useDeezer = prefs.lookupDeezer
             MetadataRepository.useMusicBrainz = prefs.lookupMusicBrainz
@@ -698,16 +701,18 @@ private fun AppBackdropBody(modifier: Modifier = Modifier) {
         // Decorative scenery uses the same selected accent, not a hard-coded blue, whenever the look has its own colour.
         val tint: androidx.compose.ui.graphics.Color? = if (settings.skyTint || ownColour) accent else null
         when {
-            settings.extraLook == 1 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> AuroraBackground(light = light, veil = veil, tint = tint)
-            settings.extraLook == 2 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> MetroBackground(light = light, veil = veil, tint = tint)
+            settings.extraLook == 1 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> AuroraCurtainBackground(light = light, veil = veil, tint = tint)
+            settings.extraLook == 2 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> MetroTilesBackground(light = light, veil = veil, tint = tint)
             settings.extraLook == 3 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> DarkAeroBackground(light = light, veil = veil, tint = tint)
-            settings.extraLook == 4 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> TechnozenBackground(light = light, veil = veil, tint = tint)
-            settings.ecoLook -> EcoBackground(light = light, veil = veil, tint = tint)
-            settings.aquaLook -> AquaBackground(light = light, veil = veil, tint = tint)
-            settings.frutigerAero -> FrutigerAeroBackground(light = light, veil = veil, tint = tint)
+            settings.extraLook == 4 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> TechnozenCircuitBackground(light = light, veil = veil, tint = tint)
+            settings.extraLook == 6 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> CosmosBackground(light = light, veil = veil, tint = tint)
+            settings.extraLook == 7 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> SynthwaveBackground(light = light, veil = veil, tint = tint)
+            settings.ecoLook -> EcoMeadowBackground(light = light, veil = veil, tint = tint)
+            settings.aquaLook -> AquaDeepBackground(light = light, veil = veil, tint = tint)
+            settings.frutigerAero -> AeroGlassBackground(light = light, veil = veil, tint = tint)
             settings.colourfulBackground -> CoverBackdrop(playback.current, Modifier.fillMaxSize())
             ownColour -> ColourBackdrop(accent, light)
-            else -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
+            else -> ClassicVinylBackground(light = light, tint = null)
         }
         // Round 9: every look has its own bubbles. The three glass looks (Aero, Aqua, Eco) and Dark Aero
         // paint the field inside their own scenery; the rest get it here, and every look gets its skin.
@@ -717,14 +722,17 @@ private fun AppBackdropBody(modifier: Modifier = Modifier) {
             settings.ecoLook -> 5
             settings.aquaLook -> 6
             !settings.frutigerAero -> 7
+            settings.extraLook == 6 -> 1 // Cosmos borrows Aurora's violet glass (skin 6 is Aqua's)
+            settings.extraLook == 7 -> 3 // Synthwave borrows Dark Aero's glass
             settings.extraLook > 0 -> settings.extraLook
             else -> 0
         }
         androidx.compose.runtime.SideEffect { AeroBubbles.skin = lookId }
         // Aero, Aqua, Eco, Aurora and Dark Aero already float their field inside their own scenery.
         // Metro, Technozen and Classic never had one, so they get the same seven bubbles here.
-        val sceneHasBubbles = settings.ecoLook || settings.aquaLook ||
-            (settings.frutigerAero && settings.extraLook != 2 && settings.extraLook != 4)
+        // Track Fusion: the redone scenes (Aero, Aqua, Eco, Aurora, Metro, Technozen, Cosmos, Synthwave, Classic) do not
+        // paint a field, so they all get the shared one here. Only Dark Aero's old scene still does.
+        val sceneHasBubbles = settings.frutigerAero && settings.extraLook == 3 && !settings.ecoLook && !settings.aquaLook
         if (!sceneHasBubbles && !BackdropPolicy.albumPage && !BackdropPolicy.nowPlayingPage && !BackdropPolicy.minigamePage) {
             BubbleField(Modifier.fillMaxSize())
         }
@@ -735,6 +743,8 @@ private fun AppBackdropBody(modifier: Modifier = Modifier) {
                 settings.extraLook == 2 && !settings.ecoLook && !settings.aquaLook -> ThemeObjectKind.METRO
                 settings.extraLook == 3 && !settings.ecoLook && !settings.aquaLook -> ThemeObjectKind.DARK_AERO
                 settings.extraLook == 4 && !settings.ecoLook && !settings.aquaLook -> ThemeObjectKind.TECHNOZEN
+                settings.extraLook == 6 && !settings.ecoLook && !settings.aquaLook -> ThemeObjectKind.AURORA
+                settings.extraLook == 7 && !settings.ecoLook && !settings.aquaLook -> ThemeObjectKind.DARK_AERO
                 settings.ecoLook -> ThemeObjectKind.ECO
                 settings.aquaLook -> ThemeObjectKind.AQUA
                 else -> ThemeObjectKind.AERO
@@ -1156,53 +1166,43 @@ private fun MoreList(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit, onOpe
                         fontWeight = FontWeight.Black,
                         letterSpacing = 1.5.sp,
                     )
-                    Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                        quick.chunked(2).forEachIndexed { rowIndex, quickRow ->
-                            Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                                quickRow.forEachIndexed { columnIndex, (label, icon, page) ->
-                                    val index = rowIndex * 2 + columnIndex
-                                    val tint = palette[index % palette.size]
-                                    Row(
-                                        Modifier
-                                            .weight(1f)
-                                            .heightIn(min = 62.dp)
-                                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(17.dp))
-                                            .background(Color.White.copy(alpha = 0.13f))
-                                            .clickable { AeroSounds.play(AeroSounds.Kind.Tap); onOpenPage(page) }
-                                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Box(
-                                            Modifier.size(38.dp)
-                                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
-                                                .background(Brush.linearGradient(listOf(tint.copy(alpha = 0.96f), tint.copy(alpha = 0.44f)))),
-                                            contentAlignment = Alignment.Center,
-                                        ) { Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp)) }
-                                        Spacer(Modifier.width(10.dp))
-                                        Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onSurface, maxLines = 1,
-                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                                    }
-                                }
-                                if (quickRow.size == 1) Spacer(Modifier.weight(1f))
+                    // Four shortcuts in one row: icon over label, each a full-height tap target.
+                    Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                        quick.forEachIndexed { index, (label, icon, page) ->
+                            val tint = palette[index % palette.size]
+                            Column(
+                                Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 76.dp)
+                                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
+                                    .background(Color.White.copy(alpha = 0.13f))
+                                    .clickable(onClickLabel = label) { AeroSounds.play(AeroSounds.Kind.Tap); onOpenPage(page) }
+                                    .padding(horizontal = 4.dp, vertical = 10.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+                            ) {
+                                Box(
+                                    Modifier.size(38.dp)
+                                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                                        .background(Brush.linearGradient(listOf(tint.copy(alpha = 0.96f), tint.copy(alpha = 0.44f)))),
+                                    contentAlignment = Alignment.Center,
+                                ) { Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp)) }
+                                Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface, maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                             }
                         }
                     }
                 }
             }
             visibleGroups.forEach { (name, members) ->
-                item(key = "head-$name") {
-                    Text(
-                        text = name.uppercase(),
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Black,
-                        letterSpacing = 1.6.sp,
-                        modifier = Modifier.padding(start = 4.dp, top = 10.dp),
-                    )
-                }
-                itemsIndexed(members, key = { _, tab -> "tab-${tab.name}" }) { index, tab ->
-                    MoreRow(tab, palette[(index + name.length) % palette.size], onClick = { AeroSounds.play(AeroSounds.Kind.Tap); onOpen(tab) })
+                item(key = "head-$name") { MoreSectionHeader(name, members.size) }
+                // One grouped card per section (rows divided by hairlines) instead of a stack of
+                // separate floating cards: the sections read as sections and the page is shorter.
+                item(key = "group-$name") {
+                    MoreGroupCard(members) { index, tab ->
+                        MoreRow(tab, palette[(index + name.length) % palette.size], onClick = { AeroSounds.play(AeroSounds.Kind.Tap); onOpen(tab) })
+                    }
                 }
             }
             if (filter.isNotBlank() && visibleGroups.isEmpty() && visibleOthers.isEmpty()) {
@@ -1212,18 +1212,46 @@ private fun MoreList(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit, onOpe
                 }
             }
             if (visibleOthers.isNotEmpty()) {
-                item(key = "head-other") {
-                    Text(
-                        text = "OTHER",
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Black,
-                        letterSpacing = 1.6.sp,
-                        modifier = Modifier.padding(start = 4.dp, top = 10.dp),
-                    )
+                item(key = "head-other") { MoreSectionHeader("Other", visibleOthers.size) }
+                item(key = "group-other") {
+                    MoreGroupCard(visibleOthers) { index, tab ->
+                        MoreRow(tab, palette[index % palette.size], onClick = { AeroSounds.play(AeroSounds.Kind.Tap); onOpen(tab) })
+                    }
                 }
-                itemsIndexed(visibleOthers, key = { _, tab -> "other-${tab.name}" }) { index, tab ->
-                    MoreRow(tab, palette[index % palette.size], onClick = { AeroSounds.play(AeroSounds.Kind.Tap); onOpen(tab) })
+            }
+        }
+    }
+}
+
+/** A section title on More: the name, and how many pages are in it. */
+@Composable
+private fun MoreSectionHeader(name: String, count: Int) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, top = 14.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = name.uppercase(),
+            color = MaterialTheme.colorScheme.primary,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Black,
+            letterSpacing = 1.6.sp,
+            modifier = Modifier.weight(1f),
+        )
+        Text("$count", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+/** The rows of one More section on a single glass card, separated by hairlines. */
+@Composable
+private fun MoreGroupCard(members: List<LibraryTab>, row: @Composable (Int, LibraryTab) -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        members.chunked(2).forEachIndexed { line, pair ->
+            if (line > 0) Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth()) {
+                pair.forEachIndexed { column, tab ->
+                    if (column > 0) Spacer(Modifier.size(10.dp))
+                    Box(Modifier.weight(1f)) { row(line * 2 + column, tab) }
                 }
             }
         }
@@ -1233,46 +1261,40 @@ private fun MoreList(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit, onOpe
 /** One page on the More shelf: icon, name, what is inside it, and a chevron. */
 @Composable
 private fun MoreRow(tab: LibraryTab, tint: Color, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)
+    Column(
+        Modifier
             .fillMaxWidth()
-            .clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
+            .heightIn(min = 132.dp)
+            .clip(shape)
             .background(glassColor())
-            .aeroGloss(18.dp, strength = 0.65f)
+            .background(Brush.linearGradient(listOf(tint.copy(alpha = 0.28f), Color.Transparent)))
+            .aeroGloss(24.dp, strength = 0.65f)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(16.dp),
     ) {
         Box(
             Modifier
-                .size(42.dp)
-                .clip(androidx.compose.foundation.shape.RoundedCornerShape(13.dp))
-                .background(Brush.linearGradient(listOf(tint.copy(alpha = 0.85f), tint.copy(alpha = 0.42f)))),
+                .size(50.dp)
+                .clip(androidx.compose.foundation.shape.CircleShape)
+                .background(Brush.verticalGradient(listOf(tint, tint.copy(alpha = 0.55f)))),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(tab.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(21.dp))
+            Icon(tab.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
         }
-        Spacer(Modifier.size(12.dp))
-        Column(Modifier.weight(1f)) {
+        Spacer(Modifier.height(12.dp))
+        Text(stringResource(tab.title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+        val caption = moreCaption(tab)
+        if (caption.isNotEmpty()) {
             Text(
-                text = stringResource(tab.title),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
+                caption,
+                fontSize = 12.sp,
+                lineHeight = 15.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
-            val caption = moreCaption(tab)
-            if (caption.isNotEmpty()) {
-                Text(
-                    text = caption,
-                    fontSize = 11.sp,
-                    lineHeight = 14.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                )
-            }
         }
-        Icon(AppIcons.ChevronRight, contentDescription = null, tint = tint.copy(alpha = 0.9f), modifier = Modifier.size(18.dp))
     }
 }
 

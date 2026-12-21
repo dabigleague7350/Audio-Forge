@@ -318,6 +318,7 @@ private val THEME_PACKS = listOf(
     ThemePack("Dark Aero", 0xFF3AA0FF.toInt(), 0xFFC0C8D8.toInt(), look = 1, extraLook = 3, pureBlack = true),
     ThemePack("Technozen", 0xFF9BE03A.toInt(), 0xFFF2FFD6.toInt(), look = 1, extraLook = 4, pureBlack = false),
     ThemePack("Cosmos", 0xFFB07CFF.toInt(), 0xFF5CE1E6.toInt(), look = 1, extraLook = 6, pureBlack = true),
+    ThemePack("Synthwave", 0xFFFF3D9A.toInt(), 0xFF3DE3FF.toInt(), look = 1, extraLook = 7, pureBlack = true),
     ThemePack("Aqua", 0xFF2FD3E6.toInt(), 0xFFB5F3FA.toInt(), look = 2, extraLook = 0, pureBlack = true),
     ThemePack("Eco", 0xFF8DE04B.toInt(), 0xFFD9F5B0.toInt(), look = 3, extraLook = 0, pureBlack = false),
 )
@@ -331,6 +332,7 @@ private fun nativeAccentOf(settings: com.biasnil.audioforge.data.AppSettings): I
     settings.frutigerAero && settings.extraLook == 3 -> 0xFF3AA0FF.toInt()
     settings.frutigerAero && settings.extraLook == 4 -> 0xFF9BE03A.toInt()
     settings.frutigerAero && settings.extraLook == 6 -> 0xFFB07CFF.toInt()
+    settings.frutigerAero && settings.extraLook == 7 -> 0xFFFF3D9A.toInt()
     settings.frutigerAero -> 0xFF5FD9F0.toInt()
     else -> 0xFF0A84FF.toInt()
 }

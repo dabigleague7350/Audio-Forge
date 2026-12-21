@@ -43,6 +43,8 @@ import com.biasnil.audioforge.audio.AudioDecoder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import androidx.compose.ui.text.drawText
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.security.MessageDigest
@@ -322,6 +324,18 @@ fun WaveformSeekBar(
     // While scrubbing fast: how hard (0..1) and which way the bars are being dragged (the echo trail follows it).
     val scrubFx = remember { mutableFloatStateOf(0f) }
     val scrubDir = remember { mutableFloatStateOf(0f) }
+    // Round 12 interactivity: where the finger is (x px, -1 = none), a pulse that pops the bars around a tap,
+    // the time the scrub started from (for the "+0:12" preview) and a haptic tick every 5 s of scrubbing.
+    val touchX = remember { mutableFloatStateOf(-1f) }
+    val tapPulse = remember { Animatable(0f) }
+    val tapAt = remember { mutableFloatStateOf(0f) }
+    val scrubFrom = remember { mutableFloatStateOf(-1f) }
+    val lastTick = remember { longArrayOf(Long.MIN_VALUE) }
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    // A tap glides the bars to the new place instead of cutting to it.
+    val glide = remember { Animatable(0f) }
 
     // Round 10: the gestures sit on the whole bar (bars AND the transport buttons laid over it), so a swipe that
     // starts on a button still scrubs; a plain tap on a button still presses it, the way a list item inside a
@@ -331,13 +345,33 @@ fun WaveformSeekBar(
             .fillMaxWidth()
             .height(barAreaHeight)
             .pointerInput(Unit) {
-                detectTapGestures { offset ->
+                detectTapGestures(
+                    onPress = { offset ->
+                        // Bars under the finger lift while it is down, a tap or the start of a drag alike.
+                        touchX.floatValue = offset.x
+                        tryAwaitRelease()
+                        touchX.floatValue = -1f
+                    },
+                ) { offset ->
                     val msPerPx = MS_PER_BAR / PITCH_DP.dp.toPx()
-                    val goal = (display.floatValue + (offset.x - size.width / 2f) * msPerPx)
+                    val from = display.floatValue
+                    val goal = (from + (offset.x - size.width / 2f) * msPerPx)
                         .coerceIn(0f, latestDuration.toFloat())
-                    display.floatValue = goal
-                    holdUntil[0] = System.nanoTime() + HOLD_NANOS
+                    holdUntil[0] = System.nanoTime() + HOLD_NANOS + 260_000_000L
                     latestOnSeek(goal.toLong())
+                    haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                    tapAt.floatValue = offset.x
+                    scope.launch {
+                        tapPulse.snapTo(1f)
+                        tapPulse.animateTo(0f, tween(durationMillis = 520, easing = FastOutSlowInEasing))
+                    }
+                    scope.launch {
+                        glide.snapTo(0f)
+                        glide.animateTo(1f, tween(durationMillis = 260, easing = FastOutSlowInEasing)) {
+                            display.floatValue = from + (goal - from) * value
+                        }
+                        display.floatValue = goal
+                    }
                 }
             }
             .pointerInput(Unit) {
@@ -346,9 +380,12 @@ fun WaveformSeekBar(
                 var shown = 0f
                 var gain = 1f
                 detectHorizontalDragGestures(
-                    onDragStart = {
+                    onDragStart = { start ->
                         shown = display.floatValue
                         gain = 1f
+                        scrubFrom.floatValue = shown
+                        touchX.floatValue = start.x
+                        lastTick[0] = (shown / 5_000f).toLong()
                     },
                     onHorizontalDrag = { change, amount ->
                         change.consume()
@@ -361,6 +398,13 @@ fun WaveformSeekBar(
                         shown = (shown - amount * msPerPx * gain).coerceIn(0f, latestDuration.toFloat())
                         scrubFx.floatValue = ((gain - 1f) / 10f).coerceIn(0f, 1f)
                         if (amount != 0f) scrubDir.floatValue = if (amount > 0f) 1f else -1f
+                        touchX.floatValue = change.position.x
+                        // A light tick for every 5 seconds of song passed under the finger.
+                        val tick = (shown / 5_000f).toLong()
+                        if (tick != lastTick[0]) {
+                            lastTick[0] = tick
+                            haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                        }
                         latestOnDrag(shown)
                     },
                     onDragEnd = {
@@ -372,8 +416,10 @@ fun WaveformSeekBar(
                             latestOnSeek(it.toLong())
                         }
                         latestOnDrag(null)
+                        scrubFrom.floatValue = -1f
+                        touchX.floatValue = -1f
                     },
-                    onDragCancel = { scrubFx.floatValue = 0f; latestOnDrag(null) },
+                    onDragCancel = { scrubFx.floatValue = 0f; scrubFrom.floatValue = -1f; touchX.floatValue = -1f; latestOnDrag(null) },
                 )
             },
         contentAlignment = androidx.compose.ui.Alignment.Center,
@@ -408,6 +454,11 @@ fun WaveformSeekBar(
         val clock = (System.nanoTime() / 1_000_000L % 100_000L) / 1000f
         val ripple = skipMotion.value
         val fingerLift = if (latestDrag != null) 1.10f else 1f
+        val finger = touchX.floatValue
+        val pulse = tapPulse.value
+        val pulseX = tapAt.floatValue
+        // The loudness right at the playhead: the glow under it beats with the song.
+        val beat = if (isPlaying) heightAt(to, currentBar).coerceIn(0f, 1f) else 0f
         for (n in (currentBar - halfBars)..(currentBar + halfBars)) {
             val startMs = n * MS_PER_BAR
             val outside = n < 0 || (latestDuration > 0 && startMs > latestDuration)
@@ -439,7 +490,17 @@ fun WaveformSeekBar(
             } else {
                 1f
             }
-            val barHeight = (amplitude * height * breathe * wave * fingerLift).coerceAtLeast(minBar).coerceAtMost(height)
+            // Bars near the finger rise (a soft bump that follows it), and a tap sends a quick pop out from where it landed.
+            val mid = x + pitch / 2f
+            val touchLift = if (finger >= 0f) {
+                val d = (mid - finger) / pitch
+                1f + 0.22f * exp(-(d * d) / 6f)
+            } else 1f
+            val tapPop = if (pulse > 0.01f) {
+                val d = abs(mid - pulseX) / pitch - (1f - pulse) * 9f
+                1f + 0.35f * pulse * exp(-(d * d) / 3f)
+            } else 1f
+            val barHeight = (amplitude * height * breathe * wave * fingerLift * touchLift * tapPop).coerceAtLeast(minBar).coerceAtMost(height)
             path.addRoundRect(
                 RoundRect(
                     left = x + (pitch - barWidth) / 2f,
@@ -472,7 +533,7 @@ fun WaveformSeekBar(
         val glowHalf = 72.dp.toPx()
         drawRect(
             brush = Brush.horizontalGradient(
-                listOf(Color.Transparent, activeColor.copy(alpha = 0.14f * dim), Color.Transparent),
+                listOf(Color.Transparent, activeColor.copy(alpha = (0.12f + 0.16f * beat) * dim), Color.Transparent),
                 startX = centre - glowHalf,
                 endX = centre + glowHalf,
             ),
@@ -497,9 +558,51 @@ fun WaveformSeekBar(
             size = Size(2.dp.toPx(), height),
             cornerRadius = CornerRadius(1.dp.toPx()),
         )
+        // A ring where a tap landed, fading as the bars glide there.
+        if (pulse > 0.01f) {
+            drawCircle(
+                color = activeColor.copy(alpha = 0.45f * pulse),
+                radius = (10.dp.toPx() + 26.dp.toPx() * (1f - pulse)),
+                center = Offset(pulseX, height / 2f),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()),
+            )
+        }
+        // Scrub preview: while dragging, a pill over the playhead shows where you will land and how far you moved.
+        val scrubStart = scrubFrom.floatValue
+        if (latestDrag != null && scrubStart >= 0f) {
+            val delta = (shownMs - scrubStart) / 1000f
+            val sign = if (delta >= 0f) "+" else "\u2212"
+            val label = "${formatScrub(shownMs)}  $sign${formatScrub(abs(delta) * 1000f)}"
+            val layout = measurer.measure(
+                androidx.compose.ui.text.AnnotatedString(label),
+                style = androidx.compose.ui.text.TextStyle(
+                    color = Color.White,
+                    fontSize = androidx.compose.ui.unit.TextUnit(11f, androidx.compose.ui.unit.TextUnitType.Sp),
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                ),
+            )
+            val padH = 8.dp.toPx()
+            val padV = 3.dp.toPx()
+            val w = layout.size.width + padH * 2
+            val h = layout.size.height + padV * 2
+            val left = (centre - w / 2f).coerceIn(0f, (width - w).coerceAtLeast(0f))
+            drawRoundRect(
+                color = Color.Black.copy(alpha = 0.62f),
+                topLeft = Offset(left, 2.dp.toPx()),
+                size = Size(w, h),
+                cornerRadius = CornerRadius(h / 2f),
+            )
+            drawText(layout, topLeft = Offset(left + padH, 2.dp.toPx() + padV))
+        }
     }
     overlay?.invoke()
     }
+}
+
+/** m:ss for the scrub preview. */
+private fun formatScrub(ms: Float): String {
+    val total = (ms / 1000f).toLong().coerceAtLeast(0L)
+    return "%d:%02d".format(total / 60, total % 60)
 }
 
 /** Distance between bars and the bar's own width: thicker than before. */

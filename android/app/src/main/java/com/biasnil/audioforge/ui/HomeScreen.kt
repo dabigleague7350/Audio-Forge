@@ -146,8 +146,8 @@ fun HomeScreen(
             columns = StaggeredGridCells.Fixed(2),
             state = gridState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = HOME_EDGE, end = HOME_EDGE, bottom = 24.dp),
-            verticalItemSpacing = 12.dp,
+            contentPadding = PaddingValues(start = HOME_EDGE, end = HOME_EDGE, top = 4.dp, bottom = 32.dp),
+            verticalItemSpacing = 10.dp,
             horizontalArrangement = Arrangement.spacedBy(0.dp),
         ) {
             item(key = "greeting", span = full) { FullBleed { Greeting(songs = tracks.size, albums = groups.albums.size, onShuffleAll = onShuffleAll) } }
@@ -309,7 +309,7 @@ private fun Greeting(songs: Int, albums: Int, onShuffleAll: () -> Unit) {
             .padding(horizontal = 16.dp)
             .fillMaxWidth()
             .clip(shape)
-            .background(Brush.linearGradient(listOf(Color(0xFF0E3557), accent.copy(alpha = 0.90f), Color(0xFF1B5C6B))))
+            .background(Brush.linearGradient(listOf(androidx.compose.ui.graphics.lerp(accent, Color.Black, 0.72f), accent.copy(alpha = 0.90f), androidx.compose.ui.graphics.lerp(accent, Color.Black, 0.45f))))
             .aeroGloss(28.dp, strength = 0.7f)
             .border(1.dp, Color.White.copy(alpha = 0.30f), shape)
             .padding(start = 20.dp, end = 16.dp, top = 16.dp, bottom = 14.dp),
@@ -341,7 +341,7 @@ private fun Greeting(songs: Int, albums: Int, onShuffleAll: () -> Unit) {
                 .clip(RoundedCornerShape(50))
                 .background(Color.White.copy(alpha = 0.92f))
                 .clickable { AeroSounds.play(AeroSounds.Kind.Tap); onShuffleAll() }
-                .padding(vertical = 9.dp),
+                .padding(vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
@@ -620,15 +620,29 @@ private fun GenreChips(genres: List<TrackGroup>, onOpenPage: (Page) -> Unit) {
 
 @Composable
 private fun SectionTitle(text: String, big: Boolean = true) {
-    Text(
-        text = text,
-        style = if (big) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge,
-        fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.onSurface,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 8.dp),
-    )
+    // One consistent heading for every Home section: a short accent bar, then the title. The old mix of
+    // headlineMedium and titleLarge headings made the feed's hierarchy jump from section to section.
+    Row(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = if (big) 18.dp else 14.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .width(4.dp)
+                .height(if (big) 22.dp else 18.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(MaterialTheme.colorScheme.primary),
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = text,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = if (big) FontWeight.Black else FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }
 
 /**
@@ -894,13 +908,17 @@ private fun QuickPlays(tracks: List<Track>, albums: List<TrackGroup>, data: Home
             },
             onAgain = { preview = MixPreview(current.from, current.source, current.source.shuffled().take(40)) },
             onDismiss = { preview = null },
+            onPick = { track ->
+                playback.playQueue(current.picked, current.picked.indexOf(track).coerceAtLeast(0), from = current.from)
+                preview = null
+            },
         )
     }
 }
 
 /** The songs of a mix in a glass panel, with "Shuffle again" and "Play". Nothing plays until Play is pressed. */
 @Composable
-private fun MixPreviewDialog(preview: MixPreview, onPlay: () -> Unit, onAgain: () -> Unit, onDismiss: () -> Unit) {
+private fun MixPreviewDialog(preview: MixPreview, onPlay: () -> Unit, onAgain: () -> Unit, onDismiss: () -> Unit, onPick: (Track) -> Unit) {
     val accent = MaterialTheme.colorScheme.primary
     val shape = RoundedCornerShape(28.dp)
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
@@ -934,7 +952,7 @@ private fun MixPreviewDialog(preview: MixPreview, onPlay: () -> Unit, onAgain: (
             LazyColumn(Modifier.heightIn(max = 380.dp).padding(top = 8.dp)) {
                 items(preview.picked, key = { it.uri }) { track ->
                     Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 5.dp),
+                        Modifier.clickable { onPick(track) }.fillMaxWidth().padding(horizontal = 18.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         CoverImage(track = track, decodeSize = 40.dp, cornerRadius = 8.dp, modifier = Modifier.size(40.dp))

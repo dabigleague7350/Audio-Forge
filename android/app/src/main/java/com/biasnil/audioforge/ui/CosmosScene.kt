@@ -103,6 +103,26 @@ fun CosmosBackground(
                 topLeft = Offset(pc.x - pr * 2.1f, pc.y - pr * 0.55f), size = Size(pr * 4.2f, pr * 1.1f), style = Stroke(pr * 0.09f),
             )
         }
+        // Glass ribbons, as in Aero: two soft aurora bands flowing across the lower sky.
+        for (k in 0 until 2) {
+            val y = h * (0.66f + 0.13f * k)
+            val sway = h * 0.05f * wv(t, 2f, k * 0.4f)
+            val ribbon = androidx.compose.ui.graphics.Path().apply {
+                moveTo(0f, y)
+                cubicTo(w * 0.3f, y - h * 0.11f - sway, w * 0.65f, y + h * 0.09f + sway, w, y - h * 0.05f)
+            }
+            drawPath(ribbon, clouds[k].copy(alpha = 0.20f), style = Stroke(34.dp.toPx(), cap = StrokeCap.Round))
+            drawPath(ribbon, Color.White.copy(alpha = 0.35f), style = Stroke(1.4.dp.toPx(), cap = StrokeCap.Round))
+        }
+        // Glass bubbles, as in Aqua: each rises slowly, with a rim and a highlight.
+        for (k in 0 until 9) {
+            val rise = fract(k * 0.137f - t * (1 + k % 2))
+            val c = Offset(w * fract(k * 0.618f) + 10.dp.toPx() * wv(t, 4f, k * 0.11f), h * (rise * 1.2f - 0.1f))
+            val r = (7 + (k * 5) % 19).dp.toPx()
+            drawCircle(Brush.radialGradient(listOf(Color.Transparent, clouds[k % 3].copy(alpha = 0.30f)), center = c, radius = r), r, c)
+            drawCircle(Color.White.copy(alpha = 0.38f), r, c, style = Stroke(1.dp.toPx()))
+            drawCircle(Color.White.copy(alpha = 0.75f), r * 0.17f, Offset(c.x - r * 0.42f, c.y - r * 0.42f))
+        }
         // A comet, three times a minute: a bright head and a tail that fades.
         val pass = fract(t * 3f)
         if (pass < 0.30f) {

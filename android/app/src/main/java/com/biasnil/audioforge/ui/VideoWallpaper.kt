@@ -373,6 +373,16 @@ class BackdropFrames {
         shown.setPixels(shownPixels, 0, w, 0, 0, w, h)
     }
 
+    /**
+     * The video's most characteristic colour right now, read off the small blurred frame (the same
+     * hue-bucketed pick the covers use, see Bitmap.themeColor), or null before any frame arrived.
+     */
+    fun dominantColour(): androidx.compose.ui.graphics.Color? = if (!hasShown) null else try {
+        shown.themeColor()
+    } catch (_: Exception) {
+        null
+    }
+
     private companion object {
         /** How much of each new frame is mixed in, out of 256. */
         const val MIX = 80

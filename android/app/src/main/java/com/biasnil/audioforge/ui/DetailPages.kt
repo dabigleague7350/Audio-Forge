@@ -93,13 +93,17 @@ private fun QueueMenuItems(tracks: List<Track>, close: () -> Unit) {
  */
 @Composable
 private fun AlbumCover(track: Track) {
-    val cover by rememberCoverArt(track, decodeSize = 420.dp)
+    val cover by rememberCoverArt(track, decodeSize = 520.dp)
     val picture = cover
+    // The picture's true shape (square, 4:3, 16:9, 21:9, tall...). Only absurd strips are limited.
     val ratio = if (picture != null) {
-        (picture.width.toFloat() / picture.height.coerceAtLeast(1).toFloat()).coerceIn(0.5f, 2f)
+        (picture.width.toFloat() / picture.height.coerceAtLeast(1).toFloat()).coerceIn(0.4f, 3f)
     } else 1f
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        val width = minOf(maxWidth * 0.9f, 360.dp * ratio)
+        // As wide as the album page; a tall (portrait) cover is limited in height instead so the
+        // songs stay in reach, and keeps its shape by narrowing.
+        val maxHeight = maxWidth * 1.25f
+        val width = if (maxWidth / ratio > maxHeight) maxHeight * ratio else maxWidth
         // Round 11: rounder, so the sleeve reads as a card rather than a cropped rectangle.
         val shape = RoundedCornerShape(28.dp)
         Box(
@@ -112,7 +116,9 @@ private fun AlbumCover(track: Track) {
                 androidx.compose.foundation.Image(
                     bitmap = picture.asImageBitmap(),
                     contentDescription = null,
-                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    // The box already has the picture's shape, so Fit shows all of it (Crop only hid the
+                    // edges of covers outside the old 0.5..2 range).
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {

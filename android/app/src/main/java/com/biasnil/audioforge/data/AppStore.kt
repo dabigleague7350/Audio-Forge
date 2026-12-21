@@ -439,7 +439,7 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 frutigerAero = root.optBoolean("frutigerAero", true) ||
                     root.optBoolean("windows7Look", false) || root.optBoolean("aeroSeven", false),
                 aquaLook = root.optBoolean("aquaLook", false),
-                extraLook = when (val saved = root.optInt("extraLook", 0)) { 3 -> 2; 5 -> 1; 4 -> 4; in 0..2 -> saved; else -> 0 }, // Neo (5) and Dark Aero (3) are gone: fall back to Aurora / Metro
+                extraLook = when (val saved = root.optInt("extraLook", 0)) { 3 -> 2; 5 -> 1; 4 -> 4; 6 -> 6; 7 -> 7; in 0..2 -> saved; else -> 0 }, // Neo (5) and Dark Aero (3) are gone: fall back to Aurora / Metro
                 ecoLook = root.optBoolean("ecoLook", false),
                 bubblesPopped = root.optInt("bubblesPopped", 0).coerceAtLeast(0),
                 goldenBubbles = root.optInt("goldenBubbles", 0).coerceAtLeast(0),
@@ -451,11 +451,11 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 beatShowHud = root.optBoolean("beatShowHud", true),
                 beatShowJudgement = root.optBoolean("beatShowJudgement", true),
                 beatResultCard = root.optBoolean("beatResultCard", true),
-                beatApproach = root.optInt("beatApproach", 1).coerceIn(0, 2),
-                beatDifficulty = root.optInt("beatDifficulty", 0).coerceIn(0, 2),
+                beatApproach = root.optInt("beatApproach", 1).coerceIn(0, 3), // 3 Furious
+                beatDifficulty = root.optInt("beatDifficulty", 0).coerceIn(0, 3), // 3 Extreme
                 beatSyncMs = root.optInt("beatSyncMs", 0).coerceIn(-300, 300),
                 beatBubbleDelayMs = root.optInt("beatBubbleDelayMs", 350).coerceIn(0, 800),
-                beatTuneFocus = root.optInt("beatTuneFocus", 2).coerceIn(0, 2),
+                beatTuneFocus = root.optInt("beatTuneFocus", 2).coerceIn(0, 3), // 3 Everything
                 beatDensity = root.optInt("beatDensity", 1).coerceIn(0, 2),
                 bubbleLook = root.optInt("bubbleLook", 1).coerceIn(0, 2),
                 animeMascot = root.optBoolean("animeMascot", true),
