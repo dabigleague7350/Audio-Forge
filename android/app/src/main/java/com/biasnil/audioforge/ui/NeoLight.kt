@@ -399,7 +399,7 @@ uniform float uLight;
 uniform float uStrength;
 uniform float uQuality;
 uniform float2 uLightPos;
-uniform float4 uAccent;
+layout(color) uniform half4 uAccent;
 
 float hash21(float2 p) {
     p = fract(p * float2(123.34, 456.21));
@@ -414,7 +414,7 @@ half4 main(float2 fragCoord) {
     float2 lp = uLightPos / size;
     float2 d = (uv - lp) * float2(aspect, 1.0);
     float dist = length(d);
-    float3 accent = uAccent.rgb;
+    float3 accent = float3(uAccent.rgb);
     float3 warm = mix(float3(1.0, 0.95, 0.84), accent, 0.30);
 
     // Bloom around the source.

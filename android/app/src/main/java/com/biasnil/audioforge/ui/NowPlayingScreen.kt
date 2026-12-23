@@ -1,6 +1,5 @@
 package com.biasnil.audioforge.ui
 
-import androidx.compose.foundation.layout.aspectRatio
 import android.graphics.Bitmap
 import com.biasnil.audioforge.data.Track
 
@@ -346,7 +345,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                         .background(Brush.verticalGradient(listOf(panel.copy(alpha = 0.30f), panel.copy(alpha = 0.05f))))
                         .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.62f))
                         .border(1.dp, ink.copy(alpha = 0.14f), RoundedCornerShape(34.dp))
-                        .padding(0.dp),
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
                 ) {
                     if (track.isRadio) {
                         LiveBadge()
@@ -606,7 +605,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 // both are capped, so tall phones do not get a huge picture and no room for the bars.
                 // Round 11: the waveform is the thing you look at while a song plays, so it got the room: it nearly
                 // doubled, and the deck it sits in grew with it.
-                val deckWave = (maxHeight * 0.17f).coerceIn(96.dp, 140.dp)
+                val deckWave = (maxHeight * 0.19f).coerceIn(96.dp, 148.dp)
                 // The art/video always fills the stage. The size preference now controls only the
                 // floating empty frame, which keeps the source cover's real aspect ratio.
                 // Picture size (Settings > Wallpaper): 100% fills the whole stage edge to edge; less shows the cover, the
@@ -619,11 +618,11 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                     modifier = outer,
                     contentAlignment = Alignment.Center,
                 ) {
-                    BoxWithConstraints(Modifier.aspectRatio(1f), contentAlignment = Alignment.Center) {
+                    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         val availableAspect = (maxWidth.value / maxHeight.value.coerceAtLeast(1f)).coerceAtLeast(0.1f)
                         // No cover (a radio station, an untagged file): the same square card as everything else, not a
                         // box stretched over the whole stage, so the page does not jump around between songs.
-                        val sourceAspect = 1f
+                        val sourceAspect = cover?.let { it.width.toFloat() / it.height.coerceAtLeast(1) } ?: 1f
                         // The card takes the shape of the picture (the video, else the cover), as large as fits the stage,
                         // so a 16:9 or 4:3 picture is shown whole instead of cropped to a square. Double-tap fills the
                         // whole stage and crops instead.
@@ -767,10 +766,10 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                         }
                         BoxWithConstraints(
                             Modifier.fillMaxWidth().weight(1f).heightIn(min = 80.dp)
-                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                                .padding(horizontal = 18.dp, vertical = 4.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            stage(Modifier.fillMaxSize(), roomWidth - 16.dp, maxHeight)
+                            stage(Modifier.fillMaxSize(), roomWidth - 36.dp, maxHeight)
                         }
                         Column(
                             Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 4.dp),
@@ -807,6 +806,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                         TextButton(onClick = { gamePicker = false; onOpenPage(Page.BeatGame) }) { Text("Bubbles Beat") }
                         TextButton(onClick = { gamePicker = false; onOpenPage(Page.BeatTiles) }) { Text("Tiles Beat") }
                         TextButton(onClick = { gamePicker = false; onOpenPage(Page.BeatCatch) }) { Text("Bubbles Orbit") }
+                        TextButton(onClick = { gamePicker = false; onOpenPage(Page.BeatSlice) }) { Text("Bubbles Slice") }
                     }
                 },
                 confirmButton = { TextButton(onClick = { gamePicker = false }) { Text("Close") } },
@@ -960,7 +960,7 @@ private fun ProgressBar(
                     skipPulse = skipPulse,
                     skipDirection = skipDirection,
                     skipTargetMs = skipTargetMs,
-                    sideInset = 0.dp,
+                    sideInset = 10.dp,
                     overlay = overlay,
                 )
             }
@@ -1190,9 +1190,9 @@ private fun Controls(
         // 3-second jumps, which are labelled so they are not mistaken for them, and play stays the biggest.
         // A live station has nothing to jump around in, so the 3-second jumps are left out there.
         val live = state.current?.isRadio == true
-        val outer = if (dense) 32.dp else 36.dp
-        val inner = if (dense) 38.dp else 44.dp
-        val playSize = if (dense) 48.dp else 56.dp
+        val outer = if (dense) 36.dp else 42.dp
+        val inner = if (dense) 42.dp else 52.dp
+        val playSize = if (dense) 54.dp else 68.dp
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(if (dense) 4.dp else 6.dp, Alignment.CenterHorizontally),

@@ -173,7 +173,9 @@ private fun milestoneFor(c: Int): String = when (c) {
  */
 private fun buildPlan(notes: NoteMap.Notes, level: Int, seed: Int, focus: Int): CascadePlan {
     val picked = NoteMap.pick(notes, focus.coerceIn(0, 3))
-    val gap = if (NoteMap.density >= 3) 40L else when (level) { 0 -> 340L; 1 -> 220L; 3 -> 105L; else -> 145L }
+    // "Every" keeps the notes the song has; the level still sets the fall speed, the windows and the chords.
+    val every = NoteMap.density >= 3
+    val gap = if (every) 45L else when (level) { 0 -> 340L; 1 -> 220L; 3 -> 105L; else -> 145L }
     val earliest = BeatCascade.approachMs(level) + 500L
     val rng = Random(seed)
     val times = ArrayList<Long>()
@@ -194,7 +196,7 @@ private fun buildPlan(notes: NoteMap.Notes, level: Int, seed: Int, focus: Int): 
         do {
             lane = if (level == 0) (prevLane + rng.nextInt(3) - 1).coerceIn(0, BeatCascade.LANES - 1) else rng.nextInt(BeatCascade.LANES)
             tries++
-        } while ((busyUntil[lane] > tm - 120L || (lane == prevLane && repeats >= 1)) && tries < 10)
+        } while ((busyUntil[lane] > tm - 120L || (lane == prevLane && (repeats >= 1 || (every && tm - last < 160L)))) && tries < 12)
         if (busyUntil[lane] > tm - 120L) continue
         repeats = if (lane == prevLane) repeats + 1 else 0
         val hold = picked.hold(i)
@@ -428,7 +430,8 @@ fun BeatCascadePage(onBack: () -> Unit) {
         val pos = playback.positionMs()
         val start = r.plan.times[h] + 70L + BeatBubbles.syncMs
         val progress = ((pos - start) / r.plan.holds[h].toFloat()).coerceIn(0f, 1f)
-        if (progress >= 0.8f) {
+        // Letting go just before the end still counts.
+        if (progress >= 0.75f) {
             finishHold(r, lane, now, areaPx)
         } else {
             // Let go too early: the hold breaks and the combo with it (the first tap keeps its points).
@@ -442,6 +445,9 @@ fun BeatCascadePage(onBack: () -> Unit) {
         }
     }
 
+    val holdLabel = remember(measurer) {
+        measurer.measure("HOLD", TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Black, color = Color.White))
+    }
     val judgeLabels = remember(measurer, settings.beatShowJudgement) {
         listOf(
             "Miss" to Color(0xFFFF6B8B),
@@ -497,7 +503,7 @@ fun BeatCascadePage(onBack: () -> Unit) {
                 val shakeLeft = if (liveRun.shakeAt != 0L && shakeAge in 0L..320L) 1f - shakeAge / 320f else 0f
                 val sx = if (shakeLeft > 0f) kotlin.math.sin(now * 0.11f) * 6f * shakeLeft * density else 0f
                 translate(sx, 0f) {
-                    drawCascade(liveRun, accent, judgeLabels, comboLabel, milestoneLabel, pos, now)
+                    drawCascade(liveRun, accent, judgeLabels, comboLabel, milestoneLabel, holdLabel, pos, now)
                 }
             }
             // The song's lyrics at the bottom, like Beat Bubbles (Settings > Lyrics in Clear mode and the minigames).
@@ -590,6 +596,22 @@ private fun DrawScope.drawHoldBar(cx: Float, yTail: Float, yHead: Float, r: Floa
     drawRoundRect(rim.copy(alpha = 0.75f), topLeft = Offset(cx - half, top), size = Size(half * 2f, height), cornerRadius = androidx.compose.ui.geometry.CornerRadius(half), style = Stroke(2.dp.toPx()))
 }
 
+private val HOLD_AMBER = Color(0xFFFFB300)
+
+/** Small chevrons sliding down a hold's ribbon toward the pad, so it reads as "keep holding" rather than "tap". */
+private fun DrawScope.drawHoldChevrons(cx: Float, yTail: Float, yHead: Float, r: Float, now: Long) {
+    val top = maxOf(minOf(yTail, yHead), -r)
+    val bottom = minOf(maxOf(yTail, yHead), size.height) - r * 0.8f
+    val step = r * 0.95f
+    if (step < 1f || bottom <= top) return
+    var y = top + ((now % 520L) / 520f) * step
+    while (y < bottom) {
+        drawLine(Color.White.copy(alpha = 0.75f), Offset(cx - r * 0.24f, y - r * 0.12f), Offset(cx, y + r * 0.10f), strokeWidth = 3.dp.toPx())
+        drawLine(Color.White.copy(alpha = 0.75f), Offset(cx, y + r * 0.10f), Offset(cx + r * 0.24f, y - r * 0.12f), strokeWidth = 3.dp.toPx())
+        y += step
+    }
+}
+
 /** A hit within this many ms of dead on also gets the bright "quick" cue. */
 private const val PERFECT_QUICK = 40L
 
@@ -600,6 +622,7 @@ private fun DrawScope.drawCascade(
     judgeLabels: List<TextLayoutResult>,
     comboLabel: TextLayoutResult?,
     milestoneLabel: TextLayoutResult?,
+    holdLabel: TextLayoutResult,
     pos: Long,
     now: Long,
 ) {
@@ -678,7 +701,13 @@ private fun DrawScope.drawCascade(
             0 -> {
                 if (y > -r * 2f) {
                     val holdLen = run.plan.holds[i]
-                    if (holdLen > 0) drawHoldBar(cx, padY - (ahead + holdLen) / approach * (padY + r), y, r, accent, 0.26f, ring)
+                    if (holdLen > 0) {
+                        // A hold is amber from the start: a solid ribbon with chevrons running toward the pad.
+                        val tail = padY - (ahead + holdLen) / approach * (padY + r)
+                        drawHoldBar(cx, tail, y, r, HOLD_AMBER, 0.55f, Color.White)
+                        drawHoldChevrons(cx, tail, y, r, now)
+                        drawCircle(HOLD_AMBER.copy(alpha = 0.55f), radius = r * 1.02f, center = c)
+                    }
                     val inWindow = abs(ahead) <= BeatCascade.PERFECT_MS
                     // The ring closes in over the last RING_MS, like a Beat Bubbles bubble.
                     val ringQ = (1f - ahead / BeatCascade.RING_MS.toFloat()).coerceIn(0f, 1f)
@@ -700,6 +729,10 @@ private fun DrawScope.drawCascade(
                     }
                     if (inWindow) drawCircle(Color.White.copy(alpha = 0.85f), radius = r + 3.dp.toPx(), center = c, style = Stroke(2.5.dp.toPx()))
                     if (fever) drawCircle(gold.copy(alpha = 0.9f), radius = r + 6.dp.toPx(), center = c, style = Stroke(2.dp.toPx()))
+                    if (holdLen > 0) {
+                        drawCircle(HOLD_AMBER, radius = r * 1.14f, center = c, style = Stroke(4.dp.toPx()))
+                        drawText(holdLabel, topLeft = Offset(c.x - holdLabel.size.width / 2f, c.y - holdLabel.size.height / 2f))
+                    }
                 }
             }
             1 -> {
@@ -729,9 +762,15 @@ private fun DrawScope.drawCascade(
         val yTail = padY - tailAhead / approach * (padY + r)
         val cx = laneW * (l + 0.5f)
         drawHoldBar(cx, yTail, padY, r, gold, 0.50f, Color.White)
+        drawHoldChevrons(cx, yTail, padY, r, now)
         val pulse = 0.5f + 0.5f * kotlin.math.sin(now / 90f)
         drawCircle(gold.copy(alpha = 0.30f + 0.25f * pulse), radius = r * 1.12f, center = Offset(cx, padY))
         drawCircle(gold.copy(alpha = 0.95f), radius = r * 1.12f, center = Offset(cx, padY), style = Stroke(3.dp.toPx()))
+        // The arc round the pad fills as you hold: when it closes, the hold is done.
+        val progress = ((pos - (run.plan.times[h] + delayMs)) / run.plan.holds[h].toFloat()).coerceIn(0f, 1f)
+        val ringR = r * 1.34f
+        drawArc(Color.White, -90f, 360f * progress, false, Offset(cx - ringR, padY - ringR), Size(ringR * 2f, ringR * 2f), style = Stroke(6.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+        drawText(holdLabel, topLeft = Offset(cx - holdLabel.size.width / 2f, padY - holdLabel.size.height / 2f))
     }
 
     // 300 / 100 / 50 / Miss, popping in and floating up.

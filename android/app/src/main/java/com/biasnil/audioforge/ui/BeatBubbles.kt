@@ -333,6 +333,8 @@ object BeatBubbles {
             live++
             if (age < youngest) youngest = age
         }
+        // "Every": a bubble for every tune, so no queueing for room (up to a screenful at once).
+        if (NoteMap.density >= 3) return live < 12 && youngest >= 30L
         // Round 8: the next bubble comes sooner (the gap is a third shorter) and a third may join while two
         // are still out, so the screen keeps bubbling instead of waiting for each one to clear.
         return live == 0 || (live == 1 && youngest >= 150L) || (live == 2 && youngest >= 420L)
@@ -643,18 +645,12 @@ object BeatBubbles {
         born[slot] = now
         poppedAt[slot] = 0L
         rush[slot] = fast
-        holdLen[slot] = if (holdMs > 0) maxOf(holdMs, 900) else 0 // never a slide too quick to follow
-        if (holdMs > 0) {
-            val length = radiusPx * (2.5f + minOf(holdMs, 2500) / 800f)
-            val angle = kotlin.math.atan2(height * 0.5f - bestY, zoneLeft + zw / 2f - bestX) + (Random.nextFloat() - 0.5f) * 1.6f
-            val x2 = (bestX + kotlin.math.cos(angle) * length).coerceIn(minX, maxOf(minX, maxX))
-            val y2 = (bestY + kotlin.math.sin(angle) * length).coerceIn(minY, maxOf(minY, maxY))
-            val bend = radiusPx * if (Random.nextBoolean()) 1.3f else -1.3f
-            endX[slot] = x2
-            endY[slot] = y2
-            bendX[slot] = ((bestX + x2) / 2f - kotlin.math.sin(angle) * bend).coerceIn(minX, maxOf(minX, maxX))
-            bendY[slot] = ((bestY + y2) / 2f + kotlin.math.cos(angle) * bend).coerceIn(minY, maxOf(minY, maxY))
-        }
+        holdLen[slot] = if (holdMs > 0) maxOf(holdMs, 600) else 0
+        // A hold is held where it is: no sliding, so it can never wander off its spot or across other bubbles.
+        endX[slot] = bestX
+        endY[slot] = bestY
+        bendX[slot] = bestX
+        bendY[slot] = bestY
         holdAt[slot] = 0L
         holding[slot] = false
         alive[slot] = true
@@ -1042,9 +1038,8 @@ private fun BeatBubbleLayer() {
                         while (lane.next < times.size &&
                             times[lane.next] - (if (isRushNote(times, lane.next)) rushLeadMs else leadMs) <= pos) {
                             val fast = isRushNote(times, lane.next)
-                            // Bubbles Beat is a precision tap game, not a hold-tracking game. Keep its targets
-                            // compact and make long-note energy show through the mix rather than huge rings.
-                            val holdSong = 0
+                            // A long note is a hold: tap as the ring closes and keep the finger on it (amber, dashed).
+                            val holdSong = lane.picked.hold(lane.next)
                             val radius = with(density) { (25.dp + 11.dp * lane.picked.strength[lane.next]).toPx() } * BeatBubbles.SIZE_SCALE * BeatBubbles.sizeJitterFactor() * (if (fast) 0.82f else 1f)
                             val (left, right) = fieldOf(lane.side, width, dead)
                             // A held note keeps sounding for [holdSong] ms of the song, which is that much real time divided by the speed.
@@ -1156,7 +1151,6 @@ private fun DrawScope.drawBeatField(
         val slide = BeatBubbles.alive[i] && BeatBubbles.holdLen[i] > 0
         val p = if (slide && BeatBubbles.holding[i]) BeatBubbles.holdProgress(i, now) else 0f
         val c = if (slide) Offset(BeatBubbles.ballX(i, p), BeatBubbles.ballY(i, p)) else Offset(BeatBubbles.xs[i], BeatBubbles.ys[i])
-        if (slide && (BeatBubbles.holding[i] || now - born <= BeatBubbles.lifeOf(i))) drawSlideTrack(i, r)
         if (BeatBubbles.alive[i]) {
             val age = now - born
             val isHold = BeatBubbles.holdLen[i] > 0
@@ -1192,7 +1186,8 @@ private fun DrawScope.drawBeatField(
                 drawCircle(accent.copy(alpha = 0.9f), radius = r, center = c, style = Stroke(3.dp.toPx()))
                 if (inWindow) drawCircle(Color.White.copy(alpha = 0.85f), radius = r + 3.dp.toPx(), center = c, style = Stroke(2.5.dp.toPx()))
                 if (fever) drawCircle(gold.copy(alpha = 0.9f), radius = r + 6.dp.toPx(), center = c, style = Stroke(2.dp.toPx()))
-                if (held) drawCircle(Color(0xFFFFB300), radius = r * 1.7f, center = c, style = Stroke(5.dp.toPx()))
+                // A hold wears its own amber body, dashed track and pause bars, and fills clockwise while held.
+                if (isHold) drawHoldMark(c, r, held, if (held) BeatBubbles.holdProgress(i, now) else 0f, BeatBubbles.holdLen[i], accent, gold, now)
                 if (fastBubble) {
                     // Speed bubble: a gold rim and a chevron badge near the top, so a stream reads as one
                     // quick line while the number stays clear in the middle of the glass.
@@ -1373,22 +1368,6 @@ internal fun DrawScope.drawHoldMark(c: Offset, r: Float, held: Boolean, progress
         val share = (lengthMs / 2600f).coerceIn(0.18f, 1f)
         drawArc(amber.copy(alpha = 0.95f), -90f, 360f * share, false, topLeft, box, style = Stroke(wide, cap = androidx.compose.ui.graphics.StrokeCap.Round))
     }
-}
-
-/** The road of a slide, shown from the moment it appears so you see where the finger has to go. */
-private fun DrawScope.drawSlideTrack(i: Int, r: Float) {
-    val start = Offset(BeatBubbles.xs[i], BeatBubbles.ys[i])
-    val end = Offset(BeatBubbles.endX[i], BeatBubbles.endY[i])
-    val path = androidx.compose.ui.graphics.Path().apply {
-        moveTo(start.x, start.y)
-        quadraticTo(BeatBubbles.bendX[i], BeatBubbles.bendY[i], end.x, end.y)
-    }
-    val cap = androidx.compose.ui.graphics.StrokeCap.Round
-    drawPath(path, Color.White.copy(alpha = 0.55f), style = Stroke(r * 1.7f, cap = cap))
-    drawPath(path, Color(0xFF8A5A00).copy(alpha = 0.85f), style = Stroke(r * 1.7f - 6.dp.toPx(), cap = cap))
-    drawPath(path, Color.White.copy(alpha = 0.8f), style = Stroke(3.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(14f, 14f))))
-    drawCircle(Color(0xFFFFB300), radius = r * 0.55f, center = end)
-    drawCircle(Color.White, radius = r * 0.55f, center = end, style = Stroke(3.dp.toPx()))
 }
 
 private fun sparkColour(kind: Int): Color = when (kind) {

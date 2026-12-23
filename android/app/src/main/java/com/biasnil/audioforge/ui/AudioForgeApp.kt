@@ -226,10 +226,7 @@ fun AudioForgeApp(container: AppContainer) {
         }
         Box(Modifier.fillMaxSize()) {
             if (UiReveal.permissionPending) {
-                // The words only show while access is really missing; otherwise it is a plain first frame.
-                val hasAccess by container.library.hasAudioPermission.collectAsStateWithLifecycle()
-                if (prefs.includePhoneLibrary && !hasAccess) StartupPermissionScreen()
-                else Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
+                StartupPermissionScreen()
             } else if (prefs.onboardingVersion < CURRENT_ONBOARDING_VERSION) {
                 val setupContext = LocalContext.current
                 FirstRunSetupWizard(
@@ -299,7 +296,7 @@ private fun AudioForgeAppContent(container: AppContainer, requestAudioPermission
             }
         }
         val openPage: (Page) -> Unit = { page ->
-            if (page != Page.BeatGame && page != Page.BeatTiles && page != Page.BeatCatch) leaveGameOverlay()
+            if (page != Page.BeatGame && page != Page.BeatTiles && page != Page.BeatCatch && page != Page.BeatSlice) leaveGameOverlay()
             openedAt[0] = SystemClock.uptimeMillis()
             AeroSounds.play(openSoundFor(page))
             stack = stack + page
@@ -350,10 +347,10 @@ private fun AudioForgeAppContent(container: AppContainer, requestAudioPermission
         androidx.compose.runtime.SideEffect {
             BackdropPolicy.albumPage = top is Page.AlbumDetail
             BackdropPolicy.nowPlayingPage = top == Page.NowPlaying
-            BackdropPolicy.minigamePage = top == Page.BeatGame || top == Page.BeatTiles || top == Page.BeatCatch
+            BackdropPolicy.minigamePage = top == Page.BeatGame || top == Page.BeatTiles || top == Page.BeatCatch || top == Page.BeatSlice
         }
         val rotatable = top == Page.NowPlaying && !UiReveal.cleanScreen
-        androidx.compose.runtime.SideEffect { UiReveal.fullPage = top == Page.NowPlaying || top == Page.BeatGame || top == Page.BeatTiles || top == Page.BeatCatch }
+        androidx.compose.runtime.SideEffect { UiReveal.fullPage = top == Page.NowPlaying || top == Page.BeatGame || top == Page.BeatTiles || top == Page.BeatCatch || top == Page.BeatSlice }
         val hostContext = androidx.compose.ui.platform.LocalContext.current
         androidx.compose.runtime.DisposableEffect(rotatable) {
             hostActivity(hostContext)?.requestedOrientation = if (rotatable) {
@@ -388,13 +385,6 @@ private fun AudioForgeAppContent(container: AppContainer, requestAudioPermission
         LaunchedEffect(handedOver) {
             if (handedOver != null && stack.lastOrNull() != Page.Search) openPage(Page.Search)
         }
-        val openedFile = ExternalSearch.showNowPlaying
-        LaunchedEffect(openedFile) {
-            if (openedFile) {
-                ExternalSearch.showNowPlaying = false
-                if (stack.lastOrNull() != Page.NowPlaying) openPage(Page.NowPlaying)
-            }
-        }
         // A link shared from another app (GitHub version): open Download from link with it.
         LaunchedEffect(Unit) {
             container.sharedLink.collect { link ->
@@ -422,7 +412,8 @@ private fun AudioForgeAppContent(container: AppContainer, requestAudioPermission
                 // and its bubbles are popped through these same touches, so they stay on while that game runs.
                 (topPage != Page.BeatGame || BeatBubbles.gameMode) &&
                 topPage != Page.BeatTiles &&
-                topPage != Page.BeatCatch
+                topPage != Page.BeatCatch &&
+                topPage != Page.BeatSlice
             // Taps pass through regular pages to the shared backdrop, but never activate bubbles
             // hidden behind album art, Now Playing, or a minigame.
             Box(Modifier.fillMaxSize().bubbleTaps(enabled = bubbleBackdropVisible)) {
@@ -848,6 +839,7 @@ private fun PageContent(page: Page, onOpenPage: (Page) -> Unit, onBack: () -> Un
         Page.BeatGame -> BeatGamePage(onBack = onBack, onOpenTiles = { onOpenPage(Page.BeatTiles) }, onCloseAll = onCloseAll)
         Page.BeatTiles -> BeatCascadePage(onBack = onBack)
         Page.BeatCatch -> BubbleOrbitPage(onBack = onBack)
+        Page.BeatSlice -> BubbleSlicePage(onBack = onBack)
         Page.ListeningStats -> ListeningStatsPage(onBack = onBack)
         Page.CleanUpNames -> CleanUpNamesPage(onBack = onBack)
         Page.LeftOutByLength -> LeftOutByLengthPage(onBack = onBack)
@@ -1256,7 +1248,7 @@ private fun StartupPermissionScreen() {
         Text("Music library access", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
         Text(
-            "Choose whether Track Fusion can find music on this device. The introduction will begin after setup.",
+            "Choose whether Audio Forge can find music on this device. The introduction will begin after setup.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -1279,9 +1271,6 @@ private fun rememberAudioPermissionRequest(): () -> Unit {
     }
     val request = remember(launcher) { { launcher.launch(audioPermission) } }
     var askedAtStartup by rememberSaveable { mutableStateOf(false) }
-    // Access granted by any route lifts the gate, even if the prompt's answer never arrives.
-    val granted by library.hasAudioPermission.collectAsStateWithLifecycle()
-    LaunchedEffect(granted) { if (granted) UiReveal.permissionPending = false }
     LaunchedEffect(Unit) {
         val needsPermission = settings.value.includePhoneLibrary && !library.hasAudioPermission.value
         if (needsPermission) {

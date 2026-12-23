@@ -268,6 +268,7 @@ private fun ExtrasSettings(onOpenPage: (Page) -> Unit) {
         SettingsLinkRow("Open Bubbles Beat") { onOpenPage(Page.BeatGame) }
         SettingsLinkRow("Open Tiles Beat") { onOpenPage(Page.BeatTiles) }
         SettingsLinkRow("Open Bubbles Orbit") { onOpenPage(Page.BeatCatch) }
+        SettingsLinkRow("Open Bubbles Slice") { onOpenPage(Page.BeatSlice) }
     }
     SettingAnchor("extras.anime_mascot") {
         SettingsSwitchRow(
@@ -873,7 +874,6 @@ private fun LanguageRow() {
         caption = current?.let(AppLanguage::nativeName) ?: systemName,
         tint = Color(0xFF3DB2FF),
         onClick = { choosing = true },
-        modifier = Modifier.padding(horizontal = 0.dp),
     )
 
     if (choosing) {

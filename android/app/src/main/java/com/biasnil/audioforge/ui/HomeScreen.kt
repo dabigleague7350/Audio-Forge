@@ -601,7 +601,7 @@ private fun AlbumMasonryTile(album: TrackGroup, heightPerWidth: Float, onOpenPag
             .fillMaxWidth()
             .combinedClickable(
                 onClick = { onOpenPage(Page.AlbumDetail(album.name)) },
-                onLongClick = { trackActions.showAlbumMenu(album.name, album.tracks) },
+                onLongClick = { trackActions.showGroupMenu(album.name, album.tracks) },
             ),
     ) {
         Box(
@@ -683,18 +683,21 @@ private fun AlbumRow(albums: List<TrackGroup>, onOpenPage: (Page) -> Unit, withT
 /** The library's tabs as a scrolling row of glass chips (Albums, Artists, Genres, Folders, ...). */
 @Composable
 private fun BrowseChips(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit) {
-    // The same cards as the shortcuts above, so the two rows read as one family.
+    // Round 8: the same tiles as the quick buttons above them, so the two rows read as one family instead
+    // of a row of plain pills under a row of coloured tiles.
     LazyRow(
         contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         items(tabs, key = { it.name }) { tab ->
-            ShortcutCard(
-                QuickPlay(tab.icon, stringResource(tab.title), "", null) {
+            OrbTile(
+                icon = tab.icon,
+                label = stringResource(tab.title),
+                onClick = {
                     AeroSounds.play(AeroSounds.Kind.Tap)
                     onOpen(tab)
                 },
-                Modifier.width(150.dp),
+                modifier = Modifier.width(79.dp),
             )
         }
     }
@@ -708,6 +711,7 @@ private fun GameStudioCard(bestScore: Int, bestRank: String, onOpenPage: (Page) 
         GameTile("Bubbles Beat", "TIMING", "Pop each beat", AppIcons.SurroundSound, listOf(Color(0xFF075B77), Color(0xFF163D78)), Page.BeatGame),
         GameTile("Tiles Beat", "LANES", "Catch the falling line", AppIcons.LibraryMusic, listOf(Color(0xFF65428F), Color(0xFF25366F)), Page.BeatTiles),
         GameTile("Bubbles Orbit", "STEER", "Catch the beat on the ring", AppIcons.Shuffle, listOf(Color(0xFF8A4B34), Color(0xFF6C286E)), Page.BeatCatch),
+        GameTile("Bubbles Slice", "SWIPE", "Cut bubbles on the beat", AppIcons.Cut, listOf(Color(0xFF1F6F6A), Color(0xFF233B7A)), Page.BeatSlice),
     )
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -745,22 +749,15 @@ private fun GameStudioCard(bestScore: Int, bestRank: String, onOpenPage: (Page) 
     }
 }
 
-private class QuickPlay(
-    val icon: ImageVector,
-    val label: String,
-    val detail: String,
-    /** Null = the theme's accent. */
-    val tint: Color?,
-    val dim: Boolean = false,
-    val action: () -> Unit,
-)
+private class QuickPlay(val icon: ImageVector, val label: String, val action: () -> Unit)
 
 /** A mix waiting to be looked over before it plays: where it comes from, all its songs, and the 40 picked. */
 private class MixPreview(val from: String, val source: List<Track>, val picked: List<Track>)
 
 /**
- * Two columns of shortcut cards: one-tap ways to start music that the tab list doesn't have, each saying
- * what is inside. Mixes only use real songs, so audiobooks, long recordings and radio stay out.
+ * Glossy glass orbs, four across, one-tap ways to start music that the tab list doesn't have
+ * (the tabs themselves are all in the bar and in More). Mixes only use real songs, so audiobooks,
+ * long recordings and radio stay out. Decades and the sleep timer open a small glass picker.
  */
 @Composable
 private fun QuickPlays(tracks: List<Track>, albums: List<TrackGroup>, data: HomeSections) {
@@ -783,37 +780,32 @@ private fun QuickPlays(tracks: List<Track>, albums: List<TrackGroup>, data: Home
         if (list.isEmpty()) nothing() else preview = MixPreview(from, list, list.shuffled().take(40))
     }
 
-    fun count(n: Int) = when (n) { 0 -> "None yet"; 1 -> "1 song"; else -> "$n songs" }
-    val genreCount = remember(songs) { songs.filter { it.genre.isNotBlank() }.groupBy { it.genre }.count { it.value.size >= 5 } }
-
-    val cards = listOf(
-        QuickPlay(AppIcons.Sparkle, "Quick mix", count(songs.size), Color(0xFF3B83B8), songs.isEmpty()) { mix(songs, "Quick mix") },
-        QuickPlay(AppIcons.Album, "Surprise me", "A random album", Color(0xFF8A65B6), albums.isEmpty()) {
+    val orbs = listOf(
+        QuickPlay(AppIcons.Sparkle, "Quick mix") { mix(songs, "Quick mix") },
+        QuickPlay(AppIcons.Album, "Surprise me") {
             AeroSounds.play(AeroSounds.Kind.Tap)
             val pick = albums.filter { it.tracks.size >= 3 }.ifEmpty { albums }.randomOrNull()
             if (pick == null) nothing() else playback.playQueue(pick.tracks, 0, from = pick.name)
         },
-        QuickPlay(AppIcons.Heart, "Loved", count(data.lovedSongs.size), Color(0xFFC45D73), data.lovedSongs.isEmpty()) { mix(data.lovedSongs, "Loved mix") },
-        QuickPlay(AppIcons.Flame, "Fresh finds", "Newest additions", Color(0xFF3D947B), songs.isEmpty()) { mix(songs.sortedByDescending { it.dateAddedMs }.take(60), "Fresh finds") },
-        QuickPlay(AppIcons.History, "Hidden gems", "Never played", Color(0xFF5D70B3), data.neverPlayed.isEmpty()) { mix(data.neverPlayed, "Hidden gems") },
-        QuickPlay(AppIcons.Replay, "Decades", "Pick an era", Color(0xFFB17B45)) {
+        QuickPlay(AppIcons.Heart, "Loved") { mix(data.lovedSongs, "Loved mix") },
+        QuickPlay(AppIcons.Flame, "Fresh finds") { mix(songs.sortedByDescending { it.dateAddedMs }.take(60), "Fresh finds") },
+        QuickPlay(AppIcons.History, "Hidden gems") { mix(data.neverPlayed, "Hidden gems") },
+        QuickPlay(AppIcons.Replay, "Decades") {
             AeroSounds.play(AeroSounds.Kind.Tap)
             picker = "decades"
         },
         QuickPlay(
             AppIcons.Moon,
-            "Sleep timer",
             when (val timer = sleep) {
-                SleepTimer.Off -> "Off"
-                is SleepTimer.Minutes -> "${timer.minutes} min"
-                SleepTimer.EndOfTrack -> "At song end"
+                SleepTimer.Off -> "Sleep timer"
+                is SleepTimer.Minutes -> "Sleep \u00B7 ${timer.minutes} min"
+                SleepTimer.EndOfTrack -> "Sleep \u00B7 song end"
             },
-            null,
         ) {
             AeroSounds.play(AeroSounds.Kind.Tap)
             picker = "sleep"
         },
-        QuickPlay(AppIcons.MusicNote, "Genre roulette", if (genreCount == 1) "1 genre" else "$genreCount genres", Color(0xFF4A91A4), genreCount == 0) {
+        QuickPlay(AppIcons.MusicNote, "Genre roulette") {
             AeroSounds.play(AeroSounds.Kind.Tap)
             val genres = songs.filter { it.genre.isNotBlank() }.groupBy { it.genre }.filterValues { it.size >= 5 }
             val pick = genres.entries.randomOrNull()
@@ -827,12 +819,13 @@ private fun QuickPlays(tracks: List<Track>, albums: List<TrackGroup>, data: Home
     Column(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        cards.chunked(2).forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { card -> ShortcutCard(card, Modifier.weight(1f)) }
+        orbs.chunked(4).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                row.forEach { orb -> OrbTile(orb.icon, orb.label, orb.action, Modifier.weight(1f)) }
+                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
@@ -1006,47 +999,80 @@ internal fun PickerDialog(
     }
 }
 
-/** Icon on its own colour, name, and what a tap will get you. It dips a little when pressed. */
+/** One glossy orb with its label underneath; it squishes a little when pressed. */
 @Composable
-private fun ShortcutCard(card: QuickPlay, modifier: Modifier = Modifier) {
-    val ink = MaterialTheme.colorScheme.onSurface
-    val tint = card.tint ?: MaterialTheme.colorScheme.primary
+private fun OrbTile(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val accent = MaterialTheme.colorScheme.primary
+    val tint = when (label.substringBefore(" ·")) {
+        "Quick mix" -> Color(0xFF3B83B8)
+        "Surprise me" -> Color(0xFF8A65B6)
+        "Loved" -> Color(0xFFC45D73)
+        "Fresh finds" -> Color(0xFF3D947B)
+        "Hidden gems" -> Color(0xFF5D70B3)
+        "Decades" -> Color(0xFFB17B45)
+        "Genre roulette" -> Color(0xFF4A91A4)
+        else -> accent
+    }
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.96f else 1f, spring(), label = "shortcutPress")
-    val shape = RoundedCornerShape(16.dp)
-    Row(
-        modifier
-            .graphicsLayer { scaleX = scale; scaleY = scale }
-            .clip(shape)
-            .background(ink.copy(alpha = 0.09f))
-            .border(1.dp, ink.copy(alpha = 0.14f), shape)
-            .clickable(interactionSource = interaction, indication = null, onClick = card.action)
-            .padding(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.94f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "quickTilePress",
+    )
+    Column(
+        modifier = modifier.clip(RoundedCornerShape(18.dp))
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .padding(horizontal = 3.dp, vertical = 3.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         Box(
-            Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(tint.copy(alpha = if (card.dim) 0.45f else 1f)),
+            Modifier.size(66.dp).graphicsLayer { scaleX = scale; scaleY = scale }
+                .clip(RoundedCornerShape(21.dp))
+                .background(Brush.linearGradient(listOf(tint.copy(alpha = 0.90f), tint.copy(alpha = 0.38f))))
+                .border(1.dp, Color.White.copy(alpha = 0.42f), RoundedCornerShape(21.dp)),
             contentAlignment = Alignment.Center,
-        ) { Icon(card.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp)) }
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                card.label,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+        ) {
+            Box(Modifier.fillMaxSize().drawBehind {
+                drawOval(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.36f), Color.Transparent)), topLeft = Offset(size.width * 0.12f, size.height * 0.02f), size = Size(size.width * 0.76f, size.height * 0.50f))
+                drawCircle(Color.White.copy(alpha = 0.12f), radius = size.minDimension * 0.42f, center = Offset(size.width * 0.5f, size.height * 0.5f), style = Stroke(1.dp.toPx()))
+            })
+            Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp))
+            // Round 9: each quick tile carries a little bubble of its own colour, rising on the glass,
+            // and a play glyph in the corner so the row reads as "start this" rather than "go here".
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .drawBehind {
+                        val bub = size.minDimension * 0.15f
+                        val cx = size.width * 0.76f
+                        val cy = size.height * 0.24f
+                        drawCircle(tint.copy(alpha = 0.45f), radius = bub, center = Offset(cx, cy))
+                        drawCircle(Color.White.copy(alpha = 0.55f), radius = bub * 0.55f, center = Offset(cx, cy), style = Stroke(1.dp.toPx()))
+                        drawCircle(Color.White.copy(alpha = 0.85f), radius = bub * 0.16f, center = Offset(cx - bub * 0.3f, cy - bub * 0.34f))
+                    },
             )
-            if (card.detail.isNotEmpty()) Text(
-                card.detail,
-                style = MaterialTheme.typography.labelSmall,
-                color = ink.copy(alpha = 0.72f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Box(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(5.dp)
+                    .size(16.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color.White.copy(alpha = 0.85f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(AppIcons.Play, contentDescription = null, tint = tint, modifier = Modifier.size(11.dp))
+            }
         }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium.copy(shadow = Shadow(Color.Black.copy(alpha = 0.42f), Offset(0f, 1.2f), 3f)),
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            modifier = Modifier.padding(horizontal = 1.dp),
+        )
     }
 }
 

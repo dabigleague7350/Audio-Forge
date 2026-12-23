@@ -81,7 +81,7 @@ fun GameStartScreen(
     val white = Color.White
     val soft = Color.White.copy(alpha = 0.72f)
     val card = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = 0.09f)).padding(horizontal = 16.dp, vertical = 12.dp)
-    val gameName = when (mode) { 0 -> "Bubbles Beat"; 1 -> "Tiles Beat"; else -> "Bubbles Orbit" }
+    val gameName = when (mode) { 0 -> "Bubbles Beat"; 1 -> "Tiles Beat"; 3 -> "Bubbles Slice"; else -> "Bubbles Orbit" }
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.30f), Color.Black.copy(alpha = 0.55f))))) {
@@ -229,6 +229,20 @@ fun GameStartScreen(
                 Text("Sound before the ring closes: move it later (+). Sound after it: earlier (-). Bluetooth usually needs a later setting.", color = soft, fontSize = 12.sp)
             }
 
+            // What shows on screen while you play (these were in the pause menu too; this is their home now).
+            Column(card, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("On screen", color = white, fontWeight = FontWeight.SemiBold)
+                ScreenToggle("Score display", "Score, combo and accuracy along the top.", settings.beatShowHud, white, soft, accent) { on ->
+                    container.store.update { it.copy(beatShowHud = on) }
+                }
+                ScreenToggle("300 / 100 / 50 labels", "How close each hit was, by the bubble.", settings.beatShowJudgement, white, soft, accent) { on ->
+                    container.store.update { it.copy(beatShowJudgement = on) }
+                }
+                ScreenToggle("Result card", "Your rank and totals when the song ends.", settings.beatResultCard, white, soft, accent) { on ->
+                    container.store.update { it.copy(beatResultCard = on) }
+                }
+            }
+
             // Lyrics.
             Row(card, verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -249,9 +263,10 @@ fun GameStartScreen(
                 Text("How it works", color = white, fontWeight = FontWeight.SemiBold)
                 Text(
                     when (mode) {
-                        0 -> "Tap each bubble as its ring closes: 300 on the beat, 100 a little off, 50 barely. Every hit raises the combo and multiplies your points. Keep the bubbles readable and follow the music, not a hold gesture."
-                        1 -> "Tap the lane as a tile reaches its pad. Long notes are holds: keep your finger down until the bar ends. Chords can arrive together on stronger passages."
-                        else -> "Swipe through each connected group in the numbered order. Each bubble is judged against its own beat; a clean chain keeps your combo alive. Gold bubbles give bonus points. Your rank comes from accuracy: SS, S, A, B, C or D."
+                        0 -> "Tap each bubble as its ring closes: 300 on the beat, 100 a little off, 50 barely. Amber bubbles with a dashed ring are holds: tap, then keep your finger on them until the arc is full. Every hit raises the combo and multiplies your points."
+                        3 -> "Bubbles are thrown up from below and hang at the top of their arc on the beat. Swipe through them there for 300; earlier or later is 100 or 50. A quick run of bubbles comes in a line, so one long swipe takes them all. Never cut the spiky urchins. Gold bubbles give double points."
+                        1 -> "Tap the lane as a tile reaches its pad. Amber tiles marked HOLD are long notes: keep your finger down until the ring round the pad closes (letting go just before still counts). Chords can arrive together on stronger passages."
+                        else -> "Point anywhere and the shell on the ring turns that way: catch each bubble as it reaches the ring. Bubbles with an amber tail are holds: keep your finger on that spot until the arc fills. Gold bubbles give bonus points. Your rank comes from accuracy: SS, S, A, B, C or D."
                     },
                     color = soft, fontSize = 13.sp,
                 )
@@ -353,5 +368,17 @@ private fun GameStat(label: String, value: String, colour: Color, soft: Color) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(value, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = colour)
         Text(label, fontSize = 12.sp, color = soft)
+    }
+}
+
+/** One switch of the "On screen" card. */
+@Composable
+private fun ScreenToggle(title: String, line: String, checked: Boolean, white: Color, soft: Color, accent: Color, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = white)
+            Text(line, color = soft, fontSize = 12.sp)
+        }
+        Switch(checked = checked, onCheckedChange = onChange, colors = SwitchDefaults.colors(checkedTrackColor = accent))
     }
 }
