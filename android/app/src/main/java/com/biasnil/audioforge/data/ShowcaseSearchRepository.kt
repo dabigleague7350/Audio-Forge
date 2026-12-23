@@ -47,17 +47,15 @@ object ShowcaseSearchRepository {
      * Tries the Internet Archive first (an open API that does not block apps and downloads as a plain file), then
      * YouTube's own results page, then public Piped mirrors, so one broken route no longer means "never works".
      */
-    suspend fun search(query: String, limit: Int = 10): List<ShowcaseVideo> {
+    suspend fun search(query: String, limit: Int = 20): List<ShowcaseVideo> {
         val clean = query.trim()
         require(clean.isNotEmpty()) { "Enter a song or level to search for." }
         var failure: Exception? = null
         val fetchLimit = maxOf(limit.coerceIn(1, 20), 15)
         try {
-            val archived = rankForQuery(clean, searchArchive(clean, fetchLimit), limit)
-            if (archived.isNotEmpty()) return archived
-        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { failure = e }
-        try {
-            val direct = rankForQuery(clean, searchYoutube(clean, fetchLimit), limit)
+            val raw = searchYoutube(clean, 20)
+            // Best title matches first, then the rest in YouTube's own order.
+            val direct = (rankForQuery(clean, raw, limit) + raw).distinctBy { it.videoId }.take(limit.coerceIn(1, 20))
             if (direct.isNotEmpty()) return direct
         } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { failure = e }
         for (host in PIPED_HOSTS) {
@@ -74,6 +72,10 @@ object ShowcaseSearchRepository {
                 if (found.isNotEmpty()) return found
             } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { failure = failure ?: e }
         }
+        try {
+            val archived = rankForQuery(clean, searchArchive(clean, fetchLimit), limit)
+            if (archived.isNotEmpty()) return archived
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { failure = e }
         if (failure != null) throw IOException("Video search is unreachable right now (${failure.message}). Check the connection and try again.")
         return emptyList()
     }
@@ -226,68 +228,28 @@ object ShowcaseSearchRepository {
         }
     }
 
+    /** YouTube's JSON search, the one its website calls: no key and no page to scrape. */
     private suspend fun searchYoutube(clean: String, limit: Int): List<ShowcaseVideo> = withContext(Dispatchers.IO) {
-        val address = "https://www.youtube.com/results?search_query=" + URLEncoder.encode(clean, "UTF-8")
-        val connection = (URL(address).openConnection() as HttpURLConnection).apply {
+        val connection = (URL("https://www.youtube.com/youtubei/v1/search?prettyPrint=false").openConnection() as HttpURLConnection).apply {
             connectTimeout = 9_000
             readTimeout = 12_000
-            requestMethod = "GET"
-            setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 Chrome/124.0 Mobile Safari/537.36")
-            setRequestProperty("Accept-Language", "en-US,en;q=0.9")
-            // Skips the cookie-consent interstitial that returns a page with no results in it.
-            setRequestProperty("Cookie", "CONSENT=YES+cb; SOCS=CAI")
+            requestMethod = "POST"
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0 Safari/537.36")
         }
-        val html = try {
-            val code = connection.responseCode
-            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-            val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-            if (code !in 200..299) throw IOException("Video search returned HTTP $code.")
-            body
+        try {
+            val client = JSONObject().put("clientName", "WEB").put("clientVersion", "2.20250101.00.00").put("hl", "en")
+            val body = JSONObject().put("context", JSONObject().put("client", client)).put("query", clean)
+            connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            if (connection.responseCode !in 200..299) throw IOException("YouTube returned HTTP ${connection.responseCode}")
+            val reply = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            val collected = LinkedHashMap<String, ShowcaseVideo>()
+            collectVideos(JSONObject(reply), collected, limit.coerceIn(1, 20))
+            collected.values.toList()
         } finally {
             connection.disconnect()
         }
-        val initialData = extractInitialData(html) ?: throw IOException("The video service did not return searchable results. Try again later.")
-        val collected = LinkedHashMap<String, ShowcaseVideo>()
-        collectVideos(initialData, collected, limit.coerceIn(1, 20))
-        collected.values.toList()
-    }
-
-    private fun extractInitialData(html: String): JSONObject? {
-        val markers = listOf("var ytInitialData =", "ytInitialData =", "window[\"ytInitialData\"] =")
-        for (marker in markers) {
-            val at = html.indexOf(marker)
-            if (at < 0) continue
-            val start = html.indexOf('{', at + marker.length)
-            if (start < 0) continue
-            val end = jsonObjectEnd(html, start)
-            if (end > start) return runCatching { JSONObject(html.substring(start, end + 1)) }.getOrNull()
-        }
-        return null
-    }
-
-    /** Finds a balanced JSON object while ignoring braces inside quoted strings. */
-    private fun jsonObjectEnd(source: String, start: Int): Int {
-        var depth = 0
-        var quoted = false
-        var escaped = false
-        for (i in start until source.length) {
-            val c = source[i]
-            if (quoted) {
-                if (escaped) escaped = false
-                else if (c == '\\') escaped = true
-                else if (c == '"') quoted = false
-            } else {
-                when (c) {
-                    '"' -> quoted = true
-                    '{' -> depth++
-                    '}' -> {
-                        depth--
-                        if (depth == 0) return i
-                    }
-                }
-            }
-        }
-        return -1
     }
 
     private fun collectVideos(value: Any?, output: LinkedHashMap<String, ShowcaseVideo>, limit: Int) {

@@ -267,6 +267,7 @@ fun WaveformSeekBar(
     val display = remember { mutableFloatStateOf(positionNow().toFloat()) }
     // After a seek: keep the clock on the chosen place until this time (frame nanos, 0 = no hold).
     val holdUntil = remember { longArrayOf(0L) }
+    val glideUntil = remember { longArrayOf(0L) }
     val lastTrack = remember { arrayOf(trackKey) }
     LaunchedEffect(isPlaying) {
         var last = withFrameNanos { it }
@@ -278,6 +279,8 @@ fun WaveformSeekBar(
                 // A tap/skip owns the playhead briefly while its glide runs. Advancing the clock
                 // underneath that animation used to double the motion, then snap to the engine's
                 // delayed seek position: the waveform appeared to teleport and jitter.
+                // After a glide, keep scrolling while the engine catches up (no freeze, then jump).
+                if (now > glideUntil[0] && now <= holdUntil[0]) display.floatValue += dt * latestRate
                 if (now > holdUntil[0]) {
                     var next = display.floatValue + dt * latestRate
                     val target = latestPositionNow().toFloat()
@@ -330,6 +333,7 @@ fun WaveformSeekBar(
             val target = skipTargetMs.coerceIn(0L, latestDuration).toFloat()
             holdUntil[0] = System.nanoTime() + 650_000_000L
             skipGlide.snapTo(0f)
+            glideUntil[0] = System.nanoTime() + 240_000_000L
             skipGlide.animateTo(1f, tween(durationMillis = 240, easing = FastOutSlowInEasing)) {
                 display.floatValue = from + (target - from) * value
             }
@@ -416,6 +420,7 @@ fun WaveformSeekBar(
                     }
                     scope.launch {
                         glide.snapTo(0f)
+                        glideUntil[0] = System.nanoTime() + 260_000_000L
                         glide.animateTo(1f, tween(durationMillis = 260, easing = FastOutSlowInEasing)) {
                             display.floatValue = from + (goal - from) * value
                         }
@@ -449,7 +454,7 @@ fun WaveformSeekBar(
                             haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                         }
                         // Same speed whichever way or however fast you drag, so dragging back returns to the same spot.
-                        val effective = precision * SCRUB_GAIN
+                        val effective = precision * SCRUB_GAIN * 2f
                         // Dragging the bars to the right goes back in the song.
                         val msPerPx = MS_PER_BAR / PITCH_DP.dp.toPx()
                         shown = (shown - amount * msPerPx * effective).coerceIn(0f, latestDuration.toFloat())
@@ -468,11 +473,11 @@ fun WaveformSeekBar(
                         val swipe = swipeTracker.calculateVelocity().x
                         val precise = finePrecision.floatValue < 1f
                         finePrecision.floatValue = 1f
-                        if (!precise && abs(swipe) > 1100f && latestDuration > 0L) {
+                        if (!precise && abs(swipe) > 500f && latestDuration > 0L) {
                             // A quick swipe, let go: the bars keep going and slow to a stop (the faster the swipe, the further),
                             // and the song seeks where they come to rest. Touching the bar again catches them.
                             val msPerPx = MS_PER_BAR / PITCH_DP.dp.toPx()
-                            val songSpeed = (-swipe * msPerPx * SCRUB_GAIN).coerceIn(-60_000f, 60_000f)
+                            val songSpeed = (-swipe * msPerPx * SCRUB_GAIN * 2f).coerceIn(-60_000f, 60_000f)
                             val startAt = latestDrag ?: shown
                             flingLast[0] = startAt
                             flingJob[0] = scope.launch {
@@ -610,9 +615,9 @@ fun WaveformSeekBar(
             }
         }
         // Bars (and rails) fade in from the left edge and out toward it on the right, instead of being cut off.
-        val fadeAt = 0.16f
+        val fadeAt = 0.28f
         drawRect(
-            Brush.horizontalGradient(colorStops = arrayOf(0f to Color.Transparent, fadeAt to Color.Black, 1f - fadeAt to Color.Black, 1f to Color.Transparent)),
+            Brush.horizontalGradient(colorStops = arrayOf(0f to Color.Transparent, fadeAt / 2f to Color.Black.copy(alpha = 0.25f), fadeAt to Color.Black, 1f - fadeAt to Color.Black, 1f - fadeAt / 2f to Color.Black.copy(alpha = 0.25f), 1f to Color.Transparent)),
             blendMode = BlendMode.DstIn,
         )
         // The playhead.

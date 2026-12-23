@@ -1,25 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Launcher shortcut icon, in the launcher icon's style: an aqua-to-blue glass bubble with a white symbol. -->
+<!-- Launcher shortcut icon, matching the app icon: navy tile, teal symbol. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="48dp"
     android:height="48dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <path android:pathData="M12,12m-11.2,0a11.2,11.2 0,1 1,22.4 0a11.2,11.2 0,1 1,-22.4 0">
-        <aapt:attr name="android:fillColor">
-            <gradient android:startX="4" android:startY="1" android:endX="20" android:endY="23" android:type="linear">
-                <item android:offset="0.0" android:color="#FF4FE0FF" />
-                <item android:offset="0.55" android:color="#FF1E8CF0" />
-                <item android:offset="1.0" android:color="#FF0B2A78" />
-            </gradient>
-        </aapt:attr>
-    </path>
-    <path android:pathData="M12,12m-11.2,0a11.2,11.2 0,1 1,22.4 0a11.2,11.2 0,1 1,-22.4 0"
-        android:strokeColor="#99FFFFFF" android:strokeWidth="0.6" />
-    <path android:pathData="M5.2,9.6 A8,8 0 0 1 10,4.2"
-        android:strokeColor="#E6FFFFFF" android:strokeWidth="0.9" android:strokeLineCap="round" />
+    <path android:fillColor="#FF0E1A2B"
+        android:pathData="M6.3,0.8h11.4a5.5,5.5 0 0 1 5.5,5.5v11.4a5.5,5.5 0 0 1 -5.5,5.5h-11.4a5.5,5.5 0 0 1 -5.5,-5.5v-11.4a5.5,5.5 0 0 1 5.5,-5.5z" />
     <group android:pivotX="12" android:pivotY="12" android:scaleX="0.56" android:scaleY="0.56">
-        <path android:fillColor="#FFFFFFFF" android:pathData="M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM17,13h-4v4h-2v-4H7v-2h4V7h2v4h4v2z" />
+        <path android:fillColor="#FF63D9D3" android:pathData="M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM17,13h-4v4h-2v-4H7v-2h4V7h2v4h4v2z" />
     </group>
 </vector>

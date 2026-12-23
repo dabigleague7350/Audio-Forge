@@ -247,6 +247,9 @@ private fun WallpaperLayer(
 
     LaunchedEffect(videoUri) {
         player.setMediaItem(MediaItem.fromUri(videoUri))
+        val edit = context.getSharedPreferences(WALL_PREFS, 0)
+        player.volume = edit.getFloat("vol:$videoUri", 0f)
+        player.setPlaybackSpeed(edit.getFloat("speed:$videoUri", 1f))
         player.prepare()
         player.playWhenReady = shouldPlay
     }

@@ -190,6 +190,13 @@ private fun LevelShowcase() {
         listOf(cleanGame, cleanTitle).filter { it.isNotBlank() }.distinct().joinToString(" ")
             .ifBlank { cleanArtist }
     }
+    var editing by remember { mutableStateOf<Pair<Uri, String>?>(null) }
+    editing?.let { (video, song) ->
+        WallpaperEditor(video) { out ->
+            if (out != null && out != video) container.wallpapers.assignToSong(out, song)
+            editing = null
+        }
+    }
     var query by rememberSaveable(current?.title, current?.artist, level) { mutableStateOf(suggestedQuery) }
     val edited = query.trim() != suggestedQuery.trim()
     val finder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -261,7 +268,7 @@ private fun LevelShowcase() {
             try {
                 var found: List<com.biasnil.audioforge.data.ShowcaseVideo> = emptyList()
                 for (words in wordings.filter { it.isNotBlank() }.distinct()) {
-                    found = com.biasnil.audioforge.data.ShowcaseSearchRepository.search(words, limit = 10)
+                    found = com.biasnil.audioforge.data.ShowcaseSearchRepository.search(words, limit = 20)
                     if (found.isNotEmpty()) break
                 }
                 results = found
@@ -331,12 +338,14 @@ private fun LevelShowcase() {
                     // Internet Archive items download as plain files (no yt-dlp, no FFmpeg), in every build.
                     ArchiveDownloadButton(video.videoId) { uri ->
                         container.wallpapers.assignToSong(uri, current.uri)
+                        editing = uri to current.uri
                         AeroSounds.play(AeroSounds.Kind.AlbumOpen)
                     }
                 } else if (LinkDownloadFeature.AVAILABLE) {
                     // Applied straight away, to the song that is playing and to no other.
                     LinkDownloadFeature.WallpaperVideoDownloadButton(video.watchUrl, video.seconds) { uri ->
                         container.wallpapers.assignToSong(uri, current.uri)
+                        editing = uri to current.uri
                         AeroSounds.play(AeroSounds.Kind.AlbumOpen)
                     }
                 }

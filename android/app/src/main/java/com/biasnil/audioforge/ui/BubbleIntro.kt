@@ -45,13 +45,13 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /** How long the whole intro runs: the length of its sound. */
-private const val INTRO_SECONDS = 3.2f
+private const val INTRO_SECONDS = 2.4f
 
 /** How long the bubbles take to sweep up over the deck (the loud rush at the start of the sound). */
-private const val BUBBLE_SECONDS = 2.2f
+private const val BUBBLE_SECONDS = 2.4f
 
 /** When the deck starts to zoom away and the app slides up underneath it. */
-private const val EXIT_AT = 2.75f
+private const val EXIT_AT = 1.9f
 
 /** How quickly a tap (or Back) clears the intro. */
 private const val SKIP_SECONDS = 0.22f
@@ -129,11 +129,11 @@ fun BubbleIntroOverlay() {
     val appDark by rememberUpdatedState(isDark(container.store.settings.value.appearance))
     val bubbles = remember {
         val random = Random(1999)
-        val list = ArrayList<TransitBubble>(338)
+        val list = ArrayList<TransitBubble>(508)
         // A thick stream, and every single bubble starts *below* the bottom edge (Round 8: they used to
         // begin halfway up the screen, so the stream looked like it came out of the middle). Each one waits
         // its own depth under the screen, so they arrive in a long, steady column instead of all at once.
-        for (k in 0 until 320) {
+        for (k in 0 until 480) {
             val big = random.nextFloat()
             val depth = 0.35f + random.nextFloat() * 0.65f
             list.add(
@@ -152,7 +152,7 @@ fun BubbleIntroOverlay() {
             )
         }
         // Two dozen heroes floating slowly through the stream, also from below.
-        for (k in 0 until 18) {
+        for (k in 0 until 28) {
             list.add(
                 TransitBubble(
                     x = 0.04f + random.nextFloat() * 0.92f,
