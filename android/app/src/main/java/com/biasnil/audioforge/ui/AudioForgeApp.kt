@@ -709,10 +709,11 @@ private fun AppBackdropBody(modifier: Modifier = Modifier) {
         // Decorative scenery uses the same selected accent, not a hard-coded blue, whenever the look has its own colour.
         val tint: androidx.compose.ui.graphics.Color? = if (settings.skyTint || ownColour) accent else null
         when {
-            settings.extraLook == 1 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> AuroraCurtainBackground(light = light, veil = veil, tint = tint)
-            settings.extraLook == 2 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> MetroTilesBackground(light = light, veil = veil, tint = tint)
-            settings.extraLook == 3 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> DarkAeroBackground(light = light, veil = veil, tint = tint)
-            settings.extraLook == 4 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> TechnozenCircuitBackground(light = light, veil = veil, tint = tint)
+            // Special themes, old and new mixed (see MixedScenes.kt): the detailed scenes with the accent's colour sync on top.
+            settings.extraLook == 1 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> ColourSynced(tint, light) { AuroraScene(light = light, veil = veil, tint = tint) }
+            settings.extraLook == 2 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> ColourSynced(tint, light) { MetroScene(light = light, veil = veil, tint = tint) }
+            settings.extraLook == 3 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> ColourSynced(tint, light) { DarkAeroScene(light = light, veil = veil, tint = tint) }
+            settings.extraLook == 4 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> ColourSynced(tint, light) { TechnozenScene(light = light, veil = veil, tint = tint) }
             settings.extraLook == 6 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> CosmosBackground(light = light, veil = veil, tint = tint)
             settings.extraLook == 7 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> SynthwaveBackground(light = light, veil = veil, tint = tint)
             settings.ecoLook -> EcoMeadowBackground(light = light, veil = veil, tint = tint)
@@ -738,19 +739,17 @@ private fun AppBackdropBody(modifier: Modifier = Modifier) {
         androidx.compose.runtime.SideEffect { AeroBubbles.skin = lookId }
         // Aero, Aqua, Eco, Aurora and Dark Aero already float their field inside their own scenery.
         // Metro, Technozen and Classic never had one, so they get the same seven bubbles here.
-        // Track Fusion: the redone scenes (Aero, Aqua, Eco, Aurora, Metro, Technozen, Cosmos, Synthwave, Classic) do not
-        // paint a field, so they all get the shared one here. Only Dark Aero's old scene still does.
-        val sceneHasBubbles = settings.frutigerAero && settings.extraLook == 3 && !settings.ecoLook && !settings.aquaLook
+        // Track Fusion: the redone scenes (Aero, Aqua, Eco, Cosmos, Synthwave, Classic) do not paint a field, so they get the
+        // shared one here. The detailed Aurora and Dark Aero scenes bring back their own; Metro and Technozen do not have one.
+        val sceneHasBubbles = settings.frutigerAero && (settings.extraLook == 1 || settings.extraLook == 3) && !settings.ecoLook && !settings.aquaLook
         if (!sceneHasBubbles && !BackdropPolicy.albumPage && !BackdropPolicy.nowPlayingPage && !BackdropPolicy.minigamePage) {
             BubbleField(Modifier.fillMaxSize())
         }
         LivingAccent(
             when {
                 !settings.frutigerAero -> ThemeObjectKind.NONE
-                settings.extraLook == 1 && !settings.ecoLook && !settings.aquaLook -> ThemeObjectKind.AURORA
-                settings.extraLook == 2 && !settings.ecoLook && !settings.aquaLook -> ThemeObjectKind.METRO
-                settings.extraLook == 3 && !settings.ecoLook && !settings.aquaLook -> ThemeObjectKind.DARK_AERO
-                settings.extraLook == 4 && !settings.ecoLook && !settings.aquaLook -> ThemeObjectKind.TECHNOZEN
+                // The detailed Aurora, Metro, Dark Aero and Technozen scenes carry their own living things.
+                settings.extraLook in 1..4 && !settings.ecoLook && !settings.aquaLook -> ThemeObjectKind.NONE
                 settings.extraLook == 6 && !settings.ecoLook && !settings.aquaLook -> ThemeObjectKind.AURORA
                 settings.extraLook == 7 && !settings.ecoLook && !settings.aquaLook -> ThemeObjectKind.DARK_AERO
                 settings.ecoLook -> ThemeObjectKind.ECO
@@ -761,13 +760,14 @@ private fun AppBackdropBody(modifier: Modifier = Modifier) {
         // Round 8: no cover art behind a minigame or in Clear mode any more. The game keeps the look's own
         // background, so the bubbles sit on the theme and nothing loud is going on behind them.
         //
-        // Neo: a lighting pass over whatever look is on -- three shafts of light, drifting caustics and one
-        // gliding specular band. It never repaints the screen; it only adds light on top of it.
+        // Ray tracing: a lit-scene pass over whatever look is on -- a moving light, volumetric rays, specular
+        // reflections, a lens flare and bounce light. It never repaints the screen; it only adds light on top of it.
         NeoLightOverlay(
             light = light,
             accent = accent,
             strength = if (settings.neoLight) settings.neoLightPercent / 100f else 0f,
             modifier = Modifier.fillMaxSize(),
+            quality = settings.rayQuality,
         )
     }
 }
@@ -1077,48 +1077,99 @@ private fun LibraryScreen(onOpenPage: (Page) -> Unit, onRequestAudioPermission: 
 private const val MORE_KEY = "More"
 
 /**
- * The More tab: the tabs that don't fit in the bar, plus the four pages people look for most.
- * Round 9 turned it into a page of its own, with a header that fills the space above the mini-player.
+ * The More tab: the pages that don't fit in the bar, and Settings. Round 11 moved Settings in here: its categories are
+ * drawn with the very same tile as every other page, and one search field at the top finds pages and settings alike.
  */
 @Composable
 private fun MoreList(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit, onOpenPage: (Page) -> Unit) {
-    val accent = MaterialTheme.colorScheme.primary
-    // Keep this as a focused list of destinations; search and the oversized “Everything else”
-    // header made the useful library/settings pages harder to reach.
     val groups = listOf(
         "Your library" to listOf(LibraryTab.Songs, LibraryTab.Albums, LibraryTab.Artists, LibraryTab.Genres, LibraryTab.Folders, LibraryTab.Playlists),
         "Listening" to listOf(LibraryTab.Podcasts, LibraryTab.Audiobooks, LibraryTab.Radio, LibraryTab.Charts),
         "Sound" to listOf(LibraryTab.Equalizer, LibraryTab.Effects),
-        "Look and extras" to listOf(LibraryTab.Wallpapers, LibraryTab.Settings),
+        "Look and extras" to listOf(LibraryTab.Wallpapers),
     ).map { (name, wanted) -> name to wanted.filter { it in tabs } }.filter { it.second.isNotEmpty() }
     val palette = listOf(
         Color(0xFF4C8DFF), Color(0xFFB45BFF), Color(0xFF2FBF8F), Color(0xFFFF9F43),
         Color(0xFF00B3C6), Color(0xFFFF6B9A), Color(0xFF7C6BFF), Color(0xFF3DB2FF),
         Color(0xFFFFC247), Color(0xFFEF5D6B), Color(0xFF39C08A), Color(0xFF9C7BFF),
     )
+    var query by rememberSaveable { mutableStateOf("") }
     Column(Modifier.fillMaxSize()) {
         TabHeader(stringResource(R.string.tab_more), icon = AppIcons.MoreHoriz)
-        androidx.compose.foundation.lazy.LazyColumn(
-            modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
-            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
-        ) {
-            groups.forEach { (name, members) ->
-                item(key = "head-$name") { MoreSectionHeader(name, members.size) }
-                // One grouped card per section (rows divided by hairlines) instead of a stack of
-                // separate floating cards: the sections read as sections and the page is shorter.
-                item(key = "group-$name") {
-                    MoreGroupCard(members) { index, tab ->
-                        MoreRow(tab, palette[(index + name.length) % palette.size], onClick = { AeroSounds.play(AeroSounds.Kind.Tap); onOpen(tab) })
+        MoreSearchField(query, { query = it }, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        if (query.isNotBlank()) {
+            MoreSearchResults(
+                query = query,
+                tabs = tabs,
+                palette = palette,
+                onOpen = onOpen,
+                onOpenPage = onOpenPage,
+                onClear = { query = "" },
+                modifier = Modifier.weight(1f),
+            )
+        } else {
+            androidx.compose.foundation.lazy.LazyColumn(
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+            ) {
+                groups.forEach { (name, members) ->
+                    item(key = "head-$name") { MoreSectionHeader(name, members.size) }
+                    item(key = "group-$name") {
+                        MoreGroupCard(members) { index, tab ->
+                            MoreRow(tab, palette[(index + name.length) % palette.size], onClick = { AeroSounds.play(AeroSounds.Kind.Tap); onOpen(tab) })
+                        }
                     }
                 }
+                item(key = "head-settings") { MoreSectionHeader("Settings", -1) }
+                item(key = "group-settings") { MoreSettingsTiles(onOpenPage) }
             }
-
         }
     }
 }
 
-/** A section title on More: the name, and how many pages are in it. */
+/** What typing in More's search shows: the pages whose name or line matches, then the settings that match. */
+@Composable
+private fun MoreSearchResults(
+    query: String,
+    tabs: List<LibraryTab>,
+    palette: List<Color>,
+    onOpen: (LibraryTab) -> Unit,
+    onOpenPage: (Page) -> Unit,
+    onClear: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val needle = query.trim().lowercase()
+    val named = tabs.filter { it != LibraryTab.Settings }.map { it to stringResource(it.title) }
+    val pages = named.filter { (tab, name) -> name.lowercase().contains(needle) || moreCaption(tab).lowercase().contains(needle) }
+    androidx.compose.foundation.lazy.LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+    ) {
+        if (pages.isNotEmpty()) {
+            item(key = "found-pages") { MoreSectionHeader("Pages", pages.size) }
+            items(pages.size, key = { "found-page-$it" }) { i ->
+                val (tab, name) = pages[i]
+                MoreWideTile(
+                    icon = tab.icon,
+                    title = name,
+                    caption = moreCaption(tab),
+                    tint = palette[i % palette.size],
+                    onClick = { AeroSounds.play(AeroSounds.Kind.Tap); onOpen(tab) },
+                )
+            }
+        }
+        item(key = "found-settings-head") { MoreSectionHeader("Settings", -1) }
+        item(key = "found-settings") {
+            SettingsSearchResults(query) { result ->
+                if (result.sectionKey.isEmpty()) onClear() else onOpenPage(Page.SettingsSectionPage(result.sectionKey, result.id))
+            }
+        }
+    }
+}
+
+/** A section title on More: the name, and how many pages are in it (nothing when [count] is negative). */
 @Composable
 private fun MoreSectionHeader(name: String, count: Int) {
     Row(
@@ -1127,17 +1178,17 @@ private fun MoreSectionHeader(name: String, count: Int) {
     ) {
         Text(
             text = name.uppercase(),
-            color = MaterialTheme.colorScheme.primary,
+            color = readableInk(),
             fontSize = 11.sp,
             fontWeight = FontWeight.Black,
             letterSpacing = 1.6.sp,
             modifier = Modifier.weight(1f),
         )
-        Text("$count", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        if (count >= 0) Text("$count", color = readableInk().copy(alpha = 0.55f), fontSize = 11.sp, fontWeight = FontWeight.Bold)
     }
 }
 
-/** The rows of one More section on a single glass card, separated by hairlines. */
+/** The tiles of one More section, two to a line. */
 @Composable
 private fun MoreGroupCard(members: List<LibraryTab>, row: @Composable (Int, LibraryTab) -> Unit) {
     Column(Modifier.fillMaxWidth()) {
@@ -1148,49 +1199,20 @@ private fun MoreGroupCard(members: List<LibraryTab>, row: @Composable (Int, Libr
                     if (column > 0) Spacer(Modifier.size(10.dp))
                     Box(Modifier.weight(1f)) { row(line * 2 + column, tab) }
                 }
+                // An odd tile out keeps the width of the ones above it.
+                if (pair.size == 1) {
+                    Spacer(Modifier.size(10.dp))
+                    Spacer(Modifier.weight(1f))
+                }
             }
         }
     }
 }
 
-/** One page on the More shelf: icon, name, what is inside it, and a chevron. */
+/** One page on the More shelf: icon, name and what is inside it, drawn with the tile Settings uses too. */
 @Composable
 private fun MoreRow(tab: LibraryTab, tint: Color, onClick: () -> Unit) {
-    val shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 132.dp)
-            .clip(shape)
-            .background(glassColor())
-            .background(Brush.linearGradient(listOf(tint.copy(alpha = 0.28f), Color.Transparent)))
-            .aeroGloss(24.dp, strength = 0.65f)
-            .clickable(onClick = onClick)
-            .padding(16.dp),
-    ) {
-        Box(
-            Modifier
-                .size(50.dp)
-                .clip(androidx.compose.foundation.shape.CircleShape)
-                .background(Brush.verticalGradient(listOf(tint, tint.copy(alpha = 0.55f)))),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(tab.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
-        }
-        Spacer(Modifier.height(12.dp))
-        Text(stringResource(tab.title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
-        val caption = moreCaption(tab)
-        if (caption.isNotEmpty()) {
-            Text(
-                caption,
-                fontSize = 12.sp,
-                lineHeight = 15.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-            )
-        }
-    }
+    MoreTile(icon = tab.icon, title = stringResource(tab.title), caption = moreCaption(tab), tint = tint, onClick = onClick)
 }
 
 /** A line under each page's name on More: what is actually in there. Empty when there is nothing honest to say. */

@@ -57,6 +57,17 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -363,26 +374,6 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 }
             }
         }
-        // The tempo/key/genre chips under the title (the "Up next" card that used to hold them is gone; the
-        // queue button in the header opens Up Next). The analysis arrives a few seconds into a
-        // song, so it is looked up again a few times instead of once.
-        var songFacts by remember(track.uri) { mutableStateOf(container.analysis.analysisFor(track)) }
-        LaunchedEffect(track.uri) {
-            var tries = 0
-            while (songFacts == null && tries < 8) {
-                delay(4_000)
-                songFacts = container.analysis.analysisFor(track)
-                tries++
-            }
-        }
-        val factsCard: @Composable () -> Unit = {
-            val chips = buildList {
-                songFacts?.bpm?.let { add("${it.roundToInt()} BPM") }
-                songFacts?.key?.let { add(it.shortName) }
-                if (track.genre.isNotBlank()) add(track.genre)
-            }.take(3)
-            if (chips.isNotEmpty()) SongFactChips(chips)
-        }
         val extrasRow: @Composable () -> Unit = {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Extras(
@@ -487,6 +478,11 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             .alpha(0.55f),
                     )
                 }
+            }
+            // A station has no cover to blur: give the page the theme's colour instead of a flat black screen.
+            if (track.isRadio && cover == null) {
+                val wash = MaterialTheme.colorScheme.primary
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(wash.copy(alpha = 0.50f), wash.copy(alpha = 0.14f), Color.Transparent))))
             }
             val mirrorAlpha by animateFloatAsState(
                 targetValue = if (backdropFrames.live && videoShowing && !lyricsMode && !showVisualizer) 0.85f else 0f,
@@ -624,7 +620,9 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 ) {
                     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         val availableAspect = (maxWidth.value / maxHeight.value.coerceAtLeast(1f)).coerceAtLeast(0.1f)
-                        val sourceAspect = cover?.let { it.width.toFloat() / it.height.coerceAtLeast(1) } ?: availableAspect
+                        // No cover (a radio station, an untagged file): the same square card as everything else, not a
+                        // box stretched over the whole stage, so the page does not jump around between songs.
+                        val sourceAspect = cover?.let { it.width.toFloat() / it.height.coerceAtLeast(1) } ?: 1f
                         // The card takes the shape of the picture (the video, else the cover), as large as fits the stage,
                         // so a 16:9 or 4:3 picture is shown whole instead of cropped to a square. Double-tap fills the
                         // whole stage and crops instead.
@@ -655,6 +653,8 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             NowPlayingVisualizer(track, themeColor ?: MaterialTheme.colorScheme.primary, cover, Modifier.size(min(roomWidth - 60.dp, stageHeight - 110.dp) * (if (full) 1f else frameScale)))
                         }
                     } else {
+                        // Nothing to show as a cover (radio, or a file without art): station artwork instead of a black hole.
+                        if (cover == null) StageArtPlaceholder(track.station?.name, state.isPlaying, Modifier.fillMaxSize())
                         // The cover is always underneath: it shows while a video loads, when a
                         // song has no video, and if a video can't play.
                         Crossfade(targetState = cover, animationSpec = tween(300), label = "stageCover", modifier = Modifier.fillMaxSize()) { bitmap ->
@@ -785,7 +785,6 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                                 val (title, subtitle) = nowPlayingText(shown, state.liveTitle)
                                 TitleBlock(title, subtitle, large = true, modifier = Modifier.fillMaxWidth())
                             }
-                            if (!track.isRadio) factsCard()
                             modeStrip(false)
                             transport(deckWave)
                             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { extrasRow() }
@@ -1046,8 +1045,107 @@ private fun SkipButton(icon: ImageVector, description: String, onClick: () -> Un
 }
 
 /**
+ * One glass button of the transport: a dark disc with a light rim and a sheen on top. It sinks while it is held (a
+ * spring, so it overshoots on the way back) and [nudge] makes the icon hop toward where the button takes you.
+ */
+@Composable
+private fun TransportButton(
+    size: Dp,
+    onClick: () -> Unit,
+    nudge: Dp = 0.dp,
+    strong: Boolean = false,
+    content: @Composable () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val press by animateFloatAsState(if (pressed) 0.87f else 1f, spring(dampingRatio = 0.45f, stiffness = 600f), label = "transportPress")
+    var kicked by remember { mutableStateOf(false) }
+    val hop by animateDpAsState(
+        targetValue = if (kicked) nudge else 0.dp,
+        animationSpec = spring(dampingRatio = 0.5f, stiffness = 900f),
+        label = "transportHop",
+        finishedListener = { kicked = false },
+    )
+    Box(
+        modifier = Modifier
+            .size(size)
+            .graphicsLayer {
+                scaleX = press
+                scaleY = press
+            }
+            .clip(CircleShape)
+            .background(Color.Black.copy(alpha = if (strong) 0.44f else 0.32f))
+            .background(
+                Brush.verticalGradient(
+                    0f to Color.White.copy(alpha = if (strong) 0.30f else 0.20f),
+                    0.52f to Color.White.copy(alpha = 0.04f),
+                    1f to Color.Transparent,
+                ),
+            )
+            .border(1.2.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.10f))), CircleShape)
+            .clickable(interactionSource = interaction, indication = null) {
+                if (nudge != 0.dp) kicked = true
+                onClick()
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.offset(x = hop), contentAlignment = Alignment.Center) { content() }
+    }
+}
+
+/** The 3-second jump: the double triangle with "3s" under it. */
+@Composable
+private fun SkipGlyph(icon: ImageVector, description: String, size: Dp) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(icon, contentDescription = description, tint = Color.White, modifier = Modifier.size(size))
+        Text("3s", fontSize = 8.sp, lineHeight = 9.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.8f))
+    }
+}
+
+/** What stands in for a cover when there is none: a station's broadcast rings, or a plain note for a file. */
+@Composable
+private fun StageArtPlaceholder(station: String?, playing: Boolean, modifier: Modifier = Modifier) {
+    val accent = MaterialTheme.colorScheme.primary
+    val rings = rememberInfiniteTransition(label = "stationRings")
+    val phase by rings.animateFloat(0f, 1f, infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "stationPhase")
+    Box(
+        modifier.background(Brush.verticalGradient(listOf(lerp(accent, Color.White, 0.10f), lerp(accent, Color.Black, 0.60f)))),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (station != null) {
+            Canvas(Modifier.fillMaxSize()) {
+                val reach = size.minDimension * 0.47f
+                val inner = size.minDimension * 0.17f
+                for (i in 0 until 3) {
+                    // Rings ripple out while it plays; paused, they rest at three fixed sizes.
+                    val p = if (playing) (phase + i / 3f) % 1f else (i + 1) / 3.6f
+                    drawCircle(Color.White.copy(alpha = (1f - p) * 0.45f), radius = inner + (reach - inner) * p, style = Stroke(2.dp.toPx()))
+                }
+            }
+        }
+        Icon(
+            if (station != null) AppIcons.Radio else AppIcons.MusicNote,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(72.dp),
+        )
+        if (station != null) {
+            Text(
+                station,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 14.dp),
+            )
+        }
+    }
+}
+
+/**
  * The transport row, three layers out from play: previous / next (a track), then the
- * double triangles that jump 5 seconds. Each sits in a soft circle; they're packed close to play.
+ * double triangles that jump 3 seconds. Each sits in a glass disc; they're packed close to play.
  */
 @Composable
 private fun Controls(
@@ -1066,7 +1164,6 @@ private fun Controls(
     /** Small screens (and phones on their side): one step smaller everywhere, so the bars fit. */
     dense: Boolean = false,
 ) {
-    val ink = MaterialTheme.colorScheme.onSurface
     val accent = MaterialTheme.colorScheme.primary
     val ghost = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)
 
@@ -1085,70 +1182,51 @@ private fun Controls(
         }
     }
 
-    // A bigger round button for the two that step between songs.
-    @Composable
-    fun Round(size: Dp, icon: ImageVector, description: String, iconSize: Dp, onClick: () -> Unit) {
-        Box(
-            modifier = Modifier
-                .size(size)
-                .clip(CircleShape)
-                .background(ghost)
-                .border(1.dp, ink.copy(alpha = 0.18f), CircleShape)
-                .clickable(onClick = onClick),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(icon, contentDescription = description, tint = Color.White, modifier = Modifier.size(iconSize))
-        }
-    }
-
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         // Five primary transport actions, left to right: -3 s, previous song, play/pause, next song, +3 s.
-        // The four skips are dark glass discs with white icons so they read clearly over the waveform;
-        // the song skips are a step bigger than the 5-second jumps, and play stays the biggest.
-        @Composable
-        fun Skip(size: Dp, icon: ImageVector, description: String, iconSize: Dp, onClick: () -> Unit) {
-            Box(
-                modifier = Modifier
-                    .size(size)
-                    .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.30f))
-                    .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape)
-                    .clickable(onClick = onClick),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(icon, contentDescription = description, tint = Color.White, modifier = Modifier.size(iconSize))
-            }
-        }
-        // The whole row stays within two thirds of the (now shorter) waveform it sits on.
-        val outer = if (dense) 32.dp else 38.dp
-        val inner = if (dense) 38.dp else 46.dp
-        val playSize = if (dense) 50.dp else 62.dp
+        // Glass discs that read clearly over the waveform: they sink while held and spring back, the skips hop in the
+        // direction they go and play turns into pause with a little pop. The song skips are a step bigger than the
+        // 3-second jumps, which are labelled so they are not mistaken for them, and play stays the biggest.
+        // A live station has nothing to jump around in, so the 3-second jumps are left out there.
+        val live = state.current?.isRadio == true
+        val outer = if (dense) 36.dp else 42.dp
+        val inner = if (dense) 42.dp else 52.dp
+        val playSize = if (dense) 54.dp else 68.dp
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(if (dense) 3.dp else 4.dp, Alignment.CenterHorizontally),
+            horizontalArrangement = Arrangement.spacedBy(if (dense) 4.dp else 6.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Skip(outer, AppIcons.FastRewind, "-3 s", if (dense) 18.dp else 21.dp, onBack5)
-            Skip(inner, AppIcons.SkipPrevious, stringResource(R.string.previous), if (dense) 20.dp else 24.dp, onPrevious)
-            // Plain black play button, white icon, no halo.
-            Box(
-                modifier = Modifier
-                    .size(playSize)
-                    .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.45f))
-                    .border(1.5.dp, Color.White.copy(alpha = 0.24f), CircleShape)
-                    .clickable(onClick = onPlayPause),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = if (state.isPlaying) AppIcons.Pause else AppIcons.Play,
-                    contentDescription = stringResource(if (state.isPlaying) R.string.pause else R.string.play),
-                    tint = Color.White,
-                    modifier = Modifier.size(if (dense) 24.dp else 30.dp),
-                )
+            if (!live) {
+                TransportButton(outer, onBack5, nudge = (-4).dp) { SkipGlyph(AppIcons.FastRewind, "-3 s", if (dense) 15.dp else 18.dp) }
             }
-            Skip(inner, AppIcons.SkipNext, stringResource(R.string.next), if (dense) 20.dp else 24.dp, onNext)
-            Skip(outer, AppIcons.FastForward, "+3 s", if (dense) 18.dp else 21.dp, onForward5)
+            TransportButton(inner, onPrevious, nudge = (-6).dp) {
+                Icon(AppIcons.SkipPrevious, contentDescription = stringResource(R.string.previous), tint = Color.White, modifier = Modifier.size(if (dense) 23.dp else 28.dp))
+            }
+            TransportButton(playSize, onPlayPause, strong = true) {
+                AnimatedContent(
+                    targetState = state.isPlaying,
+                    transitionSpec = {
+                        (scaleIn(spring(dampingRatio = 0.5f, stiffness = 700f), initialScale = 0.4f) + fadeIn(tween(120))) togetherWith
+                            (scaleOut(tween(90), targetScale = 0.5f) + fadeOut(tween(90)))
+                    },
+                    label = "playPause",
+                ) { playing ->
+                    Icon(
+                        imageVector = if (playing) AppIcons.Pause else AppIcons.Play,
+                        contentDescription = stringResource(if (playing) R.string.pause else R.string.play),
+                        tint = Color.White,
+                        // The play triangle is nudged right so it looks centred.
+                        modifier = Modifier.size(if (dense) 28.dp else 36.dp).offset(x = if (playing) 0.dp else 2.dp),
+                    )
+                }
+            }
+            TransportButton(inner, onNext, nudge = 6.dp) {
+                Icon(AppIcons.SkipNext, contentDescription = stringResource(R.string.next), tint = Color.White, modifier = Modifier.size(if (dense) 23.dp else 28.dp))
+            }
+            if (!live) {
+                TransportButton(outer, onForward5, nudge = 4.dp) { SkipGlyph(AppIcons.FastForward, "+3 s", if (dense) 15.dp else 18.dp) }
+            }
         }
         if (showSecondary) Row(
             modifier = Modifier.padding(top = if (dense) 6.dp else 9.dp),
@@ -1289,8 +1367,8 @@ private fun BottomNav(
             .padding(horizontal = 4.dp, vertical = 1.dp),
     ) {
         Item(Modifier.weight(1f), AppIcons.Equalizer, stringResource(R.string.tab_equalizer), true, onEqualizer)
-        Item(Modifier.weight(1f), AppIcons.Album, stringResource(R.string.tab_albums), albumEnabled, onAlbum)
         Item(Modifier.weight(1f), AppIcons.Cut, stringResource(R.string.editor_title), editEnabled, onEdit)
+        Item(Modifier.weight(1f), AppIcons.Album, stringResource(R.string.tab_albums), albumEnabled, onAlbum)
         Item(Modifier.weight(1f), AppIcons.Search, "Find", true, onFind)
         Item(Modifier.weight(1f), AppIcons.Gamepad, "Games", gameEnabled, onGame)
     }
@@ -1529,27 +1607,3 @@ private fun NowPlayingVisualizer(track: Track, color: Color, cover: Bitmap?, mod
     }
 }
 
-/** Tempo, key and genre as a small centred row of glass chips under the title. */
-@Composable
-private fun SongFactChips(facts: List<String>, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        facts.forEach { fact ->
-            Text(
-                text = fact,
-                color = Color.White.copy(alpha = 0.92f),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(Color.White.copy(alpha = 0.12f))
-                    .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(50))
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
-            )
-        }
-    }
-}

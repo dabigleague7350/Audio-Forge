@@ -145,7 +145,7 @@ fun SettingsTab(onOpenPage: (Page) -> Unit) {
             return@Column
         }
         SettingsGroupLabel("General")
-        SettingsGroup {
+        Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
             CompositionLocalProvider(LocalSettingFocus provides if (focusLanguage) "language" else null) {
                 SettingAnchor("language") { LanguageRow() }
             }
@@ -404,29 +404,49 @@ private fun SettingsGroupDivider() {
 /** "[icon]  Playback / ReplayGain, crossfade...  >" */
 @Composable
 private fun SettingsCategoryRow(icon: ImageVector, title: String, summary: String, onClick: () -> Unit) {
-    val accent = MaterialTheme.colorScheme.primary
-    val categoryTint = listOf(
+    // Settings now lives on the More page, so its tiles are More's own tile, not a look-alike.
+    val tint = listOf(
         Color(0xFF35BFD0), Color(0xFF8B68E8), Color(0xFFE08A43), Color(0xFF4AB68A),
         Color(0xFFE26582), Color(0xFF578FE1),
     )[title.hashCode().ushr(1) % 6]
-    val shape = RoundedCornerShape(24.dp)
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 156.dp)
-            .clip(shape)
-            .background(glassColor())
-            .background(Brush.linearGradient(listOf(categoryTint.copy(alpha = 0.22f), accent.copy(alpha = 0.10f), Color.Transparent)))
-            .border(1.dp, categoryTint.copy(alpha = 0.30f), shape)
-            .clickable(onClick = onClick)
-            .padding(16.dp),
-    ) {
-        Box(Modifier.size(48.dp).clip(RoundedCornerShape(50)).background(categoryTint.copy(alpha = 0.24f)), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = null, tint = categoryTint, modifier = Modifier.size(25.dp))
+    MoreTile(icon = icon, title = title, caption = summary, tint = tint, onClick = onClick)
+}
+
+/**
+ * Settings as a section of the More page: the language entry on a line of its own, then one tile per category,
+ * drawn with the same [MoreTile] as every other page on More (and in the same two columns), so the two read as one.
+ */
+@Composable
+internal fun MoreSettingsTiles(onOpenPage: (Page) -> Unit) {
+    val container = LocalAppContainer.current
+    val tracks by container.library.tracks.collectAsStateWithLifecycle()
+    val sections = SettingsSection.entries.filter { it.available && it !in ABSORBED }
+    Column(Modifier.fillMaxWidth()) {
+        CompositionLocalProvider(LocalSettingFocus provides null) {
+            SettingAnchor("language") { LanguageRow() }
         }
         Spacer(Modifier.height(10.dp))
-        Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        sections.chunked(2).forEachIndexed { line, pair ->
+            if (line > 0) Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth()) {
+                pair.forEachIndexed { column, section ->
+                    if (column > 0) Spacer(Modifier.size(10.dp))
+                    Box(Modifier.weight(1f)) {
+                        SettingsCategoryRow(
+                            icon = section.icon,
+                            title = sectionTitle(section),
+                            summary = sectionSummary(section, tracks.size),
+                            onClick = { onOpenPage(Page.SettingsSectionPage(section.key)) },
+                        )
+                    }
+                }
+                // An odd tile out keeps the width of the ones above it.
+                if (pair.size == 1) {
+                    Spacer(Modifier.size(10.dp))
+                    Spacer(Modifier.weight(1f))
+                }
+            }
+        }
     }
 }
 
@@ -561,8 +581,8 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
     }
 
     OnTab(1) {
-    // Look and feel.
-    SettingsGroupLabel("Colours")
+    // Look and feel: the "Special themes" tab (it was called Colours).
+    SettingsGroupLabel("Special themes")
     val lookIndex = when {
         settings.ecoLook -> 3
         settings.aquaLook -> 2
@@ -574,9 +594,10 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
         // the four Frutiger sub-looks.
         val looks = listOf("Classic", "Aero", "Aqua", "Eco")
         // Round 8: Neo and Dark Aero are gone. Neo is a lighting pass now (see below), not a look.
-        val subLooks = listOf("Aurora", "Metro", "Technozen", "Cosmos", "Synthwave")
+        val subLooks = listOf("Aurora", "Metro", "Dark Aero", "Technozen", "Cosmos", "Synthwave")
         // Cosmos (6) is the same nebula scene as the Cosmos theme pack, now pickable as a colour theme too.
-        val subLookValues = listOf(1, 2, 4, 6, 7)
+        // Dark Aero (3) is back as a chip: every special theme can be picked here, not only from a pack.
+        val subLookValues = listOf(1, 2, 3, 4, 6, 7)
         // Round 9: the four looks were segmented buttons, and on a narrow screen a segmented button
         // clips its own label -- "Classic" came out as "Classi...". Chips size themselves to the word and
         // the row scrolls, so no look's name is ever cut off again.
@@ -631,19 +652,48 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
                 )
             }
         }
-        // Neo: a lighting pass over the look, not a look of its own.
+        // Ray tracing (the old Neo light, recoded): a lit-scene pass over the look, not a look of its own.
         SettingAnchor("appearance.neo_light") {
             SettingsSwitchRow(
-                label = "Neo light",
+                label = "Ray tracing",
                 checked = settings.neoLight,
-                info = "Neo, the way it was meant to be: light, not a theme. Soft volumetric shafts sweep across the screen, a caustic lattice drifts like sunlight through water and one wide specular band glides over the glass. It is drawn on top of whatever look is on -- Aero, Aqua, Eco, Aurora, Metro, Technozen or Classic -- and never changes its colours, so text stays as readable as before. On Android 13 and newer the whole pass is one shader; on Android 10 to 12 the same light is drawn on the canvas.",
+                info = "A real light source moves through the room (and follows your finger when you touch the glass) and the screen is lit from it the way a ray tracer would light it: volumetric rays through the haze, specular reflections on tiny glass facets that flash exactly when the light lines up with them, a lens flare, coloured bounce light from the edges, the light's reflection on a glass floor and soft corner shadows. It is added on top of whatever look is on and never changes its colours, so text stays readable. Quality sets how many rays, reflections and flare ghosts are traced. Android 13 and newer run it as one shader; Android 10 to 12 draw the same light on the canvas.",
                 onCheckedChange = { on -> store.update { it.copy(neoLight = on) } },
             )
         }
         if (settings.neoLight) {
+            SettingAnchor("appearance.neo_light_quality") {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    Text("Ray quality", style = MaterialTheme.typography.bodyMedium)
+                    Row(
+                        Modifier.horizontalScroll(rememberScrollState()).padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        listOf("Low", "Medium", "High", "Ultra").forEachIndexed { i, label ->
+                            FilterChip(
+                                selected = settings.rayQuality == i,
+                                onClick = { store.update { it.copy(rayQuality = i) } },
+                                label = { Text(label, maxLines = 1, softWrap = false) },
+                            )
+                        }
+                    }
+                    Text(
+                        text = when (settings.rayQuality) {
+                            0 -> "Fewest rays: the lightest on the battery."
+                            1 -> "Rays, reflections and a lens flare: a good balance."
+                            2 -> "Adds the glass-floor reflection and more facets."
+                            else -> "Every ray, facet and ghost: the most detail, the most work for the phone."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = readableInk().copy(alpha = 0.78f),
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+            }
             SettingAnchor("appearance.neo_light_strength") {
                 Text(
-                    text = "Neo light strength: ${settings.neoLightPercent}%",
+                    text = "Light strength: ${settings.neoLightPercent}%",
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 )
                 Slider(
@@ -795,7 +845,7 @@ private fun SettingsGroupLabel(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
+        color = readableInk(),
         maxLines = 1,
         modifier = Modifier
             .fillMaxWidth()
@@ -816,12 +866,14 @@ private fun LanguageRow() {
     var choosing by remember { mutableStateOf(false) }
     val systemName = stringResource(R.string.language_system)
 
-    SettingsCategoryRow(
+    MoreWideTile(
         icon = AppIcons.Language,
         // Also says "Language" in English, so it can be found in a language you can't read.
         title = stringResource(R.string.settings_language).let { name -> if (name == "Language") name else "$name · Language" },
-        summary = current?.let(AppLanguage::nativeName) ?: systemName,
+        caption = current?.let(AppLanguage::nativeName) ?: systemName,
+        tint = Color(0xFF3DB2FF),
         onClick = { choosing = true },
+        modifier = Modifier.padding(horizontal = 0.dp),
     )
 
     if (choosing) {

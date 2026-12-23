@@ -5,12 +5,15 @@ import android.net.Uri
 import android.util.LruCache
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.RoundRect
@@ -37,11 +40,13 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.biasnil.audioforge.audio.AudioDecoder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.ui.text.drawText
@@ -210,7 +215,8 @@ private fun heightAt(bars: FloatArray?, n: Int): Float =
 /**
  * Poweramp-style seek bar, zoomed in: the song's loudness as bars that scroll past a fixed
  * playhead in the middle. Bars before the playhead are filled with colour. Tap to jump
- * (relative to the playhead), drag to scrub.
+ * (relative to the playhead), drag to scrub, swipe and let go to keep scrolling with momentum, and hold the
+ * finger well above or below the bar while dragging for a finer, slower scrub.
  *
  * Built to stay light and never jump:
  *  - the scrolling runs on its own smooth clock that follows the player gently, instead of
@@ -353,6 +359,31 @@ fun WaveformSeekBar(
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     // A tap glides the bars to the new place instead of cutting to it.
     val glide = remember { Animatable(0f) }
+    // Momentum: a quick swipe keeps the bars scrolling and slows to a stop, like a list does.
+    val flingJob = remember { arrayOfNulls<Job>(1) }
+    val flingLast = remember { floatArrayOf(0f) }
+    val swipeTracker = remember { VelocityTracker() }
+    // 1 = normal scrubbing; lower = finer, while the finger is held well above or below the bar.
+    val finePrecision = remember { mutableFloatStateOf(1f) }
+    // Touching the bar during a fling catches it: land exactly where the bars had got to.
+    fun stopFling() {
+        val job = flingJob[0] ?: return
+        flingJob[0] = null
+        if (job.isActive) {
+            job.cancel()
+            display.floatValue = flingLast[0]
+            holdUntil[0] = System.nanoTime() + HOLD_NANOS
+            latestOnSeek(flingLast[0].toLong())
+            latestOnDrag(null)
+            scrubFx.floatValue = 0f
+            scrubFrom.floatValue = -1f
+        }
+    }
+    // A new song ends any fling that was still running on the old one.
+    LaunchedEffect(trackKey) {
+        flingJob[0]?.cancel()
+        flingJob[0] = null
+    }
 
     // Round 10: the gestures sit on the whole bar (bars AND the transport buttons laid over it), so a swipe that
     // starts on a button still scrubs; a plain tap on a button still presses it, the way a list item inside a
@@ -364,6 +395,7 @@ fun WaveformSeekBar(
             .pointerInput(Unit) {
                 detectTapGestures(
                     onPress = { offset ->
+                        stopFling()
                         // Bars under the finger lift while it is down, a tap or the start of a drag alike.
                         touchX.floatValue = offset.x
                         tryAwaitRelease()
@@ -398,6 +430,9 @@ fun WaveformSeekBar(
                 var gain = 1f
                 detectHorizontalDragGestures(
                     onDragStart = { start ->
+                        stopFling()
+                        swipeTracker.resetTracking()
+                        finePrecision.floatValue = 1f
                         shown = display.floatValue
                         gain = 1f
                         scrubFrom.floatValue = shown
@@ -406,13 +441,23 @@ fun WaveformSeekBar(
                     },
                     onHorizontalDrag = { change, amount ->
                         change.consume()
+                        swipeTracker.addPosition(change.uptimeMillis, change.position)
                         val dtMs = (change.uptimeMillis - change.previousUptimeMillis).coerceAtLeast(1L)
                         val dpPerMs = abs(amount) / density / dtMs
                         val wanted = (1f + 7f * dpPerMs).coerceAtMost(24f)
                         gain += (wanted - gain) * 0.35f
+                        // Fine scrubbing: with the finger held well above or below the bar, the same swipe covers far less
+                        // of the song, for landing on an exact spot. A tick tells you when the finer step starts.
+                        val offBar = abs(change.position.y - size.height / 2f) / size.height.coerceAtLeast(1)
+                        val precision = if (offBar > 3.4f) 0.12f else if (offBar > 1.7f) 0.35f else 1f
+                        if (precision != finePrecision.floatValue) {
+                            finePrecision.floatValue = precision
+                            haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                        }
+                        val effective = if (precision < 1f) precision else gain
                         // Dragging the bars to the right goes back in the song.
                         val msPerPx = MS_PER_BAR / PITCH_DP.dp.toPx()
-                        shown = (shown - amount * msPerPx * gain).coerceIn(0f, latestDuration.toFloat())
+                        shown = (shown - amount * msPerPx * effective).coerceIn(0f, latestDuration.toFloat())
                         scrubFx.floatValue = ((gain - 1f) / 10f).coerceIn(0f, 1f)
                         if (amount != 0f) scrubDir.floatValue = if (amount > 0f) 1f else -1f
                         touchX.floatValue = change.position.x
@@ -425,18 +470,59 @@ fun WaveformSeekBar(
                         latestOnDrag(shown)
                     },
                     onDragEnd = {
-                        scrubFx.floatValue = 0f
-                        latestDrag?.let {
-                            // Stay where you let go until the player has arrived there.
-                            display.floatValue = it
-                            holdUntil[0] = System.nanoTime() + HOLD_NANOS
-                            latestOnSeek(it.toLong())
+                        touchX.floatValue = -1f
+                        val swipe = swipeTracker.calculateVelocity().x
+                        val precise = finePrecision.floatValue < 1f
+                        finePrecision.floatValue = 1f
+                        if (!precise && abs(swipe) > 1100f && latestDuration > 0L) {
+                            // A quick swipe, let go: the bars keep going and slow to a stop (the faster the swipe, the further),
+                            // and the song seeks where they come to rest. Touching the bar again catches them.
+                            val msPerPx = MS_PER_BAR / PITCH_DP.dp.toPx()
+                            val songSpeed = (-swipe * msPerPx * 8f).coerceIn(-180_000f, 180_000f)
+                            val startAt = latestDrag ?: shown
+                            flingLast[0] = startAt
+                            flingJob[0] = scope.launch {
+                                val glideOn = Animatable(0f)
+                                glideOn.animateDecay(songSpeed, exponentialDecay<Float>(frictionMultiplier = 1.3f)) {
+                                    val p = (startAt + value).coerceIn(0f, latestDuration.toFloat())
+                                    flingLast[0] = p
+                                    scrubFx.floatValue = (abs(this.velocity) / 90_000f).coerceIn(0f, 1f)
+                                    scrubDir.floatValue = if (this.velocity > 0f) -1f else 1f
+                                    val tick = (p / 5_000f).toLong()
+                                    if (tick != lastTick[0]) {
+                                        lastTick[0] = tick
+                                        haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                                    }
+                                    latestOnDrag(p)
+                                }
+                                val end = flingLast[0]
+                                scrubFx.floatValue = 0f
+                                display.floatValue = end
+                                holdUntil[0] = System.nanoTime() + HOLD_NANOS
+                                latestOnSeek(end.toLong())
+                                latestOnDrag(null)
+                                scrubFrom.floatValue = -1f
+                                flingJob[0] = null
+                            }
+                        } else {
+                            scrubFx.floatValue = 0f
+                            latestDrag?.let {
+                                // Stay where you let go until the player has arrived there.
+                                display.floatValue = it
+                                holdUntil[0] = System.nanoTime() + HOLD_NANOS
+                                latestOnSeek(it.toLong())
+                            }
+                            latestOnDrag(null)
+                            scrubFrom.floatValue = -1f
                         }
-                        latestOnDrag(null)
+                    },
+                    onDragCancel = {
+                        scrubFx.floatValue = 0f
                         scrubFrom.floatValue = -1f
                         touchX.floatValue = -1f
+                        finePrecision.floatValue = 1f
+                        latestOnDrag(null)
                     },
-                    onDragCancel = { scrubFx.floatValue = 0f; scrubFrom.floatValue = -1f; touchX.floatValue = -1f; latestOnDrag(null) },
                 )
             },
         contentAlignment = androidx.compose.ui.Alignment.Center,
@@ -454,6 +540,9 @@ fun WaveformSeekBar(
         val pitch = PITCH_DP.dp.toPx()
         val barWidth = BAR_DP.dp.toPx()
         val minBar = 4.dp.toPx()
+        // Air above and below: a bar can no longer run into the top or bottom edge of the card (the "broken edges").
+        val railGap = 7.dp.toPx()
+        val maxBar = (height - 2f * railGap).coerceAtLeast(minBar)
         val centre = width / 2f
         val inset = sideInset.toPx().coerceAtMost(width * 0.18f)
         val shownMs = latestDrag ?: display.floatValue
@@ -517,7 +606,7 @@ fun WaveformSeekBar(
                 val d = abs(mid - pulseX) / pitch - (1f - pulse) * 9f
                 1f + 0.35f * pulse * exp(-(d * d) / 3f)
             } else 1f
-            val barHeight = (amplitude * height * breathe * wave * fingerLift * touchLift * tapPop).coerceAtLeast(minBar).coerceAtMost(height)
+            val barHeight = (amplitude * height * breathe * wave * fingerLift * touchLift * tapPop).coerceAtLeast(minBar).coerceAtMost(maxBar)
             path.addRoundRect(
                 RoundRect(
                     left = x + (pitch - barWidth) / 2f,
@@ -568,6 +657,16 @@ fun WaveformSeekBar(
                 drawPath(path, color = activeColor.copy(alpha = activeColor.alpha * dim))
             }
         }
+        // Two hairline rails, above and below the bars, so the strip reads as a track and not as bars cut off by the card.
+        val rail = inactiveColor.copy(alpha = (inactiveColor.alpha * 0.9f).coerceIn(0.22f, 0.6f) * dim)
+        drawLine(rail, Offset(0f, 3.dp.toPx()), Offset(width, 3.dp.toPx()), strokeWidth = 1.2.dp.toPx(), cap = StrokeCap.Round)
+        drawLine(rail, Offset(0f, height - 3.dp.toPx()), Offset(width, height - 3.dp.toPx()), strokeWidth = 1.2.dp.toPx(), cap = StrokeCap.Round)
+        // Bars (and rails) fade in from the left edge and out toward it on the right, instead of being cut off.
+        val fadeAt = 0.16f
+        drawRect(
+            Brush.horizontalGradient(colorStops = arrayOf(0f to Color.Transparent, fadeAt to Color.Black, 1f - fadeAt to Color.Black, 1f to Color.Transparent)),
+            blendMode = BlendMode.DstIn,
+        )
         // The playhead.
         if (showPlayhead) drawRoundRect(
             color = activeColor,
@@ -589,7 +688,9 @@ fun WaveformSeekBar(
         if (latestDrag != null && scrubStart >= 0f) {
             val delta = (shownMs - scrubStart) / 1000f
             val sign = if (delta >= 0f) "+" else "\u2212"
-            val label = "${formatScrub(shownMs)}  $sign${formatScrub(abs(delta) * 1000f)}"
+            val fine = finePrecision.floatValue
+            val label = "${formatScrub(shownMs)}  $sign${formatScrub(abs(delta) * 1000f)}" +
+                (if (fine < 0.2f) "  \u00b7  finest" else if (fine < 1f) "  \u00b7  fine" else "")
             val layout = measurer.measure(
                 androidx.compose.ui.text.AnnotatedString(label),
                 style = androidx.compose.ui.text.TextStyle(
@@ -612,7 +713,14 @@ fun WaveformSeekBar(
             drawText(layout, topLeft = Offset(left + padH, 2.dp.toPx() + padV))
         }
     }
-    overlay?.invoke()
+    if (overlay != null) {
+        // The transport buttons fade back while you scrub or the bars are flinging, so the bars are what you see, and
+        // they come back when you let go. (They stay tappable at any time.)
+        val overlayAlpha by animateFloatAsState(if (dragMs != null) 0.16f else 1f, tween(durationMillis = 200), label = "transportFade")
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = overlayAlpha }, contentAlignment = androidx.compose.ui.Alignment.Center) {
+            overlay()
+        }
+    }
     }
 }
 

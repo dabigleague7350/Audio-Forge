@@ -214,8 +214,10 @@ data class AppSettings(
      * One GPU shader on Android 13+, the same light drawn on the canvas on Android 10 to 12.
      */
     val neoLight: Boolean = true,
-    /** How strong the Neo light is, 0..100 (a slider in Settings -> Appearance). */
+    /** How strong the ray-traced light is, 0..100 (a slider in Settings -> Appearance -> Special themes). */
     val neoLightPercent: Int = 60,
+    /** How many rays, reflections and flare ghosts are traced: 0 Low, 1 Medium, 2 High, 3 Ultra. */
+    val rayQuality: Int = 1,
     /** Song rows: 0 compact, 1 comfortable, 2 large. */
     val rowSize: Int = 1,
     /** Album pages: the song's number in front of each row. */
@@ -482,6 +484,7 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 mirrorLayout = root.optBoolean("mirrorLayout", false),
                 neoLight = root.optBoolean("neoLight", true),
                 neoLightPercent = root.optInt("neoLightPercent", 60).coerceIn(0, 100),
+                rayQuality = root.optInt("rayQuality", 1).coerceIn(0, 3),
                 rowSize = root.optInt("rowSize", 1).coerceIn(0, 2),
                 showTrackNumbers = root.optBoolean("showTrackNumbers", true),
                 stripTrackNumbers = root.optBoolean("stripTrackNumbers", true),
@@ -631,6 +634,7 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
             .put("mirrorLayout", settings.mirrorLayout)
             .put("neoLight", settings.neoLight)
             .put("neoLightPercent", settings.neoLightPercent)
+            .put("rayQuality", settings.rayQuality)
             .put("rowSize", settings.rowSize)
             .put("showTrackNumbers", settings.showTrackNumbers)
             .put("stripTrackNumbers", settings.stripTrackNumbers)

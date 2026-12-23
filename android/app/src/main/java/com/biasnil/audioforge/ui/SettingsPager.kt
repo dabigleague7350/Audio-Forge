@@ -17,7 +17,7 @@ internal fun OnTab(index: Int, content: @Composable () -> Unit) {
 }
 
 internal fun settingsTabs(section: SettingsSection): List<String> = when (section) {
-    SettingsSection.Appearance -> listOf("Theme", "Colours", "Text & rows")
+    SettingsSection.Appearance -> listOf("Theme", "Special themes", "Text & rows")
     SettingsSection.Playback -> listOf("Playback", "Speed & screen", "Smart options")
     else -> emptyList()
 }
@@ -34,7 +34,17 @@ internal fun settingsTabFor(focus: String?): Int = when (focus) {
 
 @Composable
 internal fun SettingsTabs(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
-    ScrollableTabRow(selectedTabIndex = selected, containerColor = Color.Transparent, edgePadding = 12.dp) {
-        labels.forEachIndexed { i, label -> Tab(selected = i == selected, onClick = { onSelect(i) }, text = { Text(label) }) }
+    // The labels take a readable ink instead of the accent: accent-on-scenery was invisible on Aqua and Aero.
+    val ink = readableInk()
+    ScrollableTabRow(selectedTabIndex = selected, containerColor = Color.Transparent, contentColor = ink, edgePadding = 12.dp) {
+        labels.forEachIndexed { i, label ->
+            Tab(
+                selected = i == selected,
+                onClick = { onSelect(i) },
+                selectedContentColor = ink,
+                unselectedContentColor = ink.copy(alpha = 0.72f),
+                text = { Text(label, maxLines = 1, softWrap = false) },
+            )
+        }
     }
 }

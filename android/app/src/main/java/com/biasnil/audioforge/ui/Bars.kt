@@ -42,15 +42,20 @@ internal fun DetailTopBar(
     icon: ImageVector = AppIcons.MusicNote,
     actions: @Composable () -> Unit = {},
 ) {
+    // Title, arrow and buttons take a readable ink: the accent-coloured icon vanished on teal and blue scenery.
+    val ink = readableInk()
     CenterAlignedTopAppBar(
         // Always see-through: the page's background shows through every top bar (not only over a cover).
         colors = androidx.compose.material3.TopAppBarDefaults.centerAlignedTopAppBarColors(
             containerColor = androidx.compose.ui.graphics.Color.Transparent,
             scrolledContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+            navigationIconContentColor = ink,
+            titleContentColor = ink,
+            actionIconContentColor = ink,
         ),
         title = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(20.dp))
                 Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         },

@@ -217,7 +217,7 @@ fun ThemeSettings() {
         Text(
             text = "A pack sets the accent colour, the look behind the library and how dark the window is, all at once. Nothing else is touched.",
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = readableInk().copy(alpha = 0.78f),
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
         )
     }
@@ -233,9 +233,12 @@ fun ThemeSettings() {
             opacity = android.graphics.Color.alpha(settings.accentColor) / 255f
         }
         Column(
+            // No black cover behind the colour controls any more: a faint glass panel with a hairline, so the
+            // scenery shows through and the panel still has an edge on every look.
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
                 .clip(RoundedCornerShape(18.dp))
-                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.62f))
+                .background(Color.White.copy(alpha = 0.09f))
+                .border(1.dp, readableInk().copy(alpha = 0.22f), RoundedCornerShape(18.dp))
                 .padding(12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -302,7 +305,7 @@ private fun ThemeGroupLabel(text: String) {
     Text(
         text = text.uppercase(),
         style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = readableInk().copy(alpha = 0.82f),
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 2.dp),
     )
 }
@@ -337,10 +340,11 @@ private fun nativeAccentOf(settings: com.biasnil.audioforge.data.AppSettings): I
     else -> 0xFF0A84FF.toInt()
 }
 
-/** Ten swatches that belong to the look: its own accent first, then neighbours and a contrasting few on the wheel. */
+/** Twelve swatches that belong to the look: its own accent first, then neighbours and a contrasting few on the wheel. */
 private fun themeSwatches(base: Int): List<Int> {
     val hsv = FloatArray(3).also { android.graphics.Color.colorToHSV(base, it) }
-    return listOf(0f, -25f, 25f, -50f, 50f, -80f, 80f, 140f, 180f, 220f).mapIndexed { i, shift ->
+    // Twelve now: two full rows of six, instead of a second row that stopped after four.
+    return listOf(0f, -25f, 25f, -50f, 50f, -80f, 80f, 110f, 140f, 180f, 220f, 260f).mapIndexed { i, shift ->
         if (i == 0) base else android.graphics.Color.HSVToColor(
             floatArrayOf((hsv[0] + shift + 360f) % 360f, hsv[1].coerceIn(0.45f, 0.9f), hsv[2].coerceIn(0.7f, 1f)),
         )
