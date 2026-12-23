@@ -538,7 +538,7 @@ object NoteMap {
      */
     fun pick(notes: Notes, focus: Int): Picked = pickPart(notes, focus.coerceIn(0, 3), 1, 0)
 
-    /** How many notes get a bubble: 0 sparse, 1 normal, 2 dense (set from the game settings). */
+    /** How many notes get a bubble: 0 sparse, 1 normal, 2 dense, 3 every tune (set from the game settings). */
     @Volatile
     var density = 1
 
@@ -562,11 +562,13 @@ object NoteMap {
             for (i in chooseIdx(notes.timesMs, catchy, (VOICE_GAP_MS[v] * gapScale(focus)).toInt(), if (focus == 3) 0.05f else 0.10f)) score[i] = max(score[i], catchy[i])
         }
         for (i in 0 until n) if (notes.fill[i] && i % fillMod == fillRem) score[i] = 0.12f
+        // Every: each tune that was detected gets its own bubble, however faint.
+        if (density >= 3) for (i in 0 until n) if (!notes.fill[i] && i % fillMod == fillRem) score[i] = max(score[i], 0.12f)
         val idx = ArrayList<Int>()
         for (i in 0 until n) if (score[i] > 0f) idx.add(i)
         // Two notes closer than the global gap are the same sound: the stronger stays.
         val kept = ArrayList<Int>()
-        val globalGap = if (density >= 3) 0L else GLOBAL_GAP_MS
+        val globalGap = if (density >= 3) 40L else GLOBAL_GAP_MS
         for (i in idx) {
             val last = kept.lastOrNull()
             if (last != null && notes.timesMs[i] - notes.timesMs[last] < globalGap) {
@@ -593,7 +595,8 @@ object NoteMap {
             var limit = t + raw
             for (q in m + 1 until kept.size) {
                 if (times[q] > t + raw) break
-                if (strength[q] >= 0.75f) { limit = times[q] - 160L; break }
+                // With Every, a hold ends before the very next note, so no tune is lost under it.
+                if (density >= 3 || strength[q] >= 0.75f) { limit = times[q] - 160L; break }
             }
             val len = (limit - t).toInt().coerceAtMost(raw)
             if (len < 600) continue
@@ -601,7 +604,7 @@ object NoteMap {
             lastHoldEnd = t + len
             for (q in m + 1 until kept.size) {
                 if (times[q] >= t + len) break
-                if (times[q] > t + 200L) drop[q] = true
+                if (times[q] > t) drop[q] = true // nothing spawns on top of a hold
             }
         }
         val keepIdx = kept.indices.filter { !drop[it] }

@@ -173,7 +173,7 @@ private fun milestoneFor(c: Int): String = when (c) {
  */
 private fun buildPlan(notes: NoteMap.Notes, level: Int, seed: Int, focus: Int): CascadePlan {
     val picked = NoteMap.pick(notes, focus.coerceIn(0, 3))
-    val gap = when (level) { 0 -> 340L; 1 -> 220L; 3 -> 105L; else -> 145L }
+    val gap = if (NoteMap.density >= 3) 40L else when (level) { 0 -> 340L; 1 -> 220L; 3 -> 105L; else -> 145L }
     val earliest = BeatCascade.approachMs(level) + 500L
     val rng = Random(seed)
     val times = ArrayList<Long>()

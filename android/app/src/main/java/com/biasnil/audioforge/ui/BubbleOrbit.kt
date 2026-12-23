@@ -94,7 +94,7 @@ private class OrbitPlan(
 private fun buildOrbitPlan(notes: NoteMap.Notes, difficulty: Int, focus: Int, seed: Int): OrbitPlan {
     val picked = NoteMap.pick(notes, focus.coerceIn(0, 3))
     val level = difficulty.coerceIn(0, 3)
-    val minGap = when (level) { 0 -> 205L; 1 -> 150L; 3 -> 80L; else -> 105L }
+    val minGap = if (NoteMap.density >= 3) 40L else when (level) { 0 -> 205L; 1 -> 150L; 3 -> 80L; else -> 105L }
     val maxJump = when (level) { 0 -> 1.2f; 1 -> 2.0f; 3 -> 3.4f; else -> 2.9f }
     val rng = Random(seed)
     val times = ArrayList<Long>()
@@ -118,7 +118,7 @@ private fun buildOrbitPlan(notes: NoteMap.Notes, difficulty: Int, focus: Int, se
         angles += angle
         strengths += picked.strength[i]
         last = tm
-        if (times.size >= 900) break
+        if (times.size >= 2400) break
     }
     val n = times.size
     val speed = BooleanArray(n) { k ->
