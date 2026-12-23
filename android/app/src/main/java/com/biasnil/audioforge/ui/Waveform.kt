@@ -427,14 +427,12 @@ fun WaveformSeekBar(
                 // Round 9: the bars are zoomed in (a screen is only a few seconds), so a slow drag stays precise but a
                 // quick swipe goes much further: the faster the finger, the more song each pixel covers.
                 var shown = 0f
-                var gain = 1f
                 detectHorizontalDragGestures(
                     onDragStart = { start ->
                         stopFling()
                         swipeTracker.resetTracking()
                         finePrecision.floatValue = 1f
                         shown = display.floatValue
-                        gain = 1f
                         scrubFrom.floatValue = shown
                         touchX.floatValue = start.x
                         lastTick[0] = (shown / 5_000f).toLong()
@@ -442,10 +440,6 @@ fun WaveformSeekBar(
                     onHorizontalDrag = { change, amount ->
                         change.consume()
                         swipeTracker.addPosition(change.uptimeMillis, change.position)
-                        val dtMs = (change.uptimeMillis - change.previousUptimeMillis).coerceAtLeast(1L)
-                        val dpPerMs = abs(amount) / density / dtMs
-                        val wanted = (1f + 7f * dpPerMs).coerceAtMost(24f)
-                        gain += (wanted - gain) * 0.35f
                         // Fine scrubbing: with the finger held well above or below the bar, the same swipe covers far less
                         // of the song, for landing on an exact spot. A tick tells you when the finer step starts.
                         val offBar = abs(change.position.y - size.height / 2f) / size.height.coerceAtLeast(1)
@@ -454,11 +448,11 @@ fun WaveformSeekBar(
                             finePrecision.floatValue = precision
                             haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                         }
-                        val effective = if (precision < 1f) precision else gain
+                        // Same speed whichever way or however fast you drag, so dragging back returns to the same spot.
+                        val effective = precision * SCRUB_GAIN
                         // Dragging the bars to the right goes back in the song.
                         val msPerPx = MS_PER_BAR / PITCH_DP.dp.toPx()
                         shown = (shown - amount * msPerPx * effective).coerceIn(0f, latestDuration.toFloat())
-                        scrubFx.floatValue = ((gain - 1f) / 10f).coerceIn(0f, 1f)
                         if (amount != 0f) scrubDir.floatValue = if (amount > 0f) 1f else -1f
                         touchX.floatValue = change.position.x
                         // A light tick for every 5 seconds of song passed under the finger.
@@ -478,12 +472,12 @@ fun WaveformSeekBar(
                             // A quick swipe, let go: the bars keep going and slow to a stop (the faster the swipe, the further),
                             // and the song seeks where they come to rest. Touching the bar again catches them.
                             val msPerPx = MS_PER_BAR / PITCH_DP.dp.toPx()
-                            val songSpeed = (-swipe * msPerPx * 8f).coerceIn(-180_000f, 180_000f)
+                            val songSpeed = (-swipe * msPerPx * SCRUB_GAIN).coerceIn(-60_000f, 60_000f)
                             val startAt = latestDrag ?: shown
                             flingLast[0] = startAt
                             flingJob[0] = scope.launch {
                                 val glideOn = Animatable(0f)
-                                glideOn.animateDecay(songSpeed, exponentialDecay<Float>(frictionMultiplier = 1.3f)) {
+                                glideOn.animateDecay(songSpeed, exponentialDecay<Float>(frictionMultiplier = 2f)) {
                                     val p = (startAt + value).coerceIn(0f, latestDuration.toFloat())
                                     flingLast[0] = p
                                     scrubFx.floatValue = (abs(this.velocity) / 90_000f).coerceIn(0f, 1f)
@@ -555,12 +549,6 @@ fun WaveformSeekBar(
         ghostPath.rewind()
         val currentBar = floor(shownMs / MS_PER_BAR).toInt()
         val halfBars = (centre / pitch).toInt() + 2
-        // Motion: the bars next to the playhead breathe with the music, a ripple runs out after a skip, and the
-        // bars rise a little while a finger is on them.
-        val clock = (System.nanoTime() / 1_000_000L % 100_000L) / 1000f
-        val ripple = skipMotion.value
-        val fingerLift = if (latestDrag != null) 1.10f else 1f
-        val finger = touchX.floatValue
         val pulse = tapPulse.value
         val pulseX = tapAt.floatValue
         // The loudness right at the playhead: the glow under it beats with the song.
@@ -587,26 +575,8 @@ fun WaveformSeekBar(
             val a = heightAt(from, n)
             val b = heightAt(to, n)
             val amplitude = a + (b - a) * blend
-            val away = abs(x + pitch / 2f - centre) / pitch
-            val near = (1f - away / 7f).coerceIn(0f, 1f)
-            val breathe = if (isPlaying) 1f + 0.09f * near * sin(clock * 8f + n * 0.85f) else 1f
-            val wave = if (ripple > 0.01f) {
-                val front = (1f - ripple) * 16f
-                1f + 0.32f * ripple * exp(-((away - front) * (away - front)) / 5f)
-            } else {
-                1f
-            }
-            // Bars near the finger rise (a soft bump that follows it), and a tap sends a quick pop out from where it landed.
-            val mid = x + pitch / 2f
-            val touchLift = if (finger >= 0f) {
-                val d = (mid - finger) / pitch
-                1f + 0.22f * exp(-(d * d) / 6f)
-            } else 1f
-            val tapPop = if (pulse > 0.01f) {
-                val d = abs(mid - pulseX) / pitch - (1f - pulse) * 9f
-                1f + 0.35f * pulse * exp(-(d * d) / 3f)
-            } else 1f
-            val barHeight = (amplitude * height * breathe * wave * fingerLift * touchLift * tapPop).coerceAtLeast(minBar).coerceAtMost(maxBar)
+            // Height follows the music only; the floor keeps quiet parts from breaking into dots.
+            val barHeight = ((0.14f + 0.86f * amplitude.coerceIn(0f, 1f)) * maxBar).coerceAtLeast(minBar)
             path.addRoundRect(
                 RoundRect(
                     left = x + (pitch - barWidth) / 2f,
@@ -616,24 +586,6 @@ fun WaveformSeekBar(
                     cornerRadius = CornerRadius(barWidth / 2f),
                 )
             )
-        }
-        // Soft directional echoes create a brief blur in the direction opposite the seek.
-        // They are clipped to the bar region, so the transport panel and playhead stay crisp.
-        val scrubbing = scrubFx.floatValue
-        val motion = max(skipMotion.value, scrubbing)
-        if (motion > 0.01f) {
-            val travel = if (scrubbing > skipMotion.value) -scrubDir.floatValue else if (skipDirection > 0) -1f else 1f
-            for (trail in 1..3) {
-                val shift = travel * trail * 2.2.dp.toPx() * motion
-                withTransform({ translate(left = shift, top = 0f) }) {
-                    clipRect(left = inset, top = 0f, right = width - inset, bottom = height) {
-                        drawPath(path, color = inactiveColor.copy(alpha = 0.055f * motion))
-                        clipRect(right = centre) {
-                            drawPath(path, color = activeColor.copy(alpha = 0.055f * motion))
-                        }
-                    }
-                }
-            }
         }
         // A soft pool of light under the playhead.
         val glowHalf = 72.dp.toPx()
@@ -657,10 +609,6 @@ fun WaveformSeekBar(
                 drawPath(path, color = activeColor.copy(alpha = activeColor.alpha * dim))
             }
         }
-        // Two hairline rails, above and below the bars, so the strip reads as a track and not as bars cut off by the card.
-        val rail = inactiveColor.copy(alpha = (inactiveColor.alpha * 0.9f).coerceIn(0.22f, 0.6f) * dim)
-        drawLine(rail, Offset(0f, 3.dp.toPx()), Offset(width, 3.dp.toPx()), strokeWidth = 1.2.dp.toPx(), cap = StrokeCap.Round)
-        drawLine(rail, Offset(0f, height - 3.dp.toPx()), Offset(width, height - 3.dp.toPx()), strokeWidth = 1.2.dp.toPx(), cap = StrokeCap.Round)
         // Bars (and rails) fade in from the left edge and out toward it on the right, instead of being cut off.
         val fadeAt = 0.16f
         drawRect(
@@ -732,5 +680,6 @@ private fun formatScrub(ms: Float): String {
 
 /** Distance between bars and the bar's own width: thicker than before. */
 private const val PITCH_DP = 11f
+private const val SCRUB_GAIN = 4f
 private const val BAR_DP = 7.5f
 private const val HOLD_NANOS = 450_000_000L

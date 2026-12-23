@@ -605,7 +605,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 // both are capped, so tall phones do not get a huge picture and no room for the bars.
                 // Round 11: the waveform is the thing you look at while a song plays, so it got the room: it nearly
                 // doubled, and the deck it sits in grew with it.
-                val deckWave = (maxHeight * 0.19f).coerceIn(96.dp, 148.dp)
+                val deckWave = (maxHeight * 0.13f).coerceIn(76.dp, 104.dp)
                 // The art/video always fills the stage. The size preference now controls only the
                 // floating empty frame, which keeps the source cover's real aspect ratio.
                 // Picture size (Settings > Wallpaper): 100% fills the whole stage edge to edge; less shows the cover, the
@@ -766,10 +766,10 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                         }
                         BoxWithConstraints(
                             Modifier.fillMaxWidth().weight(1f).heightIn(min = 80.dp)
-                                .padding(horizontal = 18.dp, vertical = 4.dp),
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            stage(Modifier.fillMaxSize(), roomWidth - 36.dp, maxHeight)
+                            stage(Modifier.fillMaxSize(), roomWidth - 16.dp, maxHeight)
                         }
                         Column(
                             Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 4.dp),
@@ -806,7 +806,6 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                         TextButton(onClick = { gamePicker = false; onOpenPage(Page.BeatGame) }) { Text("Bubbles Beat") }
                         TextButton(onClick = { gamePicker = false; onOpenPage(Page.BeatTiles) }) { Text("Tiles Beat") }
                         TextButton(onClick = { gamePicker = false; onOpenPage(Page.BeatCatch) }) { Text("Bubbles Orbit") }
-                        TextButton(onClick = { gamePicker = false; onOpenPage(Page.BeatSlice) }) { Text("Bubbles Slice") }
                     }
                 },
                 confirmButton = { TextButton(onClick = { gamePicker = false }) { Text("Close") } },
@@ -1190,9 +1189,9 @@ private fun Controls(
         // 3-second jumps, which are labelled so they are not mistaken for them, and play stays the biggest.
         // A live station has nothing to jump around in, so the 3-second jumps are left out there.
         val live = state.current?.isRadio == true
-        val outer = if (dense) 36.dp else 42.dp
-        val inner = if (dense) 42.dp else 52.dp
-        val playSize = if (dense) 54.dp else 68.dp
+        val outer = if (dense) 32.dp else 36.dp
+        val inner = if (dense) 38.dp else 44.dp
+        val playSize = if (dense) 48.dp else 56.dp
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(if (dense) 4.dp else 6.dp, Alignment.CenterHorizontally),

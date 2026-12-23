@@ -1,13 +1,8 @@
 package com.biasnil.audioforge.ui
 
+import androidx.compose.ui.layout.layout
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -128,57 +123,79 @@ fun BeatGameMenu() {
     )
 }
 
-/**
- * The intro / pause card all the bubble games share. It never scrolls: every choice is one row of four, the headings
- * keep a fixed height (so nothing shifts when a choice changes) and the buttons are always on screen. Held sideways,
- * the buttons move into a second column. The on-screen toggles (score, labels, result card) live in the minigame's
- * own menu, not here.
- */
+/** The intro / pause card all the bubble games share. */
 @Composable
 internal fun GameMenuCard(title: String, intro: Boolean, onStart: () -> Unit, onRestart: () -> Unit, onQuit: () -> Unit, about: String = "") {
+    val container = LocalAppContainer.current
+    val settings by container.store.settings.collectAsStateWithLifecycle()
     Box(
         Modifier
             .fillMaxSize()
             .background(Color.Black.copy(alpha = 0.72f))
-            // Keep the game underneath from taking touches.
             .clickable(remember { MutableInteractionSource() }, indication = null) {}
             .systemBarsPadding(),
+        contentAlignment = Alignment.Center,
     ) {
-        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            val sideways = maxWidth > maxHeight
-            val compact = maxHeight < 660.dp
-            Surface(
-                shape = RoundedCornerShape(28.dp),
-                color = Color(0xFF071426).copy(alpha = 0.98f),
-                contentColor = Color.White,
-                modifier = Modifier
-                    .padding(horizontal = 16.dp, vertical = 6.dp)
-                    .widthIn(max = if (sideways) 760.dp else 420.dp)
-                    .fillMaxWidth(),
+        Surface(
+            shape = RoundedCornerShape(28.dp),
+            color = Color(0xFF071426).copy(alpha = 0.98f),
+            contentColor = Color.White,
+            // Fills the width up to 420dp. It never scrolls: on a short screen the whole card shrinks to fit.
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp).fillMaxWidth().widthIn(max = 420.dp).heightIn(max = 720.dp),
+        ) {
+            Column(
+                Modifier.shrinkToFit().padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                if (sideways) {
-                    Row(
-                        Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1.5f)) { MenuOptions(compact = true) }
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            MenuTitle(title, about, compact = true)
-                            MenuButtons(intro, onStart, onRestart, onQuit)
-                        }
-                    }
-                } else {
-                    Column(
-                        Modifier.padding(horizontal = 16.dp, vertical = if (compact) 10.dp else 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        MenuTitle(title, about, compact)
-                        MenuOptions(compact)
-                        Spacer(Modifier.height(if (compact) 2.dp else 4.dp))
-                        MenuButtons(intro, onStart, onRestart, onQuit)
-                    }
+                Text(if (intro) title else "Paused", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
+                if (intro && about.isNotEmpty()) Text(about, color = Color.White.copy(alpha = 0.82f), textAlign = TextAlign.Center)
+                // Round 12: the same options as the start screen's Settings tab (GameOptions), as full-width
+                // grids under left-aligned headings; the old centred chip rows overflowed the card.
+                val accent = Color(0xFF167CF1)
+                GameOptionHeading("Difficulty")
+                GameOptionGrid(GameOptions.difficulty, settings.beatDifficulty, accent, { GameOptions.setDifficulty(container.store, it) })
+                Text("Combo multiplier ceiling: ${GameOptions.maximumComboMultiplier(settings.beatDifficulty)}x", color = Color.White.copy(alpha = 0.76f), style = MaterialTheme.typography.labelSmall)
+                GameOptionHeading("Bubbles follow")
+                GameOptionGrid(GameOptions.focus, settings.beatTuneFocus, accent, { GameOptions.setFocus(container.store, it) })
+                GameOptionHeading("Approach speed")
+                GameOptionGrid(GameOptions.approach, settings.beatApproach, accent, { GameOptions.setApproach(container.store, it) })
+                GameOptionHeading("Note density")
+                GameOptionGrid(GameOptions.density, settings.beatDensity, accent, { GameOptions.setDensity(container.store, it) })
+                var syncOffset by remember(settings.beatSyncMs) { mutableFloatStateOf(settings.beatSyncMs.toFloat()) }
+                Text(
+                    "Sound timing: ${if (syncOffset.toInt() > 0) "+" else ""}${syncOffset.toInt()} ms",
+                    color = Color.White.copy(alpha = 0.86f),
+                    style = MaterialTheme.typography.labelMedium,
+                )
+                Slider(
+                    value = syncOffset,
+                    onValueChange = { syncOffset = (it / 10f).toInt() * 10f },
+                    onValueChangeFinished = { container.store.update { it.copy(beatSyncMs = syncOffset.toInt()) } },
+                    valueRange = -300f..300f,
+                    modifier = Modifier.fillMaxWidth().height(30.dp),
+                    colors = androidx.compose.material3.SliderDefaults.colors(
+                        thumbColor = Color.White,
+                        activeTrackColor = accent,
+                        inactiveTrackColor = Color.White.copy(alpha = 0.22f),
+                    ),
+                )
+                // Display switches live on the menu before a game, not in the pause menu.
+                if (intro) {
+                    Toggle("Score display", settings.beatShowHud) { on -> container.store.update { it.copy(beatShowHud = on) } }
+                    Toggle("300 / 100 / 50 labels", settings.beatShowJudgement) { on -> container.store.update { it.copy(beatShowJudgement = on) } }
+                    Toggle("Result card", settings.beatResultCard) { on -> container.store.update { it.copy(beatResultCard = on) } }
+                }
+                Button(
+                    onClick = onStart,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF167CF1), contentColor = Color.White),
+                ) { Text(if (intro) "Start" else "Resume", color = Color.White) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val outline = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.45f))
+                    val ink = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                    if (!intro) androidx.compose.material3.OutlinedButton(onRestart, Modifier.weight(1f), colors = ink, border = outline) { Text("Restart") }
+                    androidx.compose.material3.OutlinedButton(onQuit, Modifier.weight(1f), colors = ink, border = outline) { Text("Quit") }
                 }
             }
         }
@@ -186,114 +203,31 @@ internal fun GameMenuCard(title: String, intro: Boolean, onStart: () -> Unit, on
 }
 
 @Composable
-private fun MenuTitle(title: String, about: String, compact: Boolean) {
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(title, style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, maxLines = 1)
-        if (about.isNotEmpty() && !compact) {
-            Text(about, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.75f), textAlign = TextAlign.Center, maxLines = 2)
-        }
-    }
-}
-
-/** The four choices every game shares, plus the sound timing. */
-@Composable
-private fun MenuOptions(compact: Boolean) {
-    val container = LocalAppContainer.current
-    val settings by container.store.settings.collectAsStateWithLifecycle()
-    val accent = MaterialTheme.colorScheme.primary
-    val cell = if (compact) 34.dp else 40.dp
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        MenuHeading("Difficulty", "combo up to ${GameOptions.maximumComboMultiplier(settings.beatDifficulty)}x")
-        MenuChoices(GameOptions.difficulty, settings.beatDifficulty, accent, cell) { GameOptions.setDifficulty(container.store, it) }
-        MenuHeading("Bubbles follow")
-        MenuChoices(GameOptions.focus, settings.beatTuneFocus, accent, cell) { GameOptions.setFocus(container.store, it) }
-        MenuHeading("Approach speed")
-        MenuChoices(GameOptions.approach, settings.beatApproach, accent, cell) { GameOptions.setApproach(container.store, it) }
-        MenuHeading("Note density", if (settings.beatDensity >= 3) "a bubble for every note" else "")
-        MenuChoices(GameOptions.density, settings.beatDensity, accent, cell) { GameOptions.setDensity(container.store, it) }
-        var sync by remember(settings.beatSyncMs) { mutableFloatStateOf(settings.beatSyncMs.toFloat()) }
-        val shown = sync.toInt()
-        MenuHeading("Sound timing", (if (shown > 0) "+" else "") + "$shown ms")
-        Slider(
-            value = sync,
-            onValueChange = { sync = (it / 10f).toInt() * 10f },
-            onValueChangeFinished = { container.store.update { it.copy(beatSyncMs = sync.toInt()) } },
-            valueRange = -300f..300f,
-            modifier = Modifier.height(if (compact) 26.dp else 34.dp),
+private fun Toggle(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), color = Color.White)
+        Switch(
+            checked = checked,
+            onCheckedChange = onChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = Color(0xFF167CF1),
+                uncheckedThumbColor = Color.White.copy(alpha = 0.82f),
+                uncheckedTrackColor = Color.White.copy(alpha = 0.24f),
+            ),
         )
     }
 }
 
-/** A heading with an optional note on the right; always one line, so the rows below never move. */
-@Composable
-private fun MenuHeading(text: String, note: String = "") {
-    Row(Modifier.fillMaxWidth().padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text.uppercase(),
-            color = Color.White.copy(alpha = 0.70f),
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Black,
-            letterSpacing = 1.2.sp,
-            maxLines = 1,
-            modifier = Modifier.weight(1f),
-        )
-        if (note.isNotEmpty()) Text(note, color = Color.White.copy(alpha = 0.60f), fontSize = 11.sp, maxLines = 1)
-    }
-}
-
-/** One row of equal cells. */
-@Composable
-private fun MenuChoices(labels: List<String>, selected: Int, accent: Color, cell: Dp, onPick: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        labels.forEachIndexed { i, label ->
-            val on = i == selected
-            val shape = RoundedCornerShape(12.dp)
-            Box(
-                Modifier
-                    .weight(1f)
-                    .height(cell)
-                    .clip(shape)
-                    .background(if (on) accent.copy(alpha = 0.34f) else Color.White.copy(alpha = 0.07f))
-                    .border(if (on) 2.dp else 1.dp, if (on) accent else Color.White.copy(alpha = 0.18f), shape)
-                    .clickable { AeroSounds.play(AeroSounds.Kind.Tap); onPick(i) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    label,
-                    color = Color.White,
-                    fontSize = if (label.length > 8) 11.sp else 12.sp,
-                    fontWeight = if (on) FontWeight.Black else FontWeight.SemiBold,
-                    maxLines = 1,
-                    softWrap = false,
-                )
-            }
-        }
-    }
-}
-
-/** Resume (or Start), with Restart and Quit side by side under it. */
-@Composable
-private fun MenuButtons(intro: Boolean, onStart: () -> Unit, onRestart: () -> Unit, onQuit: () -> Unit) {
-    val accent = MaterialTheme.colorScheme.primary
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Button(
-            onClick = onStart,
-            modifier = Modifier.fillMaxWidth().height(44.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = MaterialTheme.colorScheme.onPrimary),
-        ) { Text(if (intro) "Start" else "Resume", fontWeight = FontWeight.Black) }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (!intro) {
-                OutlinedButton(
-                    onClick = onRestart,
-                    modifier = Modifier.weight(1f).height(40.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                ) { Text("Restart", fontWeight = FontWeight.Bold) }
-            }
-            OutlinedButton(
-                onClick = onQuit,
-                modifier = Modifier.weight(1f).height(40.dp),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFF8A9A)),
-            ) { Text("Quit", fontWeight = FontWeight.Bold) }
+/** Lays the content out at its full height, then scales it down if the screen is shorter: no scrolling, nothing cut off. */
+private fun Modifier.shrinkToFit(): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
+    val scale = if (placeable.height > constraints.maxHeight) constraints.maxHeight.toFloat() / placeable.height else 1f
+    layout(placeable.width, (placeable.height * scale).toInt()) {
+        placeable.placeWithLayer(0, 0) {
+            scaleX = scale
+            scaleY = scale
+            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
         }
     }
 }
