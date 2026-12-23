@@ -226,10 +226,7 @@ fun AudioForgeApp(container: AppContainer) {
         }
         Box(Modifier.fillMaxSize()) {
             if (UiReveal.permissionPending) {
-                // The words only show while access is really missing; otherwise it is a plain first frame.
-                val hasAccess by container.library.hasAudioPermission.collectAsStateWithLifecycle()
-                if (prefs.includePhoneLibrary && !hasAccess) StartupPermissionScreen()
-                else Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
+                StartupPermissionScreen()
             } else if (prefs.onboardingVersion < CURRENT_ONBOARDING_VERSION) {
                 val setupContext = LocalContext.current
                 FirstRunSetupWizard(
@@ -387,13 +384,6 @@ private fun AudioForgeAppContent(container: AppContainer, requestAudioPermission
         val handedOver = ExternalSearch.pending
         LaunchedEffect(handedOver) {
             if (handedOver != null && stack.lastOrNull() != Page.Search) openPage(Page.Search)
-        }
-        val openedFile = ExternalSearch.showNowPlaying
-        LaunchedEffect(openedFile) {
-            if (openedFile) {
-                ExternalSearch.showNowPlaying = false
-                if (stack.lastOrNull() != Page.NowPlaying) openPage(Page.NowPlaying)
-            }
         }
         // A link shared from another app (GitHub version): open Download from link with it.
         LaunchedEffect(Unit) {
@@ -1087,23 +1077,53 @@ private fun LibraryScreen(onOpenPage: (Page) -> Unit, onRequestAudioPermission: 
 private const val MORE_KEY = "More"
 
 /**
- * The More tab: the pages that don't fit in the bar, and Settings. Round 11 moved Settings in here: its categories are
- * drawn with the very same tile as every other page, and one search field at the top finds pages and settings alike.
+ * The More tab: the pages that don't fit in the bar and every part of Settings, in one list from A to Z (by the name
+ * shown, in the app's language), two tiles to a line. A letter marks where each one starts, and one search field at
+ * the top finds pages and settings alike.
  */
 @Composable
 private fun MoreList(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit, onOpenPage: (Page) -> Unit) {
-    val groups = listOf(
-        "Your library" to listOf(LibraryTab.Songs, LibraryTab.Albums, LibraryTab.Artists, LibraryTab.Genres, LibraryTab.Folders, LibraryTab.Playlists),
-        "Listening" to listOf(LibraryTab.Podcasts, LibraryTab.Audiobooks, LibraryTab.Radio, LibraryTab.Charts),
-        "Sound" to listOf(LibraryTab.Equalizer, LibraryTab.Effects),
-        "Look and extras" to listOf(LibraryTab.Wallpapers),
-    ).map { (name, wanted) -> name to wanted.filter { it in tabs } }.filter { it.second.isNotEmpty() }
+    // Ordered by hue, so the colours flow down the page with the alphabet.
     val palette = listOf(
-        Color(0xFF4C8DFF), Color(0xFFB45BFF), Color(0xFF2FBF8F), Color(0xFFFF9F43),
-        Color(0xFF00B3C6), Color(0xFFFF6B9A), Color(0xFF7C6BFF), Color(0xFF3DB2FF),
-        Color(0xFFFFC247), Color(0xFFEF5D6B), Color(0xFF39C08A), Color(0xFF9C7BFF),
+        Color(0xFF00B3C6), Color(0xFF3DB2FF), Color(0xFF4C8DFF), Color(0xFF7C6BFF),
+        Color(0xFF9C7BFF), Color(0xFFB45BFF), Color(0xFFFF6B9A), Color(0xFFEF5D6B),
+        Color(0xFFFF9F43), Color(0xFFFFC247), Color(0xFF39C08A), Color(0xFF2FBF8F),
     )
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    val order = remember(locale) { java.text.Collator.getInstance(locale) }
+    val sameLetter = remember(locale) {
+        java.text.Collator.getInstance(locale).apply { strength = java.text.Collator.PRIMARY }
+    }
+    val pages = tabs.filter { it != LibraryTab.Settings }.map { tab ->
+        val title = stringResource(tab.title)
+        MoreEntry("page-${tab.name}", title) { tint, modifier ->
+            MoreTile(
+                icon = tab.icon,
+                title = title,
+                caption = moreCaption(tab),
+                tint = tint,
+                onClick = { AeroSounds.play(AeroSounds.Kind.Tap); onOpen(tab) },
+                modifier = modifier,
+            )
+        }
+    }
+    val entries = (pages + moreSettingsEntries(onOpenPage))
+        .sortedWith(Comparator { a, b -> order.compare(a.title, b.title) })
+    val initials = entries.map { it.title.take(1).uppercase(locale) }
+    val lines = entries.indices.chunked(2)
+
     var query by rememberSaveable { mutableStateOf("") }
+    /** Language was picked in the search: scroll to its tile once the list is back. */
+    var showLanguage by remember { mutableStateOf(false) }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(showLanguage, query) {
+        if (showLanguage && query.isBlank()) {
+            val line = lines.indexOfFirst { pair -> pair.any { entries[it].key == "language" } }
+            if (line >= 0) listState.scrollToItem(line)
+            showLanguage = false
+        }
+    }
+
     Column(Modifier.fillMaxSize()) {
         TabHeader(stringResource(R.string.tab_more), icon = AppIcons.MoreHoriz)
         MoreSearchField(query, { query = it }, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
@@ -1114,25 +1134,34 @@ private fun MoreList(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit, onOpe
                 palette = palette,
                 onOpen = onOpen,
                 onOpenPage = onOpenPage,
-                onClear = { query = "" },
+                onLanguage = { query = ""; showLanguage = true },
                 modifier = Modifier.weight(1f),
             )
         } else {
             androidx.compose.foundation.lazy.LazyColumn(
+                state = listState,
                 modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
-                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
             ) {
-                groups.forEach { (name, members) ->
-                    item(key = "head-$name") { MoreSectionHeader(name, members.size) }
-                    item(key = "group-$name") {
-                        MoreGroupCard(members) { index, tab ->
-                            MoreRow(tab, palette[(index + name.length) % palette.size], onClick = { AeroSounds.play(AeroSounds.Kind.Tap); onOpen(tab) })
+                items(lines.size, key = { entries[lines[it].first()].key }) { line ->
+                    Row(
+                        Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Max),
+                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
+                    ) {
+                        lines[line].forEach { i ->
+                            val startsLetter = i == 0 || sameLetter.compare(initials[i], initials[i - 1]) != 0
+                            MoreAtoZCell(
+                                entry = entries[i],
+                                letter = if (startsLetter) initials[i] else null,
+                                tint = palette[i % palette.size],
+                                modifier = Modifier.weight(1f),
+                            )
                         }
+                        // An odd tile out keeps the width of the ones above it.
+                        if (lines[line].size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
-                item(key = "head-settings") { MoreSectionHeader("Settings", -1) }
-                item(key = "group-settings") { MoreSettingsTiles(onOpenPage) }
             }
         }
     }
@@ -1146,12 +1175,13 @@ private fun MoreSearchResults(
     palette: List<Color>,
     onOpen: (LibraryTab) -> Unit,
     onOpenPage: (Page) -> Unit,
-    onClear: () -> Unit,
+    onLanguage: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val needle = query.trim().lowercase()
     val named = tabs.filter { it != LibraryTab.Settings }.map { it to stringResource(it.title) }
     val pages = named.filter { (tab, name) -> name.lowercase().contains(needle) || moreCaption(tab).lowercase().contains(needle) }
+        .sortedBy { it.second.lowercase() }
     androidx.compose.foundation.lazy.LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
@@ -1173,7 +1203,7 @@ private fun MoreSearchResults(
         item(key = "found-settings-head") { MoreSectionHeader("Settings", -1) }
         item(key = "found-settings") {
             SettingsSearchResults(query) { result ->
-                if (result.sectionKey.isEmpty()) onClear() else onOpenPage(Page.SettingsSectionPage(result.sectionKey, result.id))
+                if (result.sectionKey.isEmpty()) onLanguage() else onOpenPage(Page.SettingsSectionPage(result.sectionKey, result.id))
             }
         }
     }
@@ -1196,33 +1226,6 @@ private fun MoreSectionHeader(name: String, count: Int) {
         )
         if (count >= 0) Text("$count", color = readableInk().copy(alpha = 0.55f), fontSize = 11.sp, fontWeight = FontWeight.Bold)
     }
-}
-
-/** The tiles of one More section, two to a line. */
-@Composable
-private fun MoreGroupCard(members: List<LibraryTab>, row: @Composable (Int, LibraryTab) -> Unit) {
-    Column(Modifier.fillMaxWidth()) {
-        members.chunked(2).forEachIndexed { line, pair ->
-            if (line > 0) Spacer(Modifier.height(10.dp))
-            Row(Modifier.fillMaxWidth()) {
-                pair.forEachIndexed { column, tab ->
-                    if (column > 0) Spacer(Modifier.size(10.dp))
-                    Box(Modifier.weight(1f)) { row(line * 2 + column, tab) }
-                }
-                // An odd tile out keeps the width of the ones above it.
-                if (pair.size == 1) {
-                    Spacer(Modifier.size(10.dp))
-                    Spacer(Modifier.weight(1f))
-                }
-            }
-        }
-    }
-}
-
-/** One page on the More shelf: icon, name and what is inside it, drawn with the tile Settings uses too. */
-@Composable
-private fun MoreRow(tab: LibraryTab, tint: Color, onClick: () -> Unit) {
-    MoreTile(icon = tab.icon, title = stringResource(tab.title), caption = moreCaption(tab), tint = tint, onClick = onClick)
 }
 
 /** A line under each page's name on More: what is actually in there. Empty when there is nothing honest to say. */
@@ -1256,7 +1259,7 @@ private fun StartupPermissionScreen() {
         Text("Music library access", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
         Text(
-            "Choose whether Track Fusion can find music on this device. The introduction will begin after setup.",
+            "Choose whether Audio Forge can find music on this device. The introduction will begin after setup.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -1279,9 +1282,6 @@ private fun rememberAudioPermissionRequest(): () -> Unit {
     }
     val request = remember(launcher) { { launcher.launch(audioPermission) } }
     var askedAtStartup by rememberSaveable { mutableStateOf(false) }
-    // Access granted by any route lifts the gate, even if the prompt's answer never arrives.
-    val granted by library.hasAudioPermission.collectAsStateWithLifecycle()
-    LaunchedEffect(granted) { if (granted) UiReveal.permissionPending = false }
     LaunchedEffect(Unit) {
         val needsPermission = settings.value.includePhoneLibrary && !library.hasAudioPermission.value
         if (needsPermission) {

@@ -269,8 +269,8 @@ private fun LibraryCount(time: () -> Float) {
     val container = LocalAppContainer.current
     val tracks by container.library.tracks.collectAsStateWithLifecycle()
     val scanning by container.library.scanning.collectAsStateWithLifecycle()
-    val albums = remember(tracks) { tracks.mapNotNullTo(HashSet()) { it.album.ifBlank { null } }.size }
-    val artists = remember(tracks) { tracks.mapNotNullTo(HashSet()) { it.artist.ifBlank { null } }.size }
+    val albums = remember(tracks) { tracks.map { it.album }.filter { it.isNotBlank() }.toSet().size }
+    val artists = remember(tracks) { tracks.map { it.artist }.filter { it.isNotBlank() }.toSet().size }
     val step by remember { derivedStateOf { (smooth01((time() - 1.05f) / 0.9f) * COUNT_STEPS).toInt() } }
     Row(
         modifier = Modifier.height(52.dp).graphicsLayer { alpha = smooth01((time() - 1.0f) / 0.35f) },

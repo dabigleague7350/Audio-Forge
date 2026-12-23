@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -30,6 +31,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -125,6 +127,35 @@ internal fun MoreWideTile(
             }
         }
         Icon(AppIcons.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** One tile of the More page, page or setting alike, so the whole page can be put in order by [title]. */
+internal class MoreEntry(
+    val key: String,
+    val title: String,
+    val tile: @Composable (tint: Color, modifier: Modifier) -> Unit,
+)
+
+/** A tile of More's A to Z list; [letter] marks the first tile under each letter. */
+@Composable
+internal fun MoreAtoZCell(entry: MoreEntry, letter: String?, tint: Color, modifier: Modifier = Modifier) {
+    Box(modifier) {
+        // Both tiles of a line are as tall as the taller one.
+        entry.tile(tint, Modifier.fillMaxHeight())
+        if (letter != null) {
+            Text(
+                letter,
+                color = readableInk().copy(alpha = 0.62f),
+                fontSize = 26.sp,
+                fontWeight = FontWeight.Black,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 23.dp, end = 18.dp)
+                    // A visual marker only: a screen reader already gets the tile's name.
+                    .clearAndSetSemantics {},
+            )
+        }
     }
 }
 

@@ -45,13 +45,13 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /** How long the whole intro runs: the length of its sound. */
-private const val INTRO_SECONDS = 2.4f
+private const val INTRO_SECONDS = 3.2f
 
 /** How long the bubbles take to sweep up over the deck (the loud rush at the start of the sound). */
-private const val BUBBLE_SECONDS = 2.4f
+private const val BUBBLE_SECONDS = 2.2f
 
 /** When the deck starts to zoom away and the app slides up underneath it. */
-private const val EXIT_AT = 1.9f
+private const val EXIT_AT = 2.75f
 
 /** How quickly a tap (or Back) clears the intro. */
 private const val SKIP_SECONDS = 0.22f
@@ -96,6 +96,10 @@ private class TransitBubble(
     val depth: Float,
 )
 
+/** Whether this launch's intro already ran to its end; the screen can be rebuilt later (a new language, say). */
+private fun introOver(): Boolean =
+    AeroSounds.introStartMs != 0L && SystemClock.uptimeMillis() - AeroSounds.introStartMs >= (INTRO_SECONDS * 1000).toLong()
+
 internal fun smooth01(x: Float): Float {
     val t = x.coerceIn(0f, 1f)
     return t * t * (3f - 2f * t)
@@ -118,8 +122,8 @@ fun BubbleIntroOverlay() {
     // Decided on the very first frame, so the theme's scenery never flashes before the deck covers it.
     var running by remember {
         mutableStateOf(
-            (AeroSounds.introStartMs != 0L && SystemClock.uptimeMillis() - AeroSounds.introStartMs < (INTRO_SECONDS * 1000).toLong()) ||
-                (AeroSounds.introStillToPlay && container.store.settings.value.uiSounds && !container.playback.state.value.isPlaying)
+            if (AeroSounds.introStartMs != 0L) !introOver()
+            else AeroSounds.introStillToPlay && container.store.settings.value.uiSounds && !container.playback.state.value.isPlaying
         )
     }
     var time by remember { mutableFloatStateOf(0f) }
@@ -129,11 +133,11 @@ fun BubbleIntroOverlay() {
     val appDark by rememberUpdatedState(isDark(container.store.settings.value.appearance))
     val bubbles = remember {
         val random = Random(1999)
-        val list = ArrayList<TransitBubble>(508)
+        val list = ArrayList<TransitBubble>(338)
         // A thick stream, and every single bubble starts *below* the bottom edge (Round 8: they used to
         // begin halfway up the screen, so the stream looked like it came out of the middle). Each one waits
         // its own depth under the screen, so they arrive in a long, steady column instead of all at once.
-        for (k in 0 until 480) {
+        for (k in 0 until 320) {
             val big = random.nextFloat()
             val depth = 0.35f + random.nextFloat() * 0.65f
             list.add(
@@ -152,7 +156,7 @@ fun BubbleIntroOverlay() {
             )
         }
         // Two dozen heroes floating slowly through the stream, also from below.
-        for (k in 0 until 28) {
+        for (k in 0 until 18) {
             list.add(
                 TransitBubble(
                     x = 0.04f + random.nextFloat() * 0.92f,
@@ -196,7 +200,7 @@ fun BubbleIntroOverlay() {
         // "Remove animations" in the phone's accessibility settings: no intro to sit through.
         val still = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
         // No intro sound (sounds off, or a song is playing): nothing is held back.
-        if (still || (!AeroSounds.introExpected() && AeroSounds.introStartMs == 0L)) {
+        if (still || introOver() || (!AeroSounds.introExpected() && AeroSounds.introStartMs == 0L)) {
             UiReveal.introHolding = false
             running = false
             return@LaunchedEffect

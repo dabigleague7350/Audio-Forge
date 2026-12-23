@@ -268,7 +268,6 @@ private fun ExtrasSettings(onOpenPage: (Page) -> Unit) {
         SettingsLinkRow("Open Bubbles Beat") { onOpenPage(Page.BeatGame) }
         SettingsLinkRow("Open Tiles Beat") { onOpenPage(Page.BeatTiles) }
         SettingsLinkRow("Open Bubbles Orbit") { onOpenPage(Page.BeatCatch) }
-        SettingsLinkRow("Open Bubbles Slice") { onOpenPage(Page.BeatSlice) }
     }
     SettingAnchor("extras.anime_mascot") {
         SettingsSwitchRow(
@@ -414,41 +413,31 @@ private fun SettingsCategoryRow(icon: ImageVector, title: String, summary: Strin
 }
 
 /**
- * Settings as a section of the More page: the language entry on a line of its own, then one tile per category,
- * drawn with the same [MoreTile] as every other page on More (and in the same two columns), so the two read as one.
+ * What Settings adds to the More page: Language and one entry per category. More sorts them in among the pages,
+ * so each is drawn with the same [MoreTile] as everything around it.
  */
 @Composable
-internal fun MoreSettingsTiles(onOpenPage: (Page) -> Unit) {
+internal fun moreSettingsEntries(onOpenPage: (Page) -> Unit): List<MoreEntry> {
     val container = LocalAppContainer.current
     val tracks by container.library.tracks.collectAsStateWithLifecycle()
-    val sections = SettingsSection.entries.filter { it.available && it !in ABSORBED }
-    Column(Modifier.fillMaxWidth()) {
-        CompositionLocalProvider(LocalSettingFocus provides null) {
-            SettingAnchor("language") { LanguageRow() }
-        }
-        Spacer(Modifier.height(10.dp))
-        sections.chunked(2).forEachIndexed { line, pair ->
-            if (line > 0) Spacer(Modifier.height(10.dp))
-            Row(Modifier.fillMaxWidth()) {
-                pair.forEachIndexed { column, section ->
-                    if (column > 0) Spacer(Modifier.size(10.dp))
-                    Box(Modifier.weight(1f)) {
-                        SettingsCategoryRow(
-                            icon = section.icon,
-                            title = sectionTitle(section),
-                            summary = sectionSummary(section, tracks.size),
-                            onClick = { onOpenPage(Page.SettingsSectionPage(section.key)) },
-                        )
-                    }
-                }
-                // An odd tile out keeps the width of the ones above it.
-                if (pair.size == 1) {
-                    Spacer(Modifier.size(10.dp))
-                    Spacer(Modifier.weight(1f))
-                }
-            }
+    val language = MoreEntry("language", languageTitle()) { tint, modifier ->
+        LanguageRow(tileTint = tint, modifier = modifier)
+    }
+    val sections = SettingsSection.entries.filter { it.available && it !in ABSORBED }.map { section ->
+        val title = sectionTitle(section)
+        val summary = sectionSummary(section, tracks.size)
+        MoreEntry("settings-${section.key}", title) { tint, modifier ->
+            MoreTile(
+                icon = section.icon,
+                title = title,
+                caption = summary,
+                tint = tint,
+                onClick = { onOpenPage(Page.SettingsSectionPage(section.key)) },
+                modifier = modifier,
+            )
         }
     }
+    return sections + language
 }
 
 /** An explanation under a setting: readable size, not the smallest text. */
@@ -854,12 +843,17 @@ private fun SettingsGroupLabel(text: String) {
     )
 }
 
+/** Also says "Language" in English, so it can be found in a language you can't read. */
+@Composable
+private fun languageTitle(): String =
+    stringResource(R.string.settings_language).let { name -> if (name == "Language") name else "$name · Language" }
+
 /**
  * Language: the app's own language, or the phone's. Language names are
  * shown in their own language, so anyone can find theirs.
  */
 @Composable
-private fun LanguageRow() {
+private fun LanguageRow(tileTint: Color? = null, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     // Changing it recreates the screen, and so does changing it in the
     // phone's App languages settings, so reading it once here is enough.
@@ -867,14 +861,14 @@ private fun LanguageRow() {
     var choosing by remember { mutableStateOf(false) }
     val systemName = stringResource(R.string.language_system)
 
-    MoreWideTile(
-        icon = AppIcons.Language,
-        // Also says "Language" in English, so it can be found in a language you can't read.
-        title = stringResource(R.string.settings_language).let { name -> if (name == "Language") name else "$name · Language" },
-        caption = current?.let(AppLanguage::nativeName) ?: systemName,
-        tint = Color(0xFF3DB2FF),
-        onClick = { choosing = true },
-    )
+    val title = languageTitle()
+    val caption = current?.let(AppLanguage::nativeName) ?: systemName
+    if (tileTint != null) {
+        // On More it is a tile like the others.
+        MoreTile(AppIcons.Language, title, caption, tileTint, onClick = { choosing = true }, modifier = modifier)
+    } else {
+        MoreWideTile(AppIcons.Language, title, caption, Color(0xFF3DB2FF), onClick = { choosing = true }, modifier = modifier)
+    }
 
     if (choosing) {
         val options = listOf<String?>(null) + AppLanguage.TAGS
