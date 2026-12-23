@@ -214,8 +214,8 @@ private fun heightAt(bars: FloatArray?, n: Int): Float =
 
 /**
  * Poweramp-style seek bar, zoomed in: the song's loudness as bars that scroll past a fixed
- * playhead in the middle. Bars before the playhead are filled with colour. Tap to jump
- * (relative to the playhead), drag to scrub, swipe and let go to keep scrolling with momentum, and hold the
+ * playhead in the middle. Bars before the playhead are filled with colour. Only a swipe
+ * moves the song (a tap never jumps): drag to scrub, swipe and let go to keep scrolling with momentum, and hold the
  * finger well above or below the bar while dragging for a finer, slower scrub.
  *
  * Built to stay light and never jump:
@@ -275,7 +275,7 @@ fun WaveformSeekBar(
                 val now = withFrameNanos { it }
                 val dt = (now - last) / 1_000_000f
                 last = now
-                // A tap/skip owns the playhead briefly while its glide runs. Advancing the clock
+                // A skip owns the playhead briefly while its glide runs. Advancing the clock
                 // underneath that animation used to double the motion, then snap to the engine's
                 // delayed seek position: the waveform appeared to teleport and jitter.
                 if (now > holdUntil[0]) {
@@ -347,18 +347,14 @@ fun WaveformSeekBar(
     // While scrubbing fast: how hard (0..1) and which way the bars are being dragged (the echo trail follows it).
     val scrubFx = remember { mutableFloatStateOf(0f) }
     val scrubDir = remember { mutableFloatStateOf(0f) }
-    // Round 12 interactivity: where the finger is (x px, -1 = none), a pulse that pops the bars around a tap,
+    // Round 12 interactivity: where the finger is (x px, -1 = none),
     // the time the scrub started from (for the "+0:12" preview) and a haptic tick every 5 s of scrubbing.
     val touchX = remember { mutableFloatStateOf(-1f) }
-    val tapPulse = remember { Animatable(0f) }
-    val tapAt = remember { mutableFloatStateOf(0f) }
     val scrubFrom = remember { mutableFloatStateOf(-1f) }
     val lastTick = remember { longArrayOf(Long.MIN_VALUE) }
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    // A tap glides the bars to the new place instead of cutting to it.
-    val glide = remember { Animatable(0f) }
     // Momentum: a quick swipe keeps the bars scrolling and slows to a stop, like a list does.
     val flingJob = remember { arrayOfNulls<Job>(1) }
     val flingLast = remember { floatArrayOf(0f) }
@@ -393,35 +389,15 @@ fun WaveformSeekBar(
             .fillMaxWidth()
             .height(barAreaHeight)
             .pointerInput(Unit) {
+                // No tap action: touching the bar only catches a running fling. Moving through the song takes a swipe.
                 detectTapGestures(
                     onPress = { offset ->
                         stopFling()
-                        // Bars under the finger lift while it is down, a tap or the start of a drag alike.
                         touchX.floatValue = offset.x
                         tryAwaitRelease()
                         touchX.floatValue = -1f
                     },
-                ) { offset ->
-                    val msPerPx = MS_PER_BAR / PITCH_DP.dp.toPx()
-                    val from = display.floatValue
-                    val goal = (from + (offset.x - size.width / 2f) * msPerPx)
-                        .coerceIn(0f, latestDuration.toFloat())
-                    holdUntil[0] = System.nanoTime() + HOLD_NANOS + 260_000_000L
-                    latestOnSeek(goal.toLong())
-                    haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
-                    tapAt.floatValue = offset.x
-                    scope.launch {
-                        tapPulse.snapTo(1f)
-                        tapPulse.animateTo(0f, tween(durationMillis = 520, easing = FastOutSlowInEasing))
-                    }
-                    scope.launch {
-                        glide.snapTo(0f)
-                        glide.animateTo(1f, tween(durationMillis = 260, easing = FastOutSlowInEasing)) {
-                            display.floatValue = from + (goal - from) * value
-                        }
-                        display.floatValue = goal
-                    }
-                }
+                )
             }
             .pointerInput(Unit) {
                 // Round 9: the bars are zoomed in (a screen is only a few seconds), so a slow drag stays precise but a
@@ -550,8 +526,6 @@ fun WaveformSeekBar(
         ghostPath.rewind()
         val currentBar = floor(shownMs / MS_PER_BAR).toInt()
         val halfBars = (centre / pitch).toInt() + 2
-        val pulse = tapPulse.value
-        val pulseX = tapAt.floatValue
         // The loudness right at the playhead: the glow under it beats with the song.
         val beat = if (isPlaying) heightAt(to, currentBar).coerceIn(0f, 1f) else 0f
         for (n in (currentBar - halfBars)..(currentBar + halfBars)) {
@@ -623,15 +597,6 @@ fun WaveformSeekBar(
             size = Size(2.dp.toPx(), height),
             cornerRadius = CornerRadius(1.dp.toPx()),
         )
-        // A ring where a tap landed, fading as the bars glide there.
-        if (pulse > 0.01f) {
-            drawCircle(
-                color = activeColor.copy(alpha = 0.45f * pulse),
-                radius = (10.dp.toPx() + 26.dp.toPx() * (1f - pulse)),
-                center = Offset(pulseX, height / 2f),
-                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()),
-            )
-        }
         // Scrub preview: while dragging, a pill over the playhead shows where you will land and how far you moved.
         val scrubStart = scrubFrom.floatValue
         if (latestDrag != null && scrubStart >= 0f) {

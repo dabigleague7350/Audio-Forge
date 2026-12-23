@@ -343,26 +343,28 @@ private fun AudioForgeAppContent(container: AppContainer, requestAudioPermission
             try { com.biasnil.audioforge.audio.NoteMap.get(noteMapContext, uri) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }
         }
 
-        // The app stays in portrait. Only Now Playing turns with the phone: the minigames (their pages
-        // and the game played in Clean screen) are built around one upright field, and a sideways one
-        // used to squeeze the ring and throw the numbers about, so they stay upright.
+        // The app stays in portrait, also when the phone is turned. Only Now Playing lies on its side, and only
+        // while its rotate button is on. The minigames are built around one upright field and never do.
         val top = stack.lastOrNull()
         androidx.compose.runtime.SideEffect {
             BackdropPolicy.albumPage = top is Page.AlbumDetail
             BackdropPolicy.nowPlayingPage = top == Page.NowPlaying
             BackdropPolicy.minigamePage = top == Page.BeatGame || top == Page.BeatTiles || top == Page.BeatCatch
         }
-        val rotatable = top == Page.NowPlaying && !UiReveal.cleanScreen
+        val sideways = top == Page.NowPlaying && !UiReveal.cleanScreen && NowPlayingRotation.landscape
         androidx.compose.runtime.SideEffect { UiReveal.fullPage = top == Page.NowPlaying || top == Page.BeatGame || top == Page.BeatTiles || top == Page.BeatCatch }
         val hostContext = androidx.compose.ui.platform.LocalContext.current
-        androidx.compose.runtime.DisposableEffect(rotatable) {
-            hostActivity(hostContext)?.requestedOrientation = if (rotatable) {
-                android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
+        androidx.compose.runtime.DisposableEffect(sideways) {
+            hostActivity(hostContext)?.requestedOrientation = if (sideways) {
+                android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             } else {
                 android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
             }
             onDispose { }
         }
+        // Closing Now Playing forgets the choice, so it always opens upright.
+        val nowPlayingOpen = Page.NowPlaying in stack
+        LaunchedEffect(nowPlayingOpen) { if (!nowPlayingOpen) NowPlayingRotation.landscape = false }
 
         // Only the song itself (not every playback tick) matters here: it colours Now Playing's sheet.
         val currentSong by remember { container.playback.state.map { it.current }.distinctUntilChanged() }

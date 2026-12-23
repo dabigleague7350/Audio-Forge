@@ -392,6 +392,8 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 onVolume = playback::setVolume,
                 onVolumeDone = playback::saveVolume,
                 slowedReverb = settings.slowedReverb,
+                landscapeOn = NowPlayingRotation.landscape,
+                onToggleLandscape = { NowPlayingRotation.landscape = !NowPlayingRotation.landscape },
             )
             }
         }
@@ -605,8 +607,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 // both are capped, so tall phones do not get a huge picture and no room for the bars.
                 // Round 11: the waveform is the thing you look at while a song plays, so it got the room: it nearly
                 // doubled, and the deck it sits in grew with it.
-                // Tall phones give most of their spare height to the bars (and the swipe area, which is the same box).
-                val deckWave = ((maxHeight - 500.dp) * 0.6f).coerceIn(88.dp, 176.dp)
+                val deckWave = (maxHeight * 0.15f).coerceIn(88.dp, 120.dp)
                 // The art/video always fills the stage. The size preference now controls only the
                 // floating empty frame, which keeps the source cover's real aspect ratio.
                 // Picture size (Settings > Wallpaper): 100% fills the whole stage edge to edge; less shows the cover, the
@@ -774,7 +775,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                         }
                         Column(
                             Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 4.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             AnimatedContent(
                                 targetState = track,
@@ -1173,7 +1174,7 @@ private fun Controls(
     fun Ghost(icon: ImageVector, description: String, tint: Color, onClick: () -> Unit) {
         Box(
             modifier = Modifier
-                .size(if (dense) 40.dp else 46.dp)
+                .size(if (dense) 36.dp else 40.dp)
                 .clip(CircleShape)
                 .background(ghost)
                 .clickable(onClick = onClick),
@@ -1190,19 +1191,19 @@ private fun Controls(
         // 3-second jumps, which are labelled so they are not mistaken for them, and play stays the biggest.
         // A live station has nothing to jump around in, so the 3-second jumps are left out there.
         val live = state.current?.isRadio == true
-        val outer = if (dense) 32.dp else 36.dp
-        val inner = if (dense) 38.dp else 44.dp
-        val playSize = if (dense) 48.dp else 56.dp
+        val outer = if (dense) 28.dp else 30.dp
+        val inner = if (dense) 32.dp else 36.dp
+        val playSize = if (dense) 40.dp else 46.dp
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(if (dense) 4.dp else 6.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (!live) {
-                TransportButton(outer, onBack5, nudge = (-4).dp) { SkipGlyph(AppIcons.FastRewind, "-3 s", if (dense) 15.dp else 18.dp) }
+                TransportButton(outer, onBack5, nudge = (-4).dp) { SkipGlyph(AppIcons.FastRewind, "-3 s", if (dense) 13.dp else 15.dp) }
             }
             TransportButton(inner, onPrevious, nudge = (-6).dp) {
-                Icon(AppIcons.SkipPrevious, contentDescription = stringResource(R.string.previous), tint = Color.White, modifier = Modifier.size(if (dense) 23.dp else 28.dp))
+                Icon(AppIcons.SkipPrevious, contentDescription = stringResource(R.string.previous), tint = Color.White, modifier = Modifier.size(if (dense) 20.dp else 23.dp))
             }
             TransportButton(playSize, onPlayPause, strong = true) {
                 AnimatedContent(
@@ -1218,15 +1219,15 @@ private fun Controls(
                         contentDescription = stringResource(if (playing) R.string.pause else R.string.play),
                         tint = Color.White,
                         // The play triangle is nudged right so it looks centred.
-                        modifier = Modifier.size(if (dense) 28.dp else 36.dp).offset(x = if (playing) 0.dp else 2.dp),
+                        modifier = Modifier.size(if (dense) 24.dp else 30.dp).offset(x = if (playing) 0.dp else 2.dp),
                     )
                 }
             }
             TransportButton(inner, onNext, nudge = 6.dp) {
-                Icon(AppIcons.SkipNext, contentDescription = stringResource(R.string.next), tint = Color.White, modifier = Modifier.size(if (dense) 23.dp else 28.dp))
+                Icon(AppIcons.SkipNext, contentDescription = stringResource(R.string.next), tint = Color.White, modifier = Modifier.size(if (dense) 20.dp else 23.dp))
             }
             if (!live) {
-                TransportButton(outer, onForward5, nudge = 4.dp) { SkipGlyph(AppIcons.FastForward, "+3 s", if (dense) 15.dp else 18.dp) }
+                TransportButton(outer, onForward5, nudge = 4.dp) { SkipGlyph(AppIcons.FastForward, "+3 s", if (dense) 13.dp else 15.dp) }
             }
         }
         if (showSecondary) Row(
@@ -1392,6 +1393,11 @@ fun EqualizerPage(onBack: () -> Unit) {
     }
 }
 
+/** Now Playing's rotate button: the page only lies on its side while this is on. */
+internal object NowPlayingRotation {
+    var landscape by mutableStateOf(false)
+}
+
 /** The buttons that can sit in the row under the controls, and which ones do by default. */
 object NowPlayingExtras {
     // Kept only to migrate saved layouts from older versions; Love is no longer a player extra.
@@ -1401,9 +1407,10 @@ object NowPlayingExtras {
     const val VISUALIZER = "visualizer"
     const val VOLUME = "volume"
     const val WALLPAPER = "wallpaper"
+    const val ROTATE = "rotate"
 
-    val all = listOf(SPEED, LYRICS, VISUALIZER, VOLUME, WALLPAPER)
-    val default = listOf(SPEED, LYRICS, VISUALIZER, VOLUME, WALLPAPER)
+    val all = listOf(SPEED, LYRICS, VISUALIZER, VOLUME, WALLPAPER, ROTATE)
+    val default = listOf(SPEED, LYRICS, VISUALIZER, VOLUME, WALLPAPER, ROTATE)
 
     /** Migrate the old Love slot to Volume, preserve the remaining order, and discard unknown entries. */
     fun resolve(saved: List<String>?): List<String> {
@@ -1411,7 +1418,8 @@ object NowPlayingExtras {
         val migrated = saved.map { if (it == LOVE) VOLUME else it }.filter { it in all }.distinct()
         // Layouts saved before the wallpaper button existed get it added at the end.
         val withWallpaper = if (migrated.isNotEmpty() && WALLPAPER !in migrated) migrated + WALLPAPER else migrated
-        return withWallpaper.takeIf { it.isNotEmpty() } ?: default
+        val withRotate = if (withWallpaper.isNotEmpty() && ROTATE !in withWallpaper) withWallpaper + ROTATE else withWallpaper
+        return withRotate.takeIf { it.isNotEmpty() } ?: default
     }
 }
 
@@ -1423,11 +1431,11 @@ private fun ExtraSlot(
     onClick: () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    // A round dark-glass button of a proper size (48 dp), centred in its share of the row.
-    Box(modifier.height(48.dp), contentAlignment = Alignment.Center) {
+    // A round dark-glass button, centred in its share of the row.
+    Box(modifier.height(40.dp), contentAlignment = Alignment.Center) {
         Box(
             modifier = Modifier
-                .size(44.dp)
+                .size(38.dp)
                 .clip(CircleShape)
                 .background(Color.Black.copy(alpha = 0.45f))
                 .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape)
@@ -1455,6 +1463,8 @@ private fun Extras(
     onToggleVisualizer: () -> Unit,
     wallpaperOn: Boolean = true,
     onToggleWallpaper: () -> Unit = {},
+    landscapeOn: Boolean = false,
+    onToggleLandscape: () -> Unit = {},
     onRate: (Float) -> Unit,
     onVolume: (Int) -> Unit,
     onVolumeDone: () -> Unit,
@@ -1471,7 +1481,7 @@ private fun Extras(
             .clip(RoundedCornerShape(30.dp))
             .background(Color.Black.copy(alpha = 0.30f))
             .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(30.dp))
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+            .padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         for (item in visible) key(item) {
@@ -1484,7 +1494,7 @@ private fun Extras(
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Speed", color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
+                            Text("Speed", color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.labelMedium, maxLines = 1, modifier = Modifier.weight(1f))
                             Text(
                                 text = rateText(state.rate),
                                 color = Color.White,
@@ -1502,13 +1512,14 @@ private fun Extras(
                                 activeTrackColor = accent,
                                 inactiveTrackColor = normal.copy(alpha = 0.25f),
                             ),
-                            modifier = Modifier.height(30.dp),
+                            modifier = Modifier.height(26.dp),
                         )
                     }
                 }
                 NowPlayingExtras.LYRICS -> ExtraSlot(slot, enabled = lyricsAvailable, onClick = onToggleLyrics) {
                     Icon(
                         imageVector = AppIcons.Lyrics,
+                        modifier = Modifier.size(20.dp),
                         contentDescription = stringResource(R.string.show_lyrics),
                         tint = when {
                             lyricsMode -> accent
@@ -1521,6 +1532,7 @@ private fun Extras(
                 NowPlayingExtras.VISUALIZER -> ExtraSlot(slot, enabled = !lyricsMode, onClick = onToggleVisualizer) {
                     Icon(
                         imageVector = AppIcons.Waveform,
+                        modifier = Modifier.size(20.dp),
                         contentDescription = stringResource(R.string.visualizer),
                         tint = when {
                             lyricsMode -> normal.copy(alpha = 0.3f)
@@ -1532,8 +1544,17 @@ private fun Extras(
                 NowPlayingExtras.WALLPAPER -> ExtraSlot(slot, onClick = onToggleWallpaper) {
                     Icon(
                         imageVector = AppIcons.Movie,
+                        modifier = Modifier.size(20.dp),
                         contentDescription = "Wallpaper on or off",
                         tint = if (wallpaperOn) accent else normal.copy(alpha = 0.55f),
+                    )
+                }
+                NowPlayingExtras.ROTATE -> ExtraSlot(slot, onClick = onToggleLandscape) {
+                    Icon(
+                        imageVector = AppIcons.Rotate,
+                        modifier = Modifier.size(20.dp),
+                        contentDescription = "Landscape on or off",
+                        tint = if (landscapeOn) accent else normal,
                     )
                 }
                 NowPlayingExtras.VOLUME -> {
@@ -1542,6 +1563,7 @@ private fun Extras(
                         Icon(
                             AppIcons.Speaker,
                             contentDescription = stringResource(R.string.volume),
+                            modifier = Modifier.size(20.dp),
                             tint = if (state.volumePercent > 100) Color(0xFFFF9500) else normal,
                         )
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false; onVolumeDone() }) {
