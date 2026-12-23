@@ -538,7 +538,7 @@ object NoteMap {
      */
     fun pick(notes: Notes, focus: Int): Picked = pickPart(notes, focus.coerceIn(0, 3), 1, 0)
 
-    /** How many notes get a bubble: 0 sparse, 1 normal, 2 dense (set from the game settings). */
+    /** How many notes get a bubble: 0 sparse, 1 normal, 2 dense, 3 every tune (set from the game settings). */
     @Volatile
     var density = 1
 
@@ -551,8 +551,6 @@ object NoteMap {
     private fun pickPart(notes: Notes, focus: Int, fillMod: Int, fillRem: Int): Picked {
         val n = notes.size
         if (notes.bands.size < VOICES) return pickLegacy(notes, focus)
-        // "Every": every tune gets its bubble, whatever the focus.
-        if (density >= 3) return pickEvery(notes) { true }
         val w = VOICE_WEIGHTS[focus]
         val score = FloatArray(n)
         for (v in 0 until VOICES) {
@@ -564,11 +562,13 @@ object NoteMap {
             for (i in chooseIdx(notes.timesMs, catchy, (VOICE_GAP_MS[v] * gapScale(focus)).toInt(), if (focus == 3) 0.05f else 0.10f)) score[i] = max(score[i], catchy[i])
         }
         for (i in 0 until n) if (notes.fill[i] && i % fillMod == fillRem) score[i] = 0.12f
+        // Every: each tune that was detected gets its own bubble, however faint.
+        if (density >= 3) for (i in 0 until n) if (!notes.fill[i] && i % fillMod == fillRem) score[i] = max(score[i], 0.12f)
         val idx = ArrayList<Int>()
         for (i in 0 until n) if (score[i] > 0f) idx.add(i)
         // Two notes closer than the global gap are the same sound: the stronger stays.
         val kept = ArrayList<Int>()
-        val globalGap = if (density >= 3) 0L else GLOBAL_GAP_MS
+        val globalGap = if (density >= 3) 40L else GLOBAL_GAP_MS
         for (i in idx) {
             val last = kept.lastOrNull()
             if (last != null && notes.timesMs[i] - notes.timesMs[last] < globalGap) {
@@ -595,7 +595,8 @@ object NoteMap {
             var limit = t + raw
             for (q in m + 1 until kept.size) {
                 if (times[q] > t + raw) break
-                if (strength[q] >= 0.75f) { limit = times[q] - 160L; break }
+                // With Every, a hold ends before the very next note, so no tune is lost under it.
+                if (density >= 3 || strength[q] >= 0.75f) { limit = times[q] - 160L; break }
             }
             val len = (limit - t).toInt().coerceAtMost(raw)
             if (len < 600) continue
@@ -603,7 +604,7 @@ object NoteMap {
             lastHoldEnd = t + len
             for (q in m + 1 until kept.size) {
                 if (times[q] >= t + len) break
-                if (times[q] > t + 200L) drop[q] = true
+                if (times[q] > t) drop[q] = true // nothing spawns on top of a hold
             }
         }
         val keepIdx = kept.indices.filter { !drop[it] }
@@ -612,53 +613,6 @@ object NoteMap {
             strength = FloatArray(keepIdx.size) { strength[keepIdx[it]] },
             holdMs = IntArray(keepIdx.size) { holds[keepIdx[it]] },
             band = IntArray(keepIdx.size) { bandOut[keepIdx[it]] },
-        )
-    }
-
-    /** Detections closer than this are the same hit heard twice, not two tunes. */
-    private const val SAME_HIT_MS = 45L
-
-    /**
-     * The "Every" density: one bubble for every detected tune, none thinned out and none hidden under a hold. A long
-     * note still becomes a hold, but one that ends just before the next note starts, so every note after it shows.
-     * [use] picks which notes take part (landscape splits them between the two playfields).
-     */
-    private fun pickEvery(notes: Notes, use: (Int) -> Boolean): Picked {
-        val n = notes.size
-        val score = FloatArray(n) { i ->
-            if (notes.fill.getOrElse(i) { false }) {
-                0.2f
-            } else {
-                var s = 0f
-                for (v in 0 until VOICES) s = max(s, notes.bands[v][i])
-                max(0.1f, s)
-            }
-        }
-        val kept = ArrayList<Int>()
-        for (i in 0 until n) {
-            if (!use(i)) continue
-            val last = kept.lastOrNull()
-            if (last != null && notes.timesMs[i] - notes.timesMs[last] < SAME_HIT_MS) {
-                if (score[i] > score[last]) kept[kept.size - 1] = i
-            } else kept.add(i)
-        }
-        var best = 0.001f
-        for (i in kept) if (!notes.fill.getOrElse(i) { false }) best = max(best, score[i])
-        val holds = IntArray(kept.size)
-        for (m in kept.indices) {
-            val i = kept[m]
-            val raw = notes.holdMs.getOrElse(i) { 0 }
-            if (notes.fill.getOrElse(i) { false } || raw < 600) continue
-            val next = if (m + 1 < kept.size) notes.timesMs[kept[m + 1]] else Long.MAX_VALUE
-            val room = next - notes.timesMs[i] - 120L
-            val len = min(raw.toLong(), room).toInt()
-            if (len >= 450) holds[m] = len
-        }
-        return Picked(
-            timesMs = LongArray(kept.size) { notes.timesMs[kept[it]] },
-            strength = FloatArray(kept.size) { (score[kept[it]] / best).coerceIn(0.1f, 1f) },
-            holdMs = holds,
-            band = IntArray(kept.size) { notes.band.getOrElse(kept[it]) { 2 } },
         )
     }
 
@@ -712,14 +666,8 @@ object NoteMap {
      * Landscape: two playfields, each with its own tune. The left plays the melody (and the body of the chords),
      * the right the rhythm (bass and highs); the notes added for quiet stretches alternate between the two.
      */
-    fun pickSides(notes: Notes): Pair<Picked, Picked> {
-        // "Every" must not give both sides the same notes: the melody voices go left, rhythm voices right.
-        if (density >= 3 && notes.bands.size >= VOICES) {
-            val melody = { i: Int -> notes.band.getOrElse(i) { 2 }.let { it == 1 || it == 2 } }
-            return pickEvery(notes, melody) to pickEvery(notes) { !melody(it) }
-        }
-        return pickPart(notes, 0, 2, 0) to pickPart(notes, 1, 2, 1)
-    }
+    fun pickSides(notes: Notes): Pair<Picked, Picked> =
+        pickPart(notes, 0, 2, 0) to pickPart(notes, 1, 2, 1)
 
     private const val MIN_GAP_MS = 95
     private const val MIN_CATCHY = 0.03f

@@ -84,8 +84,6 @@ private class OrbitPlan(
     val angle: FloatArray,
     val speed: BooleanArray,
     val gold: BooleanArray,
-    /** For a hold: how long the finger has to stay on the spot, in ms (0 = a plain catch). */
-    val holds: IntArray,
 )
 
 /**
@@ -96,22 +94,18 @@ private class OrbitPlan(
 private fun buildOrbitPlan(notes: NoteMap.Notes, difficulty: Int, focus: Int, seed: Int): OrbitPlan {
     val picked = NoteMap.pick(notes, focus.coerceIn(0, 3))
     val level = difficulty.coerceIn(0, 3)
-    // "Every" keeps the notes the song has; the level still sets the ring windows and how far the finger travels.
-    val minGap = if (NoteMap.density >= 3) 45L else when (level) { 0 -> 205L; 1 -> 150L; 3 -> 80L; else -> 105L }
+    val minGap = if (NoteMap.density >= 3) 40L else when (level) { 0 -> 205L; 1 -> 150L; 3 -> 80L; else -> 105L }
     val maxJump = when (level) { 0 -> 1.2f; 1 -> 2.0f; 3 -> 3.4f; else -> 2.9f }
     val rng = Random(seed)
     val times = ArrayList<Long>()
     val angles = ArrayList<Float>()
     val strengths = ArrayList<Float>()
-    val holds = ArrayList<Int>()
     var last = -10_000L
-    var holdUntil = -10_000L
     var angle = -PI_F / 2f
     var dir = 1f
     for (i in picked.timesMs.indices) {
         val tm = picked.timesMs[i]
-        // Nothing arrives while a hold is being held: there is only one shell to hold it with.
-        if (tm - last < minGap || tm < holdUntil + 160L) continue
+        if (tm - last < minGap) continue
         val gapSec = if (times.isEmpty()) 1.5f else (tm - last) / 1000f
         if (tm - last < BeatBubbles.rushGap && times.isNotEmpty()) {
             angle = wrapAngle(angle + 0.46f * dir) // a sweep along the ring
@@ -123,11 +117,8 @@ private fun buildOrbitPlan(notes: NoteMap.Notes, difficulty: Int, focus: Int, se
         times += tm
         angles += angle
         strengths += picked.strength[i]
-        val hold = picked.hold(i)
-        holds += hold
-        if (hold > 0) holdUntil = tm + hold
         last = tm
-        if (times.size >= 900) break
+        if (times.size >= 2400) break
     }
     val n = times.size
     val speed = BooleanArray(n) { k ->
@@ -136,7 +127,7 @@ private fun buildOrbitPlan(notes: NoteMap.Notes, difficulty: Int, focus: Int, se
         val after = if (k + 1 < n) times[k + 1] - times[k] else Long.MAX_VALUE
         before < gap || after < gap
     }
-    return OrbitPlan(times.toLongArray(), angles.toFloatArray(), speed, BooleanArray(n) { strengths[it] >= 0.92f }, holds.toIntArray())
+    return OrbitPlan(times.toLongArray(), angles.toFloatArray(), speed, BooleanArray(n) { strengths[it] >= 0.92f })
 }
 
 /** One run: what has been caught or missed so far, and the score. */
@@ -149,10 +140,6 @@ private class OrbitRun(val plan: OrbitPlan, val title: String) {
     var first = 0
     /** Where the shell points now (radians), set by the finger. */
     var aim = -PI_F / 2f
-    /** Whether a finger is down (a hold only counts while it is). */
-    var touching = false
-    /** The hold being held right now, or -1. */
-    var holding = -1
     /**
      * Round 10: these are Compose state, not plain ints. The HUD was reading a plain field that nothing
      * watched, so the score sat at 0 until something else recomposed the page (pause, close, result).
@@ -276,13 +263,7 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
         r.score += points
         r.combo++
         r.maxCombo = maxOf(r.maxCombo, r.combo)
-        // A caught hold stays (state 3) until it has been held through.
-        if (r.plan.holds[i] > 0) {
-            r.state[i] = 3
-            r.holding = i
-        } else {
-            r.state[i] = 1
-        }
+        r.state[i] = 1
         r.kind[i] = kind
         r.doneAt[i] = now
         r.lastKind = kind
@@ -306,8 +287,6 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
     LaunchedEffect(run, paused) {
         val live = run ?: return@LaunchedEffect
         if (paused) return@LaunchedEffect
-        // A hold that was on when the game was paused is counted as caught: there was no way to keep holding it.
-        live.holding.takeIf { it >= 0 }?.let { live.state[it] = 1; live.holding = -1 }
         while (run === live && !paused) {
             withFrameNanos { }
             tick++
@@ -315,30 +294,6 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
             val now = SystemClock.uptimeMillis()
             val sync = settings.beatSyncMs
             val half = shellHalf(settings.beatDifficulty)
-            val h = live.holding
-            if (h >= 0) {
-                val held = (pos - (live.plan.times[h] + sync)).toFloat() / live.plan.holds[h]
-                val onIt = live.touching && angleGap(live.aim, live.plan.angle[h]) <= half * 1.25f
-                if (held >= 1f || (!onIt && held >= 0.75f)) {
-                    // Held through (or let go right at the end): a bonus, and the bubble pops.
-                    live.holding = -1
-                    live.state[h] = 1
-                    live.doneAt[h] = now
-                    val bonus = 150 + live.plan.holds[h] / 8
-                    live.score += bonus + bonus * GameOptions.comboBonus(live.combo, settings.beatDifficulty)
-                    live.combo++
-                    live.maxCombo = maxOf(live.maxCombo, live.combo)
-                    AeroSounds.playHit(3, live.combo, true)
-                } else if (!onIt) {
-                    // Let go too early: the hold breaks and the combo with it (the catch keeps its points).
-                    live.holding = -1
-                    live.state[h] = 2
-                    live.doneAt[h] = now
-                    live.combo = 0
-                    live.missFlashAt = now
-                    AeroSounds.playMiss()
-                }
-            }
             var i = live.first
             while (i < live.n) {
                 val delta = pos - (live.plan.times[i] + sync) // + = the bubble is already past the ring
@@ -359,7 +314,7 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
             val state = playback.state.value
             val lastTime = live.plan.times.lastOrNull() ?: 0L
             val ended = state.durationMs > 0 && pos >= state.durationMs - 800L && !state.isPlaying
-            if (ended || (live.first >= live.n && live.holding < 0 && pos > lastTime + 1600L)) {
+            if (ended || (live.first >= live.n && pos > lastTime + 1600L)) {
                 finish(settings.beatResultCard)
                 break
             }
@@ -404,7 +359,6 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         live.aim = atan2(down.position.y - size.height * CENTRE_Y, down.position.x - size.width / 2f)
-                        live.touching = true
                         var change = down
                         while (change.pressed) {
                             val event = awaitPointerEvent()
@@ -413,7 +367,6 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
                             next.consume()
                             change = next
                         }
-                        live.touching = false
                     }
                 },
             ) {
@@ -555,13 +508,6 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
                                 drawCircle(colour.copy(alpha = 0.30f + 0.5f * (1f - q)), radius = 4.dp.toPx() + 3.dp.toPx() * (1f - q), center = onRing)
                                 shownAhead++
                             }
-                            val holdMs = live.plan.holds[i]
-                            if (holdMs > 0) {
-                                // A hold drags an amber tail back along its spoke: keep the shell on it that long.
-                                val tail = ringR + (outer - ringR) * ((ahead + holdMs) / approachMs).coerceIn(0f, 1.6f)
-                                drawLine(Color(0xFFFFB300).copy(alpha = 0.75f), p, Offset(c.x + dirX * tail, c.y + dirY * tail), strokeWidth = r * 0.9f, cap = StrokeCap.Round)
-                                drawCircle(Color(0xFFFFB300), radius = r * 1.25f, center = p, style = Stroke(3.5.dp.toPx()))
-                            }
                             drawCircle(colour.copy(alpha = 0.16f), radius = r, center = p)
                             drawGlassBubble(p, r, now / 1000f, i * 0.17f)
                             drawCircle(colour.copy(alpha = 0.95f), radius = r, center = p, style = Stroke(2.5.dp.toPx()))
@@ -573,13 +519,6 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
                                     drawLine(Color.White, Offset(ox + s * 0.4f, p.y), Offset(ox - s * 0.5f, p.y + s), strokeWidth = 2.dp.toPx())
                                 }
                             }
-                        }
-                        3 -> {
-                            // Being held: an amber disc on the ring with its arc filling up.
-                            val done = ((pos - (live.plan.times[i] + sync)).toFloat() / live.plan.holds[i]).coerceIn(0f, 1f)
-                            val pulse = 0.5f + 0.5f * sin(now / 90f)
-                            drawCircle(Color(0xFFFFB300).copy(alpha = 0.45f + 0.25f * pulse), radius = baseR * 1.2f, center = onRing)
-                            drawArc(Color.White, -90f, 360f * done, false, Offset(onRing.x - baseR * 1.6f, onRing.y - baseR * 1.6f), Size(baseR * 3.2f, baseR * 3.2f), style = Stroke(5.dp.toPx(), cap = StrokeCap.Round))
                         }
                         1 -> {
                             val p = (now - live.doneAt[i]) / 420f
