@@ -2,6 +2,8 @@
     <!-- Desktop dark palette's window color (DarkPalette() in player_window.cpp);
          shown before Compose draws its first frame. -->
     <color name="window_background">#FF1E1F22</color>
+    <!-- Before the first frame, and the top of the launch intro (ui/LaunchDeck.kt), so one flows into the other. -->
+    <color name="launch_background">#FF020A24</color>
     <!-- The logo's own square background -->
     <color name="ic_launcher_background">#FF1B3F66</color>
     <!-- Home-screen widgets: white on every background (cover colours are darkened for it). -->

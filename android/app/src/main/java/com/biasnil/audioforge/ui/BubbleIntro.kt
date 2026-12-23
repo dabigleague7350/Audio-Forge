@@ -1,13 +1,24 @@
 package com.biasnil.audioforge.ui
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.os.SystemClock
+import android.provider.Settings
+import android.view.View
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -20,24 +31,32 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import com.biasnil.audioforge.R
+import com.biasnil.audioforge.ui.theme.isDark
 import kotlinx.coroutines.delay
 import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
 
-/**
- * How long the bubble transition runs. Round 10 took it from 3.4 s to 2.2 s: it is the first thing
- * anybody sees, and the first second of it was a still, empty screen while the app waited for the
- * sound to load. The stream now starts moving on the first frame and is gone in a little over two.
- */
-private const val INTRO_MS = 2200L
+/** How long the whole intro runs: the length of its sound. */
+private const val INTRO_SECONDS = 3.2f
 
-/** When in the run (0..1) the screen starts rising in from below: as the last bubbles clear the top. */
-private const val REVEAL_AT = 0.58f
+/** How long the bubbles take to sweep up over the deck (the loud rush at the start of the sound). */
+private const val BUBBLE_SECONDS = 2.2f
 
-/** The longest the run waits for its own sound; past this the bubbles go without it. */
+/** When the deck starts to zoom away and the app slides up underneath it. */
+private const val EXIT_AT = 2.75f
+
+/** How quickly a tap (or Back) clears the intro. */
+private const val SKIP_SECONDS = 0.22f
+
+/** The longest the run waits for its own sound; past this the intro goes without it. */
 private const val SOUND_WAIT_MS = 900
 
 /**
@@ -77,26 +96,37 @@ private class TransitBubble(
     val depth: Float,
 )
 
-private fun smooth01(x: Float): Float {
+internal fun smooth01(x: Float): Float {
     val t = x.coerceIn(0f, 1f)
     return t * t * (3f - 2f * t)
 }
 
 /**
- * The app's launch transition, built like the bubble wipes of the pineapple-dwelling cartoon: a thick
- * column of bubbles of every size surges up out of the bottom of the screen, wobbling and jostling as
- * it climbs, a handful of big slow ones drifting through it. The leading bubbles reach the top and
- * sail off; the whole stream follows, thinning as it goes, and the app rises into the gap they leave
- * with a final soft pop of foam.
+ * The app's launch intro. The deck (see LaunchDeck.kt: record, spectrum, name, waveform, library count)
+ * is there from the first frame; on the sound's rush a thick column of cartoon bubbles surges up over
+ * it, the way the wipes in the pineapple-dwelling cartoon do; as they clear the record lands and the
+ * spectrum, name and counts play out; then the deck zooms away and the app slides up into place.
  *
- * It starts with the intro sound (so it only appears when the sound plays), runs once per launch and
- * takes no touches. Everything is drawn from one pre-built list and one unit-sized bubble brush, and
- * bubbles that are off screen cost nothing, so a frame is a few hundred cheap draw calls.
+ * It starts with the intro sound (so it only appears when the sound plays), runs once per launch, and a
+ * tap or Back skips it. With the phone's animations switched off it isn't shown at all.
  */
 @Composable
 fun BubbleIntroOverlay() {
-    var done by remember { mutableStateOf(false) }
-    var progress by remember { mutableFloatStateOf(0f) }
+    val container = LocalAppContainer.current
+    val context = LocalContext.current
+    val view = LocalView.current
+    // Decided on the very first frame, so the theme's scenery never flashes before the deck covers it.
+    var running by remember {
+        mutableStateOf(
+            (AeroSounds.introStartMs != 0L && SystemClock.uptimeMillis() - AeroSounds.introStartMs < (INTRO_SECONDS * 1000).toLong()) ||
+                (AeroSounds.introStillToPlay && container.store.settings.value.uiSounds && !container.playback.state.value.isPlaying)
+        )
+    }
+    var time by remember { mutableFloatStateOf(0f) }
+    var leaving by remember { mutableFloatStateOf(0f) }
+    var skipAsked by remember { mutableStateOf(false) }
+    val peaks = remember { FloatArray(SPECTRUM_BARS) }
+    val appDark by rememberUpdatedState(isDark(container.store.settings.value.appearance))
     val bubbles = remember {
         val random = Random(1999)
         val list = ArrayList<TransitBubble>(338)
@@ -163,109 +193,136 @@ fun BubbleIntroOverlay() {
     LaunchedEffect(Unit) {
         // Never draw behind the Android storage prompt.
         while (UiReveal.permissionPending) delay(50)
-        // No intro sound (sounds off, or a song is playing): nothing to wait for, so nothing is held back.
-        if (!AeroSounds.introExpected() && AeroSounds.introStartMs == 0L) {
+        // "Remove animations" in the phone's accessibility settings: no intro to sit through.
+        val still = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+        // No intro sound (sounds off, or a song is playing): nothing is held back.
+        if (still || (!AeroSounds.introExpected() && AeroSounds.introStartMs == 0L)) {
             UiReveal.introHolding = false
-            done = true
+            running = false
             return@LaunchedEffect
         }
+        running = true
         var waited = 0
-        while (AeroSounds.introStartMs == 0L && waited < SOUND_WAIT_MS) {
+        while (AeroSounds.introStartMs == 0L && waited < SOUND_WAIT_MS && !skipAsked) {
             delay(50)
             waited += 50
         }
-        // If the sound is late (or never comes) the bubbles still run, from this moment: a quieter
-        // intro is better than an empty screen that waits for one.
+        // If the sound is late (or never comes) the intro still runs, from this moment.
         val started = AeroSounds.introStartMs.takeIf { it != 0L } ?: SystemClock.uptimeMillis()
-        while (true) {
-            withFrameNanos { }
-            val elapsed = SystemClock.uptimeMillis() - started
-            if (elapsed >= INTRO_MS) break
-            // Eased out: the stream is already climbing in the first frames instead of easing in from
-            // a standstill, which is what made the start feel slow.
-            val raw = (elapsed.toFloat() / INTRO_MS).coerceIn(0f, 1f)
-            progress = 1f - (1f - raw) * (1f - raw)
-            if (raw >= REVEAL_AT) UiReveal.introHolding = false
-        }
-        UiReveal.introHolding = false
-        done = true
-    }
-    if (done) return
-    Canvas(Modifier.fillMaxSize()) {
-        val p = progress
-        if (p <= 0f) return@Canvas
-        val w = size.width
-        val h = size.height
-        val unit = 1.dp.toPx()
-        // A breath of clean water at the bottom, gone by the time the stream is up.
-        val haze = (1f - (p / 0.5f)).coerceIn(0f, 1f) * 0.35f
-        if (haze > 0.01f) {
-            drawRect(
-                Brush.verticalGradient(
-                    0f to Color.Transparent,
-                    1f to Color(0xFF2FA8DC).copy(alpha = 0.30f * haze),
-                    startY = h * 0.60f,
-                    endY = h,
-                ),
-                topLeft = Offset(0f, h * 0.60f),
-                size = Size(w, h * 0.40f),
-            )
-        }
-        // The whole column boils: a slow sideways sway of everything, like looking up through water.
-        val boil = sin(2.0 * PI * p * 2.2).toFloat() * 5f * unit
-        bubbles.forEach { b ->
-            val local = p
-            val r = (b.size * unit / 2f) * (0.55f + 0.45f * b.depth)
-            // A buoyant climb from under the bottom edge: each bubble waits its own depth below the screen
-            // and then rises all the way past the top, a little quicker the higher it gets.
-            val rise = local * b.travel
-            val travel = (1f + b.start) * h + 2f * r
-            val y = h + r + b.start * h - rise * travel
-            if (y + r < -unit || y - r > h + unit) return@forEach
-            val sway = sin(2.0 * PI * (p * b.freq + b.phase)).toFloat() * b.amp * unit * (0.6f + 0.6f * b.depth)
-            val x = b.x * w + sway + boil
-            if (x + r < 0f || x - r > w) return@forEach
-            // Bubbles squish slightly as they rise and wobble, and pop out of sight at the very top.
-            val wobble = sin(2.0 * PI * (p * 2.4f + b.phase)).toFloat() * 0.05f
-            val fadeEdge = ((y + r) / (h * 0.14f)).coerceIn(0f, 1f)
-            val alpha = ((0.82f + 0.18f * b.depth) * fadeEdge).coerceIn(0f, 1f)
-            if (alpha <= 0.02f || r < 1.2f) return@forEach
-            // Keep the denser 338-bubble stream affordable at startup: small bubbles use a simple body
-            // and rim, while only larger bubbles receive the full multi-layer glass reflection.
-            withTransform({
-                translate(x, y)
-                scale(r * (1f + wobble), r * (1f - wobble), pivot = Offset.Zero)
-            }) {
-                val rimWidth = (2.6f * unit / r).coerceAtLeast(0.055f)
-                if (r < 20f * unit) {
-                    drawCircle(body, radius = 1f, center = Offset.Zero, alpha = alpha)
-                    drawCircle(
-                        Color.White.copy(alpha = 0.85f * alpha),
-                        radius = 1f - rimWidth / 2f,
-                        center = Offset.Zero,
-                        style = Stroke(rimWidth),
-                    )
-                } else {
-                    drawTransitBubble(body, sheen, alpha, rim = rimWidth)
-                }
+        // The deck is dark in every theme, so the clock and battery icons have to be light over it.
+        withFrameNanos { }
+        setDarkBarIcons(view, false)
+        var skippedAt = -1f
+        var last = 0f
+        try {
+            while (true) {
+                withFrameNanos { }
+                val t = (SystemClock.uptimeMillis() - started) / 1000f
+                if (skipAsked && skippedAt < 0f) skippedAt = t
+                val out = if (skippedAt >= 0f) (t - skippedAt) / SKIP_SECONDS else (t - EXIT_AT) / (INTRO_SECONDS - EXIT_AT)
+                if (out >= 1f) break
+                if (out > 0f) UiReveal.introHolding = false
+                // The spectrum's peak dots fall slowly behind the bars.
+                val step = (t - last).coerceIn(0f, 0.1f)
+                last = t
+                for (i in peaks.indices) peaks[i] = maxOf(peaks[i] - 0.7f * step, barLevel(i, t))
+                leaving = smooth01(out)
+                time = t
             }
+        } finally {
+            UiReveal.introHolding = false
+            setDarkBarIcons(view, !appDark)
         }
-        // The last bubble pops into a soft ring of foam as the app rises through it.
-        val tail = ((p - 0.84f) / 0.16f).coerceIn(0f, 1f)
-        if (tail in 0.001f..0.999f) {
-            val fade = (1f - tail).coerceIn(0f, 1f)
-            val radius = h * (0.15f + 0.55f * tail)
-            drawCircle(
-                Color.White.copy(alpha = 0.42f * fade),
-                radius = radius,
-                center = Offset(w / 2f, h * 0.9f),
-                style = Stroke(width = 10.dp.toPx() * fade + 1f),
-            )
-            drawCircle(
-                Color(0xFFBFF4FF).copy(alpha = 0.22f * fade),
-                radius = radius * 0.72f,
-                center = Offset(w / 2f, h * 0.9f),
-            )
+        running = false
+    }
+    if (!running) return
+    val skip: () -> Unit = {
+        if (!skipAsked) {
+            skipAsked = true
+            UiReveal.introHolding = false
+            AeroSounds.cancelIntro()
+        }
+    }
+    BackHandler(onBack = skip)
+    val accent = MaterialTheme.colorScheme.primary
+    val touches = remember { MutableInteractionSource() }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                alpha = 1f - leaving
+                scaleX = 1f + 0.12f * leaving
+                scaleY = 1f + 0.12f * leaving
+            }
+            // Takes every touch, so nothing underneath can be pressed by accident.
+            .clickable(
+                interactionSource = touches,
+                indication = null,
+                onClickLabel = stringResource(R.string.intro_tap_to_skip),
+                onClick = skip,
+            ),
+    ) {
+        LaunchDeck(time = { time }, peaks = peaks, accent = accent)
+        Canvas(Modifier.fillMaxSize()) { drawBubbleWipe(time / BUBBLE_SECONDS, bubbles, body, sheen) }
+    }
+}
+
+/** Dark or light status and navigation bar icons on the window that holds [view]. */
+private fun setDarkBarIcons(view: View, dark: Boolean) {
+    var context: Context = view.context
+    while (context is ContextWrapper && context !is Activity) context = context.baseContext
+    val window = (context as? Activity)?.window ?: return
+    WindowCompat.getInsetsController(window, view).apply {
+        isAppearanceLightStatusBars = dark
+        isAppearanceLightNavigationBars = dark
+    }
+}
+
+/** The bubble column at [raw] (0..1) of its run. */
+private fun DrawScope.drawBubbleWipe(raw: Float, bubbles: List<TransitBubble>, body: Brush, sheen: Brush) {
+    if (raw <= 0f || raw >= 1f) return
+    // Eased out: the stream is already climbing in the first frames.
+    val p = 1f - (1f - raw) * (1f - raw)
+    val w = size.width
+    val h = size.height
+    val unit = 1.dp.toPx()
+    // The whole column boils: a slow sideways sway of everything, like looking up through water.
+    val boil = sin(2.0 * PI * p * 2.2).toFloat() * 5f * unit
+    bubbles.forEach { b ->
+        val local = p
+        val r = (b.size * unit / 2f) * (0.55f + 0.45f * b.depth)
+        // A buoyant climb from under the bottom edge: each bubble waits its own depth below the screen
+        // and then rises all the way past the top, a little quicker the higher it gets.
+        val rise = local * b.travel
+        val travel = (1f + b.start) * h + 2f * r
+        val y = h + r + b.start * h - rise * travel
+        if (y + r < -unit || y - r > h + unit) return@forEach
+        val sway = sin(2.0 * PI * (p * b.freq + b.phase)).toFloat() * b.amp * unit * (0.6f + 0.6f * b.depth)
+        val x = b.x * w + sway + boil
+        if (x + r < 0f || x - r > w) return@forEach
+        // Bubbles squish slightly as they rise and wobble, and pop out of sight at the very top.
+        val wobble = sin(2.0 * PI * (p * 2.4f + b.phase)).toFloat() * 0.05f
+        val fadeEdge = ((y + r) / (h * 0.14f)).coerceIn(0f, 1f)
+        val alpha = ((0.82f + 0.18f * b.depth) * fadeEdge).coerceIn(0f, 1f)
+        if (alpha <= 0.02f || r < 1.2f) return@forEach
+        // Keep the denser 338-bubble stream affordable at startup: small bubbles use a simple body
+        // and rim, while only larger bubbles receive the full multi-layer glass reflection.
+        withTransform({
+            translate(x, y)
+            scale(r * (1f + wobble), r * (1f - wobble), pivot = Offset.Zero)
+        }) {
+            val rimWidth = (2.6f * unit / r).coerceAtLeast(0.055f)
+            if (r < 20f * unit) {
+                drawCircle(body, radius = 1f, center = Offset.Zero, alpha = alpha)
+                drawCircle(
+                    Color.White.copy(alpha = 0.85f * alpha),
+                    radius = 1f - rimWidth / 2f,
+                    center = Offset.Zero,
+                    style = Stroke(rimWidth),
+                )
+            } else {
+                drawTransitBubble(body, sheen, alpha, rim = rimWidth)
+            }
         }
     }
 }

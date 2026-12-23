@@ -101,6 +101,23 @@ object AeroSounds {
     @Volatile
     var introStartMs: Long = 0L
 
+    /** The launch sound's stream while it plays, so a tap can stop it. */
+    @Volatile
+    private var introStream = 0
+
+    /** True until the launch sound has been started or called off. */
+    val introStillToPlay: Boolean get() = introPending
+
+    /** Calls the launch sound off: stops it if it is playing and never starts it later. */
+    fun cancelIntro() {
+        synchronized(introLock) {
+            introPending = false
+            introStartMs = 0L
+            if (introStream != 0) pool?.stop(introStream)
+            introStream = 0
+        }
+    }
+
     /** Effects are disabled only by the master switch; music playback changes their level, not availability. */
     @Suppress("UNUSED_PARAMETER")
     private fun allowed(gameplay: Boolean = false): Boolean = enabled
@@ -122,7 +139,7 @@ object AeroSounds {
             introPending = false
             if (enabled && !musicNow()) {
                 introStartMs = android.os.SystemClock.uptimeMillis()
-                p.play(id, 0.9f, 0.9f, 1, 0, 1f)
+                introStream = p.play(id, 0.9f, 0.9f, 1, 0, 1f)
             }
         }
     }
