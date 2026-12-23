@@ -1,5 +1,6 @@
 package com.biasnil.audioforge.ui
 
+import androidx.compose.ui.graphics.Color
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.PickVisualMediaRequest
@@ -47,6 +48,8 @@ class TrackActions(
     val changeCover: (Track) -> Unit,
     /** Long-press menu for an album, artist or playlist: Play next / Add to queue for all of its songs. */
     val showGroupMenu: (title: String, tracks: List<Track>) -> Unit,
+    /** An album's long-press menu: the song options, applied to all of its songs. */
+    val showAlbumMenu: (title: String, tracks: List<Track>) -> Unit,
     /** Queues the songs (or plays them, if nothing is playing) and says so in a snackbar. */
     val playNext: (List<Track>) -> Unit,
     val addToQueue: (List<Track>) -> Unit,
@@ -233,12 +236,13 @@ fun rememberTrackActions(
     val delete: (List<Track>) -> Unit = { tracks -> if (tracks.isNotEmpty()) pendingDelete = tracks }
 
     var groupMenu by remember { mutableStateOf<Pair<String, List<Track>>?>(null) }
+    var groupIsAlbum by remember { mutableStateOf(false) }
     groupMenu?.let { (title, tracks) ->
         AlertDialog(
             onDismissRequest = { groupMenu = null },
             title = { Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
             text = {
-                Column {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
                     QueueMenuButtons(
                         onPlayNext = {
                             groupMenu = null
@@ -249,6 +253,37 @@ fun rememberTrackActions(
                             addToQueue(tracks)
                         },
                     )
+                    if (groupIsAlbum) {
+                        val data = container.songData
+                        RatingRow(
+                            initial = tracks.map { data.statsFor(it.uri).rating }.distinct().singleOrNull() ?: 0,
+                            onRate = { stars -> tracks.forEach { data.setRating(it.uri, stars) } },
+                        )
+                        val loved = tracks.all { data.isFavorite(it.uri) }
+                        MenuButton(stringResource(if (loved) R.string.unlove else R.string.love)) {
+                            groupMenu = null
+                            tracks.filter { data.isFavorite(it.uri) == loved }.forEach { data.toggleFavorite(it.uri) }
+                        }
+                        MenuButton(stringResource(R.string.playlist_add_to_title)) {
+                            groupMenu = null
+                            addToPlaylist(tracks)
+                        }
+                        val folder = tracks.map { it.folderKey }.distinct().singleOrNull().orEmpty()
+                        if (folder.isNotEmpty()) {
+                            val folderName = folderPath(folder).substringAfterLast('/')
+                            MenuButton(stringResource(R.string.folder_hide, folderName)) {
+                                groupMenu = null
+                                container.library.setFolderHidden(folder, hidden = true)
+                                showUndoable(context.getString(R.string.folder_hidden, folderName)) {
+                                    container.library.setFolderHidden(folder, hidden = false)
+                                }
+                            }
+                        }
+                        MenuButton(stringResource(R.string.album_delete), MaterialTheme.colorScheme.error) {
+                            groupMenu = null
+                            delete(tracks)
+                        }
+                    }
                 }
             },
             confirmButton = {},
@@ -353,7 +388,16 @@ fun rememberTrackActions(
         TrackActions(
             showMenu = { menuTrackUri = it.uri },
             changeCover = changeCover,
-            showGroupMenu = { title, tracks -> if (tracks.isNotEmpty()) groupMenu = title to tracks },
+            showGroupMenu = { title, tracks ->
+                groupIsAlbum = false
+                if (tracks.isNotEmpty()) groupMenu = title to tracks
+            },
+            showAlbumMenu = { title, tracks ->
+                groupIsAlbum = true
+                // A one-song album gets the full song menu (tags, editor, cover too).
+                if (tracks.size == 1) menuTrackUri = tracks[0].uri
+                else if (tracks.isNotEmpty()) groupMenu = title to tracks
+            },
             playNext = playNext,
             addToQueue = addToQueue,
             showMessage = showMessage,
@@ -398,4 +442,9 @@ private fun QueueMenuButtons(onPlayNext: () -> Unit, onAddToQueue: () -> Unit) {
     TextButton(onClick = onAddToQueue, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.queue_add))
     }
+}
+
+@Composable
+private fun MenuButton(label: String, color: Color = Color.Unspecified, onClick: () -> Unit) {
+    TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) { Text(label, color = color) }
 }

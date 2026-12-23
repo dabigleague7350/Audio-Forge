@@ -78,7 +78,7 @@ fun AlbumsTab(onOpenAlbum: (String) -> Unit, onRequestAudioPermission: () -> Uni
     }
     fun Modifier.albumClicks(album: TrackGroup, name: String) = combinedClickable(
         onClick = { onOpenAlbum(album.name) },
-        onLongClick = { trackActions.showGroupMenu(name, tracksInAlbum(tracks, album.name)) },
+        onLongClick = { trackActions.showAlbumMenu(name, tracksInAlbum(tracks, album.name)) },
     )
 
     when (settings.albumLayout) {

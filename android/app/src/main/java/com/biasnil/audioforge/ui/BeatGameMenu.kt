@@ -1,5 +1,6 @@
 package com.biasnil.audioforge.ui
 
+import androidx.compose.ui.layout.layout
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -139,12 +140,11 @@ internal fun GameMenuCard(title: String, intro: Boolean, onStart: () -> Unit, on
             shape = RoundedCornerShape(28.dp),
             color = Color(0xFF071426).copy(alpha = 0.98f),
             contentColor = Color.White,
-            // Fills the width up to 420dp (it used to wrap its content, so the option rows set the card's
-            // width and pushed past the screen), and never taller than the screen: the inside scrolls.
+            // Fills the width up to 420dp. It never scrolls: on a short screen the whole card shrinks to fit.
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp).fillMaxWidth().widthIn(max = 420.dp).heightIn(max = 720.dp),
         ) {
             Column(
-                Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                Modifier.shrinkToFit().padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -174,18 +174,29 @@ internal fun GameMenuCard(title: String, intro: Boolean, onStart: () -> Unit, on
                     onValueChangeFinished = { container.store.update { it.copy(beatSyncMs = syncOffset.toInt()) } },
                     valueRange = -300f..300f,
                     modifier = Modifier.fillMaxWidth().height(30.dp),
-                    colors = androidx.compose.material3.SliderDefaults.colors(activeTrackColor = accent),
+                    colors = androidx.compose.material3.SliderDefaults.colors(
+                        thumbColor = Color.White,
+                        activeTrackColor = accent,
+                        inactiveTrackColor = Color.White.copy(alpha = 0.22f),
+                    ),
                 )
-                Toggle("Score display", settings.beatShowHud) { on -> container.store.update { it.copy(beatShowHud = on) } }
-                Toggle("300 / 100 / 50 labels", settings.beatShowJudgement) { on -> container.store.update { it.copy(beatShowJudgement = on) } }
-                Toggle("Result card", settings.beatResultCard) { on -> container.store.update { it.copy(beatResultCard = on) } }
+                // Display switches live on the menu before a game, not in the pause menu.
+                if (intro) {
+                    Toggle("Score display", settings.beatShowHud) { on -> container.store.update { it.copy(beatShowHud = on) } }
+                    Toggle("300 / 100 / 50 labels", settings.beatShowJudgement) { on -> container.store.update { it.copy(beatShowJudgement = on) } }
+                    Toggle("Result card", settings.beatResultCard) { on -> container.store.update { it.copy(beatResultCard = on) } }
+                }
                 Button(
                     onClick = onStart,
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF167CF1), contentColor = Color.White),
                 ) { Text(if (intro) "Start" else "Resume", color = Color.White) }
-                if (!intro) TextButton(onClick = onRestart, colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) { Text("Restart song", color = Color.White) }
-                TextButton(onClick = onQuit, colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) { Text("Quit", color = Color.White) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val outline = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.45f))
+                    val ink = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                    if (!intro) androidx.compose.material3.OutlinedButton(onRestart, Modifier.weight(1f), colors = ink, border = outline) { Text("Restart") }
+                    androidx.compose.material3.OutlinedButton(onQuit, Modifier.weight(1f), colors = ink, border = outline) { Text("Quit") }
+                }
             }
         }
     }
@@ -205,5 +216,18 @@ private fun Toggle(label: String, checked: Boolean, onChange: (Boolean) -> Unit)
                 uncheckedTrackColor = Color.White.copy(alpha = 0.24f),
             ),
         )
+    }
+}
+
+/** Lays the content out at its full height, then scales it down if the screen is shorter: no scrolling, nothing cut off. */
+private fun Modifier.shrinkToFit(): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
+    val scale = if (placeable.height > constraints.maxHeight) constraints.maxHeight.toFloat() / placeable.height else 1f
+    layout(placeable.width, (placeable.height * scale).toInt()) {
+        placeable.placeWithLayer(0, 0) {
+            scaleX = scale
+            scaleY = scale
+            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
+        }
     }
 }

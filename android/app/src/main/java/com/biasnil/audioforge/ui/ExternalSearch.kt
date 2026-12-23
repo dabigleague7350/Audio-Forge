@@ -14,6 +14,9 @@ import androidx.compose.runtime.setValue
  * with them, with the library's matches underneath.
  */
 object ExternalSearch {
+    /** Set when a file from another app starts playing: the app then opens Now Playing. */
+    var showNowPlaying by mutableStateOf(false)
+
     /** The words to search for, waiting to be picked up by the Search page (null when nothing waits). */
     var pending by mutableStateOf<String?>(null)
 

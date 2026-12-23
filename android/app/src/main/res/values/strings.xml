@@ -886,4 +886,6 @@
     <string name="extras_home_browse">Library shortcuts on Home</string>
     <string name="intro_tap_to_skip">Tap to skip</string>
     <string name="intro_reading_library">Reading your library…</string>
+    <string name="error_open_file">Couldn’t open that audio file.</string>
+    <string name="album_delete">Delete album</string>
 </resources>

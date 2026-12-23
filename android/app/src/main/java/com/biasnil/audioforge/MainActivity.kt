@@ -4,6 +4,15 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.net.Uri
+import android.widget.Toast
+import androidx.core.content.IntentCompat
+import com.biasnil.audioforge.data.externalTrack
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import android.os.Bundle
 import android.view.View
 import androidx.activity.ComponentActivity
@@ -86,16 +95,20 @@ class MainActivity : ComponentActivity() {
             }
         }
         if (savedInstanceState == null) {
-            shareLink(intent)
-            incomingSearch(intent)
+            if (!openAudio(intent)) {
+                shareLink(intent)
+                incomingSearch(intent)
+            }
             pendingShortcut.value = shortcutOf(intent)
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        shareLink(intent)
-        incomingSearch(intent)
+        if (!openAudio(intent)) {
+            shareLink(intent)
+            incomingSearch(intent)
+        }
         shortcutOf(intent)?.let { pendingShortcut.value = it }
     }
 
@@ -117,6 +130,33 @@ class MainActivity : ComponentActivity() {
             else -> null
         }
         ExternalSearch.hand(text)
+    }
+
+    /** Plays audio another app opened or shared, then shows Now Playing. False if the intent holds none. */
+    private fun openAudio(intent: Intent?): Boolean {
+        // Reopening from Recents replays the old intent: don't restart that song.
+        if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return false
+        val uris: List<Uri> = when (intent.action) {
+            Intent.ACTION_VIEW -> listOfNotNull(intent.data?.takeIf { it.scheme == "content" || it.scheme == "file" })
+            Intent.ACTION_SEND -> listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java))
+            Intent.ACTION_SEND_MULTIPLE ->
+                IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
+            else -> emptyList()
+        }
+        if (uris.isEmpty()) return false
+        val app = applicationContext
+        container.appScope.launch {
+            // On a cold start, give the library a moment so a known song is recognised.
+            val library = withTimeoutOrNull(1500) { container.library.tracks.first { it.isNotEmpty() } }.orEmpty()
+            val tracks = withContext(Dispatchers.IO) { uris.mapNotNull { externalTrack(app, it, library) } }
+            if (tracks.isEmpty()) {
+                Toast.makeText(app, R.string.error_open_file, Toast.LENGTH_LONG).show()
+            } else {
+                container.playback.playQueue(tracks, 0, from = "Opened from another app")
+                ExternalSearch.showNowPlaying = true
+            }
+        }
+        return true
     }
 
     private fun shortcutOf(intent: Intent?): String? = intent?.action?.takeIf { it in SHORTCUT_ACTIONS }
