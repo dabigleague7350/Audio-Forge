@@ -442,7 +442,8 @@ fun WaveformSeekBar(
                         swipeTracker.addPosition(change.uptimeMillis, change.position)
                         // Fine scrubbing: with the finger held well above or below the bar, the same swipe covers far less
                         // of the song, for landing on an exact spot. A tick tells you when the finer step starts.
-                        val offBar = abs(change.position.y - size.height / 2f) / size.height.coerceAtLeast(1)
+                        // A fixed distance, not the bar's height: on a tall bar the finest step would fall off the screen.
+                        val offBar = abs(change.position.y - size.height / 2f) / 100.dp.toPx()
                         val precision = if (offBar > 3.4f) 0.12f else if (offBar > 1.7f) 0.35f else 1f
                         if (precision != finePrecision.floatValue) {
                             finePrecision.floatValue = precision

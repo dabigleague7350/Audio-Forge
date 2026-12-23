@@ -884,4 +884,6 @@
     <string name="extras_beat_open">Open Rhythm Games</string>
     <string name="extras_home_beat">Beat Bubbles card on Home</string>
     <string name="extras_home_browse">Library shortcuts on Home</string>
+    <string name="error_open_file">Couldn’t open that audio file.</string>
+    <string name="album_delete">Delete album</string>
 </resources>
