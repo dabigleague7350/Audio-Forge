@@ -70,6 +70,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -128,7 +129,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.min
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.biasnil.audioforge.R
 import com.biasnil.audioforge.data.AppSettings
@@ -140,6 +140,7 @@ import com.biasnil.audioforge.playback.AbRepeat
 import com.biasnil.audioforge.playback.PlaybackState
 import com.biasnil.audioforge.playback.RepeatMode
 import com.biasnil.audioforge.playback.ShuffleMode
+import com.biasnil.audioforge.playback.SleepTimer
 import com.biasnil.audioforge.ui.theme.AudioForgeTheme
 import com.biasnil.audioforge.ui.theme.isDark
 import com.biasnil.audioforge.ui.theme.themeStyle
@@ -195,6 +196,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
         var showVisualizer by rememberSaveable { mutableStateOf(false) }
         var showSourceLinks by rememberSaveable { mutableStateOf(false) }
         var gamePicker by rememberSaveable { mutableStateOf(false) }
+        var sleepPicker by rememberSaveable { mutableStateOf(false) }
         val lyricsAvailable = lyrics is LyricsState.Plain || lyrics is LyricsState.Synced
         val lyricsMode = showLyrics && lyricsAvailable
 
@@ -306,9 +308,10 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
         // behind the play button); otherwise they go below the slider as before.
         val controlsOnWaveform = !lyricsMode
         val controls: @Composable () -> Unit = {
-            // A short screen (or a phone on its side) gets one size smaller everything, so the picture,
+            // A short or narrow screen (or a phone on its side) gets one size smaller everything, so the picture,
             // the waveform and the buttons all fit instead of the bars being squashed.
-            val compact = LocalConfiguration.current.screenHeightDp < 700
+            val screen = LocalConfiguration.current
+            val compact = screen.screenHeightDp < 700 || screen.screenWidthDp < 360
             Controls(
                 state = state,
                 onPrevious = { slideDir = -1; playback.previous() },
@@ -325,28 +328,28 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 onShuffle = playback::cycleShuffleMode,
                 onRepeat = playback::cycleRepeatMode,
                 dense = compact,
+                big = controlsOnWaveform,
                 showSecondary = !controlsOnWaveform,
             )
         }
         // The seek bar and the transport buttons keep the same order in every language:
         // previous on the left, next on the right, time played on the left.
-        val transport: @Composable (Dp) -> Unit = { waveHeight ->
+        val transport: @Composable (Dp, @Composable () -> Unit) -> Unit = { waveHeight, header ->
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 val panel = MaterialTheme.colorScheme.primary
                 val ink = MaterialTheme.colorScheme.onSurface
                 val seekUi = rememberSeekUi()
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Column(
                     Modifier
-                        // Round 11: the wave bar and the transport are one deck now -- one rounder card,
-                        // a label and a style switch at the top, the waveform taking most of the room, and
-                        // the buttons sitting inside the same card instead of in a row underneath it.
+                        // One rounded card holds the whole deck: the option buttons ([header]), the waveform with the
+                        // transport on it, and the times, with no gaps between separate pieces.
                         .clip(RoundedCornerShape(34.dp))
                         .background(Brush.verticalGradient(listOf(panel.copy(alpha = 0.30f), panel.copy(alpha = 0.05f))))
                         .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.62f))
                         .border(1.dp, ink.copy(alpha = 0.14f), RoundedCornerShape(34.dp))
                         .padding(horizontal = 8.dp, vertical = 6.dp),
                 ) {
+                    header()
                     if (track.isRadio) {
                         LiveBadge()
                     } else {
@@ -364,13 +367,12 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             skipDirection = skipDirection,
                             skipTargetMs = skipTargetMs,
                             overlay = if (controlsOnWaveform && showWaveform) controls else null,
+                            footer = { TimeRow(state, seekUi, positionState) },
                         )
                     }
                     if (state.isLongTrack && !track.isRadio) SkipButtons(onSkip = ::skip)
                     if (container.library.isAudiobook(track.uri)) BookBar(track, positionState.value, onOpenPage)
                     if (!controlsOnWaveform || !showWaveform || track.isRadio) controls()
-                }
-                if (!track.isRadio) TimeRow(state, seekUi, positionState)
                 }
             }
         }
@@ -413,6 +415,10 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 },
                 onUpNext = { onOpenPage(Page.UpNext) },
                 onBack = onBack,
+                sleepOn = state.sleepTimer != SleepTimer.Off,
+                onAddToPlaylist = { trackActions.addToPlaylist(listOf(track)) },
+                onSleep = { sleepPicker = true },
+                onMore = { trackActions.showMenu(track) },
                 center = if (showNav) { mod ->
                     // The song's name sits in the option row itself, level with its buttons.
                     AnimatedContent(
@@ -546,7 +552,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             }
                         }
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            transport(62.dp)
+                            transport(62.dp) {}
                         }
                     }
                     Box(
@@ -595,49 +601,43 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             .fillMaxWidth()
                             .weight(1f),
                     )
-                    transport(78.dp)
+                    transport(78.dp) {}
                     extrasRow()
                 }
             } else {
                 // The screen is cut in two. The upper half is only the picture: the live
                 // wallpaper (or the cover, or the visualizer), edge to edge. Everything else
                 // lives in the lower half.
-                val roomWidth = maxWidth
-                // The waveform and the art share the screen with the title, the transport and the dock:
-                // both are capped, so tall phones do not get a huge picture and no room for the bars.
-                // Round 11: the waveform is the thing you look at while a song plays, so it got the room: it nearly
-                // doubled, and the deck it sits in grew with it.
-                val deckWave = (maxHeight * 0.15f).coerceIn(88.dp, 120.dp)
-                // The art/video always fills the stage. The size preference now controls only the
-                // floating empty frame, which keeps the source cover's real aspect ratio.
-                // Picture size (Settings > Wallpaper): 100% fills the whole stage edge to edge; less shows the cover, the
-                // live wallpaper or the visualizer as a rounded card (down to 55%), with the colours of the page around it.
-                val full = settings.videoWallpaperSizePercent >= 98
+                // The waveform is the thing you look at (and swipe) while a song plays, so it takes a fifth of the screen;
+                // the square picture above gets what is left.
+                val deckWave = (maxHeight * 0.2f).coerceIn(112.dp, 190.dp)
+                // Picture size (Settings > Wallpaper): 100% makes the card as large as the stage allows; less shrinks the
+                // cover, the live wallpaper or the visualizer (down to 55%), with the colours of the page around it.
                 val frameScale = (0.55f + 0.45f * settings.videoWallpaperSizePercent / 100f).coerceIn(0.55f, 1f)
                 val frameShape = RoundedCornerShape(34.dp)
-                val stage: @Composable (Modifier, Dp, Dp) -> Unit = { outer, roomWidth, stageHeight ->
+                val stage: @Composable (Modifier) -> Unit = { outer ->
                 Box(
                     modifier = outer,
                     contentAlignment = Alignment.Center,
                 ) {
                     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         val availableAspect = (maxWidth.value / maxHeight.value.coerceAtLeast(1f)).coerceAtLeast(0.1f)
-                        // No cover (a radio station, an untagged file): the same square card as everything else, not a
-                        // box stretched over the whole stage, so the page does not jump around between songs.
-                        val sourceAspect = cover?.let { it.width.toFloat() / it.height.coerceAtLeast(1) } ?: 1f
-                        // The card takes the shape of the picture (the video, else the cover), as large as fits the stage,
-                        // so a 16:9 or 4:3 picture is shown whole instead of cropped to a square. Double-tap fills the
-                        // whole stage and crops instead.
+                        // The picture card is a perfect 1:1 square, as large as fits the stage. A video wallpaper is the one
+                        // exception: the card takes its shape, so none of the video is cut off. Double-tap fills the whole
+                        // stage and crops instead.
                         val boxW = maxWidth * frameScale
                         val boxH = maxHeight * frameScale
                         val boxAspect = (boxW.value / boxH.value.coerceAtLeast(1f)).coerceAtLeast(0.1f)
-                        val mediaAspect = if (videoUri != null && videoShowing && videoAspect > 0f) videoAspect else sourceAspect
-                        val shapeAspect = if (fillPicture || showVisualizer) boxAspect else mediaAspect.coerceIn(0.4f, 3f)
+                        val videoOn = videoUri != null && videoShowing && videoAspect > 0f
+                        val shapeAspect = when {
+                            fillPicture -> boxAspect
+                            videoOn && !showVisualizer -> videoAspect.coerceIn(0.4f, 3f)
+                            else -> 1f
+                        }
                         val targetW = if (shapeAspect > boxAspect) boxW else boxH * shapeAspect
                         val targetH = if (shapeAspect > boxAspect) boxW / shapeAspect else boxH
                         val cardW by animateDpAsState(targetW, tween(380, easing = FastOutSlowInEasing), label = "pictureWidth")
                         val cardH by animateDpAsState(targetH, tween(380, easing = FastOutSlowInEasing), label = "pictureHeight")
-                        val exactShape = !fillPicture && !showVisualizer && kotlin.math.abs(shapeAspect - mediaAspect) < 0.02f
                         Box(
                             modifier = Modifier.size(cardW, cardH)
                                 // Every picture size is the same rounded card with a soft shadow, never a faded edge.
@@ -652,7 +652,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                         ) {
                     if (showVisualizer) {
                         Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
-                            NowPlayingVisualizer(track, themeColor ?: MaterialTheme.colorScheme.primary, cover, Modifier.size(min(roomWidth - 60.dp, stageHeight - 110.dp) * (if (full) 1f else frameScale)))
+                            NowPlayingVisualizer(track, themeColor ?: MaterialTheme.colorScheme.primary, cover, Modifier.aspectRatio(1f))
                         }
                     } else {
                         // Nothing to show as a cover (radio, or a file without art): station artwork instead of a black hole.
@@ -668,8 +668,10 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                                     val h = (24f * bitmap.height / bitmap.width.coerceAtLeast(1)).toInt().coerceIn(8, 96)
                                     android.graphics.Bitmap.createScaledBitmap(bitmap, w, h, true).asImageBitmap()
                                 }
-                                // The whole cover is in the card: scaled to fit, its left and right edges fade softly into a
-                                // wash of its own colours, so nothing is cut off and there is no hard seam.
+                                // Album art is meant to be square: one that is a little off is trimmed to fill the card
+                                // exactly. Anything further from square is shown whole over the wash, its edges faded.
+                                val shape = bitmap.width.toFloat() / bitmap.height.coerceAtLeast(1)
+                                val fills = fillPicture || (!videoOn && shape in 0.9f..1.1f)
                                 Image(
                                     bitmap = wash,
                                     contentDescription = null,
@@ -677,13 +679,15 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                                     filterQuality = FilterQuality.High,
                                     modifier = Modifier.fillMaxSize(),
                                 )
-                                Image(
-                                    bitmap = image,
-                                    contentDescription = null,
-                                    contentScale = if (fillPicture) ContentScale.Crop else ContentScale.Fit,
-                                    filterQuality = FilterQuality.Medium,
-                                    modifier = if (exactShape || fillPicture) Modifier.fillMaxSize() else Modifier.fillMaxSize().fadingSides(),
-                                )
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Image(
+                                        bitmap = image,
+                                        contentDescription = null,
+                                        contentScale = if (fills) ContentScale.Crop else ContentScale.Fit,
+                                        filterQuality = FilterQuality.Medium,
+                                        modifier = if (fills) Modifier.fillMaxSize() else Modifier.aspectRatio(shape).fadingEdges(vertical = shape > 1f),
+                                    )
+                                }
                             }
                         }
                         WallpaperStage(
@@ -704,8 +708,8 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 }
                 if (landscape) {
                     // Picture on the left, the whole player on the right.
-                    stage(Modifier.align(Alignment.CenterStart).statusBarsPadding().fillMaxHeight().fillMaxWidth(0.42f), maxWidth * 0.42f, maxHeight)
-                    val waveLand = ((maxHeight - 300.dp) * 0.72f).coerceIn(84.dp, 124.dp)
+                    stage(Modifier.align(Alignment.CenterStart).statusBarsPadding().fillMaxHeight().fillMaxWidth(0.42f))
+                    val waveLand = ((maxHeight - 300.dp) * 0.9f).coerceIn(96.dp, 150.dp)
                     Column(
                         modifier = Modifier
                             .align(Alignment.CenterEnd)
@@ -716,7 +720,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                         verticalArrangement = Arrangement.SpaceEvenly,
                     ) {
                         modeStrip(true)
-                        transport(waveLand)
+                        transport(waveLand) {}
                         extrasRow()
                         bottomNav()
                     }
@@ -771,7 +775,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                                 .padding(horizontal = 8.dp, vertical = 4.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            stage(Modifier.fillMaxSize(), roomWidth - 16.dp, maxHeight)
+                            stage(Modifier.fillMaxSize())
                         }
                         Column(
                             Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 4.dp),
@@ -787,8 +791,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                                 val (title, subtitle) = nowPlayingText(shown, state.liveTitle)
                                 TitleBlock(title, subtitle, large = true, modifier = Modifier.fillMaxWidth())
                             }
-                            modeStrip(false)
-                            transport(deckWave)
+                            transport(deckWave) { modeStrip(false) }
                             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { extrasRow() }
                             bottomNav()
                         }
@@ -798,6 +801,8 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
         }
 
         }
+
+        if (sleepPicker) SleepTimerDialog { sleepPicker = false }
 
         if (gamePicker) {
             AlertDialog(
@@ -886,13 +891,14 @@ private fun TitleBlock(title: String, artist: String, large: Boolean, modifier: 
     }
 }
 
-/** Fades the left and right edges of a picture out, so a fitted cover melts into the wash behind it. */
-private fun Modifier.fadingSides(fraction: Float = 0.07f): Modifier = this
+/** Fades two opposite edges of a picture out (top and bottom if [vertical]), so a fitted cover melts into the wash behind it. */
+private fun Modifier.fadingEdges(vertical: Boolean, fraction: Float = 0.07f): Modifier = this
     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
     .drawWithContent {
         drawContent()
         val stops = arrayOf(0f to Color.Transparent, fraction to Color.Black, 1f - fraction to Color.Black, 1f to Color.Transparent)
-        drawRect(Brush.horizontalGradient(colorStops = stops), blendMode = BlendMode.DstIn)
+        val fade = if (vertical) Brush.verticalGradient(colorStops = stops) else Brush.horizontalGradient(colorStops = stops)
+        drawRect(fade, blendMode = BlendMode.DstIn)
     }
 
 /** Radio in place of the seek bar: a live stream has no position to show. */
@@ -932,6 +938,7 @@ private fun ProgressBar(
     skipDirection: Int = 1,
     skipTargetMs: Long = 0L,
     overlay: (@Composable () -> Unit)? = null,
+    footer: @Composable () -> Unit = {},
 ) {
     var dragPositionMs by seekUi::dragMs
     var pendingSeek by seekUi::pending
@@ -963,6 +970,7 @@ private fun ProgressBar(
                     skipTargetMs = skipTargetMs,
                     sideInset = 10.dp,
                     overlay = overlay,
+                    footer = footer,
                 )
             }
         } else {
@@ -981,6 +989,7 @@ private fun ProgressBar(
                 ),
                 modifier = Modifier.height(28.dp),
             )
+            footer()
         }
     }
 }
@@ -1004,7 +1013,7 @@ private fun rememberSeekUi(): SeekUi {
     return ui
 }
 
-/** Elapsed and remaining time in a small pill of their own, under the waveform card rather than inside it. */
+/** Elapsed and remaining time, right under the bars inside the deck card. */
 @Composable
 private fun TimeRow(state: PlaybackState, seekUi: SeekUi, position: State<Long>) {
     val shown = seekUi.shown(position.value)
@@ -1095,15 +1104,6 @@ private fun TransportButton(
     }
 }
 
-/** The 3-second jump: the double triangle with "3s" under it. */
-@Composable
-private fun SkipGlyph(icon: ImageVector, description: String, size: Dp) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(icon, contentDescription = description, tint = Color.White, modifier = Modifier.size(size))
-        Text("3s", fontSize = 8.sp, lineHeight = 9.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.8f))
-    }
-}
-
 /** What stands in for a cover when there is none: a station's broadcast rings, or a plain note for a file. */
 @Composable
 private fun StageArtPlaceholder(station: String?, playing: Boolean, modifier: Modifier = Modifier) {
@@ -1165,6 +1165,8 @@ private fun Controls(
     showSecondary: Boolean = true,
     /** Small screens (and phones on their side): one step smaller everywhere, so the bars fit. */
     dense: Boolean = false,
+    /** Large discs, for over the waveform. Off in lyrics mode, where the words need the room. */
+    big: Boolean = true,
 ) {
     val accent = MaterialTheme.colorScheme.primary
     val ghost = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)
@@ -1187,23 +1189,29 @@ private fun Controls(
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         // Five primary transport actions, left to right: -3 s, previous song, play/pause, next song, +3 s.
         // Glass discs that read clearly over the waveform: they sink while held and spring back, the skips hop in the
-        // direction they go and play turns into pause with a little pop. The song skips are a step bigger than the
-        // 3-second jumps, which are labelled so they are not mistaken for them, and play stays the biggest.
+        // direction they go and play turns into pause with a little pop. Big discs, small icons, no captions: the
+        // song skips are a step bigger than the 3-second jumps, and play stays the biggest.
         // A live station has nothing to jump around in, so the 3-second jumps are left out there.
         val live = state.current?.isRadio == true
-        val outer = if (dense) 28.dp else 30.dp
-        val inner = if (dense) 32.dp else 36.dp
-        val playSize = if (dense) 40.dp else 46.dp
+        val outer = if (!big) { if (dense) 28.dp else 30.dp } else if (dense) 40.dp else 46.dp
+        val inner = if (!big) { if (dense) 32.dp else 36.dp } else if (dense) 48.dp else 56.dp
+        val playSize = if (!big) { if (dense) 40.dp else 46.dp } else if (dense) 60.dp else 72.dp
+        val jumpIcon = if (dense) 14.dp else 16.dp
+        val skipIcon = if (dense) 18.dp else 20.dp
+        val playIcon = if (dense) 22.dp else 26.dp
+        val gap = if (!big) { if (dense) 4.dp else 6.dp } else if (dense) 6.dp else 8.dp
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(if (dense) 4.dp else 6.dp, Alignment.CenterHorizontally),
+            horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (!live) {
-                TransportButton(outer, onBack5, nudge = (-4).dp) { SkipGlyph(AppIcons.FastRewind, "-3 s", if (dense) 13.dp else 15.dp) }
+                TransportButton(outer, onBack5, nudge = (-4).dp) {
+                    Icon(AppIcons.FastRewind, contentDescription = "-3 s", tint = Color.White, modifier = Modifier.size(jumpIcon))
+                }
             }
             TransportButton(inner, onPrevious, nudge = (-6).dp) {
-                Icon(AppIcons.SkipPrevious, contentDescription = stringResource(R.string.previous), tint = Color.White, modifier = Modifier.size(if (dense) 20.dp else 23.dp))
+                Icon(AppIcons.SkipPrevious, contentDescription = stringResource(R.string.previous), tint = Color.White, modifier = Modifier.size(skipIcon))
             }
             TransportButton(playSize, onPlayPause, strong = true) {
                 AnimatedContent(
@@ -1219,15 +1227,17 @@ private fun Controls(
                         contentDescription = stringResource(if (playing) R.string.pause else R.string.play),
                         tint = Color.White,
                         // The play triangle is nudged right so it looks centred.
-                        modifier = Modifier.size(if (dense) 24.dp else 30.dp).offset(x = if (playing) 0.dp else 2.dp),
+                        modifier = Modifier.size(playIcon).offset(x = if (playing) 0.dp else 2.dp),
                     )
                 }
             }
             TransportButton(inner, onNext, nudge = 6.dp) {
-                Icon(AppIcons.SkipNext, contentDescription = stringResource(R.string.next), tint = Color.White, modifier = Modifier.size(if (dense) 20.dp else 23.dp))
+                Icon(AppIcons.SkipNext, contentDescription = stringResource(R.string.next), tint = Color.White, modifier = Modifier.size(skipIcon))
             }
             if (!live) {
-                TransportButton(outer, onForward5, nudge = 4.dp) { SkipGlyph(AppIcons.FastForward, "+3 s", if (dense) 13.dp else 15.dp) }
+                TransportButton(outer, onForward5, nudge = 4.dp) {
+                    Icon(AppIcons.FastForward, contentDescription = "+3 s", tint = Color.White, modifier = Modifier.size(jumpIcon))
+                }
             }
         }
         if (showSecondary) Row(
@@ -1268,6 +1278,12 @@ private fun ModeStrip(
     onReplay: () -> Unit,
     onUpNext: () -> Unit,
     onBack: () -> Unit,
+    /** A sleep timer is running (its button takes the accent colour). */
+    sleepOn: Boolean,
+    onAddToPlaylist: () -> Unit,
+    onSleep: () -> Unit,
+    /** The song menu, the same one a long press on the picture opens. */
+    onMore: () -> Unit,
     /** The song's name, between shuffle and repeat (gets the weight modifier). */
     center: (@Composable (Modifier) -> Unit)? = null,
 ) {
@@ -1275,16 +1291,19 @@ private fun ModeStrip(
     val muted = Color.White.copy(alpha = 0.85f)
     // Every button here is the same 48 dp target with an icon and no caption, so the heart lines up with the rest.
     @Composable
-    fun ModeIcon(icon: ImageVector, description: String, tint: Color, enabled: Boolean = true, onClick: () -> Unit) {
+    fun ModeIcon(icon: ImageVector, description: String, tint: Color, modifier: Modifier, enabled: Boolean = true, onClick: () -> Unit) {
         Box(
-            Modifier.size(48.dp).clip(CircleShape).clickable(enabled = enabled, onClick = onClick),
+            modifier.clip(CircleShape).clickable(enabled = enabled, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) { Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size(22.dp)) }
     }
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(Modifier.fillMaxWidth().heightIn(min = if (center != null) 60.dp else 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            // Without the title every button takes an equal share of the row: evenly spread, and they still fit a
+            // narrow phone.
+            val slot = if (center == null) Modifier.weight(1f).height(48.dp) else Modifier.size(48.dp)
             if (showNav) {
-                ModeIcon(AppIcons.ListBullet, stringResource(R.string.up_next), muted, onClick = onUpNext)
+                ModeIcon(AppIcons.ListBullet, stringResource(R.string.up_next), muted, slot, onClick = onUpNext)
             }
             val shuffleLabel = stringResource(
                 when (state.shuffleMode) {
@@ -1297,20 +1316,26 @@ private fun ModeStrip(
                 AppIcons.Shuffle,
                 stringResource(R.string.shuffle) + ": " + shuffleLabel,
                 if (state.shuffleMode == ShuffleMode.Off) muted else accent,
+                slot,
                 onClick = onShuffle,
             )
             ModeIcon(
                 if (loved) AppIcons.Heart else AppIcons.HeartOutline,
                 stringResource(if (loved) R.string.unlove else R.string.love),
                 if (loved) accent else muted.copy(alpha = if (loveEnabled) 0.85f else 0.4f),
+                slot,
                 enabled = loveEnabled,
                 onClick = onLove,
             )
             if (center != null) {
                 center(Modifier.weight(1f).padding(horizontal = 6.dp))
             } else {
-                Spacer(Modifier.weight(1f))
-                ModeIcon(AppIcons.Replay, stringResource(R.string.replay_song), muted, onClick = onReplay)
+                // A radio station is not a song: it has no playlists and no song menu.
+                val songTint = if (loveEnabled) muted else muted.copy(alpha = 0.4f)
+                ModeIcon(AppIcons.Add, stringResource(R.string.playlist_add_to_title), songTint, slot, enabled = loveEnabled, onClick = onAddToPlaylist)
+                ModeIcon(AppIcons.Moon, "Sleep timer", if (sleepOn) accent else muted, slot, onClick = onSleep)
+                ModeIcon(AppIcons.MoreVert, stringResource(R.string.more_options), songTint, slot, enabled = loveEnabled, onClick = onMore)
+                ModeIcon(AppIcons.Replay, stringResource(R.string.replay_song), muted, slot, onClick = onReplay)
             }
             val repeatLabel = stringResource(
                 when (state.repeatMode) {
@@ -1323,6 +1348,7 @@ private fun ModeStrip(
                 if (state.repeatMode == RepeatMode.One) AppIcons.RepeatOne else AppIcons.Repeat,
                 stringResource(R.string.repeat) + ": " + repeatLabel,
                 if (state.repeatMode == RepeatMode.Off) muted else accent,
+                slot,
                 onClick = onRepeat,
             )
             if (showNav) {

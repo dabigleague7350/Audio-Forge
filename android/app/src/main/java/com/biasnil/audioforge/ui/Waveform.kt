@@ -24,6 +24,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -255,6 +256,8 @@ fun WaveformSeekBar(
     sideInset: Dp = 0.dp,
     /** The transport buttons that lie over the bar; they share its gestures. */
     overlay: (@Composable () -> Unit)? = null,
+    /** Sits right under the bars (the times) and takes swipes too, so there is more room to grab the song. */
+    footer: @Composable () -> Unit = {},
 ) {
     val latestPositionNow by rememberUpdatedState(positionNow)
     val latestRate by rememberUpdatedState(rate)
@@ -384,10 +387,10 @@ fun WaveformSeekBar(
     // Round 10: the gestures sit on the whole bar (bars AND the transport buttons laid over it), so a swipe that
     // starts on a button still scrubs; a plain tap on a button still presses it, the way a list item inside a
     // scrolling list still taps. Before, the five buttons covered most of the bar and a drag from them did nothing.
-    Box(
+    // The swipe area is the bars plus whatever [footer] puts under them.
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .height(barAreaHeight)
             .pointerInput(Unit) {
                 // No tap action: touching the bar only catches a running fling. Moving through the song takes a swipe.
                 detectTapGestures(
@@ -496,8 +499,8 @@ fun WaveformSeekBar(
                     },
                 )
             },
-        contentAlignment = androidx.compose.ui.Alignment.Center,
     ) {
+    Box(Modifier.fillMaxWidth().height(barAreaHeight), contentAlignment = androidx.compose.ui.Alignment.Center) {
     Canvas(
         modifier = Modifier
             .fillMaxSize()
@@ -573,6 +576,16 @@ fun WaveformSeekBar(
             topLeft = Offset(centre - glowHalf, 0f),
             size = Size(glowHalf * 2f, height),
         )
+        // The glow dies away toward the top and bottom, so it melts into the card instead of ending in a hard band.
+        // (Nothing else is on this layer yet, so only the glow is faded.)
+        drawRect(
+            brush = Brush.verticalGradient(
+                colorStops = arrayOf(0f to Color.Transparent, 0.35f to Color.Black, 0.65f to Color.Black, 1f to Color.Transparent),
+            ),
+            topLeft = Offset(centre - glowHalf, 0f),
+            size = Size(glowHalf * 2f, height),
+            blendMode = BlendMode.DstIn,
+        )
         clipRect(left = inset, top = 0f, right = width - inset, bottom = height) {
             drawPath(ghostPath, color = inactiveColor.copy(alpha = inactiveColor.alpha * dim * 0.45f))
         }
@@ -635,6 +648,8 @@ fun WaveformSeekBar(
             overlay()
         }
     }
+    }
+    footer()
     }
 }
 
