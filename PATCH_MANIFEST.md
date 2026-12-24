@@ -1,4 +1,4 @@
-# Track Fusion combined patch v3
+# Track Fusion combined patch v4 — GitHub Actions Kotlin fix
 
 ## Apply this patch
 
@@ -12,7 +12,22 @@ The archive is not a full project backup. It contains only changed/new project f
 - The four input archives have identical SHA-256: `5ce8c98602988ec4f572c34f814a29d2e560e6e85f9a98fca1f319b8274e3618`.
 - Their shared 23 project paths are included once; no unique change was discarded because there were no unique changes among the four archives.
 - The previous combined v2 archive contained those 23 paths plus `ShowcaseSearchRepository.kt`. All 24 are retained here.
-- This v3 archive adds the native More-page layout model, its unit tests, and design-reference assets.
+- This v4 archive preserves the v3 native More-page implementation, unit tests, and design-reference assets, and fixes the Kotlin import that stopped the GitHub Actions release build.
+
+
+## GitHub Actions build failure and correction
+
+The uploaded Actions log for run `51542868263` showed that checkout, patch extraction, commit/push, Android resource processing, and release configuration completed. Kotlin compilation then stopped on one diagnostic:
+
+`AudioForgeApp.kt:54:41 Unresolved reference: item`
+
+The cause was the invalid import `androidx.compose.foundation.lazy.item`. That import has been removed. The `item { ... }` calls remain inside the `LazyColumn { ... }` builder, where `item` is available through the `LazyListScope` receiver and does not need an import. No workflow YAML change is required to fix this compiler error.
+
+The workflow run pushed commit `7d79570f54ba381efce39db99e5167a6ffd8c400` to `main` and removed the uploaded `patch.zip` as part of its apply step. Therefore, a plain re-run without uploading a new root-level `patch.zip` would build the same broken source again. Upload this corrected archive to the repository root using the exact filename `patch.zip`, then manually dispatch **Build APK** again.
+
+The same log also contains non-fatal warnings: duplicate LiteRT namespace metadata, native libraries that could not be stripped (they were packaged), and Node.js 20 deprecation notices from GitHub Actions. These did not cause this build failure.
+
+**Validation limit:** this archive fixes the exact reported compiler diagnostic, but it is not labelled build-passing until GitHub Actions runs successfully after applying it.
 
 ## More page implementation
 
