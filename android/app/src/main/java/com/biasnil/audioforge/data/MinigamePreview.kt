@@ -17,7 +17,7 @@ object MinigamePreview {
         album = "Audacity",
         genre = "Electronic",
         trackNumber = 1,
-        durationMs = 41_000L,
+        durationMs = 94_536L,
         fileName = "minigame_preview.mp3",
     )
 

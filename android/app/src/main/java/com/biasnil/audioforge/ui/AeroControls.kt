@@ -114,7 +114,8 @@ fun SingleChoiceSegmentedButtonRowScope.SegmentedButton(
     label: @Composable () -> Unit,
 ) {
     if (!LocalAeroStyle.current) {
-        MaterialSegmentedButton(selected = selected, onClick = onClick, shape = shape, modifier = modifier, enabled = enabled, label = label)
+        MaterialSegmentedButton(selected = selected, onClick = onClick, shape = shape, modifier = modifier, enabled = enabled, label = label,
+            colors = androidx.compose.material3.SegmentedButtonDefaults.colors(inactiveContainerColor = androidx.compose.ui.graphics.Color.Transparent))
         return
     }
     val accent = MaterialTheme.colorScheme.primary

@@ -30,6 +30,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.key
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.TextButton
@@ -211,6 +212,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
         var videoShowing by remember { mutableStateOf(false) }
         // The playing video's width / height once known.
         var videoAspect by remember { mutableStateOf(0f) }
+        var freeFrame by remember { mutableStateOf(false) }
         // A new wallpaper reports its own shape; until then the card follows the cover, not the last video.
         LaunchedEffect(videoUri) { videoAspect = 0f }
         // Live wallpaper colours: while a video plays, the page's tint and accent are read off its frames
@@ -243,10 +245,10 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
         }
         val songChange: AnimatedContentTransitionScope<Track>.() -> ContentTransform = {
             val dir = slideDir
-            // A plain slide, one layer move per frame: the new song comes in from the side it
-            // is heading to and the old one leaves the other way. No fades, no zoom.
-            slideInHorizontally(tween<IntOffset>(320, easing = FastOutSlowInEasing)) { (it * dir) } togetherWith
-                slideOutHorizontally(tween<IntOffset>(320, easing = FastOutSlowInEasing)) { (-it * dir) }
+            // Bubble bloom: the new song swells into place while the old one expands and dissolves.
+            (fadeIn(tween(340, delayMillis = 80)) + scaleIn(tween(420, easing = FastOutSlowInEasing), initialScale = 0.6f) +
+                slideInHorizontally(tween<IntOffset>(420, easing = FastOutSlowInEasing)) { it * dir / 6 }) togetherWith
+                (fadeOut(tween(220)) + scaleOut(tween(320), targetScale = 1.2f))
         }
 
         // Warm the covers of the songs on either side of this one, once its change has
@@ -300,6 +302,16 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
         }
 
         val coverSwipe = remember { Animatable(0f) }
+        // Blooms the cover on every song change, but not when the screen first opens.
+        val bloom = remember { Animatable(0f) }
+        var bloomUri by remember { mutableStateOf(track.uri) }
+        LaunchedEffect(track.uri) {
+            if (track.uri != bloomUri) {
+                bloomUri = track.uri
+                bloom.snapTo(0.7f)
+                bloom.animateTo(0f, tween(480, easing = FastOutSlowInEasing))
+            }
+        }
         val swipeScope = androidx.compose.runtime.rememberCoroutineScope()
         // The title opens the song editor, the artist opens the artist's page.
         fun editorFor(t: Track): (() -> Unit)? = if (t.isRadio) null else ({ onOpenPage(Page.SongEditor(t.uri)) })
@@ -398,6 +410,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
         val modeStrip: @Composable (Boolean) -> Unit = { showNav ->
             ModeStrip(
                 state = state,
+                genre = track.genre.ifBlank { container.genres.genreFor(track)?.takeIf { it.status == com.biasnil.audioforge.data.DetectedGenre.Status.OK }?.broad ?: "" },
                 showNav = showNav,
                 loved = stats[track.uri]?.favorite == true,
                 loveEnabled = !track.isRadio,
@@ -613,12 +626,23 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         // Always a 1:1 square, as large as the stage allows, whatever the cover or video shape.
                         val side by animateDpAsState(
-                            minOf(maxWidth, maxHeight) * frameScale,
+                            minOf(maxWidth - 56.dp, maxHeight) * frameScale,
                             tween(380, easing = FastOutSlowInEasing),
                             label = "pictureSide",
                         )
                         Box(
-                            modifier = Modifier.size(side)
+                            modifier = Modifier.size(
+                                width = if (freeFrame) maxWidth else side,
+                                height = if (freeFrame) minOf(maxHeight, maxWidth / (if (videoAspect > 0f) videoAspect else cover?.let { it.width.toFloat() / it.height } ?: 1f)) else side,
+                            )
+                                .pointerInput(track.uri) {
+                                    var dy = 0f
+                                    detectVerticalDragGestures(
+                                        onDragStart = { dy = 0f },
+                                        onVerticalDrag = { change, amount -> change.consume(); dy += amount },
+                                        onDragEnd = { if (dy > size.height * 0.2f) onBack() else if (dy < -size.height * 0.2f && !track.isRadio && track.album.isNotBlank()) onOpenPage(Page.AlbumDetail(track.album)) },
+                                    )
+                                }
                                 // Swipe left for the next song, right for the previous one. This sits before the
                                 // moving layer, so the finger's position doesn't shift under it.
                                 .pointerInput(Unit) {
@@ -658,12 +682,25 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                                         },
                                     )
                                 }
-                                .graphicsLayer { translationX = coverSwipe.value }
+                                .graphicsLayer {
+                                    // The cover gathers into a floating bubble and fades; the next one inflates from it.
+                                    val p = maxOf(abs(coverSwipe.value) / size.width.coerceAtLeast(1f), bloom.value).coerceAtMost(1f)
+                                    translationX = coverSwipe.value * 0.45f
+                                    translationY = -p * size.height * 0.12f
+                                    scaleX = 1f - p * 0.65f
+                                    scaleY = scaleX
+                                    alpha = 1f - p * p
+                                    if (p > 0.01f) {
+                                        clip = true
+                                        shape = RoundedCornerShape((p * 150f).toInt().coerceIn(11, 50))
+                                    }
+                                }
                                 // Every picture size is the same rounded card with a soft shadow, never a faded edge.
                                 .shadow(14.dp, frameShape, clip = false, ambientColor = Color.Black, spotColor = Color.Black)
                                 .clip(frameShape)
                                 .pointerInput(track.uri) {
                                     detectTapGestures(
+                                        onDoubleTap = { freeFrame = !freeFrame },
                                         onLongPress = { if (!track.isRadio) trackActions.showMenu(track) },
                                     )
                                 },
@@ -795,7 +832,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                                 val (title, subtitle) = nowPlayingText(shown, state.liveTitle)
                                 TitleBlock(title, subtitle, large = true, modifier = Modifier.fillMaxWidth(), onTitle = editorFor(shown), onArtist = artistFor(shown))
                             }
-                            transport(deckWave) { modeStrip(false) }
+                            transport(deckWave + 56.dp) { modeStrip(false) }
                             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { extrasRow() }
                             bottomNav()
                         }
@@ -1292,6 +1329,7 @@ private fun ModeStrip(
     onMore: () -> Unit,
     /** The song's name, between shuffle and repeat (gets the weight modifier). */
     center: (@Composable (Modifier) -> Unit)? = null,
+    genre: String = "",
 ) {
     val accent = MaterialTheme.colorScheme.primary
     val muted = Color.White.copy(alpha = 0.85f)
@@ -1300,8 +1338,6 @@ private fun ModeStrip(
     fun ModeIcon(icon: ImageVector, description: String, tint: Color, modifier: Modifier, enabled: Boolean = true, onClick: () -> Unit) {
         Box(
             modifier.clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.10f))
-                .border(1.dp, Color.White.copy(alpha = 0.20f), CircleShape)
                 .clickable(enabled = enabled, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) { Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size(22.dp)) }
@@ -1343,6 +1379,10 @@ private fun ModeStrip(
             if (center != null) {
                 center(Modifier.weight(1f).padding(horizontal = 6.dp))
             } else {
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (genre.isNotBlank()) Text(genre, color = muted, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(state.current?.fileName?.substringAfterLast('.', "")?.uppercase() ?: "", color = muted.copy(alpha = 0.6f), style = MaterialTheme.typography.labelSmall)
+                }
                 ModeIcon(AppIcons.Replay, stringResource(R.string.replay_song), muted, slot, onClick = onReplay)
             }
             val repeatLabel = stringResource(
@@ -1516,32 +1556,15 @@ private fun Extras(
             val slot = Modifier.weight(1f)
             when (item) {
                 NowPlayingExtras.SPEED -> {
-                    // Any speed from 0.25× to 4×: a bar, not a list of fixed choices. Tap the number for 1×.
-                    Column(
-                        Modifier.weight(2.1f).padding(start = 6.dp, end = 8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Speed", color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.labelMedium, maxLines = 1, modifier = Modifier.weight(1f))
-                            Text(
-                                text = rateText(state.rate),
-                                color = Color.White,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.clip(RoundedCornerShape(50)).clickable { onRate(1f) }.padding(horizontal = 6.dp),
-                            )
+                    var open by remember { mutableStateOf(false) }
+                    ExtraSlot(slot, onClick = { open = true }) {
+                        Text(rateText(state.rate), color = if (state.rate == 1f) normal else accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+                        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                            Row(Modifier.width(260.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Slider(value = state.rate.coerceIn(0.25f, 4f), onValueChange = { onRate(it) }, valueRange = 0.25f..4f, modifier = Modifier.weight(1f))
+                                Text(rateText(state.rate), modifier = Modifier.clickable { onRate(1f) }.padding(8.dp))
+                            }
                         }
-                        Slider(
-                            value = state.rate.coerceIn(0.25f, 4f),
-                            onValueChange = { onRate(it) },
-                            valueRange = 0.25f..4f,
-                            colors = SliderDefaults.colors(
-                                thumbColor = Color.White,
-                                activeTrackColor = accent,
-                                inactiveTrackColor = normal.copy(alpha = 0.25f),
-                            ),
-                            modifier = Modifier.height(26.dp),
-                        )
                     }
                 }
                 NowPlayingExtras.LYRICS -> ExtraSlot(slot, enabled = lyricsAvailable, onClick = onToggleLyrics) {
@@ -1623,7 +1646,7 @@ private fun Extras(
                                         .width(56.dp)
                                         .clip(RoundedCornerShape(50))
                                         .background(accent.copy(alpha = 0.18f))
-                                        .clickable { onVolume(100); onVolumeDone() }
+                                        .clickable { onVolume(if (state.volumePercent == 100) 0 else 100); onVolumeDone() }
                                         .padding(vertical = 6.dp),
                                 )
                             }

@@ -116,7 +116,7 @@ fun GameStartScreen(
 
             // Optional switch between the two games (not used any more: each game has its own page).
             if (onSwitchMode != null) {
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.10f)).padding(4.dp)) {
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).padding(4.dp)) {
                     listOf("Bubbles Beat", "Tiles Beat").forEachIndexed { i, label ->
                         val on = i == mode
                         Box(
@@ -327,7 +327,7 @@ fun GameStartScreen(
 
 @Composable
 private fun GameStartTabs(selected: Int, accent: Color, onSelect: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.10f)).padding(4.dp)) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).padding(4.dp)) {
         listOf("Play", "Settings", "Info", "Guests").forEachIndexed { index, label ->
             val isSelected = index == selected
             Box(

@@ -141,7 +141,7 @@ fun SongEditorPage(trackUri: String, onBack: () -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     Scaffold(topBar = { DetailTopBar(track.title, onBack) }) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
-            TabRow(selectedTabIndex = tab) {
+            TabRow(selectedTabIndex = tab, containerColor = androidx.compose.ui.graphics.Color.Transparent) {
                 Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(stringResource(R.string.editor_audio)) })
                 Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(stringResource(R.string.editor_lyric)) })
             }
