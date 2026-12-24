@@ -299,6 +299,16 @@ class PlaybackManager(
      * setQueueAndPlay(). [from] names the list for Up next ("Next From ...");
      * [startMs] starts it there (an audiobook bookmark).
      */
+    /** Unloads everything, so the built-in test song is gone after its game. */
+    fun clearPlayer() {
+        abortHandOff()
+        queue.clearAll()
+        active.player.stop()
+        active.player.clearMediaItems()
+        active.track = null
+        publish()
+    }
+
     fun playQueue(tracks: List<Track>, startIndex: Int, from: String? = null, startMs: Long = 0L) {
         if (tracks.isEmpty()) return
         abortHandOff()

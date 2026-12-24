@@ -149,7 +149,7 @@ internal fun GameMenuCard(title: String, intro: Boolean, onStart: () -> Unit, on
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(if (intro) title else "Paused", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
-                if (intro && about.isNotEmpty()) Text(about, color = Color.White.copy(alpha = 0.82f), textAlign = TextAlign.Center)
+                if (intro && about.isNotEmpty()) NoDescription(about, color = Color.White.copy(alpha = 0.82f), textAlign = TextAlign.Center)
                 // Round 12: the same options as the start screen's Settings tab (GameOptions), as full-width
                 // grids under left-aligned headings; the old centred chip rows overflowed the card.
                 val accent = Color(0xFF167CF1)

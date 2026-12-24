@@ -256,7 +256,7 @@ private fun AddBookmarkDialog(positionMs: Long, onAdd: (String) -> Unit, onDismi
             OutlinedTextField(
                 value = note,
                 onValueChange = { note = it },
-                placeholder = { Text(stringResource(R.string.audiobook_bookmark_note)) },
+                placeholder = { NoDescription(stringResource(R.string.audiobook_bookmark_note)) },
                 modifier = Modifier.fillMaxWidth(),
             )
         },
@@ -355,7 +355,7 @@ fun BookChaptersPage(onBack: () -> Unit) {
                         val where = if (book.parts.size > 1 && part != null) part.title + " · " else ""
                         Text(where + formatTime(mark.positionMs), style = MaterialTheme.typography.bodyLarge)
                         if (mark.note.isNotEmpty()) {
-                            Text(mark.note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            NoDescription(mark.note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     IconButton(onClick = { container.audiobookStore.deleteBookmark(mark.id) }) {

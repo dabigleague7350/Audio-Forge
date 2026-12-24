@@ -363,7 +363,7 @@ private fun LevelShowcase() {
         TextButton(onClick = {
             container.wallpapers.addEntry(Uri.parse(settings.globalWallpaperUri), levelTracks.map { it.uri })
             AeroSounds.play(AeroSounds.Kind.AlbumOpen)
-        }, modifier = Modifier.padding(horizontal = 8.dp)) { Text("Assign the current global wallpaper to this level") }
+        }, modifier = Modifier.padding(horizontal = 8.dp)) { NoDescription("Assign the current global wallpaper to this level") }
     }
 }
 

@@ -169,6 +169,9 @@ private class OrbitRun(val plan: OrbitPlan, val title: String) {
 fun BubbleOrbitPage(onBack: () -> Unit) {
     val container = LocalAppContainer.current
     val playback = container.playback
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose { if (com.biasnil.audioforge.data.MinigamePreview.isPreview(playback.state.value.current?.uri)) playback.clearPlayer() }
+    }
     val settings by container.store.settings.collectAsStateWithLifecycle()
     val playState by playback.state.collectAsStateWithLifecycle()
     val track = playState.current

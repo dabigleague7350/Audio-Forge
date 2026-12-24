@@ -279,7 +279,7 @@ internal fun AudioTab(track: Track, source: PcmSource, workDir: File) {
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.weight(1f),
                 )
-                else -> Text(
+                else -> NoDescription(
                     stringResource(R.string.editor_gesture_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -366,7 +366,7 @@ internal fun AudioTab(track: Track, source: PcmSource, workDir: File) {
                 }
 
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
+                    NoDescription(
                         stringResource(R.string.editor_original_safe),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

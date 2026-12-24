@@ -429,7 +429,7 @@ fun NameDialog(title: String, initial: String, confirm: String, onDismiss: () ->
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                placeholder = { Text(stringResource(R.string.playlist_name_hint)) },
+                placeholder = { NoDescription(stringResource(R.string.playlist_name_hint)) },
                 singleLine = true,
             )
         },

@@ -133,7 +133,7 @@ fun PodcastSearchPage(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = { Text(stringResource(R.string.podcast_search_hint)) },
+                placeholder = { NoDescription(stringResource(R.string.podcast_search_hint)) },
                 leadingIcon = { Icon(AppIcons.Search, contentDescription = null) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
@@ -143,7 +143,7 @@ fun PodcastSearchPage(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                     .padding(horizontal = 16.dp, vertical = 8.dp)
                     .focusRequester(focus),
             )
-            Text(
+            NoDescription(
                 text = stringResource(R.string.podcast_search_privacy),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

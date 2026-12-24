@@ -596,7 +596,7 @@ private fun formatScrub(ms: Float): String {
 }
 
 /** Distance between bars and the bar's own width: thin and dense. */
-private const val PITCH_DP = 8f
+private const val PITCH_DP = 12f
 private const val SCRUB_GAIN = 1f
-private const val BAR_DP = 5.5f
+private const val BAR_DP = 8f
 private const val HOLD_NANOS = 450_000_000L

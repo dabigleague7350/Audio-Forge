@@ -136,7 +136,7 @@ fun ChartsTab() {
                     onChange = { picking = true },
                 )
                 if (follow != null) {
-                    Text(
+                    NoDescription(
                         stringResource(R.string.chart_following_note),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -473,7 +473,7 @@ private fun updatedText(fetchedMs: Long): String {
 
 @Composable
 private fun ChartSourceNote() {
-    Text(
+    NoDescription(
         stringResource(R.string.chart_source_note),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,

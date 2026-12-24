@@ -133,7 +133,7 @@ internal fun FirstRunSetupWizard(
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text("AUDIO FORGE", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 2.2.sp)
                     Text("Make it yours.", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Black)
-                    Text("A few quick choices before the music starts.", color = Color.White.copy(alpha = 0.76f), fontSize = 13.sp)
+                    NoDescription("A few quick choices before the music starts.", color = Color.White.copy(alpha = 0.76f), fontSize = 13.sp)
                     Text("Ember is your listening companion.", color = accent.copy(alpha = 0.94f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 }
                 Image(
@@ -179,7 +179,7 @@ internal fun FirstRunSetupWizard(
                         when (visiblePage) {
                             0 -> {
                                 Text("Choose your language", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
-                                Text("Pick the language Audio Forge should use. You can change it later in Settings.", color = Color.White.copy(alpha = 0.70f), fontSize = 13.sp)
+                                NoDescription("Pick the language Audio Forge should use. You can change it later in Settings.", color = Color.White.copy(alpha = 0.70f), fontSize = 13.sp)
                                 LanguageChoice("System default", language == "system") { language = "system" }
                                 HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
                                 AppLanguage.TAGS.forEach { tag ->
@@ -208,13 +208,13 @@ internal fun FirstRunSetupWizard(
                                             Text(option.title, modifier = Modifier.weight(1f), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                                             RadioButton(selected = selected, onClick = { presetName = option.name })
                                         }
-                                        Text(option.summary, color = Color.White.copy(alpha = 0.68f), fontSize = 12.sp)
+                                        NoDescription(option.summary, color = Color.White.copy(alpha = 0.68f), fontSize = 12.sp)
                                     }
                                 }
                             }
                             2 -> {
                                 Text("Set your essentials", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
-                                Text("Start with sensible defaults. You can revisit every switch later.", color = Color.White.copy(alpha = 0.70f), fontSize = 13.sp)
+                                NoDescription("Start with sensible defaults. You can revisit every switch later.", color = Color.White.copy(alpha = 0.70f), fontSize = 13.sp)
                                 SetupSwitchRow("Use music on this device", "Include the songs already stored on your phone.", includePhoneLibrary) { includePhoneLibrary = it }
                                 SetupSwitchRow("Lively companion", "Show the guest artwork and supportive messages on Home.", companions) { companions = it }
                                 SetupSwitchRow("Animate the guest", "Gentle breathing and a small bounce when tapped.", mascotMotion) { mascotMotion = it }
@@ -225,7 +225,7 @@ internal fun FirstRunSetupWizard(
                             }
                             else -> {
                                 Text("Your listening space is ready", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
-                                Text("Here is the setup you chose. You can change any of it later without losing your music.", color = Color.White.copy(alpha = 0.70f), fontSize = 13.sp)
+                                NoDescription("Here is the setup you chose. You can change any of it later without losing your music.", color = Color.White.copy(alpha = 0.70f), fontSize = 13.sp)
                                 SummaryRow("Language", languageTag?.let(AppLanguage::nativeName) ?: "System default")
                                 SummaryRow("Home layout", preset.title)
                                 SummaryRow("Device music", if (includePhoneLibrary) "Included" else "Not included")
@@ -238,7 +238,7 @@ internal fun FirstRunSetupWizard(
                                 SummaryRow("Right-to-left layout", if (mirrorLayout) "On" else "Off")
                                 SummaryRow("Crossfade", if (crossfade) "On" else "Off")
                                 Surface(color = accent.copy(alpha = 0.14f), shape = RoundedCornerShape(16.dp)) {
-                                    Text(
+                                    NoDescription(
                                         "Next up: the animated intro, then your library. Your choices remain editable in Settings.",
                                         Modifier.padding(14.dp), color = accent, fontSize = 12.sp, fontWeight = FontWeight.Medium,
                                     )
@@ -300,7 +300,7 @@ internal fun FirstRunSetupWizard(
                 }
             }
 
-            Text(
+            NoDescription(
                 "You can revisit these choices anytime in Settings.",
                 Modifier.fillMaxWidth().padding(horizontal = 8.dp),
                 color = Color.White.copy(alpha = 0.68f), fontSize = 11.sp, textAlign = TextAlign.Center,
@@ -326,7 +326,7 @@ private fun SetupSwitchRow(title: String, description: String, checked: Boolean,
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-            Text(description, color = Color.White.copy(alpha = 0.68f), fontSize = 11.sp)
+            NoDescription(description, color = Color.White.copy(alpha = 0.68f), fontSize = 11.sp)
         }
         Switch(checked = checked, onCheckedChange = onCheckedChange)
     }

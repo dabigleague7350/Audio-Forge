@@ -73,7 +73,7 @@ fun SourceLinkButtons(artist: String, title: String, modifier: Modifier = Modifi
             Text(if (loading) "Searching catalogues…" else "Find this song")
         }
 
-        Text(
+        NoDescription(
             text = "Apple Music  ·  Deezer  ·  MusicBrainz",
             style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
             color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,

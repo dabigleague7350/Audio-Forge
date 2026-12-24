@@ -193,7 +193,7 @@ fun UpNextPage(onBack: () -> Unit) {
             }
             if (state.shuffleMode == ShuffleMode.Smart) {
                 item(key = "smartFooter") {
-                    Text(
+                    NoDescription(
                         text = stringResource(R.string.queue_smart_footer),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

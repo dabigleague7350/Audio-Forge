@@ -737,7 +737,7 @@ private fun GameStudioCard(bestScore: Int, bestRank: String, onOpenPage: (Page) 
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(game.title, color = Color.White, fontWeight = FontWeight.Black, fontSize = 19.sp, maxLines = 1)
-                        Text(game.description, color = Color.White.copy(alpha = 0.78f), fontSize = 12.sp, maxLines = 1)
+                        NoDescription(game.description, color = Color.White.copy(alpha = 0.78f), fontSize = 12.sp, maxLines = 1)
                     }
                 }
             }

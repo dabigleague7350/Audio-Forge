@@ -953,8 +953,7 @@ private fun BeatBubbleLayer() {
         onDispose {
             if (!UiReveal.cleanScreen) BeatBubbles.gameEnabled = false // leaving Clean screen ends the game
             if (inGame && !UiReveal.cleanScreen && MinigamePreview.isPreview(playback.state.value.current?.uri)) {
-                playback.pause()
-                playback.seekTo(0L)
+                playback.clearPlayer()
             }
         }
     }

@@ -1000,7 +1000,7 @@ object AeroBubbles {
     fun registerPop(atX: Float = lastX, atY: Float = lastY): Boolean {
         total++
         lastPopMs = SystemClock.uptimeMillis()
-        val golden = Random.nextInt(100) == 0
+        val golden = false // special bubbles are switched off
         if (golden) {
             // One golden bubble in 30 is the rare find.
             val rare = rareEnabled && Random.nextInt(RARE_ONE_IN) == 0

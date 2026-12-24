@@ -148,7 +148,7 @@ fun RadioTab() {
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp),
         ) {
             Text("RADIO", style = MaterialTheme.typography.titleLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-            Text("Live stations from around the world. Search by station name or genre, or browse your saved stations.",
+            NoDescription("Live stations from around the world. Search by station name or genre, or browse your saved stations.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         OutlinedTextField(
@@ -157,7 +157,7 @@ fun RadioTab() {
                 query = it
                 if (it.isBlank()) searched = ""
             },
-            placeholder = { Text(stringResource(if (byTag) R.string.radio_search_tag_hint else R.string.radio_search_hint)) },
+            placeholder = { NoDescription(stringResource(if (byTag) R.string.radio_search_tag_hint else R.string.radio_search_hint)) },
             leadingIcon = { Icon(AppIcons.Search, contentDescription = null) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),

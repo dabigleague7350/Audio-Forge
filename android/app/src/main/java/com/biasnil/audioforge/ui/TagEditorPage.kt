@@ -329,7 +329,7 @@ fun TagEditorPage(trackUri: String, onBack: () -> Unit) {
                 onBack()
             },
             title = { Text(stringResource(R.string.lrc_access_title)) },
-            text = { Text(stringResource(R.string.lrc_access_text)) },
+            text = { NoDescription(stringResource(R.string.lrc_access_text)) },
             confirmButton = {
                 TextButton(onClick = { pickFolder.launch(container.sidecarLyrics.folderOf(track)) }) {
                     Text(stringResource(R.string.lrc_access_choose))

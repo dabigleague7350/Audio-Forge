@@ -38,8 +38,7 @@ fun BeatGamePage(onBack: () -> Unit, onOpenTiles: () -> Unit, onCloseAll: () -> 
             BeatBubbles.inSection = false
             AeroSounds.minigameActive = false
             if (!startingGame[0] && MinigamePreview.isPreview(container.playback.state.value.current?.uri)) {
-                container.playback.pause()
-                container.playback.seekTo(0L)
+                container.playback.clearPlayer()
             }
         }
     }

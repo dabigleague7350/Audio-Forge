@@ -170,7 +170,7 @@ fun SettingsSearchField(query: String, onQueryChange: (String) -> Unit) {
     OutlinedTextField(
         value = query,
         onValueChange = onQueryChange,
-        placeholder = { Text(stringResource(R.string.settings_search_hint)) },
+        placeholder = { NoDescription(stringResource(R.string.settings_search_hint)) },
         leadingIcon = { Icon(AppIcons.Search, contentDescription = null) },
         trailingIcon = {
             if (query.isNotEmpty()) {

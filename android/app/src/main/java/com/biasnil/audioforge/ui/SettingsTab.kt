@@ -280,7 +280,7 @@ private fun ExtrasSettings(onOpenPage: (Page) -> Unit) {
     SettingAnchor("extras.guest_favorite") {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("First greeting guest", style = MaterialTheme.typography.titleSmall)
-            Text("Choose who starts on Home. Tap the companion there to rotate through everyone.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            NoDescription("Choose who starts on Home. Tap the companion there to rotate through everyone.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("Miku", "Teto", "Neru", "Gumi").forEach { guest ->
                     FilterChip(
@@ -319,7 +319,7 @@ private fun ExtrasSettings(onOpenPage: (Page) -> Unit) {
     SettingAnchor("extras.replay_welcome") {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Welcome setup", style = MaterialTheme.typography.titleSmall)
-            Text("Replay language, Home layout and companion choices. Your library and playlists stay untouched.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            NoDescription("Replay language, Home layout and companion choices. Your library and playlists stay untouched.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             OutlinedButton(
                 onClick = {
                     store.update { it.copy(onboardingVersion = 0, onboardingComplete = false) }
@@ -330,12 +330,7 @@ private fun ExtrasSettings(onOpenPage: (Page) -> Unit) {
         }
     }
     SettingAnchor("extras.rare_girl") {
-        SettingsSwitchRow(
-            label = stringResource(R.string.extras_rare_girl),
-            info = "About 1 golden bubble in ${AeroBubbles.RARE_ONE_IN} reveals a hidden Miku encore cameo. You have found ${settings.rareFinds} so far.",
-            checked = settings.rareGirlEnabled,
-            onCheckedChange = { on -> store.update { it.copy(rareGirlEnabled = on) } },
-        )
+        
     }
 
     SettingAnchor("extras.beat_hud") {
@@ -668,7 +663,7 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
                             )
                         }
                     }
-                    Text(
+                    NoDescription(
                         text = when (settings.rayQuality) {
                             0 -> "Fewest rays: the lightest on the battery."
                             1 -> "Rays, reflections and a lens flare: a good balance."
@@ -1058,7 +1053,7 @@ private fun SmartSettings() {
         )
     }
     if (!locked && !settings.crossfadeEnabled) {
-        Text(
+        NoDescription(
             text = "Beat-matched crossfade needs Crossfade turned on (Settings > Playback).",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1073,13 +1068,13 @@ private fun SmartSettings() {
             onCheckedChange = { on -> store.update { it.copy(harmonicShuffle = on) } },
         )
     }
-    Text(
+    NoDescription(
         text = stringResource(R.string.smart_options_footer),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(horizontal = 16.dp),
     )
-    Text(
+    NoDescription(
         text = "Track Fusion analyses each song after playback begins. Until a track has enough analysis data, " +
             "it uses the normal crossfade and shuffle behaviour. Analysis runs in the background, but it can " +
             "still use some processing time while your library is being measured.",
@@ -1172,7 +1167,7 @@ private fun WallpaperSettings() {
             // The size applies to the cover and the visualizer too, so it works with the live wallpaper off as well.
             modifier = Modifier.padding(horizontal = 16.dp),
         )
-        Text(
+        NoDescription(
             text = "100% fills the top of the song screen edge to edge; less shows the cover, wallpaper or visualizer as a smaller rounded card.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1214,7 +1209,7 @@ private fun LyricsSettings() {
         OutlinedTextField(
             value = keyText,
             onValueChange = { keyText = it },
-            placeholder = { Text(stringResource(R.string.settings_musixmatch_key_hint)) },
+            placeholder = { NoDescription(stringResource(R.string.settings_musixmatch_key_hint)) },
             // Where lyrics come from, and what the key is for.
             trailingIcon = { InfoButton(stringResource(R.string.settings_lyrics_explanation)) },
             singleLine = true,
@@ -1274,11 +1269,6 @@ internal fun SettingsSwitchRow(
         // Round 8: the (i) has a column of its own at the start of the row, so every label begins on the
         // same line and every (i) and every switch lines up down the page, whether a label wraps or not.
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-            if (info != null) {
-                InfoButton(info, title = label)
-            } else {
-                Spacer(Modifier.width(40.dp))
-            }
             Text(
                 text = label,
                 color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,

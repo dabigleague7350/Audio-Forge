@@ -343,7 +343,7 @@ private fun TextPage(title: String, @RawRes textRes: Int, onBack: () -> Unit, no
                 .padding(horizontal = 16.dp, vertical = 8.dp)
         ) {
             if (!note.isNullOrEmpty()) {
-                Text(
+                NoDescription(
                     text = note,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

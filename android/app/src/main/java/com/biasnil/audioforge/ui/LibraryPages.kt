@@ -233,7 +233,7 @@ fun SmartPlaylistEditorPage(id: String?, onBack: () -> Unit, onOpenPage: (Page) 
                     TextButton(onClick = { playlist = playlist.copy(limit = (limit + 5).coerceAtMost(1000)) }) { Text("+") }
                 }
             }
-            Text(
+            NoDescription(
                 text = stringResource(R.string.smart_footer),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

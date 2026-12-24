@@ -159,7 +159,7 @@ internal fun VocaloidArtGallery(accent: Color) {
                                 modifier = Modifier.fillMaxWidth().height(172.dp),
                             )
                         }
-                        Text(artwork.caption, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, textAlign = TextAlign.Center)
+                        NoDescription(artwork.caption, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, textAlign = TextAlign.Center)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text("#${artwork.postId}", color = Color.White.copy(alpha = 0.86f), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             Text(if (artwork.sourceRating == "G") "SOURCE G" else "SCREENED · ${artwork.kind}", color = Color(0xFF9DE8D6), fontSize = 8.sp, fontWeight = FontWeight.Black, maxLines = 1)
@@ -168,7 +168,7 @@ internal fun VocaloidArtGallery(accent: Color) {
                 }
             }
         }
-        Text(
+        NoDescription(
             "Miku has one solo image; Teto uses a whole Miku–Teto original. Neru and Gumi appear in the single full-cast source image. None of those source images are divided into fake individual portraits.",
             color = Color.White.copy(alpha = 0.68f), fontSize = 12.sp,
         )
@@ -186,7 +186,7 @@ internal fun VocaloidArtGallery(accent: Color) {
                             modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp),
                         )
                     }
-                    Text(artwork.caption, color = Color.White, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                    NoDescription(artwork.caption, color = Color.White, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                     Text("Danbooru post #${artwork.postId}", color = Color.White.copy(alpha = 0.78f), fontSize = 11.sp)
                     Text(
                         buildString {

@@ -105,7 +105,7 @@ fun GameStartScreen(
             }
             Text("MINIGAME", color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Text(gameName, color = white, fontSize = 34.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
-            Text(
+            NoDescription(
                 when (mode) {
                     0 -> "Glass bubbles bloom on the music. Tap each one as its ring closes and build an uninterrupted combo."
                     1 -> "Bubbles fall down four lanes to your song. Tap the lane as the ring reaches the pad; long notes become holds."
@@ -226,7 +226,7 @@ fun GameStartScreen(
                     valueRange = -300f..300f,
                     colors = SliderDefaults.colors(thumbColor = white, activeTrackColor = accent),
                 )
-                Text("Sound before the ring closes: move it later (+). Sound after it: earlier (-). Bluetooth usually needs a later setting.", color = soft, fontSize = 12.sp)
+                NoDescription("Sound before the ring closes: move it later (+). Sound after it: earlier (-). Bluetooth usually needs a later setting.", color = soft, fontSize = 12.sp)
             }
 
             // What shows on screen while you play (these were in the pause menu too; this is their home now).
@@ -261,7 +261,7 @@ fun GameStartScreen(
             // How it works.
             Column(card, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("How it works", color = white, fontWeight = FontWeight.SemiBold)
-                Text(
+                NoDescription(
                     when (mode) {
                         0 -> "Tap each bubble as its ring closes: 300 on the beat, 100 a little off, 50 barely. Amber bubbles with a dashed ring are holds: tap, then keep your finger on them until the arc is full. Every hit raises the combo and multiplies your points."
                         3 -> "Bubbles are thrown up from below and hang at the top of their arc on the beat. Swipe through them there for 300; earlier or later is 100 or 50. A quick run of bubbles comes in a line, so one long swipe takes them all. Never cut the spiky urchins. Gold bubbles give double points."
@@ -282,7 +282,7 @@ fun GameStartScreen(
             if (tab == 3) {
                 Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Guest cast", color = white, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text(
+                    NoDescription(
                         "Miku and Teto use the original supplied art. Neru and Gumi use distinct identity badges until solo source artwork is supplied. The original four-person image stays whole in the gallery.",
                         color = soft, fontSize = 12.sp,
                     )
@@ -328,7 +328,7 @@ fun GameStartScreen(
 @Composable
 private fun GameStartTabs(selected: Int, accent: Color, onSelect: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).padding(4.dp)) {
-        listOf("Play", "Settings", "Info", "Guests").forEachIndexed { index, label ->
+        listOf("Play", "Settings", "Info").forEachIndexed { index, label ->
             val isSelected = index == selected
             Box(
                 Modifier.weight(1f).clip(RoundedCornerShape(50))

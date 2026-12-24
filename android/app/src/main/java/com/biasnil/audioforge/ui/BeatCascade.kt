@@ -857,7 +857,7 @@ private fun ReadyScreen(
         Text("MINIGAME", color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         Text("Beat Cascade", color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
         Spacer(Modifier.height(6.dp))
-        Text(
+        NoDescription(
             "Glass bubbles fall down four lanes to the beat of your song. Tap a lane as the ring lands on its pad.",
             color = Color.White.copy(alpha = 0.75f), fontSize = 14.sp, textAlign = TextAlign.Center,
         )

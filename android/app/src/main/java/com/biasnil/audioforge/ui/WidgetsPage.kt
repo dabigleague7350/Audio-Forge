@@ -70,7 +70,7 @@ fun WidgetsPage(onBack: () -> Unit) {
                 .verticalScroll(rememberScrollState())
                 .padding(bottom = 16.dp)
         ) {
-            Text(
+            NoDescription(
                 text = stringResource(R.string.widgets_intro),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -102,7 +102,7 @@ fun WidgetsPage(onBack: () -> Unit) {
                     ) { Text(stringResource(option.label), maxLines = 1) }
                 }
             }
-            Text(
+            NoDescription(
                 text = stringResource(R.string.widgets_background_hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

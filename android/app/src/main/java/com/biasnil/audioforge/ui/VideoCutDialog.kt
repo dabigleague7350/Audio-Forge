@@ -121,7 +121,7 @@ fun VideoCutDialog(
                     factory = { PlayerView(it).apply { resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT } },
                     update = { it.player = player },
                 )
-                Text("Browse the video, then mark where your part starts and ends.", style = MaterialTheme.typography.bodySmall)
+                NoDescription("Browse the video, then mark where your part starts and ends.", style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton({ startAt(player.currentPosition / 1000) }, Modifier.weight(1f), enabled = !busy) { Text("Start here") }
                     OutlinedButton({ endAt(player.currentPosition / 1000) }, Modifier.weight(1f), enabled = !busy) { Text("End here") }

@@ -269,7 +269,7 @@ fun SearchField(query: String, onQueryChange: (String) -> Unit, modifier: Modifi
     TextField(
         value = query,
         onValueChange = onQueryChange,
-        placeholder = { Text(stringResource(R.string.search_hint)) },
+        placeholder = { NoDescription(stringResource(R.string.search_hint)) },
         singleLine = true,
         trailingIcon = clearButton,
         shape = RoundedCornerShape(12.dp),

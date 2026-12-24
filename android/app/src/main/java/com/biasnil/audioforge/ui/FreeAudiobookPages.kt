@@ -92,7 +92,7 @@ fun FreeBookSearchPage(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = { Text(stringResource(R.string.free_books_search_hint)) },
+                placeholder = { NoDescription(stringResource(R.string.free_books_search_hint)) },
                 leadingIcon = { Icon(AppIcons.Search, contentDescription = null) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
@@ -102,7 +102,7 @@ fun FreeBookSearchPage(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                     .padding(horizontal = 16.dp, vertical = 8.dp)
                     .focusRequester(focus),
             )
-            Text(
+            NoDescription(
                 text = stringResource(R.string.free_books_search_privacy),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -238,7 +238,7 @@ fun FreeBookPage(id: String, onBack: () -> Unit) {
                                 }
                             }
                             if (loaded.description.isNotBlank()) {
-                                Text(
+                                NoDescription(
                                     loaded.description,
                                     style = MaterialTheme.typography.bodyMedium,
                                     maxLines = 8,

@@ -110,7 +110,7 @@ fun ThemeSettings() {
                         )
                     )
                     if (style == ColourStyle.MaterialYou) {
-                        Text(
+                        NoDescription(
                             text = stringResource(R.string.theme_colours_material_you_explanation),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,

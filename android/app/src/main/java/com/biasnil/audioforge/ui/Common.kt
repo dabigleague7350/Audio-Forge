@@ -709,7 +709,7 @@ fun PageHero(title: String, subtitle: String, icon: ImageVector, modifier: Modif
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(2.dp))
-                Text(
+                NoDescription(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = ink.copy(alpha = 0.72f),
@@ -736,6 +736,7 @@ fun PageHero(title: String, subtitle: String, icon: ImageVector, modifier: Modif
  */
 @Composable
 fun InfoButton(text: String, title: String? = null, modifier: Modifier = Modifier) {
+    if (true) return
     var open by remember { mutableStateOf(false) }
     IconButton(onClick = { open = true }, modifier = modifier.size(40.dp)) {
         Icon(

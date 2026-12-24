@@ -161,6 +161,9 @@ private val RATES = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
  * sleep timer). The background is the blurred cover tinted with its colour
  * (or the song's video wallpaper), and the controls take the cover's colour.
  */
+private val FrameRatios = listOf(1f, 16f / 9f, 4f / 3f, 3f / 4f, 9f / 16f)
+private var frameShapeIndex by mutableStateOf(0)
+
 @OptIn(ExperimentalFoundationApi::class) // basicMarquee, combinedClickable on older Compose versions
 @Composable
 fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
@@ -212,7 +215,6 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
         var videoShowing by remember { mutableStateOf(false) }
         // The playing video's width / height once known.
         var videoAspect by remember { mutableStateOf(0f) }
-        var freeFrame by remember { mutableStateOf(false) }
         // A new wallpaper reports its own shape; until then the card follows the cover, not the last video.
         LaunchedEffect(videoUri) { videoAspect = 0f }
         // Live wallpaper colours: while a video plays, the page's tint and accent are read off its frames
@@ -401,6 +403,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 onVolume = playback::setVolume,
                 onVolumeDone = playback::saveVolume,
                 slowedReverb = settings.slowedReverb,
+                openSettings = { onOpenPage(Page.SettingsSectionPage(it)) },
                 landscapeOn = NowPlayingRotation.landscape,
                 onToggleLandscape = { NowPlayingRotation.landscape = !NowPlayingRotation.landscape },
             )
@@ -410,6 +413,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
         val modeStrip: @Composable (Boolean) -> Unit = { showNav ->
             ModeStrip(
                 state = state,
+                onHold = { onOpenPage(Page.SettingsSectionPage("playback")) },
                 genre = track.genre.ifBlank { container.genres.genreFor(track)?.takeIf { it.status == com.biasnil.audioforge.data.DetectedGenre.Status.OK }?.broad ?: "" },
                 showNav = showNav,
                 loved = stats[track.uri]?.favorite == true,
@@ -625,16 +629,12 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 ) {
                     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         // Always a 1:1 square, as large as the stage allows, whatever the cover or video shape.
-                        val side by animateDpAsState(
-                            minOf(maxWidth - 56.dp, maxHeight) * frameScale,
-                            tween(380, easing = FastOutSlowInEasing),
-                            label = "pictureSide",
-                        )
+                        val square = minOf(maxWidth - 56.dp, maxHeight) * frameScale
+                        val ratio = FrameRatios[frameShapeIndex]
+                        val boxW by animateDpAsState(if (frameShapeIndex == 0) square else minOf(maxWidth, maxHeight * ratio), tween(320), label = "frameW")
+                        val boxH by animateDpAsState(if (frameShapeIndex == 0) square else minOf(maxWidth / ratio, maxHeight), tween(320), label = "frameH")
                         Box(
-                            modifier = Modifier.size(
-                                width = if (freeFrame) maxWidth else side,
-                                height = if (freeFrame) minOf(maxHeight, maxWidth / (if (videoAspect > 0f) videoAspect else cover?.let { it.width.toFloat() / it.height } ?: 1f)) else side,
-                            )
+                            modifier = Modifier.size(boxW, boxH)
                                 .pointerInput(track.uri) {
                                     var dy = 0f
                                     detectVerticalDragGestures(
@@ -700,7 +700,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                                 .clip(frameShape)
                                 .pointerInput(track.uri) {
                                     detectTapGestures(
-                                        onDoubleTap = { freeFrame = !freeFrame },
+                                        onDoubleTap = { frameShapeIndex = (frameShapeIndex + 1) % FrameRatios.size },
                                         onLongPress = { if (!track.isRadio) trackActions.showMenu(track) },
                                     )
                                 },
@@ -1310,6 +1310,7 @@ private fun Controls(
  * "close the player" on the other. In lyrics mode the top bar already has up next and back.
  */
 @Composable
+@OptIn(ExperimentalFoundationApi::class)
 private fun ModeStrip(
     state: PlaybackState,
     showNav: Boolean,
@@ -1330,6 +1331,7 @@ private fun ModeStrip(
     /** The song's name, between shuffle and repeat (gets the weight modifier). */
     center: (@Composable (Modifier) -> Unit)? = null,
     genre: String = "",
+    onHold: () -> Unit = {},
 ) {
     val accent = MaterialTheme.colorScheme.primary
     val muted = Color.White.copy(alpha = 0.85f)
@@ -1338,7 +1340,7 @@ private fun ModeStrip(
     fun ModeIcon(icon: ImageVector, description: String, tint: Color, modifier: Modifier, enabled: Boolean = true, onClick: () -> Unit) {
         Box(
             modifier.clip(CircleShape)
-                .clickable(enabled = enabled, onClick = onClick),
+                .combinedClickable(enabled = enabled, onClick = onClick, onLongClick = onHold),
             contentAlignment = Alignment.Center,
         ) { Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size(22.dp)) }
     }
@@ -1494,10 +1496,12 @@ object NowPlayingExtras {
 
 /** One slot of the row. The old long-press customizer has been removed. */
 @Composable
+@OptIn(ExperimentalFoundationApi::class)
 private fun ExtraSlot(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     onClick: () -> Unit,
+    onHold: () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     // A round dark-glass button, centred in its share of the row.
@@ -1508,7 +1512,7 @@ private fun ExtraSlot(
                 .clip(CircleShape)
                 .background(Color.Black.copy(alpha = 0.45f))
                 .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape)
-                .clickable(enabled = enabled, onClick = onClick),
+                .combinedClickable(enabled = enabled, onClick = onClick, onLongClick = onHold),
             contentAlignment = Alignment.Center,
         ) { content() }
     }
@@ -1539,6 +1543,7 @@ private fun Extras(
     onVolumeDone: () -> Unit,
     /** "Slowed + reverb" is on (the speed label says so below 1x). */
     slowedReverb: Boolean = false,
+    openSettings: (String) -> Unit = {},
 ) {
     val accent = MaterialTheme.colorScheme.primary
     val normal = Color.White
@@ -1557,7 +1562,7 @@ private fun Extras(
             when (item) {
                 NowPlayingExtras.SPEED -> {
                     var open by remember { mutableStateOf(false) }
-                    ExtraSlot(slot, onClick = { open = true }) {
+                    ExtraSlot(slot, onHold = { openSettings("playback") }, onClick = { open = true }) {
                         Text(rateText(state.rate), color = if (state.rate == 1f) normal else accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, maxLines = 1)
                         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                             Row(Modifier.width(260.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1567,7 +1572,7 @@ private fun Extras(
                         }
                     }
                 }
-                NowPlayingExtras.LYRICS -> ExtraSlot(slot, enabled = lyricsAvailable, onClick = onToggleLyrics) {
+                NowPlayingExtras.LYRICS -> ExtraSlot(slot, onHold = { openSettings("lyrics") }, enabled = lyricsAvailable, onClick = onToggleLyrics) {
                     Icon(
                         imageVector = AppIcons.Lyrics,
                         modifier = Modifier.size(20.dp),
@@ -1580,7 +1585,7 @@ private fun Extras(
                         },
                     )
                 }
-                NowPlayingExtras.VISUALIZER -> ExtraSlot(slot, enabled = !lyricsMode, onClick = onToggleVisualizer) {
+                NowPlayingExtras.VISUALIZER -> ExtraSlot(slot, onHold = { openSettings("visualizer") }, enabled = !lyricsMode, onClick = onToggleVisualizer) {
                     Icon(
                         imageVector = AppIcons.Waveform,
                         modifier = Modifier.size(20.dp),
@@ -1592,7 +1597,7 @@ private fun Extras(
                         },
                     )
                 }
-                NowPlayingExtras.WALLPAPER -> ExtraSlot(slot, onClick = onToggleWallpaper) {
+                NowPlayingExtras.WALLPAPER -> ExtraSlot(slot, onHold = { openSettings("wallpaper") }, onClick = onToggleWallpaper) {
                     Icon(
                         imageVector = AppIcons.Movie,
                         modifier = Modifier.size(20.dp),
@@ -1600,7 +1605,7 @@ private fun Extras(
                         tint = if (wallpaperOn) accent else normal.copy(alpha = 0.55f),
                     )
                 }
-                NowPlayingExtras.ROTATE -> ExtraSlot(slot, onClick = onToggleLandscape) {
+                NowPlayingExtras.ROTATE -> ExtraSlot(slot, onHold = { openSettings("appearance") }, onClick = onToggleLandscape) {
                     Icon(
                         imageVector = AppIcons.Rotate,
                         modifier = Modifier.size(20.dp),
@@ -1610,7 +1615,7 @@ private fun Extras(
                 }
                 NowPlayingExtras.VOLUME -> {
                     var menu by remember { mutableStateOf(false) }
-                    ExtraSlot(slot, onClick = { menu = true }) {
+                    ExtraSlot(slot, onHold = { openSettings("playback") }, onClick = { menu = true }) {
                         Icon(
                             AppIcons.Speaker,
                             contentDescription = stringResource(R.string.volume),

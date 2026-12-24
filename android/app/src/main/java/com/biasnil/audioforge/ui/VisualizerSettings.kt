@@ -59,7 +59,7 @@ fun VisualizerSettings(onOpenPage: (Page) -> Unit) {
     val settings by container.store.settings.collectAsStateWithLifecycle()
 
     SettingAnchor("visualizer.style") {
-        Text(
+        NoDescription(
             text = stringResource(R.string.visualizer_explanation),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

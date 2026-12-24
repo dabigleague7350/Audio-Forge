@@ -91,6 +91,17 @@ class PlaybackQueue<T>(private val random: Random = Random.Default) {
     private val currentIndex: Int
         get() = current?.let { c -> queue.indexOfFirst { it.id == c.id } } ?: -1
 
+    fun clearAll() {
+        queue = ArrayList()
+        current = null
+        clearPending()
+        history.clear()
+        userQueued.clear()
+        shuffleOrder = ArrayList()
+        shufflePos = -1
+        changed()
+    }
+
     fun setQueue(items: List<T>, startIndex: Int) {
         if (items.isEmpty()) return
         queue = items.mapTo(ArrayList(), ::newEntry)
