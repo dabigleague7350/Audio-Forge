@@ -659,8 +659,8 @@ private fun formatScrub(ms: Float): String {
     return "%d:%02d".format(total / 60, total % 60)
 }
 
-/** Distance between bars and the bar's own width: thicker than before. */
-private const val PITCH_DP = 11f
-private const val SCRUB_GAIN = 4f
-private const val BAR_DP = 7.5f
+/** Distance between bars and the bar's own width: thin and dense. */
+private const val PITCH_DP = 6f
+private const val SCRUB_GAIN = 2.2f
+private const val BAR_DP = 3.5f
 private const val HOLD_NANOS = 450_000_000L
