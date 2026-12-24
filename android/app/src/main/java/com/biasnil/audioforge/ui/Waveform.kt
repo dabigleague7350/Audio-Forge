@@ -490,7 +490,11 @@ fun WaveformSeekBar(
             val b = heightAt(to, n)
             val amplitude = a + (b - a) * blend
             // Height follows the music only; the floor keeps quiet parts from breaking into dots.
-            val barHeight = ((0.14f + 0.86f * amplitude.coerceIn(0f, 1f)) * maxBar).coerceAtLeast(minBar)
+            // Columns grow in from one side and shrink away at the other.
+            val mid = x + pitch / 2f
+            val t = (minOf(mid - inset, width - inset - mid) / ((width - 2f * inset) * 0.24f)).coerceIn(0f, 1f)
+            val grow = 0.35f + 0.65f * t * t * (3f - 2f * t)
+            val barHeight = ((0.14f + 0.86f * amplitude.coerceIn(0f, 1f)) * maxBar * grow).coerceAtLeast(minBar)
             path.addRoundRect(
                 RoundRect(
                     left = x + (pitch - barWidth) / 2f,
@@ -534,9 +538,14 @@ fun WaveformSeekBar(
             }
         }
         // Bars (and rails) fade in from the left edge and out toward it on the right, instead of being cut off.
-        val fadeAt = 0.16f
+        // An eased curve that starts where the bars are clipped, so none pops in or out.
+        val from0 = inset / width
+        val span = (1f - 2f * from0) * 0.24f
+        val ease = listOf(0f to 0f, 0.25f to 0.16f, 0.5f to 0.5f, 0.75f to 0.84f, 1f to 1f)
+        val stops = ease.map { (at, a) -> (from0 + span * at) to Color.Black.copy(alpha = a) } +
+            ease.asReversed().map { (at, a) -> (1f - from0 - span * at) to Color.Black.copy(alpha = a) }
         drawRect(
-            Brush.horizontalGradient(colorStops = arrayOf(0f to Color.Transparent, fadeAt to Color.Black, 1f - fadeAt to Color.Black, 1f to Color.Transparent)),
+            Brush.horizontalGradient(colorStops = stops.toTypedArray()),
             blendMode = BlendMode.DstIn,
         )
         // The playhead.

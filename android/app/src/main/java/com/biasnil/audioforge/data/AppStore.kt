@@ -441,7 +441,7 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 frutigerAero = root.optBoolean("frutigerAero", true) ||
                     root.optBoolean("windows7Look", false) || root.optBoolean("aeroSeven", false),
                 aquaLook = root.optBoolean("aquaLook", false),
-                extraLook = when (val saved = root.optInt("extraLook", 0)) { 3 -> 2; 5 -> 1; 4 -> 4; 6 -> 6; 7 -> 7; in 0..2 -> saved; else -> 0 }, // Neo (5) and Dark Aero (3) are gone: fall back to Aurora / Metro
+                extraLook = when (val saved = root.optInt("extraLook", 0)) { 5 -> 1; in 0..4, 6, 7 -> saved; else -> 0 }, // Neo (5) is gone: fall back to Aurora
                 ecoLook = root.optBoolean("ecoLook", false),
                 bubblesPopped = root.optInt("bubblesPopped", 0).coerceAtLeast(0),
                 goldenBubbles = root.optInt("goldenBubbles", 0).coerceAtLeast(0),

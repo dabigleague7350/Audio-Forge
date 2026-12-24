@@ -161,8 +161,7 @@ private val RATES = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
  * sleep timer). The background is the blurred cover tinted with its colour
  * (or the song's video wallpaper), and the controls take the cover's colour.
  */
-private val FrameRatios = listOf(1f, 16f / 9f, 4f / 3f, 3f / 4f, 9f / 16f)
-private var frameShapeIndex by mutableStateOf(0)
+private var showOriginalShape by mutableStateOf(false)
 
 @OptIn(ExperimentalFoundationApi::class) // basicMarquee, combinedClickable on older Compose versions
 @Composable
@@ -248,9 +247,9 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
         val songChange: AnimatedContentTransitionScope<Track>.() -> ContentTransform = {
             val dir = slideDir
             // Bubble bloom: the new song swells into place while the old one expands and dissolves.
-            (fadeIn(tween(340, delayMillis = 80)) + scaleIn(tween(420, easing = FastOutSlowInEasing), initialScale = 0.6f) +
-                slideInHorizontally(tween<IntOffset>(420, easing = FastOutSlowInEasing)) { it * dir / 6 }) togetherWith
-                (fadeOut(tween(220)) + scaleOut(tween(320), targetScale = 1.2f))
+            (fadeIn(tween(180, delayMillis = 50)) + scaleIn(tween(240, easing = FastOutSlowInEasing), initialScale = 0.85f) +
+                slideInHorizontally(tween<IntOffset>(240, easing = FastOutSlowInEasing)) { it * dir / 6 }) togetherWith
+                (fadeOut(tween(110)) + scaleOut(tween(160), targetScale = 1.08f))
         }
 
         // Warm the covers of the songs on either side of this one, once its change has
@@ -310,8 +309,8 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
         LaunchedEffect(track.uri) {
             if (track.uri != bloomUri) {
                 bloomUri = track.uri
-                bloom.snapTo(0.7f)
-                bloom.animateTo(0f, tween(480, easing = FastOutSlowInEasing))
+                bloom.animateTo(0.8f, tween(80, easing = androidx.compose.animation.core.FastOutLinearInEasing))
+                bloom.animateTo(0f, tween(200, easing = androidx.compose.animation.core.LinearOutSlowInEasing))
             }
         }
         val swipeScope = androidx.compose.runtime.rememberCoroutineScope()
@@ -414,7 +413,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
             ModeStrip(
                 state = state,
                 onHold = { onOpenPage(Page.SettingsSectionPage("playback")) },
-                genre = track.genre.ifBlank { container.genres.genreFor(track)?.takeIf { it.status == com.biasnil.audioforge.data.DetectedGenre.Status.OK }?.broad ?: "" },
+                genre = rememberGenre(track),
                 showNav = showNav,
                 loved = stats[track.uri]?.favorite == true,
                 loveEnabled = !track.isRadio,
@@ -630,9 +629,14 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         // Always a 1:1 square, as large as the stage allows, whatever the cover or video shape.
                         val square = minOf(maxWidth - 56.dp, maxHeight) * frameScale
-                        val ratio = FrameRatios[frameShapeIndex]
-                        val boxW by animateDpAsState(if (frameShapeIndex == 0) square else minOf(maxWidth, maxHeight * ratio), tween(320), label = "frameW")
-                        val boxH by animateDpAsState(if (frameShapeIndex == 0) square else minOf(maxWidth / ratio, maxHeight), tween(320), label = "frameH")
+                        // Double tap swaps the square card for the picture's own shape: the video's if one is showing, else the cover's.
+                        val ratio = videoAspect.takeIf { videoShowing && it > 0f }
+                            ?: cover?.let { it.width.toFloat() / it.height.coerceAtLeast(1) } ?: 1f
+                        val original = showOriginalShape && !showVisualizer
+                        val fullW = (maxWidth - 24.dp) * frameScale
+                        val fullH = maxHeight * frameScale
+                        val boxW by animateDpAsState(if (original) minOf(fullW, fullH * ratio) else square, tween(220), label = "frameW")
+                        val boxH by animateDpAsState(if (original) minOf(fullW / ratio, fullH) else square, tween(220), label = "frameH")
                         Box(
                             modifier = Modifier.size(boxW, boxH)
                                 .pointerInput(track.uri) {
@@ -686,8 +690,8 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                                     // The cover gathers into a floating bubble and fades; the next one inflates from it.
                                     val p = maxOf(abs(coverSwipe.value) / size.width.coerceAtLeast(1f), bloom.value).coerceAtMost(1f)
                                     translationX = coverSwipe.value * 0.45f
-                                    translationY = -p * size.height * 0.12f
-                                    scaleX = 1f - p * 0.65f
+                                    translationY = -p * size.height * 0.06f
+                                    scaleX = 1f - p * 0.45f
                                     scaleY = scaleX
                                     alpha = 1f - p * p
                                     if (p > 0.01f) {
@@ -700,7 +704,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                                 .clip(frameShape)
                                 .pointerInput(track.uri) {
                                     detectTapGestures(
-                                        onDoubleTap = { frameShapeIndex = (frameShapeIndex + 1) % FrameRatios.size },
+                                        onDoubleTap = { showOriginalShape = !showOriginalShape },
                                         onLongPress = { if (!track.isRadio) trackActions.showMenu(track) },
                                     )
                                 },
@@ -714,7 +718,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                         if (cover == null) StageArtPlaceholder(track.station?.name, state.isPlaying, Modifier.fillMaxSize())
                         // The cover is always underneath: it shows while a video loads, when a
                         // song has no video, and if a video can't play.
-                        Crossfade(targetState = cover, animationSpec = tween(300), label = "stageCover", modifier = Modifier.fillMaxSize()) { bitmap ->
+                        Crossfade(targetState = cover, animationSpec = tween(160), label = "stageCover", modifier = Modifier.fillMaxSize()) { bitmap ->
                             if (bitmap != null) {
                                 val image = remember(bitmap) { bitmap.asImageBitmap() }
                                 // A tiny copy, stretched over the whole card, is a soft wash of the cover's own colours.
@@ -1236,12 +1240,12 @@ private fun Controls(
         // song skips are a step bigger than the 3-second jumps, and play stays the biggest.
         // A live station has nothing to jump around in, so the 3-second jumps are left out there.
         val live = state.current?.isRadio == true
-        val outer = if (!big) { if (dense) 28.dp else 30.dp } else if (dense) 34.dp else 38.dp
-        val inner = if (!big) { if (dense) 32.dp else 36.dp } else if (dense) 40.dp else 44.dp
-        val playSize = if (!big) { if (dense) 40.dp else 46.dp } else if (dense) 52.dp else 58.dp
-        val jumpIcon = if (dense) 14.dp else 16.dp
-        val skipIcon = if (dense) 18.dp else 20.dp
-        val playIcon = if (dense) 22.dp else 26.dp
+        val outer = if (!big) { if (dense) 32.dp else 34.dp } else if (dense) 40.dp else 44.dp
+        val inner = if (!big) { if (dense) 36.dp else 41.dp } else if (dense) 46.dp else 51.dp
+        val playSize = if (!big) { if (dense) 45.dp else 52.dp } else if (dense) 60.dp else 66.dp
+        val jumpIcon = if (dense) 17.dp else 19.dp
+        val skipIcon = if (dense) 21.dp else 24.dp
+        val playIcon = if (dense) 26.dp else 30.dp
         val gap = if (!big) { if (dense) 4.dp else 6.dp } else if (dense) 2.dp else 4.dp
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1342,7 +1346,7 @@ private fun ModeStrip(
             modifier.clip(CircleShape)
                 .combinedClickable(enabled = enabled, onClick = onClick, onLongClick = onHold),
             contentAlignment = Alignment.Center,
-        ) { Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size(22.dp)) }
+        ) { Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size(27.dp)) }
     }
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(
@@ -1382,8 +1386,7 @@ private fun ModeStrip(
                 center(Modifier.weight(1f).padding(horizontal = 6.dp))
             } else {
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (genre.isNotBlank()) Text(genre, color = muted, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(state.current?.fileName?.substringAfterLast('.', "")?.uppercase() ?: "", color = muted.copy(alpha = 0.6f), style = MaterialTheme.typography.labelSmall)
+                    Text(genre.ifBlank { "Unknown genre" }, color = muted, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 ModeIcon(AppIcons.Replay, stringResource(R.string.replay_song), muted, slot, onClick = onReplay)
             }
@@ -1686,3 +1689,24 @@ private fun NowPlayingVisualizer(track: Track, color: Color, cover: Bitmap?, mod
     }
 }
 
+
+/** The song's genre: from the library, else the file's own tag, else detected from the audio. */
+@Composable
+private fun rememberGenre(track: Track): String {
+    val context = LocalContext.current
+    val container = LocalAppContainer.current
+    val detected by container.genres.genres.collectAsStateWithLifecycle()
+    val tagged by produceState(track.genre, track.uri, track.genre) {
+        value = track.genre
+        if (value.isBlank() && !track.isRadio) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { com.biasnil.audioforge.data.readTags(context, track).genre }.getOrDefault("")
+            }
+            if (value.isBlank() && container.genres.genreFor(track) == null) container.genreAnalyzer.start(listOf(track))
+        }
+    }
+    return tagged.ifBlank {
+        detected[track.uri]?.let { container.genres.genreFor(track) }
+            ?.takeIf { it.status == com.biasnil.audioforge.data.DetectedGenre.Status.OK }?.broad.orEmpty()
+    }
+}

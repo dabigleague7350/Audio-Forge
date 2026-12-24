@@ -88,10 +88,11 @@ object BeatCascade {
     var onRunEnded: ((BeatResult) -> Unit)? = null
 
     const val LANES = 4
+    private val windowScale get() = when (BeatBubbles.difficulty.coerceIn(0, 3)) { 0 -> 1.3f; 1 -> 1.1f; 3 -> 0.72f; else -> 0.86f }
     /** Hit windows in ms either side of the pad: 300 / 100 / 50. */
-    internal const val PERFECT_MS = 75L
-    internal const val GOOD_MS = 140L
-    internal const val OK_MS = 210L
+    internal val PERFECT_MS: Long get() = (75 * windowScale).toLong()
+    internal val GOOD_MS: Long get() = (140 * windowScale).toLong()
+    internal val OK_MS: Long get() = (210 * windowScale).toLong()
     /** The ring starts closing this long before a tile lands (the same cue as Beat Bubbles). */
     internal const val RING_MS = 460L
     /** How long a tile takes from the top of the screen to its pad, by difficulty (0 Easy, 1 Normal, 2 Hard). */
@@ -173,7 +174,7 @@ private fun milestoneFor(c: Int): String = when (c) {
  */
 private fun buildPlan(notes: NoteMap.Notes, level: Int, seed: Int, focus: Int): CascadePlan {
     val picked = NoteMap.pick(notes, focus.coerceIn(0, 3))
-    val gap = if (NoteMap.density >= 3) 40L else when (level) { 0 -> 340L; 1 -> 220L; 3 -> 105L; else -> 145L }
+    val gap = if (NoteMap.density >= 3 && level >= 2) 40L else when (level) { 0 -> 400L; 1 -> 240L; 3 -> 80L; else -> 125L }
     val earliest = BeatCascade.approachMs(level) + 500L
     val rng = Random(seed)
     val times = ArrayList<Long>()
@@ -192,7 +193,7 @@ private fun buildPlan(notes: NoteMap.Notes, level: Int, seed: Int, focus: Int): 
         var lane: Int
         var tries = 0
         do {
-            lane = if (level == 0) (prevLane + rng.nextInt(3) - 1).coerceIn(0, BeatCascade.LANES - 1) else rng.nextInt(BeatCascade.LANES)
+            lane = if (level <= 1) (prevLane + rng.nextInt(3) - 1).coerceIn(0, BeatCascade.LANES - 1) else rng.nextInt(BeatCascade.LANES)
             tries++
         } while ((busyUntil[lane] > tm - 120L || (lane == prevLane && repeats >= 1)) && tries < 10)
         if (busyUntil[lane] > tm - 120L) continue
@@ -201,7 +202,7 @@ private fun buildPlan(notes: NoteMap.Notes, level: Int, seed: Int, focus: Int): 
         times += tm; lanes += lane; strengths += s; holds += hold
         if (hold > 0) busyUntil[lane] = tm + hold + 200L
         // A chord on a very strong note (Hard, and rarely Normal), never right after another one or on a hold.
-        val chordAt = if (level >= 3) 0.66f else if (level == 2) 0.80f else if (level == 1) 0.93f else 2f
+        val chordAt = if (level >= 3) 0.62f else if (level == 2) 0.78f else if (level == 1) 0.95f else 2f
         if (hold == 0 && s >= chordAt && tm - last >= gap * 2) {
             var other = rng.nextInt(BeatCascade.LANES)
             if (other == lane) other = (lane + 2) % BeatCascade.LANES

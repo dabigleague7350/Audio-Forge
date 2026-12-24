@@ -84,7 +84,12 @@ private class OrbitPlan(
     val angle: FloatArray,
     val speed: BooleanArray,
     val gold: BooleanArray,
+    val bomb: BooleanArray,
+    val swirl: FloatArray,
 )
+
+/** How long Nova lasts, in song time (so pausing does not use it up). */
+private const val NOVA_MS = 7000L
 
 /**
  * Bubbles Orbit plans: every picked note becomes a bubble that drifts in from the edge of the screen along a
@@ -127,7 +132,31 @@ private fun buildOrbitPlan(notes: NoteMap.Notes, difficulty: Int, focus: Int, se
         val after = if (k + 1 < n) times[k + 1] - times[k] else Long.MAX_VALUE
         before < gap || after < gap
     }
-    return OrbitPlan(times.toLongArray(), angles.toFloatArray(), speed, BooleanArray(n) { strengths[it] >= 0.92f })
+    // Extras: some bubbles spiral in, and bombs fill longer gaps right where the shell just was (catch, then get out).
+    val swirlChance = when (level) { 0 -> 0.10f; 1 -> 0.22f; 3 -> 0.50f; else -> 0.35f }
+    val bombChance = when (level) { 0 -> 0.25f; 1 -> 0.40f; 3 -> 0.70f; else -> 0.55f }
+    val bombGap = if (level == 0) 1100L else 700L
+    val outTimes = ArrayList<Long>()
+    val outAngles = ArrayList<Float>()
+    val outSpeed = ArrayList<Boolean>()
+    val outGold = ArrayList<Boolean>()
+    val outBomb = ArrayList<Boolean>()
+    val outSwirl = ArrayList<Float>()
+    fun add(t: Long, a: Float, fast: Boolean, gold: Boolean, bomb: Boolean, swirl: Float) {
+        outTimes += t; outAngles += a; outSpeed += fast; outGold += gold; outBomb += bomb; outSwirl += swirl
+    }
+    for (k in 0 until n) {
+        val gold = strengths[k] >= 0.92f
+        val swirl = if (gold || rng.nextFloat() < swirlChance) (if (rng.nextBoolean()) 1.3f else -1.3f) else 0f
+        add(times[k], angles[k], speed[k], gold, false, swirl)
+        if (k >= 3 && k + 1 < n && times[k + 1] - times[k] >= bombGap && rng.nextFloat() < bombChance) {
+            add((times[k] + times[k + 1]) / 2L, angles[k], false, false, true, 0f)
+        }
+    }
+    return OrbitPlan(
+        outTimes.toLongArray(), outAngles.toFloatArray(), outSpeed.toBooleanArray(),
+        outGold.toBooleanArray(), outBomb.toBooleanArray(), outSwirl.toFloatArray(),
+    )
 }
 
 /** One run: what has been caught or missed so far, and the score. */
@@ -155,6 +184,10 @@ private class OrbitRun(val plan: OrbitPlan, val title: String) {
     var lastKind = -1
     var lastAt = 0L
     var missFlashAt = 0L
+    var meter by androidx.compose.runtime.mutableFloatStateOf(0f)
+    var novaUntil by androidx.compose.runtime.mutableLongStateOf(0L)
+    var shakeAt = 0L
+    var shakeDp = 0f
     val judged get() = n300 + n100 + n50 + misses
     val accuracy get() = if (judged == 0) 1f else (300f * n300 + 100f * n100 + 50f * n50) / (300f * judged)
 }
@@ -262,7 +295,9 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
         val base = when (kind) { 3 -> 300; 2 -> 100; else -> 50 }
         var points = base + base * GameOptions.comboBonus(r.combo, settings.beatDifficulty)
         if (r.plan.speed[i]) points = points * 3 / 2
-        if (r.plan.gold[i]) points *= 2
+        if (r.plan.gold[i]) { points *= 2; r.shakeAt = now; r.shakeDp = 6f }
+        if (playback.positionMs() < r.novaUntil) points *= 2
+        else r.meter = min(1f, r.meter + if (r.plan.gold[i]) 0.12f else 0.04f)
         r.score += points
         r.combo++
         r.maxCombo = maxOf(r.maxCombo, r.combo)
@@ -284,7 +319,17 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
         r.lastKind = 0
         r.lastAt = now
         r.missFlashAt = now
+        r.meter = (r.meter - 0.15f).coerceAtLeast(0f)
         AeroSounds.playMiss()
+    }
+
+    fun bombed(r: OrbitRun, i: Int, now: Long) {
+        missed(r, i, now)
+        r.meter = 0f
+        r.score = (r.score - 200).coerceAtLeast(0)
+        r.shakeAt = now
+        r.shakeDp = 14f
+        view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
     }
 
     LaunchedEffect(run, paused) {
@@ -302,8 +347,25 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
                 val delta = pos - (live.plan.times[i] + sync) // + = the bubble is already past the ring
                 if (delta < -45L) break
                 if (live.state[i] == 0) {
-                    val err = angleGap(live.aim, live.plan.angle[i])
-                    if (err <= half) {
+                    val nova = pos < live.novaUntil
+                    var err = angleGap(live.aim, live.plan.angle[i])
+                    if (nova) err = min(err, angleGap(live.aim + PI_F, live.plan.angle[i]))
+                    if (live.plan.bomb[i]) {
+                        // Touching a bomb hurts, except in Nova, where it bursts for a bonus. Dodging pays a little.
+                        if (delta >= -20L && err <= half * 0.85f) {
+                            if (nova) {
+                                live.score += 500
+                                live.state[i] = 1
+                                live.kind[i] = 3
+                                live.doneAt[i] = now
+                                AeroSounds.playHit(3, live.combo, false)
+                            } else bombed(live, i, now)
+                        } else if (delta > 90L) {
+                            live.score += 100
+                            live.state[i] = 1
+                            live.doneAt[i] = now
+                        }
+                    } else if (err <= half) {
                         val q = err / half
                         val kind = if (q < 0.42f && abs(delta) <= 100L) 3 else if (q < 0.78f) 2 else 1
                         caught(live, i, kind, now)
@@ -336,7 +398,7 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
                 playable = playable,
                 status = plan?.let { p ->
                     val tempo = notes?.bpm?.let { " \u00B7 %.0f BPM".format(it) }.orEmpty()
-                    "${p.times.size} bubbles$tempo"
+                    "${p.times.size - p.bomb.count { it }} bubbles$tempo"
                 } ?: "",
                 analysing = playable && notes == null,
                 onPlay = { playback.pause(); intro = true },
@@ -360,11 +422,21 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
             Canvas(
                 Modifier.fillMaxSize().pointerInput(live) {
                     awaitEachGesture {
+                        // A tap on the star with a full meter starts Nova.
+                        fun nova(at: Offset): Boolean {
+                            val reach = min(size.width, size.height) * 0.11f
+                            if (live.meter < 1f || hypot(at.x - size.width / 2f, at.y - size.height * CENTRE_Y) > reach) return false
+                            live.novaUntil = playback.positionMs() + NOVA_MS
+                            live.meter = 0f
+                            return true
+                        }
                         val down = awaitFirstDown(requireUnconsumed = false)
-                        live.aim = atan2(down.position.y - size.height * CENTRE_Y, down.position.x - size.width / 2f)
+                        if (!nova(down.position)) live.aim = atan2(down.position.y - size.height * CENTRE_Y, down.position.x - size.width / 2f)
                         var change = down
                         while (change.pressed) {
                             val event = awaitPointerEvent()
+                            // A second finger can set it off while the first keeps steering.
+                            event.changes.forEach { if (it.id != change.id && it.pressed && !it.previousPressed) nova(it.position) }
                             val next = event.changes.firstOrNull { it.id == change.id } ?: break
                             live.aim = atan2(next.position.y - size.height * CENTRE_Y, next.position.x - size.width / 2f)
                             next.consume()
@@ -378,7 +450,10 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
                 val pos = playback.positionMs()
                 val w = size.width
                 val h = size.height
-                val c = Offset(w / 2f, h * CENTRE_Y)
+                val shakeAge = now - live.shakeAt
+                val shake = if (shakeAge in 0L..260L) live.shakeDp.dp.toPx() * (1f - shakeAge / 260f) else 0f
+                val c = Offset(w / 2f + sin(now / 17f) * shake, h * CENTRE_Y + cos(now / 13f) * shake)
+                val nova = pos < live.novaUntil
                 // Round 8: centred on the screen and a size smaller, so the whole orbit is in view at once.
                 val ringR = min(w, h) * 0.185f
                 val outer = hypot(w, h) * 0.5f + 60.dp.toPx()
@@ -498,8 +573,23 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
                         0 -> {
                             val q = (ahead / approachMs).coerceIn(0f, 1f)
                             val dist = ringR + (outer - ringR) * q
-                            val p = Offset(c.x + dirX * dist, c.y + dirY * dist)
+                            val fa = a + live.plan.swirl[i] * q * q
+                            val p = Offset(c.x + cos(fa) * dist, c.y + sin(fa) * dist)
                             val r = baseR * (0.55f + 0.45f * (1f - q))
+                            if (live.plan.bomb[i]) {
+                                val hot = if (nova) gold else Color(0xFFFF4D6D)
+                                drawLine(hot.copy(alpha = 0.25f), onRing, p, strokeWidth = 1.5.dp.toPx())
+                                drawCircle(hot.copy(alpha = 0.7f), radius = 7.dp.toPx(), center = onRing, style = Stroke(2.dp.toPx()))
+                                drawCircle(hot.copy(alpha = 0.25f), radius = r * 1.5f, center = p)
+                                for (k in 0 until 8) {
+                                    val spike = k * TAU_F / 8f + now / 220f
+                                    drawLine(hot, p, Offset(p.x + cos(spike) * r * 1.35f, p.y + sin(spike) * r * 1.35f), strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round)
+                                }
+                                drawCircle(Color(0xFF1A0B12), radius = r * 0.78f, center = p)
+                                drawCircle(hot, radius = r * 0.30f, center = p)
+                                i++
+                                continue
+                            }
                             val colour = when {
                                 live.plan.gold[i] -> gold
                                 speed -> Color(0xFF7DE7FF)
@@ -525,10 +615,17 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
                         }
                         1 -> {
                             val p = (now - live.doneAt[i]) / 420f
-                            if (p in 0f..1f) {
+                            // A dodged bomb (kind 0) just disappears.
+                            if (p in 0f..1f && live.kind[i] > 0) {
                                 drawPop(onRing, baseR, p)
                                 val k = when (live.kind[i]) { 3 -> Color(0xFF6BE4FF); 2 -> Color(0xFF9CFF8A); else -> Color(0xFFFFD54F) }
                                 drawCircle(k.copy(alpha = 0.85f * (1f - p)), radius = baseR * (1f + 1.6f * p), center = onRing, style = Stroke(4.dp.toPx() * (1f - p) + 1f))
+                                val sparks = if (live.plan.gold[i] || live.plan.bomb[i]) 16 else 8
+                                for (n in 0 until sparks) {
+                                    val ang = a + n * TAU_F / sparks
+                                    val d = baseR * (1f + 3.2f * p)
+                                    drawCircle(k.copy(alpha = 1f - p), radius = 4.dp.toPx() * (1f - p), center = Offset(onRing.x + cos(ang) * d, onRing.y + sin(ang) * d))
+                                }
                             }
                         }
                         else -> {
@@ -552,6 +649,15 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
                 drawArc(Color.White.copy(alpha = 0.75f), startDeg + sweepDeg * 0.12f, sweepDeg * 0.76f, false, topLeft + Offset(2.dp.toPx(), 2.dp.toPx()), Size(box.width - 4.dp.toPx(), box.height - 4.dp.toPx()), style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
                 val handle = Offset(c.x + cos(live.aim) * ringR, c.y + sin(live.aim) * ringR)
                 drawCircle(Color.White, radius = 5.dp.toPx(), center = handle)
+                // Nova: a second shell opposite and a rainbow ring. The arc round the star is the meter.
+                if (nova) {
+                    drawArc(gold, startDeg + 180f, sweepDeg, false, topLeft, box, style = Stroke(10.dp.toPx(), cap = StrokeCap.Round))
+                    val rainbow = listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)
+                    drawCircle(Brush.sweepGradient(rainbow, c), radius = ringR + 22.dp.toPx(), center = c, style = Stroke(4.dp.toPx()))
+                }
+                val meterR = coreR * 2.35f
+                drawArc(gold, -90f, 360f * live.meter, false, Offset(c.x - meterR, c.y - meterR), Size(meterR * 2f, meterR * 2f), style = Stroke(4.dp.toPx(), cap = StrokeCap.Round))
+                if (live.meter >= 1f) drawCircle(gold.copy(alpha = 0.20f + 0.25f * breathing), radius = meterR, center = c)
             }
             BeatLyricsStrip(forceVisible = true)
             Row(
@@ -563,7 +669,12 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
                     Icon(AppIcons.Close, contentDescription = "Finish and show result", tint = Color.White)
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("BUBBLES ORBIT", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                    val cue = when {
+                        playback.positionMs() < live.novaUntil -> "NOVA \u00D72"
+                        live.meter >= 1f -> "TAP THE STAR!"
+                        else -> null
+                    }
+                    Text(cue ?: "BUBBLES ORBIT", color = if (cue != null) Color(0xFFFFE27A) else accent, fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
                     if (settings.beatShowJudgement && live.lastKind >= 0 && SystemClock.uptimeMillis() - live.lastAt < 850L) {
                         val judgement = when (live.lastKind) { 3 -> "300"; 2 -> "100"; 1 -> "50"; else -> "MISS" }
                         val judgementColor = when (live.lastKind) { 3 -> Color(0xFF6BE4FF); 2 -> Color(0xFF9CFF8A); 1 -> Color(0xFFFFD54F); else -> Color(0xFFFF6B8B) }

@@ -721,16 +721,16 @@ private fun AppBackdropBody(modifier: Modifier = Modifier) {
         // Decorative scenery uses the same selected accent, not a hard-coded blue, whenever the look has its own colour.
         val tint: androidx.compose.ui.graphics.Color? = if (settings.skyTint || ownColour) accent else null
         when {
-            // Special themes, old and new mixed (see MixedScenes.kt): the detailed scenes with the accent's colour sync on top.
-            settings.extraLook == 1 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> ColourSynced(tint, light) { AuroraScene(light = light, veil = veil, tint = tint) }
-            settings.extraLook == 2 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> ColourSynced(tint, light) { MetroScene(light = light, veil = veil, tint = tint) }
-            settings.extraLook == 3 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> ColourSynced(tint, light) { DarkAeroScene(light = light, veil = veil, tint = tint) }
-            settings.extraLook == 4 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> ColourSynced(tint, light) { TechnozenScene(light = light, veil = veil, tint = tint) }
+            // Special themes: the original scenes (MoreLooks.kt, Backdrops.kt, FrutigerAero.kt).
+            settings.extraLook == 1 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> AuroraBackground(light = light, veil = veil, tint = tint)
+            settings.extraLook == 2 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> MetroBackground(light = light, veil = veil, tint = tint)
+            settings.extraLook == 3 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> DarkAeroBackground(light = light, veil = veil, tint = tint)
+            settings.extraLook == 4 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> TechnozenBackground(light = light, veil = veil, tint = tint)
             settings.extraLook == 6 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> CosmosBackground(light = light, veil = veil, tint = tint)
             settings.extraLook == 7 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> SynthwaveBackground(light = light, veil = veil, tint = tint)
-            settings.ecoLook -> EcoMeadowBackground(light = light, veil = veil, tint = tint)
-            settings.aquaLook -> AquaDeepBackground(light = light, veil = veil, tint = tint)
-            settings.frutigerAero -> AeroGlassBackground(light = light, veil = veil, tint = tint)
+            settings.ecoLook -> EcoBackground(light = light, veil = veil, tint = tint)
+            settings.aquaLook -> AquaBackground(light = light, veil = veil, tint = tint)
+            settings.frutigerAero -> FrutigerAeroBackground(light = light, veil = veil, tint = tint)
             settings.colourfulBackground -> CoverBackdrop(playback.current, Modifier.fillMaxSize())
             ownColour -> ColourBackdrop(accent, light)
             else -> ClassicVinylBackground(light = light, tint = null)
@@ -749,19 +749,21 @@ private fun AppBackdropBody(modifier: Modifier = Modifier) {
             else -> 0
         }
         androidx.compose.runtime.SideEffect { AeroBubbles.skin = lookId }
-        // Aero, Aqua, Eco, Aurora and Dark Aero already float their field inside their own scenery.
-        // Metro, Technozen and Classic never had one, so they get the same seven bubbles here.
-        // Track Fusion: the redone scenes (Aero, Aqua, Eco, Cosmos, Synthwave, Classic) do not paint a field, so they get the
-        // shared one here. The detailed Aurora and Dark Aero scenes bring back their own; Metro and Technozen do not have one.
-        val sceneHasBubbles = settings.frutigerAero && (settings.extraLook == 1 || settings.extraLook == 3) && !settings.ecoLook && !settings.aquaLook
+        // Aero, Aqua, Eco, Aurora, Technozen and night-time Dark Aero float their own field inside their scenery.
+        // Everything else (Metro, daytime Dark Aero, Cosmos, Synthwave, Classic) gets the shared one here.
+        val sceneHasBubbles = settings.ecoLook || settings.aquaLook ||
+            (settings.frutigerAero && (settings.extraLook == 0 || settings.extraLook == 1 || settings.extraLook == 4 ||
+                (settings.extraLook == 3 && !light)))
         if (!sceneHasBubbles && !BackdropPolicy.albumPage && !BackdropPolicy.nowPlayingPage && !BackdropPolicy.minigamePage) {
             BubbleField(Modifier.fillMaxSize())
         }
         LivingAccent(
             when {
                 !settings.frutigerAero -> ThemeObjectKind.NONE
-                // The detailed Aurora, Metro, Dark Aero and Technozen scenes carry their own living things.
-                settings.extraLook in 1..4 && !settings.ecoLook && !settings.aquaLook -> ThemeObjectKind.NONE
+                settings.extraLook == 1 && !settings.ecoLook && !settings.aquaLook -> ThemeObjectKind.AURORA
+                settings.extraLook == 2 && !settings.ecoLook && !settings.aquaLook -> ThemeObjectKind.METRO
+                settings.extraLook == 3 && !settings.ecoLook && !settings.aquaLook -> ThemeObjectKind.DARK_AERO
+                settings.extraLook == 4 && !settings.ecoLook && !settings.aquaLook -> ThemeObjectKind.TECHNOZEN
                 settings.extraLook == 6 && !settings.ecoLook && !settings.aquaLook -> ThemeObjectKind.AURORA
                 settings.extraLook == 7 && !settings.ecoLook && !settings.aquaLook -> ThemeObjectKind.DARK_AERO
                 settings.ecoLook -> ThemeObjectKind.ECO

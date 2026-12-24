@@ -81,9 +81,7 @@ object BeatBubbles {
     const val MIN_NOTES = 10
 
     /**
-     * 0 Easy, 1 Normal, 2 Hard. The difficulty changes only two things: how big the bubbles are and how
-     * random they are (where they appear, and how much their sizes vary). Every catchy note of the song gets a
-     * bubble on every level, and the ring speed and the timing windows are the same on all of them.
+     * 0 Easy, 1 Normal, 2 Hard. 3 Expert. Harder levels give more notes, smaller and more scattered bubbles and tighter hit windows.
      */
     @Volatile
     var difficulty = 0
@@ -91,8 +89,10 @@ object BeatBubbles {
     private val level get() = difficulty.coerceIn(0, 3)
 
     /** Hit windows, measured from the moment the ring closes on the bubble (the same on every level). */
-    private const val PERFECT_MS = 165L
-    private const val GOOD_MS = 340L
+    private val PERFECT_MS: Long get() = when (level) { 0 -> 210L; 1 -> 165L; 3 -> 95L; else -> 125L }
+    private val GOOD_MS: Long get() = when (level) { 0 -> 420L; 1 -> 340L; 3 -> 230L; else -> 280L }
+    /** Least time between two bubbles of one playfield; 0 keeps every note. */
+    internal val noteGap: Long get() = when (level) { 0 -> 380L; 1 -> 230L; 3 -> 0L; else -> 120L }
     /** How long the approach ring takes to close (quick: the bubbles are planned from the analysed song). */
     /** 0 slow, 1 normal, 2 fast: how early a bubble shows before its note. */
     @Volatile var approach = 1
@@ -108,7 +108,7 @@ object BeatBubbles {
     /** Only a guard against one note being found twice: bubbles otherwise follow the music freely. */
     internal const val MIN_GAP_MS = 110L
     /** Bubble size by difficulty: Easy a little smaller, Hard a little bigger (the steps are small). */
-    internal val SIZE_SCALE get() = when (level) { 0 -> 0.94f; 1 -> 1.00f; 3 -> 1.10f; else -> 1.06f } * (when (userSize) { 0 -> 0.88f; 2 -> 1.14f; else -> 1f })
+    internal val SIZE_SCALE get() = when (level) { 0 -> 1.14f; 1 -> 1.02f; 3 -> 0.88f; else -> 0.94f } * (when (userSize) { 0 -> 0.88f; 2 -> 1.14f; else -> 1f })
     /**
      * How unpredictable the bubbles are: Easy follows a calm path, Hard jumps around the whole field.
      * Round 8: a little more scatter on every level, so a run never looks like the same path twice.
@@ -855,7 +855,7 @@ private class OnsetDetector {
 private const val DEAD_ZONE_DP = 48
 
 /** The planned notes of one playfield, and how far through them the song is. [side] 0 whole screen, 1 left half, 2 right half. */
-private class BeatLane(val picked: NoteMap.Picked, val side: Int) { var next = 0 }
+private class BeatLane(val picked: NoteMap.Picked, val side: Int) { var next = 0; var last = -100_000L }
 
 /** A note inside a fast passage (a neighbour closer than [BeatBubbles.rushGap]) is part of a stream. */
 private fun isRushNote(times: LongArray, k: Int): Boolean {
@@ -1037,6 +1037,9 @@ private fun BeatBubbleLayer() {
                         while (lane.next < times.size &&
                             times[lane.next] - (if (isRushNote(times, lane.next)) rushLeadMs else leadMs) <= pos) {
                             val fast = isRushNote(times, lane.next)
+                            // Easier levels thin the notes out. abs() keeps this right after a seek back.
+                            if (kotlin.math.abs(times[lane.next] - lane.last) < BeatBubbles.noteGap) { lane.next++; continue }
+                            lane.last = times[lane.next]
                             // A long note is a hold: tap as the ring closes and keep the finger on it (amber, dashed).
                             val holdSong = lane.picked.hold(lane.next)
                             val radius = with(density) { (25.dp + 11.dp * lane.picked.strength[lane.next]).toPx() } * BeatBubbles.SIZE_SCALE * BeatBubbles.sizeJitterFactor() * (if (fast) 0.82f else 1f)
