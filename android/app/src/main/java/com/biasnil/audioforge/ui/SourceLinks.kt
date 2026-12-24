@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -33,7 +34,7 @@ import kotlinx.coroutines.launch
  * include covers or alternate recordings, so they are suggestions rather than verified matches.
  */
 @Composable
-fun SourceLinkButtons(artist: String, title: String, modifier: Modifier = Modifier, album: String = "") {
+fun SourceLinkButtons(artist: String, title: String, modifier: Modifier = Modifier, album: String = "", showNote: Boolean = true) {
     val container = LocalAppContainer.current
     val scope = rememberCoroutineScope()
     var results by remember(title, artist) { mutableStateOf<List<com.biasnil.audioforge.data.FoundInfo>?>(null) }
@@ -41,7 +42,7 @@ fun SourceLinkButtons(artist: String, title: String, modifier: Modifier = Modifi
     var error by remember(title, artist) { mutableStateOf<String?>(null) }
 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-        Text(
+        if (showNote) Text(
             text = "Search Apple Music, Deezer and MusicBrainz. Results are suggestions and may include covers or alternate recordings; check the details before opening.",
             color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
             style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
@@ -78,6 +79,21 @@ fun SourceLinkButtons(artist: String, title: String, modifier: Modifier = Modifi
             style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
             color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        // The same words searched on each service itself: no matching needed, so nothing is missed by it.
+        val query = android.net.Uri.encode("$artist $title".trim())
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(
+                "Apple Music" to "https://music.apple.com/search?term=",
+                "Spotify" to "https://open.spotify.com/search/",
+                "YouTube Music" to "https://music.youtube.com/search?q=",
+                "Amazon Music" to "https://music.amazon.com/search/",
+                "Deezer" to "https://www.deezer.com/search/",
+                "SoundCloud" to "https://soundcloud.com/search?q=",
+                "Bandcamp" to "https://bandcamp.com/search?q=",
+            ).forEach { (name, address) ->
+                OutlinedButton(enabled = title.isNotBlank(), onClick = { InAppBrowser.open(address + query) }) { Text(name) }
+            }
+        }
         error?.let {
             Text(it, color = androidx.compose.material3.MaterialTheme.colorScheme.error,
                 style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
@@ -94,7 +110,7 @@ fun SourceLinkButtons(artist: String, title: String, modifier: Modifier = Modifi
                     val found = key(m.artist)
                     wanted.isNotEmpty() && found.isNotEmpty() && (found.contains(wanted) || wanted.contains(found))
                 }
-                val ordered = sameArtist + (matches - sameArtist.toSet()).sortedBy { if (it.year > 0) it.year else Int.MAX_VALUE }
+                val ordered = sameArtist.sortedByDescending { key(it.title) == key(title) } + (matches - sameArtist.toSet()).sortedBy { if (it.year > 0) it.year else Int.MAX_VALUE }
                 Text(
                     if (sameArtist.isEmpty()) "${matches.size} results, none by $artist: these are likely covers or other versions"
                     else "${sameArtist.size} by $artist, ${matches.size - sameArtist.size} covers or other versions",

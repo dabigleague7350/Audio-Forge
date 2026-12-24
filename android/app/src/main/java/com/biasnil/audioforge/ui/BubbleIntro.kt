@@ -136,6 +136,22 @@ fun BubbleIntroOverlay() {
                 )
             )
         }
+        // A second wave from deeper down, so the end of the stream is as full as its start.
+        for (k in 0 until 230) {
+            val big = random.nextFloat()
+            list.add(
+                TransitBubble(
+                    x = random.nextFloat(),
+                    size = 9f + big * big * big * 92f,
+                    amp = 3f + random.nextFloat() * 11f,
+                    freq = 0.9f + random.nextFloat() * 1.8f,
+                    phase = random.nextFloat(),
+                    start = 1.3f + random.nextFloat() * 2.5f,
+                    travel = 1f + random.nextFloat() * 0.05f,
+                    depth = 0.35f + random.nextFloat() * 0.65f,
+                )
+            )
+        }
         // Far ones first, so the near, big ones are drawn on top.
         list.sortedBy { it.depth }
     }

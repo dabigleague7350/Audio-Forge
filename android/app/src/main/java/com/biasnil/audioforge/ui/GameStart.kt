@@ -161,7 +161,13 @@ fun GameStartScreen(
             }
 
             // (The test song is pinned to the bottom of the screen, below.)
-            Spacer(Modifier.height(130.dp))
+            if (playable) {
+                Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Find this song on", color = white, fontWeight = FontWeight.SemiBold)
+                    SourceLinkButtons(artist = songArtist, title = songTitle, showNote = false)
+                }
+            }
+            Spacer(Modifier.height(220.dp))
             }
             if (tab == 1) {
             // Round 12: every option the in-game menu has, here too, from the same list (GameOptions), so the
@@ -257,28 +263,6 @@ fun GameStartScreen(
             }
 
             }
-            if (tab == 2) {
-            // How it works.
-            Column(card, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("How it works", color = white, fontWeight = FontWeight.SemiBold)
-                NoDescription(
-                    when (mode) {
-                        0 -> "Tap each bubble as its ring closes: 300 on the beat, 100 a little off, 50 barely. Amber bubbles with a dashed ring are holds: tap, then keep your finger on them until the arc is full. Every hit raises the combo and multiplies your points."
-                        3 -> "Bubbles are thrown up from below and hang at the top of their arc on the beat. Swipe through them there for 300; earlier or later is 100 or 50. A quick run of bubbles comes in a line, so one long swipe takes them all. Never cut the spiky urchins. Gold bubbles give double points."
-                        1 -> "Tap the lane as a tile reaches its pad. Amber tiles marked HOLD are long notes: keep your finger down until the ring round the pad closes (letting go just before still counts). Chords can arrive together on stronger passages."
-                        else -> "Point anywhere and the shell on the ring turns that way: catch each bubble as it reaches the ring. Bubbles with an amber tail are holds: keep your finger on that spot until the arc fills. Gold bubbles give bonus points. Your rank comes from accuracy: SS, S, A, B, C or D."
-                    },
-                    color = soft, fontSize = 13.sp,
-                )
-            }
-
-            // Find the song elsewhere.
-            Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Find this song on", color = white, fontWeight = FontWeight.SemiBold)
-                SourceLinkButtons(artist = songArtist, title = songTitle)
-            }
-
-            }
             if (tab == 3) {
                 Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Guest cast", color = white, fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -328,7 +312,7 @@ fun GameStartScreen(
 @Composable
 private fun GameStartTabs(selected: Int, accent: Color, onSelect: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).padding(4.dp)) {
-        listOf("Play", "Settings", "Info").forEachIndexed { index, label ->
+        listOf("Play", "Settings").forEachIndexed { index, label ->
             val isSelected = index == selected
             Box(
                 Modifier.weight(1f).clip(RoundedCornerShape(50))

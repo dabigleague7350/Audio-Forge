@@ -100,6 +100,7 @@ class MainActivity : ComponentActivity() {
                 incomingSearch(intent)
             }
             pendingShortcut.value = shortcutOf(intent)
+            notificationTap(intent)
         }
     }
 
@@ -110,6 +111,7 @@ class MainActivity : ComponentActivity() {
             incomingSearch(intent)
         }
         shortcutOf(intent)?.let { pendingShortcut.value = it }
+        notificationTap(intent)
     }
 
     /**
@@ -157,6 +159,14 @@ class MainActivity : ComponentActivity() {
             }
         }
         return true
+    }
+
+    /** A tap on the player notification lands on Now Playing. */
+    private fun notificationTap(intent: Intent?) {
+        if (intent?.action != ACTION_SHOW_NOW_PLAYING) return
+        // Reopening from Recents replays the old intent: stay on the screen the person left.
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        ExternalSearch.showNowPlaying = true
     }
 
     private fun shortcutOf(intent: Intent?): String? = intent?.action?.takeIf { it in SHORTCUT_ACTIONS }
@@ -219,6 +229,7 @@ class MainActivity : ComponentActivity() {
         }
 }
 
+internal const val ACTION_SHOW_NOW_PLAYING = "com.biasnil.audioforge.SHOW_NOW_PLAYING"
 private const val ACTION_SHUFFLE_ALL = "com.biasnil.audioforge.SHUFFLE_ALL"
 private const val ACTION_SHUFFLE_LOVED = "com.biasnil.audioforge.SHUFFLE_LOVED"
 private const val ACTION_PLAY_NEWEST = "com.biasnil.audioforge.PLAY_NEWEST"

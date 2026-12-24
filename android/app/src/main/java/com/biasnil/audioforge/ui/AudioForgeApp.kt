@@ -390,6 +390,14 @@ private fun AudioForgeAppContent(container: AppContainer, requestAudioPermission
         LaunchedEffect(handedOver) {
             if (handedOver != null && stack.lastOrNull() != Page.Search) openPage(Page.Search)
         }
+        // The built-in test song never outlives its game: close it once no game is on screen.
+        val gamePage = stack.lastOrNull()
+        val inGame = UiReveal.cleanScreen || gamePage == Page.BeatGame || gamePage == Page.BeatTiles ||
+            gamePage == Page.BeatCatch || gamePage == Page.BeatSlice
+        LaunchedEffect(inGame) {
+            val uri = container.playback.state.value.current?.uri
+            if (!inGame && com.biasnil.audioforge.data.MinigamePreview.isPreview(uri)) container.playback.clearPlayer()
+        }
         val openedFile = ExternalSearch.showNowPlaying
         LaunchedEffect(openedFile) {
             if (openedFile) {
@@ -544,7 +552,8 @@ private fun AudioForgeAppContent(container: AppContainer, requestAudioPermission
                 }
 
                 // True for the one pass in which a page that was opened from Now Playing closes: the
-                // page then leaves over the sheet instead of under it.
+                // page then leaves over the sheet instead of under it. The lift below is only for when no
+    // other page waits under the sheet: that page would be lifted too and drawn over the player.
                 val previousSize = remember { intArrayOf(0) }
                 val returningToSheet = sheetOpen && stack.size < previousSize[0]
                 androidx.compose.runtime.SideEffect { previousSize[0] = stack.size }
@@ -564,7 +573,7 @@ private fun AudioForgeAppContent(container: AppContainer, requestAudioPermission
                                 fadeIn(tween<Float>(140)) togetherWith fadeOut(tween<Float>(90))
                         }
                     },
-                    modifier = Modifier.fillMaxSize().zIndex(if (returningToSheet) 2f else 0f),
+                    modifier = Modifier.fillMaxSize().zIndex(if (returningToSheet && pageStack.isEmpty()) 2f else 0f),
                     label = "pages",
                 ) { pages ->
                     val page = pages.lastOrNull()

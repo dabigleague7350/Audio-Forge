@@ -18,6 +18,7 @@ import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
+import com.biasnil.audioforge.ACTION_SHOW_NOW_PLAYING
 import com.biasnil.audioforge.AppContainer
 import com.biasnil.audioforge.AppLanguage
 import com.biasnil.audioforge.AudioForgeApplication
@@ -79,7 +80,9 @@ class PlaybackService : MediaLibraryService() {
         val openApp = PendingIntent.getActivity(
             this,
             0,
-            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            Intent(this, MainActivity::class.java)
+                .setAction(ACTION_SHOW_NOW_PLAYING)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         // An X in the notification: pauses and removes it, so a song that is playing can be
@@ -90,7 +93,7 @@ class PlaybackService : MediaLibraryService() {
             .setSessionCommand(CLOSE_COMMAND)
             .build()
         val librarySession = MediaLibrarySession.Builder(this, playback.sessionPlayer.value, LibraryCallback())
-            .setSessionActivity(openApp) // tapping the notification opens the app
+            .setSessionActivity(openApp) // tapping the notification opens Now Playing
             .setCustomLayout(ImmutableList.of(closeButton))
             .build()
         session = librarySession

@@ -1240,12 +1240,12 @@ private fun Controls(
         // song skips are a step bigger than the 3-second jumps, and play stays the biggest.
         // A live station has nothing to jump around in, so the 3-second jumps are left out there.
         val live = state.current?.isRadio == true
-        val outer = if (!big) { if (dense) 32.dp else 34.dp } else if (dense) 40.dp else 44.dp
-        val inner = if (!big) { if (dense) 36.dp else 41.dp } else if (dense) 46.dp else 51.dp
-        val playSize = if (!big) { if (dense) 45.dp else 52.dp } else if (dense) 60.dp else 66.dp
-        val jumpIcon = if (dense) 17.dp else 19.dp
-        val skipIcon = if (dense) 21.dp else 24.dp
-        val playIcon = if (dense) 26.dp else 30.dp
+        val outer = if (!big) { if (dense) 38.dp else 40.dp } else if (dense) 46.dp else 50.dp
+        val inner = if (!big) { if (dense) 42.dp else 48.dp } else if (dense) 54.dp else 60.dp
+        val playSize = if (!big) { if (dense) 53.dp else 62.dp } else if (dense) 70.dp else 78.dp
+        val jumpIcon = if (dense) 20.dp else 22.dp
+        val skipIcon = if (dense) 25.dp else 28.dp
+        val playIcon = if (dense) 30.dp else 35.dp
         val gap = if (!big) { if (dense) 4.dp else 6.dp } else if (dense) 2.dp else 4.dp
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1570,7 +1570,19 @@ private fun Extras(
                         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                             Row(Modifier.width(260.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Slider(value = state.rate.coerceIn(0.25f, 4f), onValueChange = { onRate(it) }, valueRange = 0.25f..4f, modifier = Modifier.weight(1f))
-                                Text(rateText(state.rate), modifier = Modifier.clickable { onRate(1f) }.padding(8.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    rateText(state.rate),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier
+                                        .width(56.dp)
+                                        .clip(RoundedCornerShape(50))
+                                        .background(accent.copy(alpha = 0.18f))
+                                        .clickable { onRate(1f) }
+                                        .padding(vertical = 6.dp),
+                                )
                             }
                         }
                     }
