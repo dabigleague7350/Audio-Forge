@@ -357,33 +357,8 @@ fun WaveformSeekBar(
     val lastTick = remember { longArrayOf(Long.MIN_VALUE) }
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    // Momentum: a quick swipe keeps the bars scrolling and slows to a stop, like a list does.
-    val flingJob = remember { arrayOfNulls<Job>(1) }
-    val flingLast = remember { floatArrayOf(0f) }
-    val swipeTracker = remember { VelocityTracker() }
     // 1 = normal scrubbing; lower = finer, while the finger is held well above or below the bar.
     val finePrecision = remember { mutableFloatStateOf(1f) }
-    // Touching the bar during a fling catches it: land exactly where the bars had got to.
-    fun stopFling() {
-        val job = flingJob[0] ?: return
-        flingJob[0] = null
-        if (job.isActive) {
-            job.cancel()
-            display.floatValue = flingLast[0]
-            holdUntil[0] = System.nanoTime() + HOLD_NANOS
-            latestOnSeek(flingLast[0].toLong())
-            latestOnDrag(null)
-            scrubFx.floatValue = 0f
-            scrubFrom.floatValue = -1f
-        }
-    }
-    // A new song ends any fling that was still running on the old one.
-    LaunchedEffect(trackKey) {
-        flingJob[0]?.cancel()
-        flingJob[0] = null
-    }
-
     // Round 10: the gestures sit on the whole bar (bars AND the transport buttons laid over it), so a swipe that
     // starts on a button still scrubs; a plain tap on a button still presses it, the way a list item inside a
     // scrolling list still taps. Before, the five buttons covered most of the bar and a drag from them did nothing.
@@ -392,10 +367,9 @@ fun WaveformSeekBar(
         modifier = modifier
             .fillMaxWidth()
             .pointerInput(Unit) {
-                // No tap action: touching the bar only catches a running fling. Moving through the song takes a swipe.
+                // No tap action: touching the bar only marks the spot. Moving through the song takes a swipe.
                 detectTapGestures(
                     onPress = { offset ->
-                        stopFling()
                         touchX.floatValue = offset.x
                         tryAwaitRelease()
                         touchX.floatValue = -1f
@@ -408,8 +382,6 @@ fun WaveformSeekBar(
                 var shown = 0f
                 detectHorizontalDragGestures(
                     onDragStart = { start ->
-                        stopFling()
-                        swipeTracker.resetTracking()
                         finePrecision.floatValue = 1f
                         shown = display.floatValue
                         scrubFrom.floatValue = shown
@@ -418,7 +390,6 @@ fun WaveformSeekBar(
                     },
                     onHorizontalDrag = { change, amount ->
                         change.consume()
-                        swipeTracker.addPosition(change.uptimeMillis, change.position)
                         // Fine scrubbing: with the finger held well above or below the bar, the same swipe covers far less
                         // of the song, for landing on an exact spot. A tick tells you when the finer step starts.
                         // A fixed distance, not the bar's height: on a tall bar the finest step would fall off the screen.
@@ -445,50 +416,15 @@ fun WaveformSeekBar(
                     },
                     onDragEnd = {
                         touchX.floatValue = -1f
-                        val swipe = swipeTracker.calculateVelocity().x
-                        val precise = finePrecision.floatValue < 1f
                         finePrecision.floatValue = 1f
-                        if (!precise && abs(swipe) > 1100f && latestDuration > 0L) {
-                            // A quick swipe, let go: the bars keep going and slow to a stop (the faster the swipe, the further),
-                            // and the song seeks where they come to rest. Touching the bar again catches them.
-                            val msPerPx = MS_PER_BAR / PITCH_DP.dp.toPx()
-                            val songSpeed = (-swipe * msPerPx * SCRUB_GAIN).coerceIn(-60_000f, 60_000f)
-                            val startAt = latestDrag ?: shown
-                            flingLast[0] = startAt
-                            flingJob[0] = scope.launch {
-                                val glideOn = Animatable(0f)
-                                glideOn.animateDecay(songSpeed, exponentialDecay<Float>(frictionMultiplier = 2f)) {
-                                    val p = (startAt + value).coerceIn(0f, latestDuration.toFloat())
-                                    flingLast[0] = p
-                                    scrubFx.floatValue = (abs(this.velocity) / 90_000f).coerceIn(0f, 1f)
-                                    scrubDir.floatValue = if (this.velocity > 0f) -1f else 1f
-                                    val tick = (p / 5_000f).toLong()
-                                    if (tick != lastTick[0]) {
-                                        lastTick[0] = tick
-                                        haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
-                                    }
-                                    latestOnDrag(p)
-                                }
-                                val end = flingLast[0]
-                                scrubFx.floatValue = 0f
-                                display.floatValue = end
-                                holdUntil[0] = System.nanoTime() + HOLD_NANOS
-                                latestOnSeek(end.toLong())
-                                latestOnDrag(null)
-                                scrubFrom.floatValue = -1f
-                                flingJob[0] = null
-                            }
-                        } else {
-                            scrubFx.floatValue = 0f
-                            latestDrag?.let {
-                                // Stay where you let go until the player has arrived there.
-                                display.floatValue = it
-                                holdUntil[0] = System.nanoTime() + HOLD_NANOS
-                                latestOnSeek(it.toLong())
-                            }
-                            latestOnDrag(null)
-                            scrubFrom.floatValue = -1f
+                        // No momentum: the bars stop exactly where the finger left them.
+                        latestDrag?.let {
+                            display.floatValue = it
+                            holdUntil[0] = System.nanoTime() + HOLD_NANOS
+                            latestOnSeek(it.toLong())
                         }
+                        latestOnDrag(null)
+                        scrubFrom.floatValue = -1f
                     },
                     onDragCancel = {
                         scrubFx.floatValue = 0f
@@ -530,7 +466,7 @@ fun WaveformSeekBar(
         val currentBar = floor(shownMs / MS_PER_BAR).toInt()
         val halfBars = (centre / pitch).toInt() + 2
         // The loudness right at the playhead: the glow under it beats with the song.
-        val beat = if (isPlaying) heightAt(to, currentBar).coerceIn(0f, 1f) else 0f
+        val beat = if (isPlaying && latestDrag == null) heightAt(to, currentBar).coerceIn(0f, 1f) else 0f
         for (n in (currentBar - halfBars)..(currentBar + halfBars)) {
             val startMs = n * MS_PER_BAR
             val outside = n < 0 || (latestDuration > 0 && startMs > latestDuration)
@@ -661,6 +597,6 @@ private fun formatScrub(ms: Float): String {
 
 /** Distance between bars and the bar's own width: thin and dense. */
 private const val PITCH_DP = 6f
-private const val SCRUB_GAIN = 2.2f
+private const val SCRUB_GAIN = 1.5f
 private const val BAR_DP = 3.5f
 private const val HOLD_NANOS = 450_000_000L

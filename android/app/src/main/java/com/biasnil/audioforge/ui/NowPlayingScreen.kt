@@ -147,6 +147,7 @@ import com.biasnil.audioforge.ui.theme.isDark
 import com.biasnil.audioforge.ui.theme.themeStyle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -298,6 +299,12 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
             playback.seekTo(skipTargetMs)
         }
 
+        val coverSwipe = remember { Animatable(0f) }
+        val swipeScope = androidx.compose.runtime.rememberCoroutineScope()
+        // The title opens the song editor, the artist opens the artist's page.
+        fun editorFor(t: Track): (() -> Unit)? = if (t.isRadio) null else ({ onOpenPage(Page.SongEditor(t.uri)) })
+        fun artistFor(t: Track): (() -> Unit)? = if (t.isRadio || t.artist.isBlank()) null else ({ onOpenPage(Page.ArtistDetail(t.artist)) })
+
         val queue by playback.queueState.collectAsStateWithLifecycle()
         val counter = if (track.isRadio) null else {
             val at = queue.played.size + 1
@@ -425,18 +432,16 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                         label = "title",
                     ) { shown ->
                         val (title, subtitle) = nowPlayingText(shown, state.liveTitle)
-                        TitleBlock(title, subtitle, large = true, modifier = Modifier.fillMaxWidth())
+                        TitleBlock(title, subtitle, large = true, modifier = Modifier.fillMaxWidth(), onTitle = editorFor(shown), onArtist = artistFor(shown))
                     }
                 } else null,
             )
         }
         val bottomNav: @Composable () -> Unit = {
             BottomNav(
-                editEnabled = !track.isRadio,
                 albumEnabled = !track.isRadio,
                 onEqualizer = { onOpenPage(Page.Equalizer) },
                 onAlbum = { onOpenPage(Page.AlbumDetail(track.album)) },
-                onEdit = { onOpenPage(Page.SongEditor(track.uri)) },
                 // The minigames start from the dock now (the page closes this screen when a game begins).
                 gameEnabled = !track.isRadio,
                 onGame = { gamePicker = true },
@@ -543,7 +548,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             CoverImage(track, decodeSize = coverSize, modifier = Modifier.size(coverSize), cornerRadius = 20.dp)
                             val (title, subtitle) = nowPlayingText(track, state.liveTitle)
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                TitleBlock(title, subtitle, large = true, modifier = Modifier.fillMaxWidth())
+                                TitleBlock(title, subtitle, large = true, modifier = Modifier.fillMaxWidth(), onTitle = editorFor(track), onArtist = artistFor(track))
                                 extrasRow()
                             }
                         }
@@ -586,7 +591,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                         CoverImage(track, decodeSize = 56.dp, modifier = Modifier.size(56.dp))
                         Spacer(Modifier.width(12.dp))
                         val (title, subtitle) = nowPlayingText(track, state.liveTitle)
-                        TitleBlock(title, subtitle, large = false, modifier = Modifier.weight(1f))
+                        TitleBlock(title, subtitle, large = false, modifier = Modifier.weight(1f), onTitle = editorFor(track), onArtist = artistFor(track))
                     }
                     LyricsContent(
                         lyrics = lyrics,
@@ -624,6 +629,46 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                         )
                         Box(
                             modifier = Modifier.size(side)
+                                // Swipe left for the next song, right for the previous one. This sits before the
+                                // moving layer, so the finger's position doesn't shift under it.
+                                .pointerInput(Unit) {
+                                    var start = 0f // where the card was when the finger landed
+                                    var moved = 0f // how far the finger itself has travelled
+                                    val speed = androidx.compose.ui.input.pointer.util.VelocityTracker()
+                                    detectHorizontalDragGestures(
+                                        onDragStart = { start = coverSwipe.value; moved = 0f; speed.resetTracking() },
+                                        onHorizontalDrag = { change, amount ->
+                                            change.consume()
+                                            speed.addPosition(change.uptimeMillis, change.position)
+                                            moved += amount
+                                            val x = start + moved
+                                            swipeScope.launch { coverSwipe.snapTo(x) }
+                                        },
+                                        onDragCancel = { swipeScope.launch { coverSwipe.animateTo(0f) } },
+                                        onDragEnd = {
+                                            val width = size.width.toFloat()
+                                            val dx = moved
+                                            val v = speed.calculateVelocity().x
+                                            // A flick counts by its direction (flicking back cancels), a slow drag by its distance.
+                                            val skips = if (abs(v) > 900f) v * dx > 0f else abs(dx) > width * 0.25f
+                                            swipeScope.launch {
+                                                if (skips) {
+                                                    val forward = dx < 0f
+                                                    try {
+                                                        coverSwipe.animateTo(if (forward) -width else width, tween(140))
+                                                    } finally {
+                                                        // Also runs when another touch cuts the slide short, so no swipe is lost.
+                                                        slideDir = if (forward) 1 else -1
+                                                        if (forward) playback.next() else playback.previous()
+                                                    }
+                                                    coverSwipe.snapTo(if (forward) width else -width)
+                                                }
+                                                coverSwipe.animateTo(0f, tween(220, easing = FastOutSlowInEasing))
+                                            }
+                                        },
+                                    )
+                                }
+                                .graphicsLayer { translationX = coverSwipe.value }
                                 // Every picture size is the same rounded card with a soft shadow, never a faded edge.
                                 .shadow(14.dp, frameShape, clip = false, ambientColor = Color.Black, spotColor = Color.Black)
                                 .clip(frameShape)
@@ -711,7 +756,6 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                     // Portrait (Round 8): a slim header, the picture as a rounded card with air round it,
                     // then the song centred under it with its cover ribbon, the transport, the extra buttons
                     // and the dock. Nothing bleeds off the edges and nothing sits where it hides a control.
-                    val ink = MaterialTheme.colorScheme.onSurface
                     // Keep the player itself fixed to the viewport. The art receives only the flexible
                     // space left after the title, transport, extras and dock; it shrinks to fit instead
                     // of making the whole Now Playing screen scroll.
@@ -721,35 +765,38 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             .navigationBarsPadding()
                             .statusBarsPadding(),
                     ) {
-                        // Header: a clear "close" (chevron down) on the left, where the song sits in the
-                        // queue in the middle, the queue on the right. Both buttons are full 48dp targets.
+                        // Header: close, the album and queue place (tap for the album), Up next.
                         Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 10.dp, vertical = 2.dp),
+                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-                                Icon(AppIcons.ChevronRight, contentDescription = stringResource(R.string.back), tint = Color.White, modifier = Modifier.size(26.dp).rotate(90f))
+                            val glass = Modifier.size(44.dp).clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.26f))
+                            IconButton(onClick = onBack, modifier = glass) {
+                                Icon(AppIcons.ChevronRight, contentDescription = stringResource(R.string.back), tint = Color.White, modifier = Modifier.size(24.dp).rotate(90f))
                             }
-                            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    "NOW PLAYING",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Black,
-                                    letterSpacing = 1.8.sp,
-                                    color = ink.copy(alpha = 0.6f),
-                                )
-                                if (counter != null) {
+                            Box(Modifier.weight(1f).padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+                                Column(
+                                    Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(Color.Black.copy(alpha = 0.26f))
+                                        .clickable(enabled = !track.isRadio && track.album.isNotBlank()) { onOpenPage(Page.AlbumDetail(track.album)) }
+                                        .padding(horizontal = 18.dp, vertical = 5.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
                                     Text(
-                                        counter,
+                                        track.album.ifBlank { "Now Playing" },
                                         style = MaterialTheme.typography.labelLarge,
-                                        color = ink.copy(alpha = 0.85f),
-                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
+                                    if (counter != null) {
+                                        Text(counter, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.7f))
+                                    }
                                 }
                             }
-                            IconButton(onClick = { onOpenPage(Page.UpNext) }, modifier = Modifier.size(48.dp)) {
+                            IconButton(onClick = { onOpenPage(Page.UpNext) }, modifier = glass) {
                                 Icon(AppIcons.ListBullet, contentDescription = stringResource(R.string.up_next), tint = Color.White)
                             }
                         }
@@ -772,7 +819,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                                 label = "deckTitle",
                             ) { shown ->
                                 val (title, subtitle) = nowPlayingText(shown, state.liveTitle)
-                                TitleBlock(title, subtitle, large = true, modifier = Modifier.fillMaxWidth())
+                                TitleBlock(title, subtitle, large = true, modifier = Modifier.fillMaxWidth(), onTitle = editorFor(shown), onArtist = artistFor(shown))
                             }
                             transport(deckWave) { modeStrip(false) }
                             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { extrasRow() }
@@ -844,33 +891,45 @@ private fun TopBar(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun TitleBlock(title: String, artist: String, large: Boolean, modifier: Modifier = Modifier) {
-    val ink = Color.White
-    // No box behind the words: a soft shadow keeps them readable on any picture.
-    val shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.65f), Offset(0f, 2f), 8f)
+private fun TitleBlock(
+    title: String,
+    artist: String,
+    large: Boolean,
+    modifier: Modifier = Modifier,
+    onTitle: (() -> Unit)? = null,
+    onArtist: (() -> Unit)? = null,
+) {
+    val type = MaterialTheme.typography
     Column(
         modifier,
         horizontalAlignment = if (large) Alignment.CenterHorizontally else Alignment.Start,
-        verticalArrangement = Arrangement.spacedBy(if (large) 2.dp else 1.dp),
+        verticalArrangement = Arrangement.spacedBy(if (large) 4.dp else 2.dp),
     ) {
-        Text(
-            text = title,
-            style = (if (large) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium).copy(shadow = shadow),
-            fontWeight = FontWeight.Bold,
-            color = ink,
-            maxLines = 1,
-            modifier = Modifier.padding(horizontal = if (large) 14.dp else 8.dp).basicMarquee(),
+        TitleButton(title, if (large) type.titleLarge else type.titleMedium, FontWeight.Bold, AppIcons.Cut, onTitle)
+        TitleButton(
+            artist.ifEmpty { stringResource(R.string.unknown_artist) },
+            if (large) type.bodyLarge else type.bodyMedium,
+            FontWeight.SemiBold,
+            AppIcons.ChevronRight,
+            onArtist,
         )
-        Text(
-            text = artist.ifEmpty { stringResource(R.string.unknown_artist) },
-            style = (if (large) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium).copy(shadow = shadow),
-            color = ink.copy(alpha = 0.92f),
-            fontWeight = if (large) FontWeight.SemiBold else FontWeight.Normal,
-            maxLines = 1,
-            modifier = Modifier.padding(horizontal = if (large) 14.dp else 8.dp).basicMarquee(),
-        )
+    }
+}
+
+/** One line of the song's name; a pill with a small icon when it opens something. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun TitleButton(text: String, style: androidx.compose.ui.text.TextStyle, weight: FontWeight, icon: ImageVector, onClick: (() -> Unit)?) {
+    val pill = if (onClick == null) Modifier else Modifier
+        .clip(RoundedCornerShape(50))
+        .background(Color.Black.copy(alpha = 0.26f))
+        .clickable(onClick = onClick)
+    Row(pill.padding(horizontal = 14.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(text, style = style, fontWeight = weight, color = Color.White, maxLines = 1, modifier = Modifier.weight(1f, fill = false).basicMarquee())
+        if (onClick != null) {
+            Icon(icon, contentDescription = null, tint = Color.White.copy(alpha = 0.65f), modifier = Modifier.padding(start = 6.dp).size(14.dp))
+        }
     }
 }
 
@@ -1341,11 +1400,9 @@ private fun ModeStrip(
 /** Equalizer, the song's album, and the song editor, in a bar along the bottom. */
 @Composable
 private fun BottomNav(
-    editEnabled: Boolean,
     albumEnabled: Boolean,
     onEqualizer: () -> Unit,
     onAlbum: () -> Unit,
-    onEdit: () -> Unit,
     gameEnabled: Boolean = true,
     onGame: () -> Unit = {},
     onFind: () -> Unit = {},
@@ -1373,7 +1430,6 @@ private fun BottomNav(
             .padding(horizontal = 4.dp, vertical = 1.dp),
     ) {
         Item(Modifier.weight(1f), AppIcons.Equalizer, stringResource(R.string.tab_equalizer), true, onEqualizer)
-        Item(Modifier.weight(1f), AppIcons.Cut, stringResource(R.string.editor_title), editEnabled, onEdit)
         Item(Modifier.weight(1f), AppIcons.Album, stringResource(R.string.tab_albums), albumEnabled, onAlbum)
         Item(Modifier.weight(1f), AppIcons.Search, "Find", true, onFind)
         Item(Modifier.weight(1f), AppIcons.Gamepad, "Games", gameEnabled, onGame)
