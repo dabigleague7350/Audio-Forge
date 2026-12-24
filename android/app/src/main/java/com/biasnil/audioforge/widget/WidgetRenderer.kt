@@ -45,8 +45,8 @@ class WidgetArt(
         fun of(cover: Bitmap?): WidgetArt {
             if (cover == null) return NONE
             return WidgetArt(
-                cover = cover,
-                roundCover = circle(cover),
+                cover = clipped(cover, 0.14f),
+                roundCover = clipped(cover, 0.5f),
                 blurred = blurred(cover),
                 coverArgb = glassTint(cover.themeColor()?.toArgb() ?: cover.averageColor().toArgb()),
                 accentArgb = cover.themeColor()?.toArgb(),
@@ -62,14 +62,14 @@ class WidgetArt(
             return Color.HSVToColor(hsv)
         }
 
-        /** The cover centre-cropped to a circle (Standard). */
-        private fun circle(cover: Bitmap): Bitmap {
+        /** The cover centre-cropped to a square with rounded corners (0.5 makes a circle). */
+        private fun clipped(cover: Bitmap, corner: Float): Bitmap {
             val size = minOf(cover.width, cover.height)
             val out = createBitmap(size, size)
             val shader = BitmapShader(cover, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
                 setLocalMatrix(Matrix().apply { setTranslate(-(cover.width - size) / 2f, -(cover.height - size) / 2f) })
             }
-            Canvas(out).drawCircle(size / 2f, size / 2f, size / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.shader = shader })
+            Canvas(out).drawRoundRect(0f, 0f, size.toFloat(), size.toFloat(), size * corner, size * corner, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.shader = shader })
             return out
         }
 
@@ -113,15 +113,20 @@ class WidgetRenderer(private val context: Context) {
         val text = AppLanguage.localized(context)
         val views = RemoteViews(context.packageName, style.layout)
         val accent = accentArgb(background, art.accentArgb)
+        // Android 10/11 can't clip a widget, so a full-bleed picture would have square corners there.
+        val canClip = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
 
         if (style.has(WidgetPart.BlurredCover)) {
-            val blurred = art.blurred.takeIf { background == WidgetBackground.CoverColours }
+            val blurred = art.blurred.takeIf { background == WidgetBackground.CoverColours && canClip }
             if (blurred != null) views.setImageViewBitmap(R.id.widget_backdrop, blurred)
             views.setViewVisibility(R.id.widget_backdrop, if (blurred != null) View.VISIBLE else View.GONE)
         }
         // Coloured through widget_fill so Android 10/11 keep the rounded corners too.
-        val blurShows = style.has(WidgetPart.BlurredCover) && art.blurred != null && background == WidgetBackground.CoverColours
-        views.setInt(R.id.widget_fill, "setBackgroundColor", if (blurShows) 0 else backgroundArgb(background, art.coverArgb))
+        val blurShows = style.has(WidgetPart.BlurredCover) && art.blurred != null && background == WidgetBackground.CoverColours && canClip
+        val fill = if (blurShows) 0 else backgroundArgb(background, art.coverArgb)
+        // The fill is a rounded shape that gets tinted: a plain background colour would have square corners.
+        views.setInt(R.id.widget_fill, "setColorFilter", fill or 0xFF000000.toInt())
+        views.setInt(R.id.widget_fill, "setImageAlpha", fill ushr 24)
         views.setOnClickPendingIntent(android.R.id.background, openApp())
 
         if (style.has(WidgetPart.Title)) {

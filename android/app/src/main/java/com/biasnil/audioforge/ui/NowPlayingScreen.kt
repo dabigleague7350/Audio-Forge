@@ -208,12 +208,10 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
         // Small blurred copy of the playing video's frames, for the backdrop.
         val backdropFrames = remember { BackdropFrames() }
         var videoShowing by remember { mutableStateOf(false) }
-        // The playing video's width / height once known. The picture card takes this shape (16:9, 4:3, 9:16, ...)
-        // so the whole picture is visible. Double-tap the picture to fill the card and crop instead.
+        // The playing video's width / height once known.
         var videoAspect by remember { mutableStateOf(0f) }
         // A new wallpaper reports its own shape; until then the card follows the cover, not the last video.
         LaunchedEffect(videoUri) { videoAspect = 0f }
-        var fillPicture by rememberSaveable { mutableStateOf(false) }
         // Live wallpaper colours: while a video plays, the page's tint and accent are read off its frames
         // (the same small blurred copy that feeds the mirror backdrop), sampled about once a second and
         // eased between samples, so the background follows the video instead of the static cover.
@@ -305,9 +303,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
             val at = queue.played.size + 1
             if (queue.continuesAfter) "$at" else "$at/${at + queue.upcoming.size}"
         }
-        // With the waveform on, the transport buttons sit on top of it (the playhead is
-        // behind the play button); otherwise they go below the slider as before.
-        val controlsOnWaveform = !lyricsMode
+        // The transport buttons have their own row under the waveform and times.
         val controls: @Composable () -> Unit = {
             // A short or narrow screen (or a phone on its side) gets one size smaller everything, so the picture,
             // the waveform and the buttons all fit instead of the bars being squashed.
@@ -329,8 +325,8 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 onShuffle = playback::cycleShuffleMode,
                 onRepeat = playback::cycleRepeatMode,
                 dense = compact,
-                big = controlsOnWaveform,
-                showSecondary = !controlsOnWaveform,
+                big = !lyricsMode,
+                showSecondary = lyricsMode,
             )
         }
         // The seek bar and the transport buttons keep the same order in every language:
@@ -367,13 +363,12 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             skipPulse = skipPulse,
                             skipDirection = skipDirection,
                             skipTargetMs = skipTargetMs,
-                            overlay = if (controlsOnWaveform && showWaveform) controls else null,
                             footer = { TimeRow(state, seekUi, positionState) },
                         )
                     }
                     if (state.isLongTrack && !track.isRadio) SkipButtons(onSkip = ::skip)
                     if (container.library.isAudiobook(track.uri)) BookBar(track, positionState.value, onOpenPage)
-                    if (!controlsOnWaveform || !showWaveform || track.isRadio) controls()
+                    controls()
                 }
             }
         }
@@ -609,9 +604,8 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 // The screen is cut in two. The upper half is only the picture: the live
                 // wallpaper (or the cover, or the visualizer), edge to edge. Everything else
                 // lives in the lower half.
-                // The waveform is the thing you look at (and swipe) while a song plays, so it takes a fifth of the screen;
-                // the square picture above gets what is left.
-                val deckWave = (maxHeight * 0.24f).coerceIn(124.dp, 210.dp)
+                // A slim waveform, so the square picture above gets most of the height.
+                val deckWave = (maxHeight * 0.075f).coerceIn(48.dp, 72.dp)
                 // Picture size (Settings > Wallpaper): 100% makes the card as large as the stage allows; less shrinks the
                 // cover, the live wallpaper or the visualizer (down to 55%), with the colours of the page around it.
                 val frameScale = (0.55f + 0.45f * settings.videoWallpaperSizePercent / 100f).coerceIn(0.55f, 1f)
@@ -622,27 +616,19 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                     contentAlignment = Alignment.Center,
                 ) {
                     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        val availableAspect = (maxWidth.value / maxHeight.value.coerceAtLeast(1f)).coerceAtLeast(0.1f)
-                        // The picture card is a perfect 1:1 square, as large as fits the stage. A video wallpaper is the one
-                        // exception: the card takes its shape, so none of the video is cut off. Double-tap fills the whole
-                        // stage and crops instead.
-                        val boxW = maxWidth * frameScale
-                        val boxH = maxHeight * frameScale
-                        val boxAspect = (boxW.value / boxH.value.coerceAtLeast(1f)).coerceAtLeast(0.1f)
-                        val videoOn = videoUri != null && videoShowing && videoAspect > 0f
-                        val shapeAspect = if (fillPicture) boxAspect else 1f
-                        val targetW = if (shapeAspect > boxAspect) boxW else boxH * shapeAspect
-                        val targetH = if (shapeAspect > boxAspect) boxW / shapeAspect else boxH
-                        val cardW by animateDpAsState(targetW, tween(380, easing = FastOutSlowInEasing), label = "pictureWidth")
-                        val cardH by animateDpAsState(targetH, tween(380, easing = FastOutSlowInEasing), label = "pictureHeight")
+                        // Always a 1:1 square, as large as the stage allows, whatever the cover or video shape.
+                        val side by animateDpAsState(
+                            minOf(maxWidth, maxHeight) * frameScale,
+                            tween(380, easing = FastOutSlowInEasing),
+                            label = "pictureSide",
+                        )
                         Box(
-                            modifier = Modifier.size(cardW, cardH)
+                            modifier = Modifier.size(side)
                                 // Every picture size is the same rounded card with a soft shadow, never a faded edge.
                                 .shadow(14.dp, frameShape, clip = false, ambientColor = Color.Black, spotColor = Color.Black)
                                 .clip(frameShape)
                                 .pointerInput(track.uri) {
                                     detectTapGestures(
-                                        onDoubleTap = { fillPicture = !fillPicture },
                                         onLongPress = { if (!track.isRadio) trackActions.showMenu(track) },
                                     )
                                 },
@@ -706,7 +692,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 if (landscape) {
                     // Picture on the left, the whole player on the right.
                     stage(Modifier.align(Alignment.CenterStart).statusBarsPadding().fillMaxHeight().fillMaxWidth(0.42f))
-                    val waveLand = ((maxHeight - 300.dp) * 0.9f).coerceIn(96.dp, 150.dp)
+                    val waveLand = (maxHeight - 352.dp).coerceIn(40.dp, 72.dp)
                     Column(
                         modifier = Modifier
                             .align(Alignment.CenterEnd)
@@ -1053,7 +1039,7 @@ private fun SkipButton(icon: ImageVector, description: String, onClick: () -> Un
 }
 
 /**
- * One glass button of the transport: a dark disc with a light rim and a sheen on top. It sinks while it is held (a
+ * One transport button: a flat, see-through black disc. It sinks while it is held (a
  * spring, so it overshoots on the way back) and [nudge] makes the icon hop toward where the button takes you.
  */
 @Composable
@@ -1082,15 +1068,7 @@ private fun TransportButton(
                 scaleY = press
             }
             .clip(CircleShape)
-            .background(Color.Black.copy(alpha = if (strong) 0.44f else 0.32f))
-            .background(
-                Brush.verticalGradient(
-                    0f to Color.White.copy(alpha = if (strong) 0.30f else 0.20f),
-                    0.52f to Color.White.copy(alpha = 0.04f),
-                    1f to Color.Transparent,
-                ),
-            )
-            .border(1.2.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.10f))), CircleShape)
+            .background(Color.Black.copy(alpha = if (strong) 0.55f else 0.40f))
             .pointerInput(Unit) { detectHorizontalDragGestures { change, _ -> change.consume() } }
             .clickable(interactionSource = interaction, indication = null) {
                 if (nudge != 0.dp) kicked = true
@@ -1435,14 +1413,15 @@ object NowPlayingExtras {
     const val WALLPAPER = "wallpaper"
     const val ROTATE = "rotate"
 
-    val all = listOf(SPEED, LYRICS, VISUALIZER, VOLUME)
+    val all = listOf(SPEED, LYRICS, VISUALIZER, WALLPAPER, ROTATE, VOLUME)
     val default = all
 
     /** Migrate the old Love slot to Volume, preserve the remaining order, and discard unknown entries. */
     fun resolve(saved: List<String>?): List<String> {
         if (saved == null) return default
         val migrated = saved.map { if (it == LOVE) VOLUME else it }.filter { it in all }.distinct()
-        return migrated.takeIf { it.isNotEmpty() } ?: default
+        // Layouts saved by older versions gain any button they don't list yet.
+        return (migrated + all).distinct()
     }
 }
 
@@ -1513,7 +1492,7 @@ private fun Extras(
                 NowPlayingExtras.SPEED -> {
                     // Any speed from 0.25× to 4×: a bar, not a list of fixed choices. Tap the number for 1×.
                     Column(
-                        Modifier.weight(2.4f).padding(start = 6.dp, end = 8.dp),
+                        Modifier.weight(2.1f).padding(start = 6.dp, end = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

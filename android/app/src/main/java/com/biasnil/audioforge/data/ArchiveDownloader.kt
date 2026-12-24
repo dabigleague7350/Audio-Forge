@@ -17,6 +17,13 @@ import java.net.URLEncoder
 object ArchiveDownloader {
     private const val MAX_BYTES = 200L * 1024 * 1024
 
+    /** The item's MP4 address, for previewing and cutting without downloading all of it. */
+    suspend fun streamUrl(identifier: String): String = withContext(Dispatchers.IO) {
+        require(identifier.matches(Regex("[A-Za-z0-9._-]{1,200}"))) { "That is not a valid Internet Archive item." }
+        val name = pickFile(identifier) ?: throw IOException("This item has no MP4 that can be used. Try another result.")
+        "https://archive.org/download/$identifier/" + name.split('/').joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
+    }
+
     suspend fun download(identifier: String, workDir: File, onProgress: (Float) -> Unit): File = withContext(Dispatchers.IO) {
         require(identifier.matches(Regex("[A-Za-z0-9._-]{1,200}"))) { "That is not a valid Internet Archive item." }
         workDir.deleteRecursively()

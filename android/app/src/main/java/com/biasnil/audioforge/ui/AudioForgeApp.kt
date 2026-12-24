@@ -51,6 +51,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.item
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
@@ -1089,24 +1090,27 @@ private fun LibraryScreen(onOpenPage: (Page) -> Unit, onRequestAudioPermission: 
 
 private const val MORE_KEY = "More"
 
-/**
- * The More tab: the pages that don't fit in the bar and every part of Settings, in one list from A to Z (by the name
- * shown, in the app's language), two tiles to a line. A letter marks where each one starts, and one search field at
- * the top finds pages and settings alike.
- */
+/** A visually separated destination group on the More page. */
+private data class MoreGridSection(
+    val key: String,
+    val title: String,
+    val entries: List<MoreEntry>,
+)
+
+/** Maps a destination key to its stable LazyColumn row so a Language search can return to the right tile. */
+private fun moreLanguageRowIndex(sections: List<MoreGridSection>): Int {
+    var itemIndex = 0
+    for (section in sections) {
+        itemIndex++ // section heading
+        val languageEntry = section.entries.indexOfFirst { it.key == "language" }
+        if (languageEntry >= 0) return itemIndex + languageEntry / 2
+        itemIndex += (section.entries.size + 1) / 2
+    }
+    return -1
+}
+
 @Composable
 private fun MoreList(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit, onOpenPage: (Page) -> Unit) {
-    // Ordered by hue, so the colours flow down the page with the alphabet.
-    val palette = listOf(
-        Color(0xFF00B3C6), Color(0xFF3DB2FF), Color(0xFF4C8DFF), Color(0xFF7C6BFF),
-        Color(0xFF9C7BFF), Color(0xFFB45BFF), Color(0xFFFF6B9A), Color(0xFFEF5D6B),
-        Color(0xFFFF9F43), Color(0xFFFFC247), Color(0xFF39C08A), Color(0xFF2FBF8F),
-    )
-    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
-    val order = remember(locale) { java.text.Collator.getInstance(locale) }
-    val sameLetter = remember(locale) {
-        java.text.Collator.getInstance(locale).apply { strength = java.text.Collator.PRIMARY }
-    }
     val pages = tabs.filter { it != LibraryTab.Settings }.map { tab ->
         val title = stringResource(tab.title)
         MoreEntry("page-${tab.name}", title) { tint, modifier ->
@@ -1120,19 +1124,27 @@ private fun MoreList(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit, onOpe
             )
         }
     }
+
+    // Sorting uses stable destination keys, never localized titles, list indices or random values.
     val entries = (pages + moreSettingsEntries(onOpenPage))
-        .sortedWith(Comparator { a, b -> order.compare(a.title, b.title) })
-    val initials = entries.map { it.title.take(1).uppercase(locale) }
-    val lines = entries.indices.chunked(2)
+        .sortedWith(compareBy<MoreEntry> { MorePageLayout.orderIndex(it.key) }.thenBy { it.key })
+    val sections = MorePageLayout.sectionOrder.mapNotNull { sectionKey ->
+        val sectionEntries = entries.filter { MorePageLayout.sectionKey(it.key) == sectionKey }
+        if (sectionEntries.isEmpty()) null else MoreGridSection(
+            key = sectionKey,
+            title = MorePageLayout.sectionTitle(sectionKey),
+            entries = sectionEntries,
+        )
+    }
 
     var query by rememberSaveable { mutableStateOf("") }
-    /** Language was picked in the search: scroll to its tile once the list is back. */
+    /** Language was picked in the search: scroll to its actual row once the list is back. */
     var showLanguage by remember { mutableStateOf(false) }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
-    LaunchedEffect(showLanguage, query) {
+    val languageRowIndex = moreLanguageRowIndex(sections)
+    LaunchedEffect(showLanguage, query, languageRowIndex) {
         if (showLanguage && query.isBlank()) {
-            val line = lines.indexOfFirst { pair -> pair.any { entries[it].key == "language" } }
-            if (line >= 0) listState.scrollToItem(line)
+            if (languageRowIndex >= 0) listState.scrollToItem(languageRowIndex)
             showLanguage = false
         }
     }
@@ -1144,7 +1156,6 @@ private fun MoreList(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit, onOpe
             MoreSearchResults(
                 query = query,
                 tabs = tabs,
-                palette = palette,
                 onOpen = onOpen,
                 onOpenPage = onOpenPage,
                 onLanguage = { query = ""; showLanguage = true },
@@ -1155,24 +1166,29 @@ private fun MoreList(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit, onOpe
                 state = listState,
                 modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
-                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
             ) {
-                items(lines.size, key = { entries[lines[it].first()].key }) { line ->
-                    Row(
-                        Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Max),
-                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
-                    ) {
-                        lines[line].forEach { i ->
-                            val startsLetter = i == 0 || sameLetter.compare(initials[i], initials[i - 1]) != 0
-                            MoreAtoZCell(
-                                entry = entries[i],
-                                letter = if (startsLetter) initials[i] else null,
-                                tint = palette[i % palette.size],
-                                modifier = Modifier.weight(1f),
-                            )
+                sections.forEach { section ->
+                    item(key = "${section.key}-header") {
+                        MoreSectionHeader(section.title, section.entries.size)
+                    }
+                    section.entries.chunked(2).forEachIndexed { rowIndex, rowEntries ->
+                        item(key = "${section.key}-row-$rowIndex") {
+                            Row(
+                                Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Max),
+                                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
+                            ) {
+                                rowEntries.forEach { entry ->
+                                    MoreGridCell(
+                                        entry = entry,
+                                        tint = MorePageLayout.tintFor(entry.key),
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                                // Keep a one-tile final row aligned with the grid above it.
+                                if (rowEntries.size == 1) Spacer(Modifier.weight(1f))
+                            }
                         }
-                        // An odd tile out keeps the width of the ones above it.
-                        if (lines[line].size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
             }
@@ -1180,12 +1196,11 @@ private fun MoreList(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit, onOpe
     }
 }
 
-/** What typing in More's search shows: the pages whose name or line matches, then the settings that match. */
+/** Search results retain the same curated page order and destination colours as the main More grid. */
 @Composable
 private fun MoreSearchResults(
     query: String,
     tabs: List<LibraryTab>,
-    palette: List<Color>,
     onOpen: (LibraryTab) -> Unit,
     onOpenPage: (Page) -> Unit,
     onLanguage: () -> Unit,
@@ -1193,8 +1208,9 @@ private fun MoreSearchResults(
 ) {
     val needle = query.trim().lowercase()
     val named = tabs.filter { it != LibraryTab.Settings }.map { it to stringResource(it.title) }
-    val pages = named.filter { (tab, name) -> name.lowercase().contains(needle) || moreCaption(tab).lowercase().contains(needle) }
-        .sortedBy { it.second.lowercase() }
+    val pages = named
+        .filter { (tab, name) -> name.lowercase().contains(needle) || moreCaption(tab).lowercase().contains(needle) }
+        .sortedWith(compareBy<Pair<LibraryTab, String>> { MorePageLayout.orderIndex("page-${it.first.name}") }.thenBy { it.first.name })
     androidx.compose.foundation.lazy.LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
@@ -1202,13 +1218,13 @@ private fun MoreSearchResults(
     ) {
         if (pages.isNotEmpty()) {
             item(key = "found-pages") { MoreSectionHeader("Pages", pages.size) }
-            items(pages.size, key = { "found-page-$it" }) { i ->
+            items(pages.size, key = { "found-page-${pages[it].first.name}" }) { i ->
                 val (tab, name) = pages[i]
                 MoreWideTile(
                     icon = tab.icon,
                     title = name,
                     caption = moreCaption(tab),
-                    tint = palette[i % palette.size],
+                    tint = MorePageLayout.tintFor("page-${tab.name}"),
                     onClick = { AeroSounds.play(AeroSounds.Kind.Tap); onOpen(tab) },
                 )
             }

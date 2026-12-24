@@ -106,7 +106,7 @@ class WidgetModelTest {
         val purple = 0xFF8020FF.toInt()
         assertEquals(WHITE_ARGB, accentArgb(WidgetBackground.CoverColours, purple))
         assertEquals(purple, accentArgb(WidgetBackground.Black, purple))
-        assertEquals(purple, accentArgb(WidgetBackground.Translucent, purple))
+        assertEquals(WHITE_ARGB, accentArgb(WidgetBackground.Translucent, purple))
         assertEquals(WHITE_ARGB, accentArgb(WidgetBackground.Black, null))
     }
 }

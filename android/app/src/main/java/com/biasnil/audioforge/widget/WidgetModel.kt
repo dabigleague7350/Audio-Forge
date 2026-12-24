@@ -181,15 +181,15 @@ const val DEFAULT_BACKGROUND_ARGB = 0xFF14688C.toInt()
 fun backgroundArgb(background: WidgetBackground, coverArgb: Int?): Int = when (background) {
     WidgetBackground.CoverColours -> coverArgb ?: DEFAULT_BACKGROUND_ARGB
     WidgetBackground.Black -> 0xFF000000.toInt()
-    WidgetBackground.Translucent -> 0x99000000.toInt()
+    WidgetBackground.Translucent -> ((coverArgb ?: DEFAULT_BACKGROUND_ARGB) and 0x00FFFFFF) or 0x99000000.toInt()
 }
 
 const val WHITE_ARGB = 0xFFFFFFFF.toInt()
 
 /**
  * The colour of shuffle-on, the progress bar and the lyric line: the cover's
- * accent [accentArgb] (as on Now Playing) over black or translucent, but white
- * over Cover colours, where the accent is too close to the background to read.
+ * accent [accentArgb] (as on Now Playing) over black, but white
+ * over the cover-coloured backgrounds, where the accent is too close to the background to read.
  */
 fun accentArgb(background: WidgetBackground, accentArgb: Int?): Int =
-    accentArgb?.takeIf { background != WidgetBackground.CoverColours } ?: WHITE_ARGB
+    accentArgb?.takeIf { background == WidgetBackground.Black } ?: WHITE_ARGB

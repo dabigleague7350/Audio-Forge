@@ -43,6 +43,8 @@ class WallpaperDraft(
     val hint: String?,
     /** Applies a finished cut to the song that was playing when the download was started. */
     val onSaved: (Uri) -> Unit,
+    /** Set when nothing is downloaded yet: the video is previewed and cut straight from this address. */
+    val streamUrl: String? = null,
 )
 
 /**
@@ -103,6 +105,7 @@ fun WallpaperDraftHost() {
     val open by WallpaperDrafts.dialogOpen.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var saving by remember { mutableStateOf(false) }
+    var progress by remember { mutableStateOf<Float?>(null) }
     var cutError by remember { mutableStateOf<String?>(null) }
     var applied by remember { mutableStateOf(false) }
 
@@ -120,7 +123,10 @@ fun WallpaperDraftHost() {
         cutError = null
         scope.launch {
             try {
-                val saved = VideoTrimmer.saveAsWallpaper(context, current.file, range)
+                progress = null
+                val saved = current.streamUrl?.let { url ->
+                    VideoTrimmer.saveFromStream(context, url, range?.first ?: 0L, range?.second ?: current.durationMs) { progress = it }
+                } ?: VideoTrimmer.saveAsWallpaper(context, current.file, range)
                 current.onSaved(saved)
                 applied = true
                 // The video stays for another cut until the tab is left.
@@ -138,7 +144,8 @@ fun WallpaperDraftHost() {
     if (open) {
         VideoCutDialog(
             durationMs = current.durationMs,
-            previewUri = Uri.fromFile(current.file).toString(),
+            previewUri = current.streamUrl ?: Uri.fromFile(current.file).toString(),
+            progress = progress,
             busy = saving,
             error = cutError,
             hint = current.hint,
@@ -149,14 +156,14 @@ fun WallpaperDraftHost() {
     } else {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
             Text(
-                if (applied) "Applied. The downloaded video is kept until you leave this tab, so you can cut another part."
-                else "A downloaded video is ready. It is kept until you leave this tab.",
+                if (applied) "Applied. You can pick another part until you leave this tab."
+                else "Your video is ready. It stays here until you leave this tab.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.primary,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { cutError = null; WallpaperDrafts.openDialog() }) { Text("Choose the part") }
-                TextButton(onClick = { applied = false; WallpaperDrafts.discard() }) { Text("Delete now") }
+                TextButton(onClick = { applied = false; WallpaperDrafts.discard() }) { Text("Dismiss") }
             }
         }
     }

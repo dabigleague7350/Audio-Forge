@@ -152,6 +152,24 @@ object YtDlp {
         return file
     }
 
+    /** The length in seconds and a direct MP4 address for [url]; nothing is downloaded. */
+    fun streamOf(url: String): Pair<Long, String> {
+        val request = YoutubeDLRequest(url.trim()).apply {
+            addOption("--no-playlist")
+            addOption("-f", "b[height<=720][ext=mp4][protocol^=http]/b[ext=mp4][protocol^=http]")
+            addOption("--print", "%(duration)s|%(url)s")
+        }
+        val line = try {
+            YoutubeDL.getInstance().execute(request, WALLPAPER_ID) { _, _, _ -> }.out
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            throw IllegalStateException(cleanMessage(e.message), e)
+        }.lines().firstOrNull { "|http" in it } ?: throw IllegalStateException("This video can't be previewed. Try another result.")
+        val seconds = line.substringBefore('|').toDoubleOrNull()?.toLong()
+            ?: throw IllegalStateException("This video's length is unknown (a live stream?). Try another result.")
+        return seconds to line.substringAfter('|').trim()
+    }
+
     fun cancelWallpaperVideo() {
         YoutubeDL.getInstance().destroyProcessById(WALLPAPER_ID)
     }

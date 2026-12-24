@@ -1,7 +1,6 @@
 package com.biasnil.audioforge.linkdownload
 
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -36,8 +35,8 @@ import java.util.UUID
 /**
  * In-app video importer for the GitHub build. It uses the existing bundled
  * yt-dlp/FFmpeg stack, accepts any supported extractor URL (not just YouTube),
- * saves the finished file into MediaStore, and returns a URI Track Fusion can
- * immediately assign as its global or per-album video wallpaper.
+ * keeps the finished video in app-private storage, and returns a URI Track Fusion
+ * can immediately assign as its global or per-album video wallpaper.
  */
 @Composable
 fun WallpaperVideoImporter(onSaved: (Uri) -> Unit) {
@@ -83,6 +82,8 @@ fun WallpaperVideoImporter(onSaved: (Uri) -> Unit) {
                         onSaved(saved)
                         status = "Downloaded and applied as the global Track Fusion wallpaper."
                         link = ""
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         error = (e.message ?: "The video could not be downloaded.").take(240)
                     } finally {
@@ -93,14 +94,6 @@ fun WallpaperVideoImporter(onSaved: (Uri) -> Unit) {
         ) {
             Text(if (busy) "Downloading…" else "Download & apply")
         }
-        OutlinedButton(
-            enabled = !busy,
-            onClick = {
-                runCatching {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(SUPPORTED_SITES_URL)))
-                }.onFailure { error = "No browser is available to open the supported-sites list." }
-            },
-        ) { Text("Supported sites") }
     }
     if (busy) {
         LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
@@ -130,61 +123,39 @@ fun WallpaperVideoDownloadButton(url: String, durationSeconds: Int?, onSaved: (U
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember(url) { mutableStateOf(false) }
-    var progress by remember(url) { mutableStateOf(0f) }
     var error by remember(url) { mutableStateOf<String?>(null) }
-    var applied by remember(url) { mutableStateOf(false) }
     val tooShort = durationSeconds != null && durationSeconds < MIN_FOOTAGE_SECONDS
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(
-                enabled = !busy && !tooShort,
-                onClick = {
-                    busy = true
-                    error = null
-                    applied = false
-                    scope.launch {
-                        val work = File(context.cacheDir, "wallpaper-video-import-${UUID.randomUUID()}")
-                        try {
-                            val file = withContext(Dispatchers.IO) {
-                                YtDlp.init(context)
-                                YtDlp.updateOnce(context)
-                                YtDlp.downloadWallpaperVideo(url, work, null) { value, _ -> progress = value }
-                            }
-                            val ms = withContext(Dispatchers.IO) { com.biasnil.audioforge.data.VideoTrimmer.durationMs(file) }
-                            if (ms != null && ms < MIN_FOOTAGE_SECONDS * 1000L - 500L) {
-                                withContext(Dispatchers.IO) { work.deleteRecursively() }
-                                error = "That video only has ${ms / 1000} seconds of footage; a wallpaper needs at least $MIN_FOOTAGE_SECONDS."
-                            } else if (ms == null) {
-                                onSaved(com.biasnil.audioforge.data.VideoTrimmer.saveAsWallpaper(context, file, null))
-                                withContext(Dispatchers.IO) { work.deleteRecursively() }
-                                applied = true
-                            } else {
-                                val hint = withContext(Dispatchers.IO) { com.biasnil.audioforge.data.VideoTrimmer.smoothnessNote(file) }
-                                com.biasnil.audioforge.ui.WallpaperDrafts.offer(
-                                    com.biasnil.audioforge.ui.WallpaperDraft(file = file, workDir = work, durationMs = ms, hint = hint) { saved ->
-                                        onSaved(saved)
-                                        applied = true
-                                    },
-                                )
-                            }
-                        } catch (e: kotlinx.coroutines.CancellationException) {
-                            withContext(Dispatchers.IO + kotlinx.coroutines.NonCancellable) { work.deleteRecursively() }
-                            throw e
-                        } catch (e: Exception) {
-                            withContext(Dispatchers.IO) { work.deleteRecursively() }
-                            error = (e.message ?: "Download failed.").take(180)
-                        } finally {
-                            busy = false
+        OutlinedButton(
+            enabled = !busy && !tooShort,
+            onClick = {
+                busy = true
+                error = null
+                scope.launch {
+                    try {
+                        val (seconds, stream) = withContext(Dispatchers.IO) {
+                            YtDlp.init(context)
+                            YtDlp.updateOnce(context)
+                            YtDlp.streamOf(url)
                         }
+                        if (seconds < MIN_FOOTAGE_SECONDS) {
+                            throw IllegalStateException("That video only has $seconds seconds of footage; a wallpaper needs at least $MIN_FOOTAGE_SECONDS.")
+                        }
+                        val work = File(context.cacheDir, "wallpaper-video-import-${UUID.randomUUID()}")
+                        com.biasnil.audioforge.ui.WallpaperDrafts.offer(
+                            com.biasnil.audioforge.ui.WallpaperDraft(work, work, seconds * 1000, null, onSaved, stream),
+                        )
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        error = (e.message ?: "Preview failed.").take(180)
+                    } finally {
+                        busy = false
                     }
-                },
-            ) { Text(if (busy) "Downloading\u2026" else if (tooShort) "Under $MIN_FOOTAGE_SECONDS s: too short" else "Download & apply to this song") }
-        }
-        if (busy) {
-            LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
-            TextButton(onClick = { YtDlp.cancelWallpaperVideo() }) { Text("Cancel") }
-        }
-        if (applied) Text("Applied to this song.", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
+                }
+            },
+        ) { Text(if (busy) "Loading preview\u2026" else if (tooShort) "Under $MIN_FOOTAGE_SECONDS s: too short" else "Preview & pick a part") }
+        if (busy) TextButton(onClick = { YtDlp.cancelWallpaperVideo() }) { Text("Cancel") }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
     }
 }
@@ -221,19 +192,17 @@ private suspend fun importWallpaperVideo(
         if (extension !in setOf("mp4", "m4v", "mkv", "webm", "mov")) {
             throw IllegalStateException("Unsupported downloaded video format: .$extension")
         }
-        if (limitToFootage) {
-            val millis = runCatching {
-                val retriever = android.media.MediaMetadataRetriever()
-                try {
-                    retriever.setDataSource(video.absolutePath)
-                    retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
-                } finally {
-                    retriever.release()
-                }
-            }.getOrNull()
-            if (millis != null && millis < MIN_FOOTAGE_SECONDS * 1000L - 1500L) {
-                throw IllegalStateException("That video only has ${millis / 1000} seconds of footage; a wallpaper needs at least $MIN_FOOTAGE_SECONDS.")
+        val millis = runCatching {
+            val retriever = android.media.MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(video.absolutePath)
+                retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+            } finally {
+                retriever.release()
             }
+        }.getOrNull()
+        if (millis != null && millis < MIN_FOOTAGE_SECONDS * 1000L - 500L) {
+            throw IllegalStateException("That video only has ${millis / 1000} seconds of footage; a wallpaper needs at least $MIN_FOOTAGE_SECONDS.")
         }
         val folder = File(context.filesDir, "wallpapers").apply { mkdirs() }
         val kept = File(folder, "${UUID.randomUUID()}.$extension")
@@ -244,4 +213,3 @@ private suspend fun importWallpaperVideo(
     }
 }
 
-private const val SUPPORTED_SITES_URL = "https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md"

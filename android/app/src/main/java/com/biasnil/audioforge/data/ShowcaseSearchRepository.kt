@@ -1,6 +1,8 @@
 package com.biasnil.audioforge.data
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -9,7 +11,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
-/** One YouTube search result used by the in-app wallpaper/showcase finder. */
+/** One public video search result used by the in-app wallpaper/showcase finder. */
 data class ShowcaseVideo(
     val videoId: String,
     val title: String,
@@ -39,47 +41,77 @@ data class ShowcaseVideo(
 }
 
 /**
- * No-key search for publicly indexed YouTube videos. Results are parsed and displayed inside Track Fusion;
+ * No-key search across YouTube and Internet Archive. Results are parsed and displayed inside Track Fusion;
  * tapping Preview uses the app's own WebView overlay, not an external browser or YouTube app.
  */
 object ShowcaseSearchRepository {
     /**
-     * Tries the Internet Archive first (an open API that does not block apps and downloads as a plain file), then
-     * YouTube's own results page, then public Piped mirrors, so one broken route no longer means "never works".
+     * Searches YouTube and Internet Archive together. Results are balanced so Archive stays visible even when
+     * YouTube works; the Piped and Invidious mirrors are used only to fill gaps when the primary sources return
+     * too few matches.
      */
-    suspend fun search(query: String, limit: Int = 20): List<ShowcaseVideo> {
+    suspend fun search(query: String, limit: Int = 20): List<ShowcaseVideo> = coroutineScope {
         val clean = query.trim()
         require(clean.isNotEmpty()) { "Enter a song or level to search for." }
-        var failure: Exception? = null
-        val fetchLimit = maxOf(limit.coerceIn(1, 20), 15)
-        try {
-            val raw = searchYoutube(clean, 20)
-            // Best title matches first, then the rest in YouTube's own order.
-            val direct = (rankForQuery(clean, raw, limit) + raw).distinctBy { it.videoId }.take(limit.coerceIn(1, 20))
-            if (direct.isNotEmpty()) return direct
-        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { failure = e }
-        for (host in PIPED_HOSTS) {
-            try {
-                val found = rankForQuery(clean, searchPiped(host, clean, fetchLimit), limit)
-                if (found.isNotEmpty()) return found
-            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { failure = failure ?: e }
+        val wanted = limit.coerceIn(1, 20)
+        val fetchLimit = maxOf(wanted, 15)
+        val youtubeJob = async {
+            try { Result.success(searchYoutube(clean, 20)) }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { Result.failure(e) }
         }
-        // YouTube's search HTML is blocked on some mobile networks. Try public Invidious APIs too;
-        // each host is isolated so one dead mirror never prevents the remaining providers from working.
-        for (host in INVIDIOUS_HOSTS) {
-            try {
-                val found = rankForQuery(clean, searchInvidious(host, clean, fetchLimit), limit)
-                if (found.isNotEmpty()) return found
-            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { failure = failure ?: e }
+        val archiveJob = async {
+            try { Result.success(searchArchive(clean, fetchLimit)) }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { Result.failure(e) }
         }
-        try {
-            val archived = rankForQuery(clean, searchArchive(clean, fetchLimit), limit)
-            if (archived.isNotEmpty()) return archived
-        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { failure = e }
-        if (failure != null) throw IOException("Video search is unreachable right now (${failure.message}). Check the connection and try again.")
-        return emptyList()
-    }
+        val youtubeResult = youtubeJob.await()
+        val archiveResult = archiveJob.await()
+        val failures = ArrayList<Throwable>(2)
+        val youtubeRaw = youtubeResult.getOrElse { failures += it; emptyList() }
+        val archiveRaw = archiveResult.getOrElse { failures += it; emptyList() }
+        val youtubeRanked = (rankForQuery(clean, youtubeRaw, 20) + youtubeRaw).distinctBy { it.videoId }
+        val archiveRanked = (rankForQuery(clean, archiveRaw, 20) + archiveRaw).distinctBy { it.videoId }
+        val results = LinkedHashMap<String, ShowcaseVideo>()
+        fun addAll(items: List<ShowcaseVideo>) {
+            for (item in items) {
+                if (results.size >= wanted) break
+                results.putIfAbsent("${item.source}:${item.videoId}", item)
+            }
+        }
 
+        // Keep the results visually mixed: about half from each main source when both have matches.
+        val youtubeShare = (wanted + 1) / 2
+        addAll(youtubeRanked.take(youtubeShare))
+        addAll(archiveRanked)
+        addAll(youtubeRanked)
+
+        // Mirrors are fallback sources for YouTube; source + ID dedupes the same video across mirrors.
+        for (host in PIPED_HOSTS) {
+            if (results.size >= wanted) break
+            try {
+                addAll(rankForQuery(clean, searchPiped(host, clean, fetchLimit), wanted))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                failures += e
+            }
+        }
+        for (host in INVIDIOUS_HOSTS) {
+            if (results.size >= wanted) break
+            try {
+                addAll(rankForQuery(clean, searchInvidious(host, clean, fetchLimit), wanted))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                failures += e
+            }
+        }
+        if (results.isEmpty() && failures.isNotEmpty()) {
+            throw IOException("Video search is unreachable right now (${failures.first().message}). Check the connection and try again.")
+        }
+        results.values.take(wanted)
+    }
 
     /** Prefer titles that contain the searched game/song words; drop obvious unrelated results. */
     private fun rankForQuery(query: String, results: List<ShowcaseVideo>, limit: Int): List<ShowcaseVideo> {

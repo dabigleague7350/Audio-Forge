@@ -96,6 +96,12 @@ fun WallpapersTab(onOpenPage: (Page) -> Unit) {
                 TextButton(onClick = wallpapers::clearGlobal) { Text(stringResource(R.string.wallpaper_clear)) }
             }
         }
+        // The GitHub build exposes yt-dlp here for direct video URLs from supported third-party hosts.
+        // The Play build's LinkDownloadFeature stub intentionally renders nothing.
+        LinkDownloadFeature.WallpaperVideoImporter { uri ->
+            wallpapers.setGlobal(uri)
+            AeroSounds.play(AeroSounds.Kind.AlbumOpen)
+        }
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
         SectionHeader(stringResource(R.string.wallpaper_per_song))
         if (settings.wallpapers.isEmpty()) {
@@ -469,59 +475,39 @@ private fun showcaseTerm(raw: String): String =
 
 private const val MIN_WALLPAPER_SECONDS = 3
 
-/** Download & apply for an Internet Archive video: downloaded, then you choose which part of it to keep. */
+/** Preview an Internet Archive video, pick a part, and download only that part. */
 @Composable
 private fun ArchiveDownloadButton(identifier: String, onSaved: (Uri) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember(identifier) { mutableStateOf(false) }
-    var progress by remember(identifier) { mutableStateOf(0f) }
     var error by remember(identifier) { mutableStateOf<String?>(null) }
-    var applied by remember(identifier) { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
         OutlinedButton(
             enabled = !busy,
             onClick = {
                 busy = true
                 error = null
-                applied = false
                 scope.launch {
-                    val work = java.io.File(context.cacheDir, "archive-video-" + java.util.UUID.randomUUID())
                     try {
-                        val file = com.biasnil.audioforge.data.ArchiveDownloader.download(identifier, work) { progress = it }
-                        val ms = withContext(Dispatchers.IO) { com.biasnil.audioforge.data.VideoTrimmer.durationMs(file) }
-                        if (ms != null && ms < MIN_WALLPAPER_SECONDS * 1000L - 500L) {
-                            withContext(Dispatchers.IO) { work.deleteRecursively() }
-                            error = "That video only has ${ms / 1000} seconds of footage; a wallpaper needs at least $MIN_WALLPAPER_SECONDS."
-                        } else if (ms == null) {
-                            // Length unknown: keep the whole video, nothing to choose from.
-                            onSaved(com.biasnil.audioforge.data.VideoTrimmer.saveAsWallpaper(context, file, null))
-                            withContext(Dispatchers.IO) { work.deleteRecursively() }
-                            applied = true
+                        val stream = com.biasnil.audioforge.data.ArchiveDownloader.streamUrl(identifier)
+                        val ms = withContext(Dispatchers.IO) { com.biasnil.audioforge.data.VideoTrimmer.remoteDurationMs(stream) }
+                        if (ms == null || ms < MIN_WALLPAPER_SECONDS * 1000L) {
+                            error = "This video is too short or can't be previewed. Try another result."
                         } else {
-                            val hint = withContext(Dispatchers.IO) { com.biasnil.audioforge.data.VideoTrimmer.smoothnessNote(file) }
-                            // Kept (outside this row) until the Wallpapers tab is left.
-                            WallpaperDrafts.offer(
-                                WallpaperDraft(file = file, workDir = work, durationMs = ms, hint = hint) { saved ->
-                                    onSaved(saved)
-                                    applied = true
-                                },
-                            )
+                            val work = java.io.File(context.cacheDir, "archive-video-" + java.util.UUID.randomUUID())
+                            WallpaperDrafts.offer(WallpaperDraft(work, work, ms, null, onSaved, stream))
                         }
                     } catch (e: CancellationException) {
-                        withContext(Dispatchers.IO + kotlinx.coroutines.NonCancellable) { work.deleteRecursively() }
                         throw e
                     } catch (e: Exception) {
-                        withContext(Dispatchers.IO) { work.deleteRecursively() }
-                        error = (e.message ?: "Download failed.").take(180)
+                        error = (e.message ?: "Preview failed.").take(180)
                     } finally {
                         busy = false
                     }
                 }
             },
-        ) { Text(if (busy) "Downloading\u2026" else "Download & apply to this song") }
-        if (busy) androidx.compose.material3.LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
-        if (applied) Text("Applied to this song.", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
+        ) { Text(if (busy) "Loading preview\u2026" else "Preview & pick a part") }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
     }
 }

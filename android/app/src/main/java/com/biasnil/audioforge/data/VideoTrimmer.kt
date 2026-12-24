@@ -56,12 +56,13 @@ object VideoTrimmer {
         }
     }.getOrNull()
 
-    fun trim(source: File, target: File, startMs: Long, endMs: Long) {
+    /** [source] is a file path or an http(s) address; only the needed part of an address is fetched. */
+    fun trim(source: String, target: File, startMs: Long, endMs: Long, onProgress: (Float) -> Unit = {}) {
         require(endMs > startMs) { "The end of the cut must come after its start." }
         val rotation = runCatching {
             val retriever = MediaMetadataRetriever()
             try {
-                retriever.setDataSource(source.absolutePath)
+                retriever.setDataSource(source)
                 retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
             } finally {
                 retriever.release()
@@ -71,7 +72,7 @@ object VideoTrimmer {
         var muxer: MediaMuxer? = null
         var started = false
         try {
-            extractor.setDataSource(source.absolutePath)
+            extractor.setDataSource(source)
             muxer = MediaMuxer(target.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
             val outputTrack = HashMap<Int, Int>()
             for (i in 0 until extractor.trackCount) {
@@ -105,6 +106,7 @@ object VideoTrimmer {
                 val flags = if (extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0
                 info.set(0, read, (time - baseUs).coerceAtLeast(0L), flags)
                 muxer.writeSampleData(outputTrack.getValue(track), buffer, info)
+                onProgress(((time - startMs * 1000L).toFloat() / (endUs - startMs * 1000L)).coerceIn(0f, 1f))
                 extractor.advance()
             }
         } finally {
@@ -131,7 +133,7 @@ object VideoTrimmer {
         } else {
             val kept = File(folder, UUID.randomUUID().toString() + ".mp4")
             try {
-                trim(source, kept, rangeMs.first, rangeMs.second)
+                trim(source.absolutePath, kept, rangeMs.first, rangeMs.second)
             } catch (e: Exception) {
                 kept.delete()
                 throw IOException("This video's format can't be cut here. Use the whole video instead.")
@@ -139,4 +141,28 @@ object VideoTrimmer {
             Uri.fromFile(kept)
         }
     }
+
+    fun remoteDurationMs(url: String): Long? = runCatching {
+        val retriever = MediaMetadataRetriever()
+        try {
+            retriever.setDataSource(url, HashMap<String, String>())
+            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+        } finally {
+            retriever.release()
+        }
+    }.getOrNull()
+
+    /** Saves just [startMs]..[endMs] of an online video, without downloading the rest. */
+    suspend fun saveFromStream(context: Context, url: String, startMs: Long, endMs: Long, onProgress: (Float) -> Unit): Uri =
+        withContext(Dispatchers.IO) {
+            val folder = File(context.filesDir, "wallpapers").apply { mkdirs() }
+            val kept = File(folder, UUID.randomUUID().toString() + ".mp4")
+            try {
+                trim(url, kept, startMs, endMs, onProgress)
+            } catch (e: Exception) {
+                kept.delete()
+                throw IOException("Couldn't fetch that part. Check your connection, or try another result.")
+            }
+            Uri.fromFile(kept)
+        }
 }

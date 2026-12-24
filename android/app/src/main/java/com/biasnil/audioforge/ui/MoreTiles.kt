@@ -31,7 +31,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,12 +55,12 @@ internal fun MoreTile(
     Column(
         modifier
             .fillMaxWidth()
-            .heightIn(min = 132.dp)
+            .heightIn(min = 144.dp)
             .clip(shape)
             .background(glassColor())
             .background(Brush.linearGradient(listOf(tint.copy(alpha = 0.28f), Color.Transparent)))
             .aeroGloss(24.dp, strength = 0.65f)
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(16.dp),
     ) {
         Box(
@@ -79,7 +79,7 @@ internal fun MoreTile(
                 caption,
                 fontSize = 12.sp,
                 lineHeight = 15.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.94f),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -106,7 +106,7 @@ internal fun MoreWideTile(
             .background(glassColor())
             .background(Brush.linearGradient(listOf(tint.copy(alpha = 0.28f), Color.Transparent)))
             .aeroGloss(24.dp, strength = 0.65f)
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -123,39 +123,26 @@ internal fun MoreWideTile(
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (caption.isNotEmpty()) {
-                Text(caption, fontSize = 12.sp, lineHeight = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(caption, fontSize = 12.sp, lineHeight = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.94f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         Icon(AppIcons.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
-/** One tile of the More page, page or setting alike, so the whole page can be put in order by [title]. */
+/** One tile of the More page, page or setting alike, ordered by its stable destination key. */
 internal class MoreEntry(
     val key: String,
     val title: String,
     val tile: @Composable (tint: Color, modifier: Modifier) -> Unit,
 )
 
-/** A tile of More's A to Z list; [letter] marks the first tile under each letter. */
+/** A cell in More's fixed two-column grid. */
 @Composable
-internal fun MoreAtoZCell(entry: MoreEntry, letter: String?, tint: Color, modifier: Modifier = Modifier) {
+internal fun MoreGridCell(entry: MoreEntry, tint: Color, modifier: Modifier = Modifier) {
     Box(modifier) {
         // Both tiles of a line are as tall as the taller one.
         entry.tile(tint, Modifier.fillMaxHeight())
-        if (letter != null) {
-            Text(
-                letter,
-                color = readableInk().copy(alpha = 0.62f),
-                fontSize = 26.sp,
-                fontWeight = FontWeight.Black,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 23.dp, end = 18.dp)
-                    // A visual marker only: a screen reader already gets the tile's name.
-                    .clearAndSetSemantics {},
-            )
-        }
     }
 }
 
