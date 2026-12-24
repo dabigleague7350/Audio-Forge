@@ -340,19 +340,10 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
         // previous on the left, next on the right, time played on the left.
         val transport: @Composable (Dp, @Composable () -> Unit) -> Unit = { waveHeight, header ->
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                val panel = MaterialTheme.colorScheme.primary
-                val ink = MaterialTheme.colorScheme.onSurface
                 val seekUi = rememberSeekUi()
-                Column(
-                    Modifier
-                        // One rounded card holds the whole deck: the option buttons ([header]), the waveform with the
-                        // transport on it, and the times, with no gaps between separate pieces.
-                        .clip(RoundedCornerShape(34.dp))
-                        .background(Brush.verticalGradient(listOf(panel.copy(alpha = 0.30f), panel.copy(alpha = 0.05f))))
-                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.62f))
-                        .border(1.dp, ink.copy(alpha = 0.14f), RoundedCornerShape(34.dp))
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
-                ) {
+                // Tall enough (portrait): the transport buttons are mixed into the waveform.
+                val mix = showWaveform && waveHeight >= 80.dp
+                Column(Modifier.fillMaxWidth()) {
                     header()
                     if (track.isRadio) {
                         LiveBadge()
@@ -371,11 +362,12 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             skipDirection = skipDirection,
                             skipTargetMs = skipTargetMs,
                             footer = { TimeRow(state, seekUi, positionState) },
+                            overlay = if (mix) controls else null,
                         )
                     }
                     if (state.isLongTrack && !track.isRadio) SkipButtons(onSkip = ::skip)
                     if (container.library.isAudiobook(track.uri)) BookBar(track, positionState.value, onOpenPage)
-                    controls()
+                    if (!mix) controls()
                 }
             }
         }
@@ -455,14 +447,11 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
             Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
-                // Consume only pointer changes that child controls did not handle. This prevents
-                // blank portions of the full-screen player from activating the page underneath.
+                // This node being hit already shields the page underneath. Nothing is consumed here:
+                // consuming every movement cancelled swipes before they could start.
                 .pointerInput(Unit) {
                     awaitPointerEventScope {
-                        while (true) {
-                            val event = awaitPointerEvent(PointerEventPass.Main)
-                            event.changes.forEach { change -> if (!change.isConsumed) change.consume() }
-                        }
+                        while (true) awaitPointerEvent()
                     }
                 }
         ) {
@@ -513,8 +502,9 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
             Box(
                 Modifier.fillMaxSize().background(
                     Brush.verticalGradient(
-                        0.45f to Color.Transparent,
-                        1f to lerp(Color.Black, tint.copy(alpha = 1f), 0.22f).copy(alpha = 0.55f),
+                        0.5f to Color.Transparent,
+                        0.8f to Color.Black.copy(alpha = 0.6f),
+                        1f to Color.Black.copy(alpha = 0.92f),
                     ),
                 ),
             )
@@ -609,8 +599,8 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 // The screen is cut in two. The upper half is only the picture: the live
                 // wallpaper (or the cover, or the visualizer), edge to edge. Everything else
                 // lives in the lower half.
-                // A slim waveform, so the square picture above gets most of the height.
-                val deckWave = (maxHeight * 0.075f).coerceIn(48.dp, 72.dp)
+                // A tall waveform with the transport buttons on it.
+                val deckWave = (maxHeight * 0.125f).coerceIn(84.dp, 116.dp)
                 // Picture size (Settings > Wallpaper): 100% makes the card as large as the stage allows; less shrinks the
                 // cover, the live wallpaper or the visualizer (down to 55%), with the colours of the page around it.
                 val frameScale = (0.55f + 0.45f * settings.videoWallpaperSizePercent / 100f).coerceIn(0.55f, 1f)
@@ -765,44 +755,28 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             .navigationBarsPadding()
                             .statusBarsPadding(),
                     ) {
-                        // Header: close, the album and queue place (tap for the album), Up next.
+                        // Header: close, place in the queue, Up next.
                         Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                            Modifier.fillMaxWidth().height(36.dp).padding(horizontal = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            val glass = Modifier.size(44.dp).clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.26f))
-                            IconButton(onClick = onBack, modifier = glass) {
+                            IconButton(onClick = onBack, modifier = Modifier.size(36.dp)) {
                                 Icon(AppIcons.ChevronRight, contentDescription = stringResource(R.string.back), tint = Color.White, modifier = Modifier.size(24.dp).rotate(90f))
                             }
-                            Box(Modifier.weight(1f).padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
-                                Column(
-                                    Modifier
-                                        .clip(RoundedCornerShape(50))
-                                        .background(Color.Black.copy(alpha = 0.26f))
-                                        .clickable(enabled = !track.isRadio && track.album.isNotBlank()) { onOpenPage(Page.AlbumDetail(track.album)) }
-                                        .padding(horizontal = 18.dp, vertical = 5.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                ) {
-                                    Text(
-                                        track.album.ifBlank { "Now Playing" },
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.White,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    if (counter != null) {
-                                        Text(counter, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.7f))
-                                    }
-                                }
-                            }
-                            IconButton(onClick = { onOpenPage(Page.UpNext) }, modifier = glass) {
+                            Text(
+                                counter ?: "",
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = Color.White.copy(alpha = 0.85f),
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            )
+                            IconButton(onClick = { onOpenPage(Page.UpNext) }, modifier = Modifier.size(36.dp)) {
                                 Icon(AppIcons.ListBullet, contentDescription = stringResource(R.string.up_next), tint = Color.White)
                             }
                         }
                         BoxWithConstraints(
                             Modifier.fillMaxWidth().weight(1f).heightIn(min = 80.dp)
-                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             stage(Modifier.fillMaxSize())
@@ -906,30 +880,26 @@ private fun TitleBlock(
         horizontalAlignment = if (large) Alignment.CenterHorizontally else Alignment.Start,
         verticalArrangement = Arrangement.spacedBy(if (large) 4.dp else 2.dp),
     ) {
-        TitleButton(title, if (large) type.titleLarge else type.titleMedium, FontWeight.Bold, AppIcons.Cut, onTitle)
+        TitleButton(title, if (large) type.titleLarge else type.titleMedium, FontWeight.Bold, onTitle)
         TitleButton(
             artist.ifEmpty { stringResource(R.string.unknown_artist) },
             if (large) type.bodyLarge else type.bodyMedium,
             FontWeight.SemiBold,
-            AppIcons.ChevronRight,
             onArtist,
         )
     }
 }
 
-/** One line of the song's name; a pill with a small icon when it opens something. */
+/** One line of the song's name; a pill when it opens something. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun TitleButton(text: String, style: androidx.compose.ui.text.TextStyle, weight: FontWeight, icon: ImageVector, onClick: (() -> Unit)?) {
+private fun TitleButton(text: String, style: androidx.compose.ui.text.TextStyle, weight: FontWeight, onClick: (() -> Unit)?) {
     val pill = if (onClick == null) Modifier else Modifier
         .clip(RoundedCornerShape(50))
         .background(Color.Black.copy(alpha = 0.26f))
         .clickable(onClick = onClick)
     Row(pill.padding(horizontal = 14.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(text, style = style, fontWeight = weight, color = Color.White, maxLines = 1, modifier = Modifier.weight(1f, fill = false).basicMarquee())
-        if (onClick != null) {
-            Icon(icon, contentDescription = null, tint = Color.White.copy(alpha = 0.65f), modifier = Modifier.padding(start = 6.dp).size(14.dp))
-        }
     }
 }
 
@@ -1004,7 +974,7 @@ private fun ProgressBar(
                     onDrag = { dragPositionMs = it },
                     onSeek = seek,
                     activeColor = MaterialTheme.colorScheme.primary,
-                    inactiveColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f),
+                    inactiveColor = Color.White.copy(alpha = 0.45f),
                     barAreaHeight = waveHeight,
                     showPlayhead = overlay == null,
                     skipPulse = skipPulse,
@@ -1059,15 +1029,17 @@ private fun rememberSeekUi(): SeekUi {
 @Composable
 private fun TimeRow(state: PlaybackState, seekUi: SeekUi, position: State<Long>) {
     val shown = seekUi.shown(position.value)
+    val pill = Modifier.clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.65f)).padding(horizontal = 12.dp, vertical = 2.dp)
     Row(
         Modifier
             .fillMaxWidth()
             .padding(horizontal = 18.dp, vertical = 2.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(formatTime(shown), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = Color.White)
+        Text(formatTime(shown), modifier = pill, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = Color.White)
         Text(
             "-" + formatTime((state.durationMs - shown).coerceAtLeast(0)),
+            modifier = pill,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.ExtraBold,
             color = Color.White,
@@ -1127,8 +1099,7 @@ private fun TransportButton(
                 scaleY = press
             }
             .clip(CircleShape)
-            .background(Color.Black.copy(alpha = if (strong) 0.55f else 0.40f))
-            .pointerInput(Unit) { detectHorizontalDragGestures { change, _ -> change.consume() } }
+            .background(Color.Black.copy(alpha = if (strong) 0.90f else 0.80f))
             .clickable(interactionSource = interaction, indication = null) {
                 if (nudge != 0.dp) kicked = true
                 onClick()
@@ -1426,7 +1397,7 @@ private fun BottomNav(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.42f))
+            .background(Color.Black.copy(alpha = 0.6f))
             .padding(horizontal = 4.dp, vertical = 1.dp),
     ) {
         Item(Modifier.weight(1f), AppIcons.Equalizer, stringResource(R.string.tab_equalizer), true, onEqualizer)
@@ -1537,8 +1508,7 @@ private fun Extras(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(30.dp))
-            .background(Color.Black.copy(alpha = 0.30f))
-            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(30.dp))
+            .background(Color.Black.copy(alpha = 0.6f))
             .padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
