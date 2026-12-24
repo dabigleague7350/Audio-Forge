@@ -172,8 +172,8 @@ fun currentLyricText(lyrics: LyricsState, index: Int): String? {
     return synced.lines.getOrNull(index)?.text?.ifBlank { "♪" }
 }
 
-/** Fallback for Cover colours when the song has no cover: the app's dark window colour. */
-const val DEFAULT_BACKGROUND_ARGB = 0xFF1E1F22.toInt()
+/** Fallback for Cover colours when the song has no cover: the app's aqua blue. */
+const val DEFAULT_BACKGROUND_ARGB = 0xFF14688C.toInt()
 
 /** The widget's background colour; [coverArgb] is the cover's (darkened) colour, null without a cover. */
 fun backgroundArgb(background: WidgetBackground, coverArgb: Int?): Int = when (background) {

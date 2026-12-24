@@ -7,6 +7,7 @@ import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Rect
@@ -47,9 +48,18 @@ class WidgetArt(
                 cover = cover,
                 roundCover = circle(cover),
                 blurred = blurred(cover),
-                coverArgb = cover.averageColor().toArgb(),
+                coverArgb = glassTint(cover.themeColor()?.toArgb() ?: cover.averageColor().toArgb()),
                 accentArgb = cover.themeColor()?.toArgb(),
             )
+        }
+
+        /** A vivid mid-dark shade of the cover's colour: lively under the gloss, readable with white text. */
+        private fun glassTint(argb: Int): Int {
+            val hsv = FloatArray(3)
+            Color.colorToHSV(argb, hsv)
+            if (hsv[1] > 0.15f) hsv[1] = hsv[1].coerceAtLeast(0.65f)
+            hsv[2] = 0.52f
+            return Color.HSVToColor(hsv)
         }
 
         /** The cover centre-cropped to a circle (Standard). */
@@ -104,21 +114,14 @@ class WidgetRenderer(private val context: Context) {
         val views = RemoteViews(context.packageName, style.layout)
         val accent = accentArgb(background, art.accentArgb)
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            views.setColorStateList(
-                android.R.id.background, "setBackgroundTintList",
-                ColorStateList.valueOf(backgroundArgb(background, art.coverArgb)),
-            )
-        } else {
-            // Android 10/11 can't tint a RemoteViews background: a flat colour
-            // (square corners) is the closest thing.
-            views.setInt(android.R.id.background, "setBackgroundColor", backgroundArgb(background, art.coverArgb))
-        }
         if (style.has(WidgetPart.BlurredCover)) {
             val blurred = art.blurred.takeIf { background == WidgetBackground.CoverColours }
             if (blurred != null) views.setImageViewBitmap(R.id.widget_backdrop, blurred)
             views.setViewVisibility(R.id.widget_backdrop, if (blurred != null) View.VISIBLE else View.GONE)
         }
+        // Coloured through widget_fill so Android 10/11 keep the rounded corners too.
+        val blurShows = style.has(WidgetPart.BlurredCover) && art.blurred != null && background == WidgetBackground.CoverColours
+        views.setInt(R.id.widget_fill, "setBackgroundColor", if (blurShows) 0 else backgroundArgb(background, art.coverArgb))
         views.setOnClickPendingIntent(android.R.id.background, openApp())
 
         if (style.has(WidgetPart.Title)) {
