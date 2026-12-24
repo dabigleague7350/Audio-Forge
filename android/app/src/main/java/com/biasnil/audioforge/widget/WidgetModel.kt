@@ -91,6 +91,8 @@ data class WidgetSnapshot(
     val lyricLine: String? = null,
     /** A radio station: [title] is the station, [artist] what it says is playing ("" if nothing). */
     val isRadio: Boolean = false,
+    /** Set only for the remembered last song, before the queue is restored: where it stopped. */
+    val restingPositionMs: Long? = null,
 ) {
     val hasTrack: Boolean get() = trackUri != null
 }

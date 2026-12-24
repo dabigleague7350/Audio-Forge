@@ -173,21 +173,7 @@ class WidgetRenderer(private val context: Context) {
             views.setOnClickPendingIntent(R.id.widget_love, action(WidgetActionReceiver.ACTION_LOVE))
         }
 
-        if (style.has(WidgetPart.Progress)) {
-            views.setProgressBar(R.id.widget_progress, PROGRESS_MAX, progressOf(positionMs, snapshot.durationMs), false)
-            // Progress bar tint is Android 12+; older versions keep the default colour.
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                views.setColorStateList(R.id.widget_progress, "setProgressTintList", ColorStateList.valueOf(accent))
-            }
-            views.setChronometer(
-                R.id.widget_elapsed,
-                chronometerBase(SystemClock.elapsedRealtime(), positionMs),
-                null,
-                elapsedTicks(snapshot.isPlaying, snapshot.rate),
-            )
-            // In the Chronometer's own format ("01:35"), so the two times match.
-            views.setTextViewText(R.id.widget_duration, DateUtils.formatElapsedTime(snapshot.durationMs / 1000))
-        }
+        if (style.has(WidgetPart.Progress)) setProgress(views, snapshot, accent, positionMs)
 
         if (style.has(WidgetPart.Lyric)) {
             views.setTextViewText(R.id.widget_lyric, snapshot.lyricLine.orEmpty())
@@ -207,6 +193,28 @@ class WidgetRenderer(private val context: Context) {
             }
         }
         return views
+    }
+
+    /** Only the progress bar and the time, for the once-a-second update while playing. */
+    fun progress(style: WidgetStyle, snapshot: WidgetSnapshot, positionMs: Long): RemoteViews =
+        RemoteViews(context.packageName, style.layout).also { setProgress(it, snapshot, null, positionMs) }
+
+    private fun setProgress(views: RemoteViews, snapshot: WidgetSnapshot, accent: Int?, positionMs: Long) {
+        // A live station has no length: no bar and no times.
+        val shown = if (snapshot.isRadio) View.INVISIBLE else View.VISIBLE
+        listOf(R.id.widget_progress, R.id.widget_elapsed, R.id.widget_duration)
+            .forEach { views.setViewVisibility(it, shown) }
+        views.setProgressBar(R.id.widget_progress, PROGRESS_MAX, progressOf(positionMs, snapshot.durationMs), false)
+        // Progress bar tint is Android 12+; older versions keep the default colour.
+        if (accent != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            views.setColorStateList(R.id.widget_progress, "setProgressTintList", ColorStateList.valueOf(accent))
+        }
+        val ticking = elapsedTicks(snapshot.isPlaying, snapshot.rate)
+        views.setChronometer(R.id.widget_elapsed, chronometerBase(SystemClock.elapsedRealtime(), positionMs), null, ticking)
+        // A stopped Chronometer drifts when the launcher rebuilds the widget, so a paused time is plain text.
+        if (!ticking) views.setTextViewText(R.id.widget_elapsed, DateUtils.formatElapsedTime(positionMs / 1000))
+        // In the Chronometer's own format ("01:35"), so the two times match.
+        views.setTextViewText(R.id.widget_duration, DateUtils.formatElapsedTime(snapshot.durationMs / 1000))
     }
 
     private fun action(action: String): PendingIntent = PendingIntent.getBroadcast(

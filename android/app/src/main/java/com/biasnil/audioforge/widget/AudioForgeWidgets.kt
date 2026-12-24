@@ -28,8 +28,18 @@ private val Context.container: AppContainer get() = (applicationContext as Audio
  */
 abstract class AudioForgeWidget : AppWidgetProvider() {
     /** A widget was added, or the launcher restarted. */
-    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) =
-        context.container.widgets.refresh()
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        // Keeps the process alive until the widgets are drawn (it may have been started just for this).
+        val pending = goAsync()
+        val container = context.container
+        container.appScope.launch {
+            try {
+                container.widgets.redraw()
+            } finally {
+                pending.finish()
+            }
+        }
+    }
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) =
         context.container.widgets.backgrounds.remove(appWidgetIds)
@@ -67,15 +77,13 @@ class WidgetActionReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         val container = context.container
-        val playback = container.playback
         when (val action = intent.action) {
-            ACTION_SHUFFLE -> playback.cycleShuffleMode()
-            ACTION_LOVE -> playback.state.value.current?.let { container.songData.toggleFavorite(it.uri) }
-            ACTION_PLAY_PAUSE, ACTION_NEXT, ACTION_PREVIOUS -> {
+            ACTION_PLAY_PAUSE, ACTION_NEXT, ACTION_PREVIOUS, ACTION_SHUFFLE, ACTION_LOVE -> {
                 val pending = goAsync()
                 container.appScope.launch {
                     try {
-                        transport(context.applicationContext, container, action)
+                        if (action == ACTION_SHUFFLE || action == ACTION_LOVE) edit(container, action)
+                        else transport(context.applicationContext, container, action)
                     } finally {
                         pending.finish()
                     }
@@ -109,10 +117,7 @@ class WidgetActionReceiver : BroadcastReceiver() {
                 }
             }
             val playback = container.playback
-            // Right after the app starts, the last queue is still being restored (it waits for the library scan).
-            if (playback.state.value.current == null) {
-                withTimeoutOrNull(RESTORE_TIMEOUT_MS) { playback.state.first { it.current != null } }
-            }
+            awaitQueue(container)
             when (action) {
                 ACTION_PLAY_PAUSE -> playback.togglePlayPause()
                 ACTION_NEXT -> playback.next()
@@ -123,6 +128,25 @@ class WidgetActionReceiver : BroadcastReceiver() {
         } finally {
             MediaController.releaseFuture(future)
         }
+    }
+
+    /** Shuffle and the heart. These need the last queue too, but not the playback service. */
+    private suspend fun edit(container: AppContainer, action: String) {
+        awaitQueue(container)
+        val playback = container.playback
+        if (action == ACTION_SHUFFLE) {
+            playback.cycleShuffleMode()
+        } else {
+            playback.state.value.current?.let { container.songData.toggleFavorite(it.uri) }
+        }
+        // Both are written to disk a second later: stay alive until then.
+        delay(SAVE_MS)
+    }
+
+    /** Right after the app starts, the last queue is still being restored (it waits for the library scan). */
+    private suspend fun awaitQueue(container: AppContainer) {
+        if (container.playback.state.value.current != null) return
+        withTimeoutOrNull(RESTORE_TIMEOUT_MS) { container.playback.state.first { it.current != null } }
     }
 
     companion object {
@@ -138,5 +162,6 @@ class WidgetActionReceiver : BroadcastReceiver() {
         private const val CONNECT_TIMEOUT_MS = 2_000L
         private const val RESTORE_TIMEOUT_MS = 5_000L
         private const val HOLD_MS = 1_000L
+        private const val SAVE_MS = 1_500L
     }
 }
