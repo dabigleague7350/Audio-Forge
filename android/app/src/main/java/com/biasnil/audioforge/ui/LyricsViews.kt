@@ -199,7 +199,7 @@ fun FullLyricsPage(onBack: () -> Unit) {
     ) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(track.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(cleanTrackTitle(track.title, track.trackNumber), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 Text(
                     track.artist.ifEmpty { stringResource(R.string.unknown_artist) },
                     style = MaterialTheme.typography.bodyMedium,

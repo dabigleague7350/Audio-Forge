@@ -1122,6 +1122,9 @@ private fun SkipButton(icon: ImageVector, description: String, onClick: () -> Un
     }
 }
 
+/** The playback buttons and their icons are drawn at this share of their base size (6% under the old 0.95). */
+private const val CONTROL_SCALE = 0.893f
+
 /**
  * One transport button: a flat, see-through black disc. It sinks while it is held (a
  * spring, so it overshoots on the way back) and [nudge] makes the icon hop toward where the button takes you.
@@ -1235,13 +1238,13 @@ private fun Controls(
     fun Ghost(icon: ImageVector, description: String, tint: Color, onClick: () -> Unit) {
         Box(
             modifier = Modifier
-                .size((if (dense) 36.dp else 40.dp) * 0.95f)
+                .size((if (dense) 36.dp else 40.dp) * CONTROL_SCALE)
                 .clip(CircleShape)
                 .background(ghost)
                 .clickable(onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size((if (dense) 21.dp else 24.dp) * 0.95f))
+            Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size((if (dense) 21.dp else 24.dp) * CONTROL_SCALE))
         }
     }
 
@@ -1252,12 +1255,12 @@ private fun Controls(
         // song skips are a step bigger than the 3-second jumps, and play stays the biggest.
         // A live station has nothing to jump around in, so the 3-second jumps are left out there.
         val live = state.current?.isRadio == true
-        val outer = (if (!big) { if (dense) 38.dp else 40.dp } else if (dense) 46.dp else 50.dp) * 0.95f
-        val inner = (if (!big) { if (dense) 42.dp else 48.dp } else if (dense) 54.dp else 60.dp) * 0.95f
-        val playSize = (if (!big) { if (dense) 53.dp else 62.dp } else if (dense) 70.dp else 78.dp) * 0.95f
-        val jumpIcon = (if (dense) 20.dp else 22.dp) * 0.95f
-        val skipIcon = (if (dense) 25.dp else 28.dp) * 0.95f
-        val playIcon = (if (dense) 30.dp else 35.dp) * 0.95f
+        val outer = (if (!big) { if (dense) 38.dp else 40.dp } else if (dense) 46.dp else 50.dp) * CONTROL_SCALE
+        val inner = (if (!big) { if (dense) 42.dp else 48.dp } else if (dense) 54.dp else 60.dp) * CONTROL_SCALE
+        val playSize = (if (!big) { if (dense) 53.dp else 62.dp } else if (dense) 70.dp else 78.dp) * CONTROL_SCALE
+        val jumpIcon = (if (dense) 20.dp else 22.dp) * CONTROL_SCALE
+        val skipIcon = (if (dense) 25.dp else 28.dp) * CONTROL_SCALE
+        val playIcon = (if (dense) 30.dp else 35.dp) * CONTROL_SCALE
         val gap = if (!big) { if (dense) 4.dp else 6.dp } else if (dense) 2.dp else 4.dp
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1358,7 +1361,7 @@ private fun ModeStrip(
             modifier.clip(CircleShape)
                 .combinedClickable(enabled = enabled, onClick = onClick, onLongClick = onHold),
             contentAlignment = Alignment.Center,
-        ) { Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size(27.dp * 0.95f)) }
+        ) { Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size(27.dp * CONTROL_SCALE)) }
     }
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(

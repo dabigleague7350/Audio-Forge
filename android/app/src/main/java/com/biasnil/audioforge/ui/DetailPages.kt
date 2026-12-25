@@ -205,35 +205,27 @@ fun GroupPage(title: String, tracks: List<Track>, onBack: () -> Unit, onOpenPage
                                 textAlign = TextAlign.Center,
                             )
                         }
-                        Spacer(Modifier.height(10.dp))
-                        // Round 11: the five stripes that used to sit here were five colours sampled off
-                        // the artwork and read like a printing error. One soft bar, in the cover's own
-                        // dominant colour, fading at both ends: it ties the header to the sleeve without
-                        // inventing a palette.
-                        val cover by rememberCoverArt(lead, 200.dp)
-                        val glow = cover?.themeColor() ?: MaterialTheme.colorScheme.primary
-                        Box(
-                            Modifier
-                                .padding(bottom = 10.dp)
-                                .width(160.dp)
-                                .height(3.dp)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(
-                                    androidx.compose.ui.graphics.Brush.horizontalGradient(
-                                        listOf(androidx.compose.ui.graphics.Color.Transparent, glow.copy(alpha = 0.9f), androidx.compose.ui.graphics.Color.Transparent)
-                                    )
-                                ),
-                        )
+                        Spacer(Modifier.height(2.dp))
                         Text(
                             text = pluralStringResource(R.plurals.song_count, tracks.size, tracks.size),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(12.dp))
+                        // Albums also get Love (every song on it) and Add to playlist, at the two ends.
+                        val stats by container.songData.stats.collectAsStateWithLifecycle()
+                        val loved = albumPage && tracks.all { stats[it.uri]?.favorite == true }
                         PlayShuffleButtons(
                             onPlay = { playback.playQueue(tracks, 0, from = title) },
                             onShuffle = { playback.playShuffled(tracks, from = title) },
                             onQueue = { trackActions.addToQueue(tracks) },
+                            loved = loved,
+                            onLove = if (albumPage) {
+                                { container.songData.setFavorite(tracks.map { it.uri }, !loved) }
+                            } else null,
+                            onAddToPlaylist = if (albumPage) {
+                                { trackActions.addToPlaylist(tracks) }
+                            } else null,
                         )
                     }
                 }
@@ -251,6 +243,7 @@ fun GroupPage(title: String, tracks: List<Track>, onBack: () -> Unit, onOpenPage
                             onLongClick = { trackActions.showMenu(row.track) },
                             large = true,
                             number = if (UiPrefs.showTrackNumbers) row.number.takeIf { it > 0 } else null,
+                            albumNumber = row.number,
                         )
                     }
                 }

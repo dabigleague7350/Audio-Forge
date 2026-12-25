@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -96,22 +97,32 @@ fun nowPlayingText(track: Track, liveTitle: String?): Pair<String, String> {
     return when {
         station != null && liveTitle != null -> liveTitle to station.name
         station != null -> station.name to stringResource(R.string.radio_live)
-        else -> cleanTrackTitle(track.title) to track.artist.ifEmpty { stringResource(R.string.unknown_artist) }
+        else -> cleanTrackTitle(track.title, track.trackNumber) to track.artist.ifEmpty { stringResource(R.string.unknown_artist) }
     }
 }
 
 
 private val LEADING_TRACK_NUMBER = Regex("^\\s*(?:\\d{1,3}\\s*[-._):]+\\s*|0\\d\\s+)")
 
+/** A number with only a space after it ("10 Nocturne"), which is not always a track number. */
+private val LEADING_BARE_NUMBER = Regex("^\\s*(\\d{1,3})\\s+")
+
 /**
  * A song's name without a track number in front ("01 - Intro", "02. Intro",
- * "03 Intro" -> "Intro"). Plain names that start with a number ("7 Rings",
- * "1999") are kept, and so is the whole name if nothing would be left.
+ * "03 Intro" -> "Intro"). A bare number ("10 Intro") is only dropped when it is
+ * the song's own: [trackNumber] as tagged (disc * 1000 + track), or [albumNumber],
+ * its place on the album page. So "99 Luftballons" and "1999" are normally kept,
+ * and so is the whole name if nothing would be left.
  */
-fun cleanTrackTitle(title: String): String {
+fun cleanTrackTitle(title: String, trackNumber: Int = 0, albumNumber: Int? = null): String {
     if (!UiPrefs.stripNumbers) return title
-    val cleaned = title.replace(LEADING_TRACK_NUMBER, "").trim()
-    return if (cleaned.isEmpty()) title else cleaned
+    val prefix = LEADING_TRACK_NUMBER.find(title)
+        ?: LEADING_BARE_NUMBER.find(title)?.takeIf {
+            val number = it.groupValues[1].toInt()
+            number > 0 && (number == trackNumber % 1000 || number == albumNumber)
+        }
+    val cleaned = title.substring(prefix?.value?.length ?: 0).trim()
+    return cleaned.ifEmpty { title }
 }
 
 /** The see-through fill used for buttons, tiles and chips: a light veil over whatever is behind. */
@@ -154,6 +165,8 @@ fun TrackRow(
     large: Boolean = false,
     /** Album pages: the song's number in front; the playing song shows an equalizer icon instead. */
     number: Int? = null,
+    /** The song's place on its album, for spotting that number at the start of its name. */
+    albumNumber: Int? = number,
 ) {
     Column(
         modifier = modifier
@@ -203,7 +216,7 @@ fun TrackRow(
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    text = cleanTrackTitle(track.title),
+                    text = cleanTrackTitle(track.title, track.trackNumber, albumNumber),
                     style = when {
                         large -> MaterialTheme.typography.titleMedium
                         UiPrefs.rowSize >= 1 -> MaterialTheme.typography.titleMedium
@@ -762,21 +775,39 @@ fun InfoButton(text: String, title: String? = null, modifier: Modifier = Modifie
  * default blue family and did not match the cover's colour (a dull, wrong-coloured shuffle icon).
  */
 @Composable
-fun PlayShuffleButtons(onPlay: () -> Unit, onShuffle: () -> Unit, onQueue: (() -> Unit)? = null) {
+fun PlayShuffleButtons(
+    onPlay: () -> Unit,
+    onShuffle: () -> Unit,
+    onQueue: (() -> Unit)? = null,
+    loved: Boolean = false,
+    onLove: (() -> Unit)? = null,
+    onAddToPlaylist: (() -> Unit)? = null,
+) {
     val colors = MaterialTheme.colorScheme
     val veil = androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(
         containerColor = colors.onSurface.copy(alpha = 0.08f),
         contentColor = colors.onSurface,
     )
+    // With the outer buttons the row can hold five, so it shares out the width instead of using fixed gaps.
+    val spread = onLove != null || onAddToPlaylist != null
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = if (spread) Modifier.widthIn(max = 420.dp).fillMaxWidth() else Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
+        horizontalArrangement = if (spread) Arrangement.SpaceEvenly else Arrangement.Center,
     ) {
+        if (onLove != null) {
+            androidx.compose.material3.FilledIconButton(onClick = onLove, modifier = Modifier.size(48.dp), colors = veil) {
+                Icon(
+                    if (loved) AppIcons.Heart else AppIcons.HeartOutline,
+                    contentDescription = stringResource(if (loved) R.string.unlove else R.string.love),
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        }
         androidx.compose.material3.FilledIconButton(onClick = onShuffle, modifier = Modifier.size(56.dp), colors = veil) {
             Icon(AppIcons.Shuffle, contentDescription = stringResource(R.string.shuffle), modifier = Modifier.size(28.dp))
         }
-        Spacer(Modifier.width(24.dp))
+        if (!spread) Spacer(Modifier.width(24.dp))
         // Play: no fill, a ring in the accent colour.
         androidx.compose.material3.FilledIconButton(
             onClick = onPlay,
@@ -791,9 +822,14 @@ fun PlayShuffleButtons(onPlay: () -> Unit, onShuffle: () -> Unit, onQueue: (() -
             Icon(AppIcons.Play, contentDescription = stringResource(R.string.play), modifier = Modifier.size(40.dp))
         }
         if (onQueue != null) {
-            Spacer(Modifier.width(24.dp))
+            if (!spread) Spacer(Modifier.width(24.dp))
             androidx.compose.material3.FilledIconButton(onClick = onQueue, modifier = Modifier.size(56.dp), colors = veil) {
                 Icon(AppIcons.QueueMusic, contentDescription = stringResource(R.string.queue_add), modifier = Modifier.size(28.dp))
+            }
+        }
+        if (onAddToPlaylist != null) {
+            androidx.compose.material3.FilledIconButton(onClick = onAddToPlaylist, modifier = Modifier.size(48.dp), colors = veil) {
+                Icon(AppIcons.PlaylistAdd, contentDescription = stringResource(R.string.playlist_add_to_title), modifier = Modifier.size(24.dp))
             }
         }
     }

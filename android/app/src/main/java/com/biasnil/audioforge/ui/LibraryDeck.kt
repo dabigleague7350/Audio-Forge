@@ -311,7 +311,7 @@ fun SongDeckRow(
         val unknownArtist = stringResource(R.string.unknown_artist)
         Column(Modifier.weight(1f)) {
             Text(
-                text = cleanTrackTitle(track.title),
+                text = cleanTrackTitle(track.title, track.trackNumber),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,

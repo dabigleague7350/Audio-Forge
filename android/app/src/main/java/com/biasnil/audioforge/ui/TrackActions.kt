@@ -300,7 +300,7 @@ fun rememberTrackActions(
         } else {
             AlertDialog(
                 onDismissRequest = { menuTrackUri = null },
-                title = { Text(track.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                title = { Text(cleanTrackTitle(track.title, track.trackNumber), maxLines = 2, overflow = TextOverflow.Ellipsis) },
                 text = {
                     Column(Modifier.verticalScroll(rememberScrollState())) {
                         QueueMenuButtons(

@@ -2,9 +2,9 @@ package com.biasnil.audioforge.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -14,6 +14,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,6 +31,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+
+/** Services that can be searched for a song, by name and search address. */
+private val SEARCH_SERVICES = listOf(
+    "Apple Music" to "https://music.apple.com/search?term=",
+    "Spotify" to "https://open.spotify.com/search/",
+    "YouTube Music" to "https://music.youtube.com/search?q=",
+    "Amazon Music" to "https://music.amazon.com/search/",
+    "Deezer" to "https://www.deezer.com/search/",
+    "SoundCloud" to "https://soundcloud.com/search?q=",
+    "Bandcamp" to "https://bandcamp.com/search?q=",
+)
 
 /**
  * Track Fusion's in-app song discovery tool. It displays possible catalogue results here; they may
@@ -47,53 +61,61 @@ fun SourceLinkButtons(artist: String, title: String, modifier: Modifier = Modifi
             color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
             style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
         )
-        OutlinedButton(
-            enabled = !loading && title.isNotBlank(),
-            onClick = {
-                loading = true
-                error = null
-                results = null
-                scope.launch {
-                    try {
-                        results = container.metadata.searchSongs(title, artist, album)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        error = e.message ?: "Music search failed."
-                    } finally {
-                        loading = false
-                    }
+        fun searchHere() {
+            loading = true
+            error = null
+            results = null
+            scope.launch {
+                try {
+                    results = container.metadata.searchSongs(title, artist, album)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    error = e.message ?: "Music search failed."
+                } finally {
+                    loading = false
                 }
-            },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            if (loading) {
-                CircularProgressIndicator(Modifier.width(18.dp), strokeWidth = 2.dp)
-                Spacer(Modifier.width(9.dp))
             }
-            Text(if (loading) "Searching catalogues…" else "Find this song")
         }
 
-        NoDescription(
-            text = "Apple Music  ·  Deezer  ·  MusicBrainz",
-            style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
-            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        // The same words searched on each service itself: no matching needed, so nothing is missed by it.
-        val query = android.net.Uri.encode("$artist $title".trim())
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(
-                "Apple Music" to "https://music.apple.com/search?term=",
-                "Spotify" to "https://open.spotify.com/search/",
-                "YouTube Music" to "https://music.youtube.com/search?q=",
-                "Amazon Music" to "https://music.amazon.com/search/",
-                "Deezer" to "https://www.deezer.com/search/",
-                "SoundCloud" to "https://soundcloud.com/search?q=",
-                "Bandcamp" to "https://bandcamp.com/search?q=",
-            ).forEach { (name, address) ->
-                OutlinedButton(enabled = title.isNotBlank(), onClick = { InAppBrowser.open(address + query) }) { Text(name) }
+        // One button for every way of finding the song: matches listed here, or a search on a service itself.
+        var menuOpen by remember { mutableStateOf(false) }
+        Box(Modifier.fillMaxWidth()) {
+            OutlinedButton(
+                enabled = title.isNotBlank(),
+                onClick = { menuOpen = true },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                if (loading) {
+                    CircularProgressIndicator(Modifier.width(18.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(9.dp))
+                }
+                Text(if (loading) "Searching catalogues…" else "Find this song  ▾")
+            }
+            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                DropdownMenuItem(
+                    text = { Text("Show matches here") },
+                    enabled = !loading,
+                    onClick = {
+                        menuOpen = false
+                        searchHere()
+                    },
+                )
+                HorizontalDivider()
+                // The same words searched on the service itself: no matching needed, so nothing is missed by it.
+                val query = android.net.Uri.encode("$artist $title".trim())
+                SEARCH_SERVICES.forEach { (name, address) ->
+                    DropdownMenuItem(
+                        text = { Text(name) },
+                        onClick = {
+                            menuOpen = false
+                            InAppBrowser.open(address + query)
+                        },
+                    )
+                }
             }
         }
+
         error?.let {
             Text(it, color = androidx.compose.material3.MaterialTheme.colorScheme.error,
                 style = androidx.compose.material3.MaterialTheme.typography.bodySmall)

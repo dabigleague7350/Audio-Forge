@@ -318,7 +318,7 @@ private fun ContinueListeningCard(
                 fontWeight = FontWeight.Black,
                 letterSpacing = 1.3.sp,
             )
-            Text(track.title, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold,
+            Text(cleanTrackTitle(track.title, track.trackNumber), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold,
                 style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(track.artist.ifBlank { "Unknown artist" }, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -901,7 +901,7 @@ private fun MixPreviewDialog(preview: MixPreview, onPlay: () -> Unit, onAgain: (
                         CoverImage(track = track, decodeSize = 40.dp, cornerRadius = 8.dp, modifier = Modifier.size(40.dp))
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(track.title, style = MaterialTheme.typography.bodyMedium, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(cleanTrackTitle(track.title, track.trackNumber), style = MaterialTheme.typography.bodyMedium, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(track.artist, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
