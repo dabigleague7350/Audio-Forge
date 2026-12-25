@@ -1223,13 +1223,13 @@ private fun Controls(
     fun Ghost(icon: ImageVector, description: String, tint: Color, onClick: () -> Unit) {
         Box(
             modifier = Modifier
-                .size(if (dense) 36.dp else 40.dp)
+                .size((if (dense) 36.dp else 40.dp) * 0.95f)
                 .clip(CircleShape)
                 .background(ghost)
                 .clickable(onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size(if (dense) 21.dp else 24.dp))
+            Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size((if (dense) 21.dp else 24.dp) * 0.95f))
         }
     }
 
@@ -1240,12 +1240,12 @@ private fun Controls(
         // song skips are a step bigger than the 3-second jumps, and play stays the biggest.
         // A live station has nothing to jump around in, so the 3-second jumps are left out there.
         val live = state.current?.isRadio == true
-        val outer = if (!big) { if (dense) 38.dp else 40.dp } else if (dense) 46.dp else 50.dp
-        val inner = if (!big) { if (dense) 42.dp else 48.dp } else if (dense) 54.dp else 60.dp
-        val playSize = if (!big) { if (dense) 53.dp else 62.dp } else if (dense) 70.dp else 78.dp
-        val jumpIcon = if (dense) 20.dp else 22.dp
-        val skipIcon = if (dense) 25.dp else 28.dp
-        val playIcon = if (dense) 30.dp else 35.dp
+        val outer = (if (!big) { if (dense) 38.dp else 40.dp } else if (dense) 46.dp else 50.dp) * 0.95f
+        val inner = (if (!big) { if (dense) 42.dp else 48.dp } else if (dense) 54.dp else 60.dp) * 0.95f
+        val playSize = (if (!big) { if (dense) 53.dp else 62.dp } else if (dense) 70.dp else 78.dp) * 0.95f
+        val jumpIcon = (if (dense) 20.dp else 22.dp) * 0.95f
+        val skipIcon = (if (dense) 25.dp else 28.dp) * 0.95f
+        val playIcon = (if (dense) 30.dp else 35.dp) * 0.95f
         val gap = if (!big) { if (dense) 4.dp else 6.dp } else if (dense) 2.dp else 4.dp
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1346,7 +1346,7 @@ private fun ModeStrip(
             modifier.clip(CircleShape)
                 .combinedClickable(enabled = enabled, onClick = onClick, onLongClick = onHold),
             contentAlignment = Alignment.Center,
-        ) { Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size(27.dp)) }
+        ) { Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size(27.dp * 0.95f)) }
     }
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(
@@ -1356,7 +1356,7 @@ private fun ModeStrip(
         ) {
             // Without the title every button takes an equal share of the row: evenly spread, and they still fit a
             // narrow phone.
-            val slot = Modifier.size(if (center == null) 44.dp else 48.dp)
+            val slot = Modifier.size((if (center == null) 44.dp else 48.dp) * 0.95f)
             if (showNav) {
                 ModeIcon(AppIcons.ListBullet, stringResource(R.string.up_next), muted, slot, onClick = onUpNext)
             }

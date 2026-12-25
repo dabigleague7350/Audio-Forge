@@ -236,10 +236,12 @@ fun BubbleIntroOverlay() {
             // and then rises all the way past the top, a little quicker the higher it gets.
             val rise = local * b.travel
             val travel = (1f + b.start) * h + 2f * r
-            val y = h + r + b.start * h - rise * travel
+            // Near the end the stream scrambles: each bubble darts higher and aside by its own amount.
+            val scramble = smooth01((p - 0.7f) / 0.25f)
+            val y = h + r + b.start * h - rise * travel - scramble * ((b.phase * 7.3f) % 1f) * h * 0.18f
             if (y + r < -unit || y - r > h + unit) return@forEach
             val sway = sin(2.0 * PI * (p * b.freq + b.phase)).toFloat() * b.amp * unit * (0.6f + 0.6f * b.depth)
-            val x = b.x * w + sway + boil
+            val x = b.x * w + sway + boil + scramble * sin(b.phase * 40f + p * 9f) * 28f * unit
             if (x + r < 0f || x - r > w) return@forEach
             // Bubbles squish slightly as they rise and wobble, and pop out of sight at the very top.
             val wobble = sin(2.0 * PI * (p * 2.4f + b.phase)).toFloat() * 0.05f
