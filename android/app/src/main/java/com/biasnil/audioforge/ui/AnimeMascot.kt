@@ -154,8 +154,8 @@ fun AnimeMascot(modifier: Modifier = Modifier, onSay: (String?) -> Unit = {}) {
         beat.snapTo(0f)
         while (settings.mascotMotion) {
             val ms = if (playing) 420 else 1600
-            beat.animateTo(1f, androidx.compose.animation.core.tween(ms))
-            beat.animateTo(0f, androidx.compose.animation.core.tween(ms))
+            beat.animateTo(1f, MotionTokens.mascotTween(ms))
+            beat.animateTo(0f, MotionTokens.mascotTween(ms))
         }
     }
     androidx.compose.foundation.layout.Column(

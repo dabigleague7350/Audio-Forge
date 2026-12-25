@@ -916,7 +916,7 @@ internal fun CascadeButton(text: String, filled: Boolean, accent: Color, onClick
 @Composable
 internal fun CascadeResultCard(shown: BeatResult, accent: Color, onAgain: () -> Unit, onClose: () -> Unit) {
     val reveal = remember(shown) { Animatable(0f) }
-    LaunchedEffect(shown) { reveal.animateTo(1f, tween(900)) }
+    LaunchedEffect(shown) { reveal.animateTo(1f, MotionTokens.resultRevealTween()) }
     val appear = (reveal.value / 0.35f).coerceIn(0f, 1f)
     val rankIn = ((reveal.value - 0.15f) / 0.3f).coerceIn(0f, 1f)
     val shape = RoundedCornerShape(28.dp)

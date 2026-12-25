@@ -98,13 +98,13 @@ fun AquaBackground(
     val clock = infinite.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(60_000, easing = LinearEasing)),
+        animationSpec = infiniteRepeatable(tween(MotionTokens.ambientLoopMs, easing = LinearEasing)),
         label = "aquaClock",
     )
     val bubbleClock = infinite.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(240_000, easing = LinearEasing)),
+        animationSpec = infiniteRepeatable(tween(MotionTokens.bubbleLoopMs, easing = LinearEasing)),
         label = "aquaBubbles",
     )
 
@@ -465,13 +465,13 @@ fun EcoBackground(
     val clock = infinite.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(60_000, easing = LinearEasing)),
+        animationSpec = infiniteRepeatable(tween(MotionTokens.ambientLoopMs, easing = LinearEasing)),
         label = "ecoClock",
     )
     val bubbleClock = infinite.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(240_000, easing = LinearEasing)),
+        animationSpec = infiniteRepeatable(tween(MotionTokens.bubbleLoopMs, easing = LinearEasing)),
         label = "ecoBubbles",
     )
 

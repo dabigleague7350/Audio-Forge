@@ -231,25 +231,26 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
         val liveColour = if (videoUri != null && videoShowing && backdropFrames.live && !showVisualizer) videoColour else null
         val pageAccent by animateColorAsState(
             targetValue = liveColour ?: themeColor ?: MaterialTheme.colorScheme.primary,
-            animationSpec = tween(900),
+            animationSpec = MotionTokens.ambientLongTween(),
             label = "pageAccent",
         )
 
         // Which way the last song change went (+1 next / auto-advance, -1 previous), so
         // the title slides the right way. It resets itself a moment later.
         var slideDir by remember { mutableStateOf(1) }
-        LaunchedEffect(slideDir) {
+        LaunchedEffect(track.uri, slideDir) {
             if (slideDir != 1) {
-                delay(900)
+                delay(MotionTokens.directionHoldMs.toLong())
                 slideDir = 1
             }
         }
         val songChange: AnimatedContentTransitionScope<Track>.() -> ContentTransform = {
-            val dir = slideDir
-            // Bubble bloom: the new song swells into place while the old one expands and dissolves.
-            (fadeIn(tween(180, delayMillis = 50)) + scaleIn(tween(240, easing = FastOutSlowInEasing), initialScale = 0.85f) +
-                slideInHorizontally(tween<IntOffset>(240, easing = FastOutSlowInEasing)) { it * dir / 6 }) togetherWith
-                (fadeOut(tween(110)) + scaleOut(tween(160), targetScale = 1.08f))
+            val dir = slideDir.coerceIn(-1, 1)
+            (fadeIn(MotionTokens.contentTween()) +
+                scaleIn(MotionTokens.contentTween(), initialScale = 0.96f) +
+                slideInHorizontally(MotionTokens.contentTween()) { it * dir / 10 }) togetherWith
+                (fadeOut(MotionTokens.quickTween()) +
+                    scaleOut(MotionTokens.contentTween(), targetScale = 0.985f))
         }
 
         // Warm the covers of the songs on either side of this one, once its change has
@@ -480,7 +481,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
             // a blurred copy of the video fades in over it, like a mirror of the wallpaper.
             // Both change with a crossfade, never with a cut.
             val soft = remember(cover) { cover?.let { SoftBlur.fromCover(it) } }
-            Crossfade(targetState = soft, animationSpec = tween(350), label = "softCover", modifier = Modifier.fillMaxSize()) { image ->
+            Crossfade(targetState = soft, animationSpec = MotionTokens.ambientTween(), label = "softCover", modifier = Modifier.fillMaxSize()) { image ->
                 if (image != null) {
                     Image(
                         bitmap = image,
@@ -620,7 +621,17 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 // Picture size (Settings > Wallpaper): 100% makes the card as large as the stage allows; less shrinks the
                 // cover, the live wallpaper or the visualizer (down to 55%), with the colours of the page around it.
                 val frameScale = (0.55f + 0.45f * settings.videoWallpaperSizePercent / 100f).coerceIn(0.55f, 1f)
-                val frameShape = RoundedCornerShape(34.dp)
+                val playScale by animateFloatAsState(
+                            targetValue = if (state.isPlaying) 1f else MotionTokens.coverPausedScale,
+                            animationSpec = MotionTokens.pressSpring(),
+                            label = "coverPlayScale",
+                        )
+                        val cornerRadius by animateDpAsState(
+                            targetValue = if (state.isPlaying) MotionTokens.coverPlayingRadius else MotionTokens.coverPausedRadius,
+                            animationSpec = MotionTokens.stageTween(),
+                            label = "coverCornerRadius",
+                        )
+                        val frameShape = RoundedCornerShape(cornerRadius)
                 val stage: @Composable (Modifier) -> Unit = { outer ->
                 Box(
                     modifier = outer,
@@ -635,10 +646,14 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                         val original = showOriginalShape && !showVisualizer
                         val fullW = (maxWidth - 24.dp) * frameScale
                         val fullH = maxHeight * frameScale
-                        val boxW by animateDpAsState(if (original) minOf(fullW, fullH * ratio) else square, tween(220), label = "frameW")
-                        val boxH by animateDpAsState(if (original) minOf(fullW / ratio, fullH) else square, tween(220), label = "frameH")
+                        val boxW by animateDpAsState(if (original) minOf(fullW, fullH * ratio) else square, MotionTokens.contentTween(), label = "frameW")
+                        val boxH by animateDpAsState(if (original) minOf(fullW / ratio, fullH) else square, MotionTokens.contentTween(), label = "frameH")
                         Box(
                             modifier = Modifier.size(boxW, boxH)
+                                .graphicsLayer {
+                                    scaleX = playScale
+                                    scaleY = playScale
+                                }
                                 .pointerInput(track.uri) {
                                     var dy = 0f
                                     detectVerticalDragGestures(
@@ -673,7 +688,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                                                 if (skips) {
                                                     val forward = dx < 0f
                                                     try {
-                                                        coverSwipe.animateTo(if (forward) -width else width, tween(140))
+                                                        coverSwipe.animateTo(if (forward) -width else width, MotionTokens.quickTween())
                                                     } finally {
                                                         // Also runs when another touch cuts the slide short, so no swipe is lost.
                                                         slideDir = if (forward) 1 else -1
@@ -681,7 +696,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                                                     }
                                                     coverSwipe.snapTo(if (forward) width else -width)
                                                 }
-                                                coverSwipe.animateTo(0f, tween(220, easing = FastOutSlowInEasing))
+                                                coverSwipe.animateTo(0f, MotionTokens.contentTween())
                                             }
                                         },
                                     )
@@ -689,15 +704,12 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                                 .graphicsLayer {
                                     // The cover gathers into a floating bubble and fades; the next one inflates from it.
                                     val p = maxOf(abs(coverSwipe.value) / size.width.coerceAtLeast(1f), bloom.value).coerceAtMost(1f)
-                                    translationX = coverSwipe.value * 0.45f
-                                    translationY = -p * size.height * 0.06f
-                                    scaleX = 1f - p * 0.45f
+                                    translationX = coverSwipe.value * 0.82f
+                                    translationY = -p * size.height * 0.025f
+                                    scaleX = 1f - p * 0.08f
                                     scaleY = scaleX
-                                    alpha = 1f - p * p
-                                    if (p > 0.01f) {
-                                        clip = true
-                                        shape = RoundedCornerShape((p * 150f).toInt().coerceIn(11, 50))
-                                    }
+                                    alpha = 1f - p * 0.18f
+                                    // The shared dp-based frame clip below avoids per-frame integer radius snapping.
                                 }
                                 // Every picture size is the same rounded card with a soft shadow, never a faded edge.
                                 .shadow(14.dp, frameShape, clip = false, ambientColor = Color.Black, spotColor = Color.Black)
@@ -718,7 +730,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                         if (cover == null) StageArtPlaceholder(track.station?.name, state.isPlaying, Modifier.fillMaxSize())
                         // The cover is always underneath: it shows while a video loads, when a
                         // song has no video, and if a video can't play.
-                        Crossfade(targetState = cover, animationSpec = tween(160), label = "stageCover", modifier = Modifier.fillMaxSize()) { bitmap ->
+                        Crossfade(targetState = cover, animationSpec = MotionTokens.quickTween(), label = "stageCover", modifier = Modifier.fillMaxSize()) { bitmap ->
                             if (bitmap != null) {
                                 val image = remember(bitmap) { bitmap.asImageBitmap() }
                                 // A tiny copy, stretched over the whole card, is a soft wash of the cover's own colours.
@@ -1124,11 +1136,11 @@ private fun TransportButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val press by animateFloatAsState(if (pressed) 0.87f else 1f, spring(dampingRatio = 0.45f, stiffness = 600f), label = "transportPress")
+    val press by animateFloatAsState(if (pressed) 0.92f else 1f, MotionTokens.pressSpring(), label = "transportPress")
     var kicked by remember { mutableStateOf(false) }
     val hop by animateDpAsState(
         targetValue = if (kicked) nudge else 0.dp,
-        animationSpec = spring(dampingRatio = 0.5f, stiffness = 900f),
+        animationSpec = MotionTokens.transportSpring(),
         label = "transportHop",
         finishedListener = { kicked = false },
     )
@@ -1264,8 +1276,8 @@ private fun Controls(
                 AnimatedContent(
                     targetState = state.isPlaying,
                     transitionSpec = {
-                        (scaleIn(spring(dampingRatio = 0.5f, stiffness = 700f), initialScale = 0.4f) + fadeIn(tween(120))) togetherWith
-                            (scaleOut(tween(90), targetScale = 0.5f) + fadeOut(tween(90)))
+                        (scaleIn(MotionTokens.pressSpring(), initialScale = 0.72f) + fadeIn(MotionTokens.quickTween())) togetherWith
+                            (scaleOut(MotionTokens.quickTween(), targetScale = 0.88f) + fadeOut(MotionTokens.quickTween()))
                     },
                     label = "playPause",
                 ) { playing ->

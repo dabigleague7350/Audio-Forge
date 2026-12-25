@@ -121,15 +121,15 @@ internal object MinigameRun {
 
 /** Quick to start moving, very gentle to stop: the "smooth" feel of the page and player transitions. */
 /** How long a page takes to slide in or out. */
-internal const val PAGE_MS = 280
+internal const val PAGE_MS = MotionTokens.pageMs
 
 /** How long the Now Playing sheet takes to fall away: a little quicker than it rose. */
-internal const val SHEET_EXIT_MS = 240
+internal const val SHEET_EXIT_MS = MotionTokens.sheetExitMs
 
 /** How much of a song has to play before its BPM, key and genre are analysed automatically. */
 internal const val AUTO_ANALYSIS_AFTER_MS = 7_000L
 
-internal val SOFT_LANDING = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+internal val SOFT_LANDING = MotionTokens.softLanding
 
 /** Albums, artists and genres open with a richer chime; Now Playing is the big sparkle. */
 private fun openSoundFor(page: Page): AeroSounds.Kind = when (page) {
@@ -499,7 +499,7 @@ private fun AudioForgeAppContent(container: AppContainer, requestAudioPermission
                 // while drawing, so the animation never recomposes the library underneath.
                 val dim = animateFloatAsState(
                     targetValue = if (stack.isNotEmpty()) 0.28f else 0f,
-                    animationSpec = tween(durationMillis = PAGE_MS, easing = FastOutSlowInEasing),
+                    animationSpec = MotionTokens.pageFloatTween(),
                     label = "pagesDim",
                 )
                 Box(
@@ -557,7 +557,7 @@ private fun AudioForgeAppContent(container: AppContainer, requestAudioPermission
                 val previousSize = remember { intArrayOf(0) }
                 val returningToSheet = sheetOpen && stack.size < previousSize[0]
                 androidx.compose.runtime.SideEffect { previousSize[0] = stack.size }
-                val pageSlide = tween<IntOffset>(PAGE_MS, easing = FastOutSlowInEasing)
+                val pageSlide = MotionTokens.pageOffset()
                 AnimatedContent(
                     targetState = pageStack,
                     transitionSpec = {
@@ -570,7 +570,7 @@ private fun AudioForgeAppContent(container: AppContainer, requestAudioPermission
                                 (EnterTransition.None togetherWith slideOutHorizontally(pageSlide) { it })
                                     .apply { targetContentZIndex = -1f }
                             else -> // one page replaced by another: a quick cross-fade
-                                fadeIn(tween<Float>(140)) togetherWith fadeOut(tween<Float>(90))
+                                fadeIn(MotionTokens.quickTween()) togetherWith fadeOut(MotionTokens.quickTween())
                         }
                     },
                     modifier = Modifier.fillMaxSize().zIndex(if (returningToSheet && pageStack.isEmpty()) 2f else 0f),
@@ -626,7 +626,7 @@ private fun AudioForgeAppContent(container: AppContainer, requestAudioPermission
                     exit = if (stack.contains(Page.NowPlaying)) {
                         ExitTransition.None
                     } else {
-                        slideOutVertically(tween<IntOffset>(SHEET_EXIT_MS, easing = FastOutLinearInEasing)) { it }
+                        slideOutVertically(MotionTokens.sheetExitOffset()) { it }
                     },
                 ) {
                     val justOpened = remember { SystemClock.uptimeMillis() - openedAt[0] < 400L }

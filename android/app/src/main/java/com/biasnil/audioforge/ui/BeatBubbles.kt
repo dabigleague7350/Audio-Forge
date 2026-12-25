@@ -1394,7 +1394,7 @@ private fun BeatResultCard() {
     }
     // The card drops in, the rank letter slams down from big and the score counts up.
     val reveal = remember(shown) { Animatable(0f) }
-    LaunchedEffect(shown) { reveal.animateTo(1f, tween(900)) }
+    LaunchedEffect(shown) { reveal.animateTo(1f, MotionTokens.resultRevealTween()) }
     val appear = (reveal.value / 0.35f).coerceIn(0f, 1f)
     val rankIn = ((reveal.value - 0.15f) / 0.3f).coerceIn(0f, 1f)
     val shape = RoundedCornerShape(28.dp)

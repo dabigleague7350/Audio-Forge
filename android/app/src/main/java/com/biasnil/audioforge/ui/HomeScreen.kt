@@ -1013,7 +1013,7 @@ private fun ShortcutCard(card: QuickPlay, modifier: Modifier = Modifier) {
     val tint = card.tint ?: MaterialTheme.colorScheme.primary
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.96f else 1f, spring(), label = "shortcutPress")
+    val scale by animateFloatAsState(if (pressed) 0.97f else 1f, MotionTokens.pressSpring(), label = "shortcutPress")
     val shape = RoundedCornerShape(16.dp)
     Row(
         modifier

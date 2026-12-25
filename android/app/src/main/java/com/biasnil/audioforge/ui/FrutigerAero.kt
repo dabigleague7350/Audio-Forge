@@ -431,13 +431,13 @@ fun FrutigerAeroBackground(
     val clock = infinite.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(60_000, easing = LinearEasing)),
+        animationSpec = infiniteRepeatable(tween(MotionTokens.ambientLoopMs, easing = LinearEasing)),
     )
     // The bubbles move on a much longer loop, so they drift very slowly and reach an edge only rarely.
     val bubbleClock = infinite.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(240_000, easing = LinearEasing)),
+        animationSpec = infiniteRepeatable(tween(MotionTokens.bubbleLoopMs, easing = LinearEasing)),
     )
 
     // Layer 1: restore the older, richly textured Aero sky, then let the live scene and chosen
@@ -1135,7 +1135,7 @@ fun glassVeil(light: Boolean, pureBlack: Boolean): Color = when {
 fun BubbleField(modifier: Modifier = Modifier) {
     val moving = LocalBackdropAnimated.current
     val clock = rememberInfiniteTransition(label = "bubbleField")
-        .animateFloat(0f, 1f, infiniteRepeatable(tween(240_000, easing = LinearEasing)), label = "bubbleFieldClock")
+        .animateFloat(0f, 1f, infiniteRepeatable(tween(MotionTokens.bubbleLoopMs, easing = LinearEasing)), label = "bubbleFieldClock")
     val tb = if (moving) clock.value else 0f
     Canvas(modifier.fillMaxSize()) { drawBubbleField(AERO_BUBBLES, tb, moving) }
 }

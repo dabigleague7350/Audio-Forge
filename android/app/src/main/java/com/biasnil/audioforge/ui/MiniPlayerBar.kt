@@ -1,7 +1,17 @@
 package com.biasnil.audioforge.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,10 +30,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.border
 import androidx.compose.ui.input.pointer.pointerInput
@@ -43,6 +55,13 @@ fun MiniPlayerBar(state: PlaybackState, onOpenNowPlaying: () -> Unit, modifier: 
     val track = state.current ?: return
     val playback = LocalAppContainer.current.playback
     val position by rememberPlaybackPositionMs()
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed) 0.985f else 1f,
+        animationSpec = MotionTokens.pressSpring(),
+        label = "miniPlayerPress",
+    )
 
     // Round 9: the floating player is the same glass as the tab bar under it -- the sky, the cover or
     // the wallpaper shows straight through, with one hairline of light on top instead of a grey slab.
@@ -52,6 +71,10 @@ fun MiniPlayerBar(state: PlaybackState, onOpenNowPlaying: () -> Unit, modifier: 
         shadowElevation = 0.dp,
         modifier = modifier
             .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
             .padding(horizontal = 14.dp, vertical = 4.dp),
     ) {
         Box(
@@ -67,7 +90,7 @@ fun MiniPlayerBar(state: PlaybackState, onOpenNowPlaying: () -> Unit, modifier: 
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable(onClick = onOpenNowPlaying)
+                    .clickable(interactionSource = interaction, indication = null, onClick = onOpenNowPlaying)
                     .pointerInput(Unit) {
                         var dragged = 0f
                         detectVerticalDragGestures(
@@ -79,24 +102,38 @@ fun MiniPlayerBar(state: PlaybackState, onOpenNowPlaying: () -> Unit, modifier: 
                     .padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                CoverImage(track, decodeSize = 40.dp, modifier = Modifier.size(40.dp))
-                Spacer(Modifier.width(12.dp))
-                val (title, subtitle) = nowPlayingText(track, state.liveTitle)
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                AnimatedContent(
+                    targetState = track,
+                    contentKey = { it.uri },
+                    transitionSpec = {
+                        (fadeIn(MotionTokens.contentTween()) +
+                            slideInVertically(MotionTokens.contentTween()) { it / 5 }) togetherWith
+                            fadeOut(MotionTokens.quickTween())
+                    },
+                    modifier = Modifier.weight(1f),
+                    label = "miniPlayerTrack",
+                ) { shown ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CoverImage(shown, decodeSize = 40.dp, modifier = Modifier.size(40.dp))
+                        Spacer(Modifier.width(12.dp))
+                        val (title, subtitle) = nowPlayingText(shown, state.liveTitle)
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = title,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
                 }
                 // Previous, play/pause, next: always in this order, left to right.
                 androidx.compose.runtime.CompositionLocalProvider(
@@ -107,10 +144,21 @@ fun MiniPlayerBar(state: PlaybackState, onOpenNowPlaying: () -> Unit, modifier: 
                             Icon(AppIcons.SkipPrevious, contentDescription = stringResource(R.string.previous))
                         }
                         IconButton(onClick = playback::togglePlayPause) {
-                            Icon(
-                                imageVector = if (state.isPlaying) AppIcons.Pause else AppIcons.Play,
-                                contentDescription = stringResource(if (state.isPlaying) R.string.pause else R.string.play),
-                            )
+                            AnimatedContent(
+                                targetState = state.isPlaying,
+                                transitionSpec = {
+                                    (scaleIn(MotionTokens.pressSpring(), initialScale = 0.82f) +
+                                        fadeIn(MotionTokens.quickTween())) togetherWith
+                                        (scaleOut(MotionTokens.quickTween(), targetScale = 0.90f) +
+                                            fadeOut(MotionTokens.quickTween()))
+                                },
+                                label = "miniPlayerPlayPause",
+                            ) { playing ->
+                                Icon(
+                                    imageVector = if (playing) AppIcons.Pause else AppIcons.Play,
+                                    contentDescription = stringResource(if (playing) R.string.pause else R.string.play),
+                                )
+                            }
                         }
                         IconButton(onClick = playback::next) {
                             Icon(AppIcons.SkipNext, contentDescription = stringResource(R.string.next))

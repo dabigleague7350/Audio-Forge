@@ -315,7 +315,7 @@ fun WaveformSeekBar(
         toBars[0] = target
         morphRevision++
         morph.snapTo(0f)
-        morph.animateTo(1f, tween(durationMillis = 520, easing = FastOutSlowInEasing))
+        morph.animateTo(1f, MotionTokens.waveformMorphTween())
     }
     // A new song also dips the brightness a little and brings it back.
     val songFade = remember { Animatable(1f) }
@@ -324,7 +324,7 @@ fun WaveformSeekBar(
     LaunchedEffect(skipPulse) {
         if (skipPulse > 0) {
             skipMotion.snapTo(1f)
-            skipMotion.animateTo(0f, tween(durationMillis = 320, easing = FastOutSlowInEasing))
+            skipMotion.animateTo(0f, MotionTokens.skipPulseTween())
         }
     }
     LaunchedEffect(skipPulse, skipTargetMs) {
@@ -333,7 +333,7 @@ fun WaveformSeekBar(
             val target = skipTargetMs.coerceIn(0L, latestDuration).toFloat()
             holdUntil[0] = System.nanoTime() + 650_000_000L
             skipGlide.snapTo(0f)
-            skipGlide.animateTo(1f, tween(durationMillis = 240, easing = FastOutSlowInEasing)) {
+            skipGlide.animateTo(1f, MotionTokens.seekGlideTween()) {
                 display.floatValue = from + (target - from) * value
             }
             display.floatValue = target
@@ -341,7 +341,7 @@ fun WaveformSeekBar(
     }
     LaunchedEffect(trackKey) {
         songFade.snapTo(0.35f)
-        songFade.animateTo(1f, tween(durationMillis = 600, easing = FastOutSlowInEasing))
+        songFade.animateTo(1f, MotionTokens.ambientLongTween())
     }
 
     val path = remember { Path() }
@@ -588,7 +588,7 @@ fun WaveformSeekBar(
     if (overlay != null) {
         // The transport buttons fade back while you scrub or the bars are flinging, so the bars are what you see, and
         // they come back when you let go. (They stay tappable at any time.)
-        val overlayAlpha by animateFloatAsState(if (dragMs != null) 0.16f else 1f, tween(durationMillis = 200), label = "transportFade")
+        val overlayAlpha by animateFloatAsState(if (dragMs != null) 0.16f else 1f, MotionTokens.feedbackTween(), label = "transportFade")
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = overlayAlpha }, contentAlignment = androidx.compose.ui.Alignment.Center) {
             overlay()
         }

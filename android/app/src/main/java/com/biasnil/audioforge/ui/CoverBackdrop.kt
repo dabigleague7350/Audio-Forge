@@ -9,7 +9,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -23,6 +24,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import com.biasnil.audioforge.data.Track
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /**
@@ -45,15 +47,23 @@ fun CoverBackdrop(track: Track?, modifier: Modifier = Modifier) {
 
 @Composable
 private fun CoverShader(track: Track, dark: Boolean, page: Color) {
-    // The previous cover stays until the next one has loaded, so nothing blanks between songs.
+    // Keep the previous blur while a replacement is prepared off the main thread.
+    // A track with no artwork explicitly clears it instead of showing the previous song's cover.
     val cover by rememberCoverArt(track, decodeSize = 96.dp)
-    // The blur is worked out once per cover picture, off the main thread (a ~96 px copy: cheap).
-    val blurred by produceState<ImageBitmap?>(null, cover) {
-        val picture = cover ?: return@produceState
-        value = withContext(Dispatchers.Default) { SoftBlur.fromCover(picture) }
+    val blurred = remember { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(track.uri, cover) {
+        val picture = cover
+        if (picture == null) {
+            // Allow a just-selected track a short artwork lookup window; clear only if it stays missing.
+            delay(500L)
+            if (cover == null) blurred.value = null
+        } else {
+            val next = withContext(Dispatchers.Default) { SoftBlur.fromCover(picture) }
+            blurred.value = next
+        }
     }
     val saturated = remember { ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(1.05f) }) }
-    Crossfade(targetState = blurred, animationSpec = tween(350), label = "coverShader", modifier = Modifier.fillMaxSize()) { image ->
+    Crossfade(targetState = blurred.value, animationSpec = MotionTokens.ambientTween(), label = "coverShader", modifier = Modifier.fillMaxSize()) { image ->
         if (image != null) {
             Box(Modifier.fillMaxSize()) {
                 Image(
