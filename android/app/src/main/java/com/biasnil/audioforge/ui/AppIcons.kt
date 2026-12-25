@@ -250,7 +250,7 @@ object AppIcons {
     val Download = icon("Download", "M19,9h-4V3H9v6H5l7,7 7,-7zM5,18v2h14v-2H5z")
     val Radio = icon(
         "Radio",
-        "M12,7.2c-2.65,0-4.8,2.15-4.8,4.8 0,2.65 2.15,4.8 4.8,4.8 2.65,0 4.8-2.15 4.8-4.8 0-2.65-2.15-4.8-4.8-4.8zM12,9.5c1.38,0 2.5,1.12 2.5,2.5 0,1.38-1.12,2.5-2.5,2.5-1.38,0-2.5-1.12-2.5-2.5 0-1.38 1.12-2.5 2.5-2.5zM12,2.2c1.63,0 3.2.2 4.7.58.66.17 1.06.84.89,1.5-.17.66-.84,1.06-1.5.89-1.33-.33-2.71-.47-4.09-.47-1.38,0-2.76.15-4.09.47-.66.17-1.33-.23-1.5-.89-.17-.66.23-1.33.89-1.5C8.8,2.4 10.37,2.2 12,2.2zM3.1,6.9c.5-.45 1.27-.41 1.72.09.45.5.41 1.27-.09 1.72-.95.85-1.7,2.06-1.7,3.29 0,1.23.75,2.44 1.7,3.29.5.45.54,1.22.09,1.72-.45.5-1.22.54-1.72.09C1.86,15.98.8,14.4.8,12c0-2.4,1.06-3.98,2.3-5.1zM20.9,6.9c1.24,1.12,2.3,2.7,2.3,5.1 0,2.4-1.06,3.98-2.3,5.1-.5.45-1.27.41-1.72-.09-.45-.5-.41-1.27.09-1.72.95-.85 1.7-2.06 1.7-3.29 0-1.23-.75-2.44-1.7-3.29-.5-.45-.54-1.22-.09-1.72.45-.5 1.22-.54 1.72-.09z" +
+        "M3.24,6.15C2.51,6.43 2,7.17 2,8v12c0,1.1 0.89,2 2,2h16c1.11,0 2,-0.9 2,-2V8c0,-1.11 -0.89,-2 -2,-2H8.3" +
             "l8.26,-3.34L15.88,1 3.24,6.15zM7,20c-1.66,0 -3,-1.34 -3,-3s1.34,-3 3,-3 3,1.34 3,3 -1.34,3 -3,3zM20,12h-2v-2h-2v2H4V8h16v4z",
     )
     val Share = icon(
@@ -387,18 +387,23 @@ private fun icon(name: String, pathData: String): ImageVector {
         viewportHeight = 24f,
     )
     return try {
-        // Round 9: solid glyphs (the paths are drawn as filled shapes) with a hairline round edge, instead of a
-        // 2-unit outline traced around an already outlined shape, which made the icons look blobby.
-        builder.addPath(
-            pathData = addPathNodes(pathData),
-            pathFillType = PathFillType.EvenOdd,
-            fill = SolidColor(Color.Black),
-            stroke = SolidColor(Color.Black),
-            strokeLineWidth = 0.5f,
-            strokeLineCap = StrokeCap.Round,
-            strokeLineJoin = StrokeJoin.Round,
-            strokeLineMiter = 2f,
-        ).build()
+        // Cartoon sticker glyphs: a bold rounded outline around a softer fill. Icon() tints both with one
+        // colour, so the two tones are that colour at full and half strength.
+        builder
+            .addGroup(scaleX = 0.94f, scaleY = 0.94f, pivotX = 12f, pivotY = 12f)
+            .addPath(
+                pathData = addPathNodes(pathData),
+                pathFillType = PathFillType.EvenOdd,
+                fill = SolidColor(Color.Black),
+                fillAlpha = 0.5f,
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.1f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+                strokeLineMiter = 2f,
+            )
+            .clearGroup()
+            .build()
     } catch (_: Throwable) {
         ImageVector.Builder(
             name = "$name-fallback",

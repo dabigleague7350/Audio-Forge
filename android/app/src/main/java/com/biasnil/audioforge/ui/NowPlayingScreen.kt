@@ -497,6 +497,26 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                     )
                 }
             }
+            // The page takes the cover's main colour. The blurred copy alone mixes every colour in the
+            // artwork into a muddy brown, so a wash of that one colour goes over it and only a hint of
+            // the artwork shows through. A video wallpaper's mirror is drawn above this.
+            val coverWash by animateColorAsState(
+                targetValue = liveColour ?: themeColor ?: Color.Transparent,
+                animationSpec = tween(900),
+                label = "wash",
+            )
+            if (coverWash.alpha > 0.01f) {
+                Box(
+                    Modifier.fillMaxSize().background(
+                        Brush.verticalGradient(
+                            listOf(
+                                lerp(coverWash, Color.Black, 0.4f).copy(alpha = 0.82f * coverWash.alpha),
+                                lerp(coverWash, Color.Black, 0.6f).copy(alpha = 0.86f * coverWash.alpha),
+                            ),
+                        ),
+                    ),
+                )
+            }
             // A station has no cover to blur: give the page the theme's colour instead of a flat black screen.
             if (track.isRadio && cover == null) {
                 val wash = MaterialTheme.colorScheme.primary
@@ -888,13 +908,14 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
         if (showSourceLinks) {
             AlertDialog(
                 onDismissRequest = { showSourceLinks = false },
-                title = { Text("Find this song on") },
+                title = { Text("Find this song") },
                 text = {
                     SourceLinkButtons(
                         artist = track.artist,
                         title = track.title,
                         album = track.album,
-                        modifier = Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState()),
+                        // No 320dp cap any more (the list inside was taller than it); still scrolls in landscape.
+                        modifier = Modifier.verticalScroll(rememberScrollState()),
                     )
                 },
                 confirmButton = { TextButton(onClick = { showSourceLinks = false }) { Text("Done") } },

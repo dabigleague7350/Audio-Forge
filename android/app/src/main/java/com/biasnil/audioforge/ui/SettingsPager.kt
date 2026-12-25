@@ -1,11 +1,9 @@
 package com.biasnil.audioforge.ui
 
-import androidx.compose.material3.ScrollableTabRow
-import androidx.compose.material3.Tab
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 /** The long settings pages are cut into tabs; only the chosen tab is built. */
@@ -34,17 +32,6 @@ internal fun settingsTabFor(focus: String?): Int = when (focus) {
 
 @Composable
 internal fun SettingsTabs(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
-    // The labels take a readable ink instead of the accent: accent-on-scenery was invisible on Aqua and Aero.
-    val ink = readableInk()
-    ScrollableTabRow(selectedTabIndex = selected, containerColor = Color.Transparent, contentColor = ink, edgePadding = 12.dp) {
-        labels.forEachIndexed { i, label ->
-            Tab(
-                selected = i == selected,
-                onClick = { onSelect(i) },
-                selectedContentColor = ink,
-                unselectedContentColor = ink.copy(alpha = 0.72f),
-                text = { Text(label, maxLines = 1, softWrap = false) },
-            )
-        }
-    }
+    // All tabs in one pill track, on a fill of its own so the scenery can't swallow the words.
+    SettingsSegments(labels, selected, onSelect, Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
 }

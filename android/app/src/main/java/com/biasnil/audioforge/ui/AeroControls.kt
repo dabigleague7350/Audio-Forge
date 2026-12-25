@@ -51,7 +51,7 @@ fun Switch(
     enabled: Boolean = true,
 ) {
     if (!LocalAeroStyle.current) {
-        androidx.compose.material3.Switch(checked = checked, onCheckedChange = onCheckedChange, modifier = modifier, enabled = enabled)
+        androidx.compose.material3.Switch(checked = checked, onCheckedChange = onCheckedChange, modifier = modifier, enabled = enabled, colors = settingsSwitchColors())
         return
     }
     val accent = MaterialTheme.colorScheme.primary

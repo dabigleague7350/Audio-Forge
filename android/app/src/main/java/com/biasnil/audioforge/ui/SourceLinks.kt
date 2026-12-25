@@ -2,21 +2,17 @@ package com.biasnil.audioforge.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,20 +28,9 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-/** Services that can be searched for a song, by name and search address. */
-private val SEARCH_SERVICES = listOf(
-    "Apple Music" to "https://music.apple.com/search?term=",
-    "Spotify" to "https://open.spotify.com/search/",
-    "YouTube Music" to "https://music.youtube.com/search?q=",
-    "Amazon Music" to "https://music.amazon.com/search/",
-    "Deezer" to "https://www.deezer.com/search/",
-    "SoundCloud" to "https://soundcloud.com/search?q=",
-    "Bandcamp" to "https://bandcamp.com/search?q=",
-)
-
 /**
- * Track Fusion's in-app song discovery tool. It displays possible catalogue results here; they may
- * include covers or alternate recordings, so they are suggestions rather than verified matches.
+ * Track Fusion's in-app song search: one button, with the matches listed right here. Nothing opens a
+ * website or another app. Matches may include covers or alternate recordings.
  */
 @Composable
 fun SourceLinkButtons(artist: String, title: String, modifier: Modifier = Modifier, album: String = "", showNote: Boolean = true) {
@@ -57,7 +42,7 @@ fun SourceLinkButtons(artist: String, title: String, modifier: Modifier = Modifi
 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         if (showNote) Text(
-            text = "Search Apple Music, Deezer and MusicBrainz. Results are suggestions and may include covers or alternate recordings; check the details before opening.",
+            text = "Matches from the music catalogues show up here. Some may be covers or other versions.",
             color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
             style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
         )
@@ -78,42 +63,16 @@ fun SourceLinkButtons(artist: String, title: String, modifier: Modifier = Modifi
             }
         }
 
-        // One button for every way of finding the song: matches listed here, or a search on a service itself.
-        var menuOpen by remember { mutableStateOf(false) }
-        Box(Modifier.fillMaxWidth()) {
-            OutlinedButton(
-                enabled = title.isNotBlank(),
-                onClick = { menuOpen = true },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                if (loading) {
-                    CircularProgressIndicator(Modifier.width(18.dp), strokeWidth = 2.dp)
-                    Spacer(Modifier.width(9.dp))
-                }
-                Text(if (loading) "Searching catalogues…" else "Find this song  ▾")
+        OutlinedButton(
+            enabled = title.isNotBlank() && !loading,
+            onClick = { searchHere() },
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            if (loading) {
+                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(9.dp))
             }
-            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                DropdownMenuItem(
-                    text = { Text("Show matches here") },
-                    enabled = !loading,
-                    onClick = {
-                        menuOpen = false
-                        searchHere()
-                    },
-                )
-                HorizontalDivider()
-                // The same words searched on the service itself: no matching needed, so nothing is missed by it.
-                val query = android.net.Uri.encode("$artist $title".trim())
-                SEARCH_SERVICES.forEach { (name, address) ->
-                    DropdownMenuItem(
-                        text = { Text(name) },
-                        onClick = {
-                            menuOpen = false
-                            InAppBrowser.open(address + query)
-                        },
-                    )
-                }
-            }
+            Text(if (loading) "Searching…" else "Search")
         }
 
         error?.let {
@@ -167,16 +126,9 @@ fun SourceLinkButtons(artist: String, title: String, modifier: Modifier = Modifi
                             if (details.isNotBlank()) Text(details,
                                 color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = androidx.compose.material3.MaterialTheme.typography.labelSmall)
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(match.source, color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
-                                    style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
-                                    modifier = Modifier.padding(top = 4.dp))
-                                if (!match.resourceUrl.isNullOrBlank()) {
-                                    OutlinedButton(
-                                        onClick = { InAppBrowser.open(match.resourceUrl!!) },
-                                    ) { Text("Open result") }
-                                }
-                            }
+                            Text(match.source, color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
+                                style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+                                modifier = Modifier.padding(top = 4.dp))
                         }
                     }
                 }

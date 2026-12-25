@@ -49,7 +49,9 @@ fun CleanScreenOverlay() {
     // ("remove"): those pages have their own controls along the bottom, and the circle used to sit right on
     // top of them. Back still leaves Clear mode there.
     val shown = settings.cleanScreenButton && !UiReveal.permissionPending && !UiReveal.introHolding &&
-        !UiReveal.fullPage
+        !UiReveal.fullPage &&
+        // Not over album art. While Clear mode is on it stays, as it is the way back.
+        (on || !BackdropPolicy.coverPage)
     // It keeps out of the way: above the mini player and the tab bar while those are on screen, above
     // a full page's own controls, and down in the corner once the screen is clear and there is nothing
     // left to cover.

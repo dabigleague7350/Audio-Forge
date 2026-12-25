@@ -17,6 +17,7 @@ import android.content.ContextWrapper
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -34,8 +35,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -61,8 +60,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.biasnil.audioforge.R
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import com.biasnil.audioforge.data.AppSettings
 import com.biasnil.audioforge.data.Appearance
 import com.biasnil.audioforge.data.SecretBox
@@ -218,7 +215,7 @@ private fun SettingsSectionContent(section: SettingsSection, onBack: () -> Unit,
                     Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
-                        .padding(top = 8.dp, bottom = 24.dp)
+                        .padding(top = 8.dp, bottom = 96.dp)
                 ) {
                     CompositionLocalProvider(LocalSettingsTab provides tab) {
             when (section) {
@@ -281,15 +278,12 @@ private fun ExtrasSettings(onOpenPage: (Page) -> Unit) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("First greeting guest", style = MaterialTheme.typography.titleSmall)
             NoDescription("Choose who starts on Home. Tap the companion there to rotate through everyone.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Miku", "Teto", "Neru", "Gumi").forEach { guest ->
-                    FilterChip(
-                        selected = settings.mascotFavorite == guest,
-                        onClick = { store.update { it.copy(mascotFavorite = guest) } },
-                        label = { Text(guest) },
-                    )
-                }
-            }
+            val guests = listOf("Miku", "Teto", "Neru", "Gumi")
+            SettingsSegments(
+                options = guests,
+                selected = guests.indexOf(settings.mascotFavorite),
+                onSelect = { i -> store.update { it.copy(mascotFavorite = guests[i]) } },
+            )
         }
     }
     SettingAnchor("extras.guest_rotation") {
@@ -329,10 +323,6 @@ private fun ExtrasSettings(onOpenPage: (Page) -> Unit) {
             ) { Text("Replay welcome setup") }
         }
     }
-    SettingAnchor("extras.rare_girl") {
-        
-    }
-
     SettingAnchor("extras.beat_hud") {
         SettingsSwitchRow(
             label = stringResource(R.string.extras_beat_hud),
@@ -438,11 +428,13 @@ internal fun moreSettingsEntries(onOpenPage: (Page) -> Unit): List<MoreEntry> {
 /** An explanation under a setting: readable size, not the smallest text. */
 @Composable
 internal fun SettingsNote(text: String, modifier: Modifier = Modifier) {
+    // On bare scenery a note gets the same card as the options; inside a card it doesn't need one.
+    val backing = if (LocalInSettingsPanel.current) Modifier else settingsSurface()
     Text(
         text = text,
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        modifier = modifier.then(backing).padding(horizontal = 16.dp, vertical = 8.dp),
     )
 }
 
@@ -455,9 +447,8 @@ private fun LibrarySettings(onOpenPage: (Page) -> Unit) {
     val stats = remember(tracks) { libraryStats(tracks) }
 
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.46f))
+        modifier = Modifier.fillMaxWidth()
+            .then(settingsSurface())
             .padding(horizontal = 12.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -468,25 +459,27 @@ private fun LibrarySettings(onOpenPage: (Page) -> Unit) {
         LibraryStat("Genres", stats.genres.toString(), Modifier.weight(1f))
     }
     SettingsNote(stringResource(R.string.tags_hint), Modifier.padding(top = 4.dp))
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        SettingAnchor("library.refresh", Modifier.weight(1f)) {
-            OutlinedButton(
-                modifier = Modifier.fillMaxWidth(),
-                onClick = {
-                    // Files may have been changed elsewhere: covers are read again too.
-                    container.coverArt.clearAll()
-                    container.library.refresh()
-                },
-                enabled = !scanning,
-            ) { Text(if (scanning) "Scanning…" else stringResource(R.string.refresh_library), maxLines = 1) }
-        }
-        SettingAnchor("library.duplicates", Modifier.weight(1f)) {
-            OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { onOpenPage(Page.Duplicates) }) {
-                Text(stringResource(R.string.duplicates_find), maxLines = 1)
+    SettingsPanel {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SettingAnchor("library.refresh", Modifier.weight(1f)) {
+                OutlinedButton(
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = {
+                        // Files may have been changed elsewhere: covers are read again too.
+                        container.coverArt.clearAll()
+                        container.library.refresh()
+                    },
+                    enabled = !scanning,
+                ) { Text(if (scanning) "Scanning…" else stringResource(R.string.refresh_library), maxLines = 1) }
+            }
+            SettingAnchor("library.duplicates", Modifier.weight(1f)) {
+                OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { onOpenPage(Page.Duplicates) }) {
+                    Text(stringResource(R.string.duplicates_find), maxLines = 1)
+                }
             }
         }
     }
@@ -522,30 +515,21 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
 
     OnTab(0) {
     SettingAnchor("appearance.mode") {
-        SingleChoiceSegmentedButtonRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-        ) {
-            val options = Appearance.entries
-            options.forEachIndexed { index, option ->
-                SegmentedButton(
-                    selected = settings.appearance == option,
-                    onClick = { store.update { it.copy(appearance = option) } },
-                    shape = SegmentedButtonDefaults.itemShape(index, options.size),
-                ) {
-                    Text(
-                        stringResource(
-                            when (option) {
-                                Appearance.System -> R.string.settings_appearance_system
-                                Appearance.Light -> R.string.settings_appearance_light
-                                Appearance.Dark -> R.string.settings_appearance_dark
-                            }
-                        )
-                    )
-                }
-            }
-        }
+        val options = Appearance.entries
+        SettingsSegments(
+            options = options.map { option ->
+                stringResource(
+                    when (option) {
+                        Appearance.System -> R.string.settings_appearance_system
+                        Appearance.Light -> R.string.settings_appearance_light
+                        Appearance.Dark -> R.string.settings_appearance_dark
+                    }
+                )
+            },
+            selected = options.indexOf(settings.appearance),
+            onSelect = { i -> store.update { it.copy(appearance = options[i]) } },
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+        )
     }
     ThemeSettings()
     // Round 10: the row the search results have been pointing at since Round 9. It has to live in this
@@ -566,162 +550,133 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
     }
 
     OnTab(1) {
-    // Look and feel: the "Special themes" tab (it was called Colours).
-    SettingsGroupLabel("Special themes")
     val lookIndex = when {
         settings.ecoLook -> 3
         settings.aquaLook -> 2
         settings.frutigerAero -> 1
         else -> 0
     }
-    SettingAnchor("appearance.look") {
-        // The original segmented bar for the four classic looks, and a second one just like it under it for
-        // the four Frutiger sub-looks.
-        val looks = listOf("Classic", "Aero", "Aqua", "Eco")
-        // Round 8: Neo and Dark Aero are gone. Neo is a lighting pass now (see below), not a look.
-        val subLooks = listOf("Aurora", "Metro", "Dark Aero", "Technozen", "Cosmos", "Synthwave")
-        // Cosmos (6) is the same nebula scene as the Cosmos theme pack, now pickable as a colour theme too.
-        // Dark Aero (3) is back as a chip: every special theme can be picked here, not only from a pack.
-        val subLookValues = listOf(1, 2, 3, 4, 6, 7)
-        // Round 9: the four looks were segmented buttons, and on a narrow screen a segmented button
-        // clips its own label -- "Classic" came out as "Classi...". Chips size themselves to the word and
-        // the row scrolls, so no look's name is ever cut off again.
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            looks.forEachIndexed { index, label ->
-                FilterChip(
-                    selected = lookIndex == index && settings.extraLook == 0,
-                    onClick = {
-                        store.update {
-                            it.copy(
-                                extraLook = 0,
-                                frutigerAero = index == 1,
-                                aquaLook = index == 2,
-                                ecoLook = index == 3,
-                            )
-                        }
-                    },
-                    label = { Text(label, maxLines = 1, softWrap = false) },
-                )
+    val metro = settings.extraLook == 2
+    SettingsPanel {
+        SettingAnchor("appearance.look") {
+            // Every Aero sub-look turns Aero on and Eco/Aqua off, so picking one always shows it.
+            LookPicker(lookIndex, settings.extraLook) { look, extra ->
+                store.update {
+                    it.copy(extraLook = extra, frutigerAero = look == 1, aquaLook = look == 2, ecoLook = look == 3)
+                }
             }
         }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            subLooks.forEachIndexed { index, label ->
-                FilterChip(
-                    selected = settings.extraLook == subLookValues[index],
-                    // Round 10: picking Aurora, Metro or Technozen while Classic was on changed only the
-                    // sub-look number, so the look never appeared ("the theme doesn't apply sometimes").
-                    // A sub-look is a Frutiger look: it turns Aero on and Eco/Aqua off.
-                    onClick = {
-                        store.update {
-                            it.copy(
-                                extraLook = subLookValues[index],
-                                frutigerAero = true,
-                                ecoLook = false,
-                                aquaLook = false,
-                            )
-                        }
-                    },
-                    label = { Text(label, maxLines = 1, softWrap = false) },
-                )
-            }
-        }
-        // Ray tracing (the old Neo light, recoded): a lit-scene pass over the look, not a look of its own.
+    }
+
+    SettingsPanel("Effects") {
+        // Ray tracing: a lit-scene pass over the look, not a look of its own.
         SettingAnchor("appearance.neo_light") {
             SettingsSwitchRow(
                 label = "Ray tracing",
                 checked = settings.neoLight,
-                info = "A real light source moves through the room (and follows your finger when you touch the glass) and the screen is lit from it the way a ray tracer would light it: volumetric rays through the haze, specular reflections on tiny glass facets that flash exactly when the light lines up with them, a lens flare, coloured bounce light from the edges, the light's reflection on a glass floor and soft corner shadows. It is added on top of whatever look is on and never changes its colours, so text stays readable. Quality sets how many rays, reflections and flare ghosts are traced. Android 13 and newer run it as one shader; Android 10 to 12 draw the same light on the canvas.",
                 onCheckedChange = { on -> store.update { it.copy(neoLight = on) } },
             )
         }
         if (settings.neoLight) {
             SettingAnchor("appearance.neo_light_quality") {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Ray quality", style = MaterialTheme.typography.bodyMedium)
-                    Row(
-                        Modifier.horizontalScroll(rememberScrollState()).padding(top = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        listOf("Low", "Medium", "High", "Ultra").forEachIndexed { i, label ->
-                            FilterChip(
-                                selected = settings.rayQuality == i,
-                                onClick = { store.update { it.copy(rayQuality = i) } },
-                                label = { Text(label, maxLines = 1, softWrap = false) },
-                            )
-                        }
-                    }
-                    NoDescription(
-                        text = when (settings.rayQuality) {
-                            0 -> "Fewest rays: the lightest on the battery."
-                            1 -> "Rays, reflections and a lens flare: a good balance."
-                            2 -> "Adds the glass-floor reflection and more facets."
-                            else -> "Every ray, facet and ghost: the most detail, the most work for the phone."
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = readableInk().copy(alpha = 0.78f),
-                        modifier = Modifier.padding(top = 4.dp),
+                    SettingsSegments(
+                        options = listOf("Low", "Medium", "High", "Ultra"),
+                        selected = settings.rayQuality,
+                        onSelect = { i -> store.update { it.copy(rayQuality = i) } },
                     )
                 }
             }
             SettingAnchor("appearance.neo_light_strength") {
-                Text(
-                    text = "Light strength: ${settings.neoLightPercent}%",
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                )
-                Slider(
-                    value = settings.neoLightPercent.toFloat(),
-                    onValueChange = { value -> store.update { it.copy(neoLightPercent = value.roundToInt().coerceIn(0, 100)) } },
-                    valueRange = 0f..100f,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-            }
-        }
-        val bubblesAvailable = lookIndex != 0 && settings.extraLook != 2
-        SettingAnchor("appearance.bubbles") {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                Text("Background bubbles", style = MaterialTheme.typography.bodyMedium)
-                Row(
-                    Modifier.horizontalScroll(rememberScrollState()).padding(top = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                listOf("Off", "Calm", "Classic").forEachIndexed { i, label ->
-                    FilterChip(
-                        selected = settings.bubbleLook == i,
-                        enabled = bubblesAvailable,
-                        onClick = { store.update { it.copy(bubbleLook = i) } },
-                        label = { Text(label, maxLines = 1, softWrap = false) },
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    Text("Light strength: ${settings.neoLightPercent}%", style = MaterialTheme.typography.bodyMedium)
+                    Slider(
+                        value = settings.neoLightPercent.toFloat(),
+                        onValueChange = { value -> store.update { it.copy(neoLightPercent = value.roundToInt().coerceIn(0, 100)) } },
+                        valueRange = 0f..100f,
                     )
                 }
-                }
             }
         }
-        if (bubblesAvailable) {
-            Text(
-                text = "Bubbles popped: ${AeroBubbles.total}  ·  golden bubbles: ${AeroBubbles.goldenCount} (1 pop in 100)",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        SettingsRowDivider()
+        val bubblesAvailable = lookIndex != 0 && !metro
+        SettingAnchor("appearance.bubbles") {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    "Background bubbles",
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (bubblesAvailable) 1f else 0.55f),
+                )
+                SettingsSegments(
+                    options = listOf("Off", "Calm", "Classic"),
+                    selected = settings.bubbleLook,
+                    enabled = bubblesAvailable,
+                    onSelect = { i -> store.update { it.copy(bubbleLook = i) } },
+                )
+                Text(
+                    text = when {
+                        lookIndex == 0 -> "The Classic look has no bubbles"
+                        metro -> "The Metro look has no bubbles"
+                        else -> "Popped: ${AeroBubbles.total}, golden: ${AeroBubbles.goldenCount} (1 pop in 100)"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        SettingsRowDivider()
+        SettingAnchor("appearance.ui_sounds") {
+            SettingsSwitchRow(
+                label = "Interface sounds",
+                checked = settings.uiSounds,
+                onCheckedChange = { on -> store.update { it.copy(uiSounds = on) } },
             )
         }
+    }
+
+    SettingsPanel("Colour") {
+        SettingAnchor("appearance.cover_colours") {
+            SettingsSwitchRow(
+                label = "Colours follow the cover",
+                checked = settings.coverColours,
+                onCheckedChange = { on -> store.update { it.copy(coverColours = on) } },
+            )
+        }
+        // Sits right under the switch it depends on.
+        SettingAnchor("appearance.colourful_background") {
+            SettingsSwitchRow(
+                label = "Colourful background",
+                checked = settings.colourfulBackground,
+                enabled = settings.coverColours && lookIndex == 0,
+                note = when {
+                    lookIndex != 0 -> "Only for the Classic look"
+                    !settings.coverColours -> "Needs Colours follow the cover"
+                    else -> null
+                },
+                onCheckedChange = { on -> store.update { it.copy(colourfulBackground = on) } },
+            )
+        }
+        SettingsRowDivider()
+        SettingAnchor("appearance.sky_tint") {
+            SettingsSwitchRow(
+                label = "Tint the sky with the colours",
+                checked = settings.skyTint,
+                enabled = lookIndex != 0 && !metro,
+                note = when {
+                    lookIndex == 0 -> "The Classic look has no sky"
+                    metro -> "Metro keeps its own colours"
+                    else -> null
+                },
+                onCheckedChange = { on -> store.update { it.copy(skyTint = on) } },
+            )
+        }
+    }
+
+    SettingsPanel("Clear mode") {
         SettingAnchor("appearance.clear_mode") {
             SettingsSwitchRow(
                 label = "Clear mode button",
                 checked = settings.cleanScreenButton,
-                info = "A small circled button that follows you at the bottom left of every page. Tap it and every other button, the lists and the tab bar slide away so only the background is left; the circle then shows a line, and tapping the line brings everything back. With a bubble look the bubbles can be popped too. Clear mode works with every look and is never an option of its own: the button clears whatever page you are on.",
                 onCheckedChange = { on -> store.update { it.copy(cleanScreenButton = on) } },
             )
         }
@@ -729,44 +684,9 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
             SettingsSwitchRow(
                 label = "Lyrics in Clear mode and the minigames",
                 checked = settings.cleanLyrics,
-                info = "Shows time-synced lyrics at the bottom in Clear mode and in Beat Bubbles / Beat Tiles. This setting stays available with every theme; songs without synced lyrics show nothing.",
                 onCheckedChange = { on -> store.update { it.copy(cleanLyrics = on) } },
             )
         }
-    }
-    SettingAnchor("appearance.sky_tint") {
-        SettingsSwitchRow(
-            label = "Tint the sky with the colours",
-            checked = settings.skyTint,
-            enabled = lookIndex != 0 && settings.extraLook != 2,
-            info = "The sky or desktop of the glass looks takes on part of your accent: the custom colour you picked, Material You, or the cover of the song that is playing (with \"Colours follow the cover\"). Off keeps the plain blue sky. Choose a glass look other than Metro to enable it.",
-            onCheckedChange = { on -> store.update { it.copy(skyTint = on) } },
-        )
-    }
-    SettingAnchor("appearance.ui_sounds") {
-        SettingsSwitchRow(
-            label = "Interface sounds",
-            checked = settings.uiSounds,
-            info = "Soft glassy chimes when pages, albums and Now Playing open and close, a click on the navigation bar, a bubble intro when the app starts and the pop of a bubble (now and then with a little fanfare). They use the media volume without interrupting music. While a song plays, interface chimes are ducked; gameplay bubble pops and hit sounds stay audible at a quieter level.",
-            onCheckedChange = { on -> store.update { it.copy(uiSounds = on) } },
-        )
-    }
-    SettingAnchor("appearance.cover_colours") {
-        SettingsSwitchRow(
-            label = "Colours follow the cover",
-            checked = settings.coverColours,
-            info = "Buttons, highlights and tiles take the main colour of the cover of the song that is playing, in every look. Only with the app's own colours (not Material You or a custom accent). Black and white covers keep the app's own colour, and it switches itself off while Beat Bubbles is being played.",
-            onCheckedChange = { on -> store.update { it.copy(coverColours = on) } },
-        )
-    }
-    SettingAnchor("appearance.colourful_background") {
-        SettingsSwitchRow(
-            label = "Colourful background",
-            checked = settings.colourfulBackground,
-            enabled = settings.coverColours && lookIndex == 0,
-            info = "A glow in the cover's colour behind the library screens, so the background stands apart from the rows and bars. Classic look only: the glass looks have their own sky (see \"Tint the sky with the colours\").",
-            onCheckedChange = { on -> store.update { it.copy(colourfulBackground = on) } },
-        )
     }
     }
     OnTab(2) {
@@ -789,20 +709,12 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
     }
     SettingsGroupLabel("Song rows")
     SettingAnchor("appearance.row_size") {
-        SingleChoiceSegmentedButtonRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-        ) {
-            val sizes = listOf("Compact", "Comfortable", "Large")
-            sizes.forEachIndexed { index, label ->
-                SegmentedButton(
-                    selected = settings.rowSize == index,
-                    onClick = { store.update { it.copy(rowSize = index) } },
-                    shape = SegmentedButtonDefaults.itemShape(index, sizes.size),
-                ) { Text(label, maxLines = 1) }
-            }
-        }
+        SettingsSegments(
+            options = listOf("Compact", "Comfortable", "Large"),
+            selected = settings.rowSize,
+            onSelect = { i -> store.update { it.copy(rowSize = i) } },
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+        )
     }
     SettingsGroupLabel("Home")
     SettingAnchor("appearance.home_beat") {
@@ -820,22 +732,6 @@ private fun AppearanceSettings(onOpenPage: (Page) -> Unit) {
         )
     }
     }
-}
-
-/** A small heading that groups the settings under it. */
-@Composable
-private fun SettingsGroupLabel(text: String) {
-    // Round 8: a full-width heading with room above it, so it can never be clipped to its first letter
-    // or hidden behind the row under it.
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleSmall,
-        color = readableInk(),
-        maxLines = 1,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 4.dp),
-    )
 }
 
 /** Also says "Language" in English, so it can be found in a language you can't read. */
@@ -1242,39 +1138,45 @@ internal fun SettingsLinkRow(label: String, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .heightIn(min = 48.dp)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, modifier = Modifier.weight(1f))
-        Icon(AppIcons.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f), modifier = Modifier.size(20.dp))
+        Text(label, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+        Icon(AppIcons.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
     }
 }
 
+/** The whole row toggles, not only the switch. */
 @Composable
 internal fun SettingsSwitchRow(
     label: String,
     checked: Boolean,
     enabled: Boolean = true,
-    /** A longer explanation, behind an (i) next to the label. */
+    /** A longer explanation. Descriptions are switched off, so it isn't drawn. */
     info: String? = null,
+    /** One short line under the label, e.g. why the switch is unavailable. */
+    note: String? = null,
     onCheckedChange: (Boolean) -> Unit,
 ) {
+    val glass = LocalAeroStyle.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp),
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch) { on ->
+                if (glass) AeroSounds.play(AeroSounds.Kind.Tap)
+                onCheckedChange(on)
+            }
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Round 8: the (i) has a column of its own at the start of the row, so every label begins on the
-        // same line and every (i) and every switch lines up down the page, whether a label wraps or not.
-        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = label,
-                color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
-            )
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(label, color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.55f))
+            if (note != null) {
+                Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
     }
 }

@@ -1,5 +1,7 @@
 package com.biasnil.audioforge.ui
 
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import android.graphics.Bitmap
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -199,7 +201,7 @@ fun TrackRow(
             if (number != null) {
                 Box(Modifier.width(34.dp), contentAlignment = Alignment.Center) {
                     if (isCurrent) {
-                        Icon(AppIcons.Equalizer, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+                        CurrentSongBars()
                     } else {
                         Text(
                             text = number.toString(),
@@ -256,26 +258,11 @@ fun TrackRow(
             if (trailing != null) {
                 trailing()
             } else if (track.durationMs > 0) {
-                // The length, with the file's format and bitrate small under it.
-                val info = listOfNotNull(
-                    track.fileName.substringAfterLast('.', "").uppercase().takeIf { it.length in 2..4 },
-                    track.bitrateKbps.takeIf { it > 0 }?.let { "${it}k" },
-                ).joinToString(" \u00B7 ")
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        text = formatTime(track.durationMs),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    if (info.isNotEmpty()) {
-                        Text(
-                            text = info,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                            maxLines = 1,
-                        )
-                    }
-                }
+                Text(
+                    text = formatTime(track.durationMs),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
         if (showDivider) {
@@ -287,6 +274,15 @@ fun TrackRow(
             )
         }
     }
+}
+
+/** The playing song's mark on an album page: bars that dance while it plays and rest when paused. */
+@Composable
+private fun CurrentSongBars() {
+    val playback = LocalAppContainer.current.playback
+    val playing by remember(playback) { playback.state.map { it.isPlaying }.distinctUntilChanged() }
+        .collectAsStateWithLifecycle(initialValue = playback.state.value.isPlaying)
+    PlayingBars(MaterialTheme.colorScheme.primary, playing, Modifier.height(18.dp))
 }
 
 /** Rounded top on the first row of a grouped card, rounded bottom on the last. */
@@ -536,8 +532,10 @@ fun Bitmap.themeColor(): Color? {
     val small = Bitmap.createScaledBitmap(this, size, size, true)
     val pixels = IntArray(size * size)
     small.getPixels(pixels, 0, size, 0, 0, size, size)
-    // Colours are grouped by hue (12 groups of 30 degrees) and the group with the most colourful pixels wins,
+    // Colours are grouped by hue (12 groups of 30 degrees) and the group covering most of the picture wins,
     // so a cover that is half red and half blue gives red or blue, not the muddy purple an average would.
+    // The outer ring is the cover's background and counts three times, so a pink sleeve stays pink
+    // even when the artwork on it has stronger reds.
     val buckets = 12
     val weight = DoubleArray(buckets)
     val hueX = DoubleArray(buckets)
@@ -546,13 +544,17 @@ fun Bitmap.themeColor(): Color? {
     val valSum = DoubleArray(buckets)
     val hsv = FloatArray(3)
     var colourful = 0.0
-    for (pixel in pixels) {
+    for ((index, pixel) in pixels.withIndex()) {
         android.graphics.Color.colorToHSV(pixel, hsv)
         val s = hsv[1].toDouble()
         val v = hsv[2].toDouble()
         // Near-black and near-grey pixels have no hue worth following.
         if (v < 0.15 || s < 0.18) continue
-        val w = s * s * v
+        val x = index % size
+        val y = index / size
+        val onEdge = x < 3 || y < 3 || x >= size - 3 || y >= size - 3
+        // Saturation is not squared: that let small, vivid details outvote a large pastel background.
+        val w = s * v * (if (onEdge) 3.0 else 1.0)
         val radians = Math.toRadians(hsv[0].toDouble())
         val bucket = ((hsv[0] / 30f).toInt()).coerceIn(0, buckets - 1)
         weight[bucket] += w
@@ -560,10 +562,10 @@ fun Bitmap.themeColor(): Color? {
         hueY[bucket] += kotlin.math.sin(radians) * w
         satSum[bucket] += s * w
         valSum[bucket] += v * w
-        colourful += w
+        colourful += s * v
     }
     // A black and white (or very faint) cover has nothing to follow: the app keeps its own accent.
-    if (colourful / pixels.size < 0.02) return null
+    if (colourful / pixels.size < 0.03) return null
     var best = 0
     var bestScore = -1.0
     for (b in 0 until buckets) {
@@ -576,8 +578,8 @@ fun Bitmap.themeColor(): Color? {
     if (weight[best] <= 0.0) return null
     var hue = Math.toDegrees(kotlin.math.atan2(hueY[best], hueX[best])).toFloat()
     if (hue < 0f) hue += 360f
-    val sat = (satSum[best] / weight[best]).toFloat().coerceIn(0.5f, 0.85f)
-    val value = (valSum[best] / weight[best]).toFloat().coerceIn(0.62f, 0.92f)
+    val sat = (satSum[best] / weight[best]).toFloat().coerceIn(0.45f, 0.85f)
+    val value = (valSum[best] / weight[best]).toFloat().coerceIn(0.62f, 0.95f)
     return Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, sat, value)))
 }
 

@@ -28,6 +28,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -129,7 +130,6 @@ private val SETTINGS_CATALOG: List<SettingEntry> = listOf(
     SettingEntry("extras.rhythm_games", SettingsSection.Extras, R.string.settings_rhythm_games, aliases = listOf("minigame", "osu", "vsrg", "magic tiles", "beat bubbles", "beat tiles", "game")),
     SettingEntry("extras.anime_mascot", SettingsSection.Extras, R.string.settings_anime_mascot, aliases = listOf("anime", "home", "character", "mascot", "vocaloid", "vocal synth", "miku", "teto", "neru", "gumi")),
     SettingEntry("extras.guest_favorite", SettingsSection.Extras, R.string.settings_anime_mascot, aliases = listOf("favorite guest", "first guest", "greeting character", "miku", "teto", "neru", "gumi", "mascot")),
-    SettingEntry("extras.rare_girl", SettingsSection.Extras, R.string.extras_rare_girl, aliases = listOf("anime", "anime characters", "vocaloid", "vocal synth", "girl", "golden bubble", "rare", "character")),
     SettingEntry("extras.beat_hud", SettingsSection.Extras, R.string.extras_beat_hud, aliases = listOf("osu", "score", "combo", "minigame", "beat bubbles", "game")),
     SettingEntry("extras.beat_judgement", SettingsSection.Extras, R.string.extras_beat_judgement, aliases = listOf("osu", "300", "miss", "minigame", "beat bubbles", "hit")),
     SettingEntry("extras.beat_result", SettingsSection.Extras, R.string.extras_beat_result, aliases = listOf("osu", "rank", "results", "minigame", "beat bubbles")),
@@ -242,8 +242,12 @@ val LocalSettingFocus = staticCompositionLocalOf<String?> { null }
 @OptIn(ExperimentalFoundationApi::class) // BringIntoViewRequester, on older Compose versions
 @Composable
 fun SettingAnchor(id: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    // Inside a panel or another anchor the card is already there: never a card in a card.
+    val card = if (LocalInSettingsPanel.current) Modifier else settingsSurface().padding(vertical = 4.dp)
     if (LocalSettingFocus.current != id) {
-        Column(modifier.then(settingCard())) { content() }
+        Column(modifier.fillMaxWidth().then(card)) {
+            CompositionLocalProvider(LocalInSettingsPanel provides true) { content() }
+        }
         return
     }
     val requester = remember { BringIntoViewRequester() }
@@ -262,20 +266,14 @@ fun SettingAnchor(id: String, modifier: Modifier = Modifier, content: @Composabl
     )
     Column(
         modifier
+            .fillMaxWidth()
             .bringIntoViewRequester(requester)
-            .then(settingCard())
+            .then(card)
             .background(tint)
-    ) { content() }
+    ) {
+        CompositionLocalProvider(LocalInSettingsPanel provides true) { content() }
+    }
 }
-
-/** A see-through card in the current colour behind each setting. */
-@Composable
-private fun settingCard(): Modifier = Modifier
-    .padding(horizontal = 10.dp, vertical = 4.dp)
-    .clip(RoundedCornerShape(22.dp))
-    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
-    .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.10f), RoundedCornerShape(22.dp))
-    .padding(vertical = 4.dp)
 
 private const val FOCUS_DELAY_MS = 250L
 private const val HIGHLIGHT_MS = 1_800L

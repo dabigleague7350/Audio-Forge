@@ -109,6 +109,8 @@ import kotlinx.coroutines.flow.map
 /** Screen-specific background exclusions; observed by AppBackdrop. */
 internal object BackdropPolicy {
     var albumPage by androidx.compose.runtime.mutableStateOf(false)
+    /** A page with album art behind it (album, artist, genre). */
+    var coverPage by androidx.compose.runtime.mutableStateOf(false)
     var nowPlayingPage by androidx.compose.runtime.mutableStateOf(false)
     var minigamePage by androidx.compose.runtime.mutableStateOf(false)
 }
@@ -348,6 +350,7 @@ private fun AudioForgeAppContent(container: AppContainer, requestAudioPermission
         val top = stack.lastOrNull()
         androidx.compose.runtime.SideEffect {
             BackdropPolicy.albumPage = top is Page.AlbumDetail
+            BackdropPolicy.coverPage = top is Page.AlbumDetail || top is Page.ArtistDetail || top is Page.GenreDetail
             BackdropPolicy.nowPlayingPage = top == Page.NowPlaying
             BackdropPolicy.minigamePage = top == Page.BeatGame || top == Page.BeatTiles || top == Page.BeatCatch
         }

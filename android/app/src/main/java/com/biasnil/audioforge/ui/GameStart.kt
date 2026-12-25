@@ -163,7 +163,7 @@ fun GameStartScreen(
             // (The test song is pinned to the bottom of the screen, below.)
             if (playable) {
                 Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Find this song on", color = white, fontWeight = FontWeight.SemiBold)
+                    Text("Find this song", color = white, fontWeight = FontWeight.SemiBold)
                     SourceLinkButtons(artist = songArtist, title = songTitle, showNote = false)
                 }
             }
