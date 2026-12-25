@@ -265,8 +265,8 @@
     <string name="delete_warning">The file is removed from this phone. It can\'t be undone.</string>
     <string name="import_songs">Import songs</string>
     <plurals name="imported_songs">
-        <item quantity="one">Imported %d song into Music/AudioForge.</item>
-        <item quantity="other">Imported %d songs into Music/AudioForge.</item>
+        <item quantity="one">Imported %d song into Music/Track Fusion.</item>
+        <item quantity="other">Imported %d songs into Music/Track Fusion.</item>
     </plurals>
 
     <!-- Playlists -->

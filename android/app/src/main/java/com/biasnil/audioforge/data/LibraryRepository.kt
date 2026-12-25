@@ -453,7 +453,7 @@ class LibraryRepository(
                     val values = ContentValues().apply {
                         put(MediaStore.MediaColumns.DISPLAY_NAME, name)
                         put(MediaStore.MediaColumns.MIME_TYPE, resolver.getType(source) ?: "audio/mpeg")
-                        put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_MUSIC}/AudioForge")
+                        put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_MUSIC}/Track Fusion")
                         put(MediaStore.MediaColumns.IS_PENDING, 1)
                     }
                     val target = resolver.insert(collection, values) ?: continue

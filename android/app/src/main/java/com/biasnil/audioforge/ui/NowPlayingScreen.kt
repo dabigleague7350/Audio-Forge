@@ -304,14 +304,17 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
         }
 
         val coverSwipe = remember { Animatable(0f) }
-        // Blooms the cover on every song change, but not when the screen first opens.
+        var swipeInFlight by remember { mutableStateOf(false) }
+        // Gentle pulse on button-triggered song changes; skipped when a swipe already glided the cover.
         val bloom = remember { Animatable(0f) }
         var bloomUri by remember { mutableStateOf(track.uri) }
         LaunchedEffect(track.uri) {
             if (track.uri != bloomUri) {
                 bloomUri = track.uri
-                bloom.animateTo(0.8f, tween(80, easing = androidx.compose.animation.core.FastOutLinearInEasing))
-                bloom.animateTo(0f, tween(200, easing = androidx.compose.animation.core.LinearOutSlowInEasing))
+                if (!swipeInFlight) {
+                    bloom.animateTo(0.45f, tween(80, easing = androidx.compose.animation.core.FastOutLinearInEasing))
+                    bloom.animateTo(0f, tween(180, easing = androidx.compose.animation.core.LinearOutSlowInEasing))
+                }
             }
         }
         val swipeScope = androidx.compose.runtime.rememberCoroutineScope()
@@ -674,41 +677,47 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                                             change.consume()
                                             speed.addPosition(change.uptimeMillis, change.position)
                                             moved += amount
-                                            val x = start + moved
+                                            val maxDrag = size.width.toFloat().coerceAtLeast(1f) * 0.42f
+                                            val x = (start + moved * 0.58f).coerceIn(-maxDrag, maxDrag)
                                             swipeScope.launch { coverSwipe.snapTo(x) }
                                         },
-                                        onDragCancel = { swipeScope.launch { coverSwipe.animateTo(0f) } },
+                                        onDragCancel = { swipeScope.launch { coverSwipe.animateTo(0f, MotionTokens.feedbackTween()) } },
                                         onDragEnd = {
-                                            val width = size.width.toFloat()
+                                            val width = size.width.toFloat().coerceAtLeast(1f)
                                             val dx = moved
                                             val v = speed.calculateVelocity().x
                                             // A flick counts by its direction (flicking back cancels), a slow drag by its distance.
-                                            val skips = if (abs(v) > 900f) v * dx > 0f else abs(dx) > width * 0.25f
+                                            val skips = if (abs(v) > 900f) v * dx > 0f else abs(dx) > width * 0.22f
                                             swipeScope.launch {
                                                 if (skips) {
                                                     val forward = dx < 0f
+                                                    swipeInFlight = true
                                                     try {
-                                                        coverSwipe.animateTo(if (forward) -width else width, MotionTokens.quickTween())
-                                                    } finally {
-                                                        // Also runs when another touch cuts the slide short, so no swipe is lost.
+                                                        // Short, crisp toss instead of clearing the entire stage to an empty void.
+                                                        val outX = if (forward) -width * 0.36f else width * 0.36f
+                                                        coverSwipe.animateTo(outX, tween(110, easing = MotionTokens.crispExit))
                                                         slideDir = if (forward) 1 else -1
                                                         if (forward) playback.next() else playback.previous()
+                                                        coverSwipe.snapTo(if (forward) width * 0.28f else -width * 0.28f)
+                                                        coverSwipe.animateTo(0f, MotionTokens.contentTween())
+                                                    } finally {
+                                                        swipeInFlight = false
                                                     }
-                                                    coverSwipe.snapTo(if (forward) width else -width)
+                                                } else {
+                                                    coverSwipe.animateTo(0f, MotionTokens.feedbackTween())
                                                 }
-                                                coverSwipe.animateTo(0f, MotionTokens.contentTween())
                                             }
                                         },
                                     )
                                 }
                                 .graphicsLayer {
-                                    // The cover gathers into a floating bubble and fades; the next one inflates from it.
-                                    val p = maxOf(abs(coverSwipe.value) / size.width.coerceAtLeast(1f), bloom.value).coerceAtMost(1f)
-                                    translationX = coverSwipe.value * 0.82f
-                                    translationY = -p * size.height * 0.025f
-                                    scaleX = 1f - p * 0.08f
+                                    val swipeP = (abs(coverSwipe.value) / (size.width.coerceAtLeast(1f) * 0.42f)).coerceIn(0f, 1f)
+                                    val p = maxOf(swipeP, bloom.value).coerceIn(0f, 1f)
+                                    translationX = coverSwipe.value
+                                    translationY = -p * size.height * 0.015f
+                                    scaleX = 1f - p * 0.05f
                                     scaleY = scaleX
-                                    alpha = 1f - p * 0.18f
+                                    alpha = (1f - swipeP * 0.72f - bloom.value * 0.14f).coerceIn(0f, 1f)
                                     // The shared dp-based frame clip below avoids per-frame integer radius snapping.
                                 }
                                 // Every picture size is the same rounded card with a soft shadow, never a faded edge.

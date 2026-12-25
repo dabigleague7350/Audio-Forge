@@ -1,14 +1,14 @@
 # Terms and Conditions
 
-These terms apply to the AudioForge app for Android. By using the app you agree to them.
+These terms apply to the Track Fusion app for Android. By using the app you agree to them.
 
 # No warranty
 
-AudioForge is provided "as is", without warranty of any kind, express or implied, including fitness for a particular purpose. The developer is not liable for any damage or loss that comes from using it.
+Track Fusion is provided "as is", without warranty of any kind, express or implied, including fitness for a particular purpose. The developer is not liable for any damage or loss that comes from using it.
 
 # Your files
 
-AudioForge can edit tags and cover art in your music files and delete files when you ask it to. You are responsible for the files you edit or delete. Keep a backup of music you care about.
+Track Fusion can edit tags and cover art in your music files and delete files when you ask it to. You are responsible for the files you edit or delete. Keep a backup of music you care about.
 
 # Other services
 

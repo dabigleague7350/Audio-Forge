@@ -250,9 +250,9 @@
     <string name="delete_warning">Le fichier est supprimé de ce téléphone. Cette action est irréversible.</string>
     <string name="import_songs">Importer des titres</string>
     <plurals name="imported_songs">
-        <item quantity="one">%d titre importé dans Music/AudioForge.</item>
-        <item quantity="many">%d titres importés dans Music/AudioForge.</item>
-        <item quantity="other">%d titres importés dans Music/AudioForge.</item>
+        <item quantity="one">%d titre importé dans Music/Track Fusion.</item>
+        <item quantity="many">%d titres importés dans Music/Track Fusion.</item>
+        <item quantity="other">%d titres importés dans Music/Track Fusion.</item>
     </plurals>
 
     <!-- Playlists -->

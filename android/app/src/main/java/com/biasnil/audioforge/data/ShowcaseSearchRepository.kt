@@ -208,7 +208,7 @@ object ShowcaseSearchRepository {
         val connection = (URL(address).openConnection() as HttpURLConnection).apply {
             connectTimeout = 7_000
             readTimeout = 10_000
-            setRequestProperty("User-Agent", "AudioForge/1.0 (Android)")
+            setRequestProperty("User-Agent", "TrackFusion/1.0 (Android)")
         }
         try {
             if (connection.responseCode !in 200..299) throw IOException("HTTP ${connection.responseCode}")

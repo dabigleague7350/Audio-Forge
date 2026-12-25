@@ -238,7 +238,7 @@
     <string name="delete_warning">文件将从这部手机中删除，无法撤销。</string>
     <string name="import_songs">导入歌曲</string>
     <plurals name="imported_songs">
-        <item quantity="other">已将 %d 首歌曲导入 Music/AudioForge。</item>
+        <item quantity="other">已将 %d 首歌曲导入 Music/Track Fusion。</item>
     </plurals>
 
     <!-- Playlists -->

@@ -1,6 +1,6 @@
 # Privacy
 
-AudioForge is a music player that works on your phone. It has no accounts, no ads, no analytics and no tracking.
+Track Fusion is a music player that works on your phone. It has no accounts, no ads, no analytics and no tracking.
 
 # What the app reads
 
@@ -18,7 +18,7 @@ LRCLIB (lrclib.net): to find lyrics, the song's title and artist, or a search ma
 
 Musixmatch: the song's title and artist, and your API key. Only if you added a key.
 
-GitHub (api.github.com): one request for the number of the latest AudioForge release, to tell you about updates. You can turn this off in Settings, under About.
+GitHub (api.github.com): one request for the number of the latest Track Fusion release, to tell you about updates. You can turn this off in Settings, under About.
 
 Apple (itunes.apple.com): the words you type when you search for podcasts. Show artwork in the results is loaded from Apple's servers.
 

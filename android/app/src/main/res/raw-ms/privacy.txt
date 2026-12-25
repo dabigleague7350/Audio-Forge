@@ -1,6 +1,6 @@
 # Privasi
 
-AudioForge ialah pemain muzik yang berfungsi pada telefon anda. Ia tiada akaun, tiada iklan, tiada analitik dan tiada penjejakan.
+Track Fusion ialah pemain muzik yang berfungsi pada telefon anda. Ia tiada akaun, tiada iklan, tiada analitik dan tiada penjejakan.
 
 # Apa yang dibaca oleh aplikasi
 
@@ -18,7 +18,7 @@ LRCLIB (lrclib.net): untuk mencari lirik, tajuk dan artis lagu, atau carian yang
 
 Musixmatch: tajuk dan artis lagu, serta kunci API anda. Hanya jika anda menambah kunci.
 
-GitHub (api.github.com): satu permintaan untuk nombor keluaran AudioForge yang terkini, untuk memberitahu anda tentang kemas kini. Anda boleh mematikannya dalam Tetapan, di bawah Perihal.
+GitHub (api.github.com): satu permintaan untuk nombor keluaran Track Fusion yang terkini, untuk memberitahu anda tentang kemas kini. Anda boleh mematikannya dalam Tetapan, di bawah Perihal.
 
 Apple (itunes.apple.com): perkataan yang anda taip semasa mencari podcast. Gambar rancangan dalam hasil carian dimuatkan daripada pelayan Apple.
 

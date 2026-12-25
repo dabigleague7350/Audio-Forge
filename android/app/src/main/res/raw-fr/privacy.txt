@@ -1,6 +1,6 @@
 # Confidentialité
 
-AudioForge est un lecteur de musique qui fonctionne sur votre téléphone. Il n'a ni compte, ni publicité, ni statistiques d'utilisation, ni suivi.
+Track Fusion est un lecteur de musique qui fonctionne sur votre téléphone. Il n'a ni compte, ni publicité, ni statistiques d'utilisation, ni suivi.
 
 # Ce que l'application lit
 
@@ -18,7 +18,7 @@ LRCLIB (lrclib.net) : pour trouver les paroles, le titre et l'artiste du morceau
 
 Musixmatch : le titre et l'artiste du morceau, ainsi que votre clé API. Seulement si vous avez ajouté une clé.
 
-GitHub (api.github.com) : une requête pour connaître le numéro de la dernière version d'AudioForge, afin de vous signaler les mises à jour. Vous pouvez désactiver cela dans Réglages, sous À propos.
+GitHub (api.github.com) : une requête pour connaître le numéro de la dernière version de Track Fusion, afin de vous signaler les mises à jour. Vous pouvez désactiver cela dans Réglages, sous À propos.
 
 Apple (itunes.apple.com) : les mots que vous saisissez quand vous recherchez des podcasts. Les pochettes des émissions dans les résultats sont chargées depuis les serveurs d'Apple.
 

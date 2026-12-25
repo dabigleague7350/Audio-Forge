@@ -29,5 +29,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "AudioForge"
+rootProject.name = "Track Fusion"
 include(":app")

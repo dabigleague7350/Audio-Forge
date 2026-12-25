@@ -557,6 +557,18 @@ private fun AudioForgeAppContent(container: AppContainer, requestAudioPermission
                 val previousSize = remember { intArrayOf(0) }
                 val returningToSheet = sheetOpen && stack.size < previousSize[0]
                 androidx.compose.runtime.SideEffect { previousSize[0] = stack.size }
+                // Keep a page that is leaving back to Now Playing lifted on top for the full exit slide,
+                // instead of dropping behind the player after the very first frame.
+                var holdOverSheet by remember { mutableStateOf(false) }
+                LaunchedEffect(returningToSheet, pageStack.size) {
+                    if (returningToSheet) {
+                        holdOverSheet = true
+                        delay(PAGE_MS + 60L)
+                        holdOverSheet = false
+                    } else if (pageStack.isNotEmpty()) {
+                        holdOverSheet = false
+                    }
+                }
                 val pageSlide = MotionTokens.pageOffset()
                 AnimatedContent(
                     targetState = pageStack,
@@ -573,7 +585,7 @@ private fun AudioForgeAppContent(container: AppContainer, requestAudioPermission
                                 fadeIn(MotionTokens.quickTween()) togetherWith fadeOut(MotionTokens.quickTween())
                         }
                     },
-                    modifier = Modifier.fillMaxSize().zIndex(if (returningToSheet && pageStack.isEmpty()) 2f else 0f),
+                    modifier = Modifier.fillMaxSize().zIndex(if ((returningToSheet || holdOverSheet) && pageStack.isEmpty()) 2f else 0f),
                     label = "pages",
                 ) { pages ->
                     val page = pages.lastOrNull()
@@ -597,9 +609,13 @@ private fun AudioForgeAppContent(container: AppContainer, requestAudioPermission
                             animationSpec = tween(durationMillis = if (justOpened) 160 else 0),
                             label = "pageContentAlpha",
                         )
-                        // The pages are see-through: the background is the layer behind them (it
-                        // fades in first, see above), so nothing slides with its own.
+                        // Pages opened over (or returning to) Now Playing carry their own backdrop so their
+                        // text never ghosts transparently on top of the player controls mid-transition.
+                        val overSheet = stack.contains(Page.NowPlaying) || returningToSheet || holdOverSheet
                         Box(Modifier.fillMaxSize()) {
+                            if (overSheet) {
+                                PageBackdrop(page)
+                            }
                             if (ready) {
                                 Box(Modifier.fillMaxSize().graphicsLayer { alpha = contentAlpha }) {
                                     SeeThroughScreens { PageContent(page, onOpenPage = openPage, onBack = closePage, onCloseAll = { }) }
@@ -629,7 +645,7 @@ private fun AudioForgeAppContent(container: AppContainer, requestAudioPermission
                         slideOutVertically(MotionTokens.sheetExitOffset()) { it }
                     },
                 ) {
-                    val justOpened = remember { SystemClock.uptimeMillis() - openedAt[0] < 400L }
+                    val justOpened = remember { !returningToSheet && !holdOverSheet && SystemClock.uptimeMillis() - openedAt[0] < 400L }
                     var ready by remember { mutableStateOf(!justOpened) }
                     LaunchedEffect(Unit) {
                         if (!ready) {

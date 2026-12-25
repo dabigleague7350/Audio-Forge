@@ -131,14 +131,14 @@ internal fun FirstRunSetupWizard(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("AUDIO FORGE", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 2.2.sp)
+                    Text("TRACK FUSION", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 2.2.sp)
                     Text("Make it yours.", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Black)
                     NoDescription("A few quick choices before the music starts.", color = Color.White.copy(alpha = 0.76f), fontSize = 13.sp)
                     Text("Ember is your listening companion.", color = accent.copy(alpha = 0.94f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 }
                 Image(
                     painter = painterResource(R.drawable.mascot_ember),
-                    contentDescription = "Ember, the Audio Forge mascot",
+                    contentDescription = "Ember, the Track Fusion mascot",
                     contentScale = androidx.compose.ui.layout.ContentScale.Fit,
                     modifier = Modifier.size(width = 104.dp, height = 122.dp).clip(RoundedCornerShape(18.dp)),
                 )
@@ -179,7 +179,7 @@ internal fun FirstRunSetupWizard(
                         when (visiblePage) {
                             0 -> {
                                 Text("Choose your language", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
-                                NoDescription("Pick the language Audio Forge should use. You can change it later in Settings.", color = Color.White.copy(alpha = 0.70f), fontSize = 13.sp)
+                                NoDescription("Pick the language Track Fusion should use. You can change it later in Settings.", color = Color.White.copy(alpha = 0.70f), fontSize = 13.sp)
                                 LanguageChoice("System default", language == "system") { language = "system" }
                                 HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
                                 AppLanguage.TAGS.forEach { tag ->
