@@ -32,7 +32,10 @@ import kotlin.math.floor
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -424,173 +427,217 @@ fun FrutigerAeroBackground(
         )
     }
     val ribbonPath = remember { Path() }
-    val rayPath = remember { Path() }
-    val hillPath = remember { Path() }
     val animated = LocalBackdropAnimated.current
-    val infinite = rememberInfiniteTransition()
-    val clock = infinite.animateFloat(
+    val infinite = if (animated) rememberInfiniteTransition(label = "aero") else null
+    val clock = infinite?.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(MotionTokens.ambientLoopMs, easing = LinearEasing)),
+        label = "aeroClock",
     )
-    // The bubbles move on a much longer loop, so they drift very slowly and reach an edge only rarely.
-    val bubbleClock = infinite.animateFloat(
+    val bubbleClock = infinite?.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(MotionTokens.bubbleLoopMs, easing = LinearEasing)),
+        label = "aeroBubbleClock",
     )
 
-    // Layer 1: restore the older, richly textured Aero sky, then let the live scene and chosen
-    // accent tint blend over it. This keeps the old background quality without losing new colour sync.
     val oldBackdrop = ImageBitmap.imageResource(R.drawable.bg_aero)
-    Canvas(modifier.fillMaxSize()) {
-        val w = size.width
-        val h = size.height
-        drawImage(oldBackdrop, dstSize = IntSize(w.toInt(), h.toInt()))
-        drawRect(
-            Brush.verticalGradient(
+    Spacer(
+        modifier.fillMaxSize().drawWithCache {
+            val w = size.width
+            val h = size.height
+            val dstSize = IntSize(w.toInt(), h.toInt())
+            val skyOverlay = Brush.verticalGradient(
                 0f to Color(0xFF0847B8).copy(alpha = 0.16f),
                 0.34f to Color(0xFF2284E6).copy(alpha = 0.16f),
                 0.62f to Color(0xFF7CCBFF).copy(alpha = 0.13f),
                 0.80f to Color(0xFFD6F3FF).copy(alpha = 0.12f),
                 1f to Color(0xFFF2FFF2).copy(alpha = 0.14f),
-            ),
-        )
-        // The sun, with a halo, a ring and a few flare discs along the line to the middle of the screen.
-        val sun = Offset(w * 0.74f, h * 0.19f)
-        drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.95f), Color(0xFFDDF6FF).copy(alpha = 0.50f), Color.Transparent), center = sun, radius = w * 0.62f), radius = w * 0.62f, center = sun)
-        drawCircle(Color.White, radius = 22.dp.toPx(), center = sun)
-        drawCircle(Color.White.copy(alpha = 0.35f), radius = 46.dp.toPx(), center = sun, style = Stroke(2.dp.toPx()))
-        val mid = Offset(w * 0.5f, h * 0.5f)
-        listOf(0.32f to 14f, 0.55f to 26f, 0.78f to 10f).forEachIndexed { i, (k, r) ->
-            val c = Offset(sun.x + (mid.x - sun.x) * k * 1.6f, sun.y + (mid.y - sun.y) * k * 1.6f)
-            drawCircle(Color(if (i == 1) 0xFFBFF0FF else 0xFFFFFFFF).copy(alpha = 0.16f), radius = r.dp.toPx(), center = c)
-            drawCircle(Color.White.copy(alpha = 0.22f), radius = r.dp.toPx(), center = c, style = Stroke(1.dp.toPx()))
-        }
-        // Two glossy hills, the far one pale and bluish, the near one a bright green with a shine across it.
-        val hillColours = listOf(
-            listOf(Color(0xFF7FE0C4), Color(0xFF3FB59A)),
-            listOf(Color(0xFF5DD85A), Color(0xFF1F9A3C)),
-        )
-        for (layer in 0 until 2) {
-            val hill = Path()
-            val steps = 56
-            hill.moveTo(0f, h)
-            for (i in 0..steps) {
-                val u = i / steps.toFloat()
-                hill.lineTo(u * w, aeroHill(layer, u) * h)
-            }
-            hill.lineTo(w, h)
-            hill.close()
-            drawPath(hill, Brush.verticalGradient(hillColours[layer], startY = (aeroHill(layer, 0.5f) - 0.06f) * h, endY = h))
-            val crest = Path()
-            for (i in 0..steps) {
-                val u = i / steps.toFloat()
-                if (i == 0) crest.moveTo(0f, aeroHill(layer, 0f) * h) else crest.lineTo(u * w, aeroHill(layer, u) * h)
-            }
-            drawPath(crest, Color.White.copy(alpha = 0.40f), style = Stroke(2.5.dp.toPx()))
-        }
-        // The gloss on the near hill: a wide soft white ellipse, like light on a glass surface.
-        drawOval(
-            Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.30f), Color.Transparent), startY = h * 0.86f, endY = h * 0.99f),
-            topLeft = Offset(-w * 0.1f, h * 0.86f),
-            size = Size(w * 1.2f, h * 0.13f),
-        )
-        // Haze where the sky meets the far hill.
-        drawRect(
-            Brush.verticalGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.35f), Color.Transparent), startY = h * 0.62f, endY = h * 0.78f),
-            topLeft = Offset(0f, h * 0.62f),
-            size = Size(w, h * 0.16f),
-        )
-        if (tint != null) drawRect(tint.copy(alpha = 0.22f))
-        if (!light) drawRect(Color(0xFF03122A).copy(alpha = 0.45f))
-    }
-
-    // Layer 2: everything that moves.
-    Canvas(Modifier.fillMaxSize()) {
-        val t = if (animated) clock.value else 0.37f
-        val tb = if (animated) bubbleClock.value else 0.2f
-        val w = size.width
-        val h = size.height
-        // Clouds drifting across.
-        clouds.forEach { cloud ->
-            val r = cloud.size.dp.toPx()
-            val x = ((cloud.phase + t) % 1f) * (w + 2f * r) - r
-            val y = cloud.y * h
-            listOf(Offset(x - r * 0.7f, y + r * 0.1f) to 0.75f, Offset(x, y) to 1f, Offset(x + r * 0.8f, y + r * 0.15f) to 0.7f).forEach { (c, scale) ->
-                drawCircle(
-                    Brush.radialGradient(listOf(Color.White.copy(alpha = cloud.alpha), Color.Transparent), center = c, radius = r * scale),
-                    radius = r * scale,
-                    center = c,
+            )
+            val sun = Offset(w * 0.74f, h * 0.19f)
+            val sunRadius = w * 0.62f
+            val sunHalo = Brush.radialGradient(
+                listOf(Color.White.copy(alpha = 0.95f), Color(0xFFDDF6FF).copy(alpha = 0.50f), Color.Transparent),
+                center = sun,
+                radius = sunRadius,
+            )
+            val mid = Offset(w * 0.5f, h * 0.5f)
+            val flares = listOf(0.32f to 14f, 0.55f to 26f, 0.78f to 10f).mapIndexed { i, (k, r) ->
+                Triple(
+                    Offset(sun.x + (mid.x - sun.x) * k * 1.6f, sun.y + (mid.y - sun.y) * k * 1.6f),
+                    r.dp.toPx(),
+                    Color(if (i == 1) 0xFFBFF0FF else 0xFFFFFFFF).copy(alpha = 0.16f),
                 )
             }
-        }
-        // Windows-Vista style light ribbons, slowly waving.
-        ribbons.forEachIndexed { index, ribbon ->
-            ribbonPath.reset()
-            val steps = 28
-            val topY = ribbon.y * h
-            val thick = ribbon.thick * h
-            for (i in 0..steps) {
-                val x = w * i / steps
-                val u = i.toFloat() / steps
-                val y = topY + sin(2.0 * PI * (u * ribbon.waves + t * ribbon.speed + ribbon.phase)).toFloat() * h * 0.05f + u * h * ribbon.slope
-                if (i == 0) ribbonPath.moveTo(x, y) else ribbonPath.lineTo(x, y)
+            val hillColours = listOf(
+                listOf(Color(0xFF7FE0C4), Color(0xFF3FB59A)),
+                listOf(Color(0xFF5DD85A), Color(0xFF1F9A3C)),
+            )
+            val hills = (0 until 2).map { layer ->
+                val steps = 56
+                val hill = Path().apply {
+                    moveTo(0f, h)
+                    for (i in 0..steps) {
+                        val u = i / steps.toFloat()
+                        lineTo(u * w, aeroHill(layer, u) * h)
+                    }
+                    lineTo(w, h)
+                    close()
+                }
+                val crest = Path().apply {
+                    for (i in 0..steps) {
+                        val u = i / steps.toFloat()
+                        if (i == 0) moveTo(0f, aeroHill(layer, 0f) * h) else lineTo(u * w, aeroHill(layer, u) * h)
+                    }
+                }
+                val brush = Brush.verticalGradient(
+                    hillColours[layer],
+                    startY = (aeroHill(layer, 0.5f) - 0.06f) * h,
+                    endY = h,
+                )
+                Triple(hill, crest, brush)
             }
-            for (i in steps downTo 0) {
-                val x = w * i / steps
-                val u = i.toFloat() / steps
-                val y = topY + thick * (0.6f + 0.4f * sin(2.0 * PI * (u + index * 0.3f)).toFloat()) +
-                    sin(2.0 * PI * (u * ribbon.waves + t * ribbon.speed + ribbon.phase + 0.08)).toFloat() * h * 0.05f + u * h * ribbon.slope
-                ribbonPath.lineTo(x, y)
+            val glossBrush = Brush.verticalGradient(
+                listOf(Color.White.copy(alpha = 0.30f), Color.Transparent),
+                startY = h * 0.86f,
+                endY = h * 0.99f,
+            )
+            val hazeBrush = Brush.verticalGradient(
+                listOf(Color.Transparent, Color.White.copy(alpha = 0.35f), Color.Transparent),
+                startY = h * 0.62f,
+                endY = h * 0.78f,
+            )
+            val sunCorePx = 22.dp.toPx()
+            val sunRingPx = 46.dp.toPx()
+            val sunRingStroke = Stroke(2.dp.toPx())
+            val flareStroke = Stroke(1.dp.toPx())
+            val crestStroke = Stroke(2.5.dp.toPx())
+
+            onDrawBehind {
+                drawImage(oldBackdrop, dstSize = dstSize)
+                drawRect(skyOverlay)
+                drawCircle(sunHalo, radius = sunRadius, center = sun)
+                drawCircle(Color.White, radius = sunCorePx, center = sun)
+                drawCircle(Color.White.copy(alpha = 0.35f), radius = sunRingPx, center = sun, style = sunRingStroke)
+                flares.forEach { (c, r, col) ->
+                    drawCircle(col, radius = r, center = c)
+                    drawCircle(Color.White.copy(alpha = 0.22f), radius = r, center = c, style = flareStroke)
+                }
+                hills.forEach { (hill, crest, brush) ->
+                    drawPath(hill, brush)
+                    drawPath(crest, Color.White.copy(alpha = 0.40f), style = crestStroke)
+                }
+                drawOval(glossBrush, topLeft = Offset(-w * 0.1f, h * 0.86f), size = Size(w * 1.2f, h * 0.13f))
+                drawRect(hazeBrush, topLeft = Offset(0f, h * 0.62f), size = Size(w, h * 0.16f))
+                if (tint != null) drawRect(tint.copy(alpha = 0.22f))
+                if (!light) drawRect(Color(0xFF03122A).copy(alpha = 0.45f))
             }
-            ribbonPath.close()
-            drawPath(
-                ribbonPath,
+        },
+    )
+
+    // Layer 2: everything that moves.
+    Spacer(
+        Modifier.fillMaxSize().drawWithCache {
+            val w = size.width
+            val h = size.height
+            val unitCloudBrush = Brush.radialGradient(
+                listOf(Color.White, Color.Transparent),
+                center = Offset.Zero,
+                radius = 1f,
+            )
+            val ribbonBrushes = ribbons.map { ribbon ->
+                val topY = ribbon.y * h
+                val thick = ribbon.thick * h
                 Brush.verticalGradient(
-                    listOf(Color(0xFF9FE3FF).copy(alpha = 0.0f), Color(0xFF9FE3FF).copy(alpha = ribbon.alpha), Color(0xFF9FE3FF).copy(alpha = 0.0f)),
+                    listOf(
+                        Color(0xFF9FE3FF).copy(alpha = 0.0f),
+                        Color(0xFF9FE3FF).copy(alpha = ribbon.alpha),
+                        Color(0xFF9FE3FF).copy(alpha = 0.0f),
+                    ),
                     startY = topY - h * 0.08f,
                     endY = topY + thick + h * 0.08f,
-                ),
-            )
-        }
-        // Soft bokeh discs breathing in and out.
-        bokeh.forEach { b ->
-            val pulse = 0.5f + 0.5f * sin(2.0 * PI * (t * b.cycles + b.phase)).toFloat()
-            val c = Offset(b.x * w, b.y * h)
-            val r = b.size.dp.toPx()
-            drawCircle(Color(0xFFD8F7FF).copy(alpha = 0.03f + 0.07f * pulse), radius = r, center = c)
-            drawCircle(Color.White.copy(alpha = 0.05f + 0.10f * pulse), radius = r, center = c, style = Stroke(1.dp.toPx()))
-        }
-        // Broad panes of light sliding across the glass, slowly, one after the other.
-        for (k in 0 until 3) {
-            val u = ((t * 2f + k / 3f) % 1f)
-            val x = -w * 0.3f + u * w * 1.6f
-            val a = sin(PI * u).toFloat() * 0.10f
-            ribbonPath.reset()
-            ribbonPath.moveTo(x, 0f)
-            ribbonPath.lineTo(x + w * 0.10f + k * 14.dp.toPx(), 0f)
-            ribbonPath.lineTo(x - w * 0.22f + w * 0.10f + k * 14.dp.toPx(), h)
-            ribbonPath.lineTo(x - w * 0.22f, h)
-            ribbonPath.close()
-            drawPath(ribbonPath, Color.White.copy(alpha = a))
-        }
-        // A veil so the text on top stays readable.
-        drawRect(veil)
-        drawBubbleField(bubbles, tb, animated)
-        BackdropTouch.version
-        drawBackdropTouchEffect()
-        // Twinkling sparkles.
-        sparks.forEach { s ->
-            val twinkle = 0.5f + 0.5f * sin(2.0 * PI * (t * s.cycles + s.phase)).toFloat()
-            val alpha = twinkle * twinkle * 0.9f
-            val r = s.size.dp.toPx()
-            val c = Offset(s.x * w, s.y * h)
-            drawCircle(Color.White.copy(alpha = alpha), radius = r * 0.45f, center = c)
-            drawLine(Color.White.copy(alpha = alpha * 0.8f), Offset(c.x - r, c.y), Offset(c.x + r, c.y), strokeWidth = 1.dp.toPx())
-            drawLine(Color.White.copy(alpha = alpha * 0.8f), Offset(c.x, c.y - r), Offset(c.x, c.y + r), strokeWidth = 1.dp.toPx())
-        }
-    }
+                )
+            }
+            val oneDp = 1.dp.toPx()
+            val thinStroke = Stroke(oneDp)
+
+            onDrawBehind {
+                val t = clock?.value ?: 0.37f
+                val tb = bubbleClock?.value ?: 0.2f
+                clouds.forEach { cloud ->
+                    val r = cloud.size.dp.toPx()
+                    val x = ((cloud.phase + t) % 1f) * (w + 2f * r) - r
+                    val y = cloud.y * h
+                    val puffs = arrayOf(
+                        Triple(x - r * 0.7f, y + r * 0.1f, r * 0.75f),
+                        Triple(x, y, r),
+                        Triple(x + r * 0.8f, y + r * 0.15f, r * 0.7f),
+                    )
+                    puffs.forEach { (px, py, pr) ->
+                        translate(px, py) {
+                            scale(pr, pr, pivot = Offset.Zero) {
+                                drawCircle(unitCloudBrush, radius = 1f, center = Offset.Zero, alpha = cloud.alpha)
+                            }
+                        }
+                    }
+                }
+                ribbons.forEachIndexed { index, ribbon ->
+                    ribbonPath.reset()
+                    val steps = 28
+                    val topY = ribbon.y * h
+                    val thick = ribbon.thick * h
+                    for (i in 0..steps) {
+                        val x = w * i / steps
+                        val u = i.toFloat() / steps
+                        val y = topY + sin(2.0 * PI * (u * ribbon.waves + t * ribbon.speed + ribbon.phase)).toFloat() * h * 0.05f + u * h * ribbon.slope
+                        if (i == 0) ribbonPath.moveTo(x, y) else ribbonPath.lineTo(x, y)
+                    }
+                    for (i in steps downTo 0) {
+                        val x = w * i / steps
+                        val u = i.toFloat() / steps
+                        val y = topY + thick * (0.6f + 0.4f * sin(2.0 * PI * (u + index * 0.3f)).toFloat()) +
+                            sin(2.0 * PI * (u * ribbon.waves + t * ribbon.speed + ribbon.phase + 0.08)).toFloat() * h * 0.05f + u * h * ribbon.slope
+                        ribbonPath.lineTo(x, y)
+                    }
+                    ribbonPath.close()
+                    drawPath(ribbonPath, ribbonBrushes[index])
+                }
+                bokeh.forEach { b ->
+                    val pulse = 0.5f + 0.5f * sin(2.0 * PI * (t * b.cycles + b.phase)).toFloat()
+                    val c = Offset(b.x * w, b.y * h)
+                    val r = b.size.dp.toPx()
+                    drawCircle(Color(0xFFD8F7FF).copy(alpha = 0.03f + 0.07f * pulse), radius = r, center = c)
+                    drawCircle(Color.White.copy(alpha = 0.05f + 0.10f * pulse), radius = r, center = c, style = thinStroke)
+                }
+                for (k in 0 until 3) {
+                    val u = ((t * 2f + k / 3f) % 1f)
+                    val x = -w * 0.3f + u * w * 1.6f
+                    val a = sin(PI * u).toFloat() * 0.10f
+                    ribbonPath.reset()
+                    ribbonPath.moveTo(x, 0f)
+                    ribbonPath.lineTo(x + w * 0.10f + k * 14.dp.toPx(), 0f)
+                    ribbonPath.lineTo(x - w * 0.22f + w * 0.10f + k * 14.dp.toPx(), h)
+                    ribbonPath.lineTo(x - w * 0.22f, h)
+                    ribbonPath.close()
+                    drawPath(ribbonPath, Color.White.copy(alpha = a))
+                }
+                drawRect(veil)
+                drawBubbleField(bubbles, tb, animated)
+                BackdropTouch.version
+                drawBackdropTouchEffect()
+                sparks.forEach { s ->
+                    val twinkle = 0.5f + 0.5f * sin(2.0 * PI * (t * s.cycles + s.phase)).toFloat()
+                    val alpha = twinkle * twinkle * 0.9f
+                    val r = s.size.dp.toPx()
+                    val c = Offset(s.x * w, s.y * h)
+                    drawCircle(Color.White.copy(alpha = alpha), radius = r * 0.45f, center = c)
+                    drawLine(Color.White.copy(alpha = alpha * 0.8f), Offset(c.x - r, c.y), Offset(c.x + r, c.y), strokeWidth = oneDp)
+                    drawLine(Color.White.copy(alpha = alpha * 0.8f), Offset(c.x, c.y - r), Offset(c.x, c.y + r), strokeWidth = oneDp)
+                }
+            }
+        },
+    )
 }
 
 /** Where the top of an Aero hill is (0..1 of the screen's height) at [u] (0..1 across); layer 0 is the far one. */
@@ -1134,8 +1181,14 @@ fun glassVeil(light: Boolean, pureBlack: Boolean): Color = when {
 @Composable
 fun BubbleField(modifier: Modifier = Modifier) {
     val moving = LocalBackdropAnimated.current
-    val clock = rememberInfiniteTransition(label = "bubbleField")
-        .animateFloat(0f, 1f, infiniteRepeatable(tween(MotionTokens.bubbleLoopMs, easing = LinearEasing)), label = "bubbleFieldClock")
-    val tb = if (moving) clock.value else 0f
-    Canvas(modifier.fillMaxSize()) { drawBubbleField(AERO_BUBBLES, tb, moving) }
+    val clock = if (moving) {
+        rememberInfiniteTransition(label = "bubbleField")
+            .animateFloat(0f, 1f, infiniteRepeatable(tween(MotionTokens.bubbleLoopMs, easing = LinearEasing)), label = "bubbleFieldClock")
+    } else {
+        null
+    }
+    Canvas(modifier.fillMaxSize()) {
+        val tb = clock?.value ?: 0f
+        drawBubbleField(AERO_BUBBLES, tb, moving)
+    }
 }

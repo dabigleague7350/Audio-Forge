@@ -8,6 +8,8 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -40,6 +42,10 @@ internal class Mote(val x: Float, val y: Float, val size: Float, val cycles: Int
 
 @Composable
 internal fun rememberSceneClocks(label: String): Pair<State<Float>, State<Float>> {
+    if (!LocalBackdropAnimated.current) {
+        val still = remember { mutableFloatStateOf(0f) }
+        return still to still
+    }
     val infinite = rememberInfiniteTransition(label = label)
     val clock = infinite.animateFloat(
         initialValue = 0f,

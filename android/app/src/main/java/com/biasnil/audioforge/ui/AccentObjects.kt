@@ -101,15 +101,18 @@ fun AccentThemeObjects(theme: Int, accent: Color, light: Boolean = false, modifi
         }
     }
     ThemeObjects.version
-    val transition = rememberInfiniteTransition(label = "accentThemeObjects")
-    val clock by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(48_000, easing = LinearEasing), RepeatMode.Restart),
-        label = "accentObjectClock",
-    )
+    val clockState = if (animated) {
+        rememberInfiniteTransition(label = "accentThemeObjects").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(48_000, easing = LinearEasing), RepeatMode.Restart),
+            label = "accentObjectClock",
+        )
+    } else {
+        null
+    }
     Canvas(modifier.fillMaxSize()) {
-        drawAccentObjects(theme, accent, if (animated) clock else 0.27f, light)
+        drawAccentObjects(theme, accent, clockState?.value ?: 0.27f, light)
         // What a touch on the scenery leaves behind: a ring of light and a burst in the theme's shape.
         if (ThemeObjects.atMs > 0L) {
             val accentHi = lerp(accent, Color.White, if (light) 0.58f else 0.40f)

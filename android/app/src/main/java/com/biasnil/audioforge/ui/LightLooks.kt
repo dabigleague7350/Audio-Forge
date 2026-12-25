@@ -32,6 +32,9 @@ import kotlin.random.Random
  */
 @Composable
 private fun rememberDayClock(label: String): androidx.compose.runtime.State<Float> {
+    if (!LocalBackdropAnimated.current) {
+        return androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    }
     val infinite = rememberInfiniteTransition(label = label)
     return infinite.animateFloat(0f, 1f, infiniteRepeatable(tween(60_000, easing = LinearEasing)), label = label + "Clock")
 }

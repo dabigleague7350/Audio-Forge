@@ -6,7 +6,9 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -94,14 +96,14 @@ fun AquaBackground(
     val shaft = remember { Path() }
     val shape = remember { Path() }
     val animated = LocalBackdropAnimated.current
-    val infinite = rememberInfiniteTransition(label = "aqua")
-    val clock = infinite.animateFloat(
+    val infinite = if (animated) rememberInfiniteTransition(label = "aqua") else null
+    val clock = infinite?.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(MotionTokens.ambientLoopMs, easing = LinearEasing)),
         label = "aquaClock",
     )
-    val bubbleClock = infinite.animateFloat(
+    val bubbleClock = infinite?.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(MotionTokens.bubbleLoopMs, easing = LinearEasing)),
@@ -175,23 +177,30 @@ fun AquaBackground(
     }
 
     // Layer 2: everything that moves.
-    Canvas(Modifier.fillMaxSize()) {
-        val t = if (animated) clock.value else 0.3f
-        val tb = if (animated) bubbleClock.value else 0.2f
-        val w = size.width
-        val h = size.height
-        // Shafts of sunlight from the surface, swaying very slowly.
-        for (k in 0 until 6) {
-            val x0 = w * (0.04f + k * 0.18f) + sin(2.0 * PI * (t + k * 0.17f)).toFloat() * w * 0.03f
-            val width = w * (0.05f + (k % 3) * 0.02f)
-            shaft.reset()
-            shaft.moveTo(x0, 0f)
-            shaft.lineTo(x0 + width, 0f)
-            shaft.lineTo(x0 + width * 3.2f + w * 0.12f, h * 0.92f)
-            shaft.lineTo(x0 + w * 0.02f, h * 0.92f)
-            shaft.close()
-            drawPath(shaft, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.20f), Color.Transparent), startY = 0f, endY = h * 0.92f))
-        }
+    Spacer(
+        Modifier.fillMaxSize().drawWithCache {
+            val w = size.width
+            val h = size.height
+            val shaftBrush = Brush.verticalGradient(
+                listOf(Color.White.copy(alpha = 0.20f), Color.Transparent),
+                startY = 0f,
+                endY = h * 0.92f,
+            )
+            onDrawBehind {
+                val t = clock?.value ?: 0.3f
+                val tb = bubbleClock?.value ?: 0.2f
+                // Shafts of sunlight from the surface, swaying very slowly.
+                for (k in 0 until 6) {
+                    val x0 = w * (0.04f + k * 0.18f) + sin(2.0 * PI * (t + k * 0.17f)).toFloat() * w * 0.03f
+                    val width = w * (0.05f + (k % 3) * 0.02f)
+                    shaft.reset()
+                    shaft.moveTo(x0, 0f)
+                    shaft.lineTo(x0 + width, 0f)
+                    shaft.lineTo(x0 + width * 3.2f + w * 0.12f, h * 0.92f)
+                    shaft.lineTo(x0 + w * 0.02f, h * 0.92f)
+                    shaft.close()
+                    drawPath(shaft, shaftBrush)
+                }
         // Seaweed and coral swaying on the floor.
         strands.forEach { strand ->
             val sway = sin(2.0 * PI * (t * 2 + strand.phase)).toFloat() * w * 0.03f
@@ -265,10 +274,12 @@ fun AquaBackground(
             drawOval(Color.White.copy(alpha = 0.10f + 0.08f * (0.5f + 0.5f * wob)), topLeft = Offset(cx - 16.dp.toPx(), cy), size = Size(32.dp.toPx() * (1f + 0.15f * wob), 6.dp.toPx()))
         }
         drawRect(veil)
-        drawBubbleField(bubbles, tb, animated)
-        BackdropTouch.version
-        drawBackdropTouchEffect()
-    }
+                drawBubbleField(bubbles, tb, animated)
+                BackdropTouch.version
+                drawBackdropTouchEffect()
+            }
+        },
+    )
 }
 
 /** A tropical fish facing [dir] (1 = right, -1 = left), about 2 * [size] long, its tail swinging with [flick] (-1..1). */
@@ -461,14 +472,14 @@ fun EcoBackground(
     val shape = remember { Path() }
     val rayPath = remember { Path() }
     val animated = LocalBackdropAnimated.current
-    val infinite = rememberInfiniteTransition(label = "eco")
-    val clock = infinite.animateFloat(
+    val infinite = if (animated) rememberInfiniteTransition(label = "eco") else null
+    val clock = infinite?.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(MotionTokens.ambientLoopMs, easing = LinearEasing)),
         label = "ecoClock",
     )
-    val bubbleClock = infinite.animateFloat(
+    val bubbleClock = infinite?.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(MotionTokens.bubbleLoopMs, easing = LinearEasing)),
@@ -522,11 +533,18 @@ fun EcoBackground(
     }
 
     // Layer 2: everything that moves.
-    Canvas(Modifier.fillMaxSize()) {
-        val t = if (animated) clock.value else 0.3f
-        val tb = if (animated) bubbleClock.value else 0.2f
-        val w = size.width
-        val h = size.height
+    Spacer(
+        Modifier.fillMaxSize().drawWithCache {
+            val w = size.width
+            val h = size.height
+            val unitCloudBrush = Brush.radialGradient(
+                listOf(Color.White, Color.Transparent),
+                center = Offset.Zero,
+                radius = 1f,
+            )
+            onDrawBehind {
+                val t = clock?.value ?: 0.3f
+                val tb = bubbleClock?.value ?: 0.2f
         val sun = Offset(w * 0.78f, h * 0.17f)
         // The sun's rays, turning very slowly.
         rotate(degrees = t * 60f, pivot = sun) {
@@ -547,8 +565,16 @@ fun EcoBackground(
             val r = cloud.size.dp.toPx()
             val x = ((cloud.phase + t) % 1f) * (w + 2f * r) - r
             val y = cloud.y * h
-            listOf(Offset(x - r * 0.7f, y + r * 0.1f) to 0.75f, Offset(x, y) to 1f, Offset(x + r * 0.8f, y + r * 0.15f) to 0.7f).forEach { (c, scale) ->
-                drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = cloud.alpha), Color.Transparent), center = c, radius = r * scale), radius = r * scale, center = c)
+            arrayOf(
+                Triple(x - r * 0.7f, y + r * 0.1f, r * 0.75f),
+                Triple(x, y, r),
+                Triple(x + r * 0.8f, y + r * 0.15f, r * 0.7f),
+            ).forEach { (px, py, pr) ->
+                translate(px, py) {
+                    scale(pr, pr, pivot = Offset.Zero) {
+                        drawCircle(unitCloudBrush, radius = 1f, center = Offset.Zero, alpha = cloud.alpha)
+                    }
+                }
             }
         }
         // Wind turbines turning on the far hill.
@@ -637,8 +663,10 @@ fun EcoBackground(
             }
         }
         drawRect(veil)
-        drawBubbleField(AERO_BUBBLES, tb, animated)
-        BackdropTouch.version
-        drawBackdropTouchEffect()
-    }
+                drawBubbleField(AERO_BUBBLES, tb, animated)
+                BackdropTouch.version
+                drawBackdropTouchEffect()
+            }
+        },
+    )
 }

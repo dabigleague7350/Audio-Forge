@@ -1,5 +1,6 @@
 package com.biasnil.audioforge.ui
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -12,34 +13,31 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.delay
+import com.biasnil.audioforge.R
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlin.math.PI
@@ -47,11 +45,8 @@ import kotlin.math.sin
 
 /** Motion parameters shared by the Home companion and the minigame roster. */
 internal class FigureMotion {
-    /** Seconds, always running while the figure is visible. */
     var clock by mutableFloatStateOf(0f)
-    /** 0 calm, 1 dancing: playback makes the sway and bounce more pronounced. */
     var groove by mutableFloatStateOf(0f)
-    /** 0..1 while it is in the air after a tap; 0 otherwise. */
     var hop by mutableFloatStateOf(0f)
 }
 
@@ -85,8 +80,6 @@ internal fun AnimeFigure(look: MascotLook, motion: FigureMotion, modifier: Modif
                 modifier = Modifier.fillMaxSize(),
             )
         } else {
-            // No solo source image was supplied for this guest. Use a designed identity card,
-            // not a crop or a reused picture of another character.
             val shape = RoundedCornerShape(20.dp)
             Column(
                 Modifier.fillMaxWidth(0.94f)
@@ -112,30 +105,8 @@ internal fun AnimeFigure(look: MascotLook, motion: FigureMotion, modifier: Modif
     }
 }
 
-/** Advances the figure's idle motion and one-shot tap hop while it is visible. */
-@Composable
-private fun RunFigureClock(motion: FigureMotion) {
-    LaunchedEffect(motion) {
-        var last = 0L
-        while (true) {
-            withFrameNanos { now ->
-                if (last != 0L) {
-                    val dt = ((now - last) / 1_000_000_000.0).toFloat().coerceIn(0f, 0.05f)
-                    motion.clock += dt
-                    if (motion.hop > 0f) {
-                        motion.hop += dt * 1.9f
-                        if (motion.hop >= 1f) motion.hop = 0f
-                    }
-                }
-                last = now
-            }
-        }
-    }
-}
-
 /**
- * Home's rotating Vocal-synth guest. The companion changes periodically, dances more while music is
- * playing, shows a short supportive line, and advances immediately when tapped.
+ * Home's rotating Vocal-synth guest.
  */
 @Composable
 fun AnimeMascot(modifier: Modifier = Modifier, onSay: (String?) -> Unit = {}) {
@@ -145,11 +116,16 @@ fun AnimeMascot(modifier: Modifier = Modifier, onSay: (String?) -> Unit = {}) {
     val playing by remember { container.playback.state.map { it.isPlaying }.distinctUntilChanged() }
         .collectAsStateWithLifecycle(initialValue = false)
     var taps by remember { mutableIntStateOf(0) }
-    val lines = if (playing) listOf("This one's warm!", "Turn up the glow.", "Forged for replay.")
-        else listOf("Take your time~", "Spark a song?", "I saved your spot.")
+    val lines = remember(playing) {
+        if (playing) {
+            listOf("This one's warm!", "Turn up the glow.", "Forged for replay.")
+        } else {
+            listOf("Take your time~", "Spark a song?", "I saved your spot.")
+        }
+    }
     val line = lines[taps % lines.size]
     LaunchedEffect(line, settings.mascotReactions) { onSay(if (settings.mascotReactions) line else null) }
-    val beat = remember { androidx.compose.animation.core.Animatable(0f) }
+    val beat = remember { Animatable(0f) }
     LaunchedEffect(playing, settings.mascotMotion) {
         beat.snapTo(0f)
         while (settings.mascotMotion) {
@@ -158,22 +134,20 @@ fun AnimeMascot(modifier: Modifier = Modifier, onSay: (String?) -> Unit = {}) {
             beat.animateTo(0f, MotionTokens.mascotTween(ms))
         }
     }
-    androidx.compose.foundation.layout.Column(
+    Column(
         modifier.clickable { taps++ },
-        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        androidx.compose.foundation.Image(
-            painter = androidx.compose.ui.res.painterResource(
-                if (playing) com.biasnil.audioforge.R.drawable.mascot_ember_happy else com.biasnil.audioforge.R.drawable.mascot_ember,
-            ),
+        Image(
+            painter = painterResource(if (playing) R.drawable.mascot_ember_happy else R.drawable.mascot_ember),
             contentDescription = "Ember",
-            modifier = androidx.compose.ui.Modifier.weight(1f).graphicsLayer {
+            modifier = Modifier.weight(1f).graphicsLayer {
                 scaleY = 1f + 0.05f * beat.value
                 translationY = -4.dp.toPx() * beat.value
             },
         )
         if (settings.mascotReactions) {
-            androidx.compose.material3.Text(line, color = androidx.compose.ui.graphics.Color.White, fontSize = 11.sp, maxLines = 1)
+            Text(line, color = Color.White, fontSize = 11.sp, maxLines = 1)
         }
     }
 }
@@ -181,9 +155,14 @@ fun AnimeMascot(modifier: Modifier = Modifier, onSay: (String?) -> Unit = {}) {
 /** One member of the four-guest roster, bobbing slightly out of step with the others. */
 @Composable
 internal fun RosterFigure(look: MascotLook, index: Int) {
-    val motion = remember { FigureMotion() }
-    LaunchedEffect(motion) { motion.clock = index * 0.37f }
-    LaunchedEffect(motion) {
+    val container = LocalAppContainer.current
+    val motionEnabled by remember {
+        container.store.settings.map { it.mascotMotion }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = true)
+    val motion = remember { FigureMotion().apply { clock = index * 0.37f } }
+
+    LaunchedEffect(motion, motionEnabled) {
+        if (!motionEnabled) return@LaunchedEffect
         var last = 0L
         while (true) {
             withFrameNanos { now ->
@@ -200,16 +179,17 @@ internal fun RosterFigure(look: MascotLook, index: Int) {
             }
         }
     }
+    val interactionSource = remember { MutableInteractionSource() }
     Box(
         Modifier
             .fillMaxSize()
             .clip(RoundedCornerShape(12.dp))
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+            .clickable(interactionSource = interactionSource, indication = null) {
                 AeroSounds.play(AeroSounds.Kind.Tap)
-                motion.hop = 0.001f
+                if (motionEnabled) motion.hop = 0.001f
             },
         contentAlignment = Alignment.Center,
     ) {
-        AnimeFigure(look, motion, Modifier.fillMaxSize())
+        AnimeFigure(look, motion, Modifier.fillMaxSize(), motionEnabled = motionEnabled)
     }
 }

@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -80,13 +82,16 @@ fun Windows7Background(
         List(16) { Win7Mote(random.nextFloat(), 2f + random.nextFloat() * 3f, 1 + random.nextInt(2), random.nextFloat(), 0.01f + random.nextFloat() * 0.03f) }
     }
     val animated = LocalBackdropAnimated.current
-    val infinite = rememberInfiniteTransition(label = "win7")
-    val clock = infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(90_000, easing = LinearEasing)),
-        label = "win7Clock",
-    )
+    val clock = if (animated) {
+        rememberInfiniteTransition(label = "win7").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(90_000, easing = LinearEasing)),
+            label = "win7Clock",
+        )
+    } else {
+        null
+    }
     val streakPath = remember { Path() }
     val rayPath = remember { Path() }
     val bandPath = remember { Path() }
@@ -133,45 +138,51 @@ fun Windows7Background(
     }
 
     // Layer 2: slow light streaks and a few motes of light drifting up.
-    Canvas(Modifier.fillMaxSize()) {
-        val t = if (animated) clock.value else 0.25f
-        val w = size.width
-        val h = size.height
-        streaks.forEachIndexed { index, streak ->
-            streakPath.reset()
-            val steps = 30
-            val topY = streak.y * h
-            val thick = streak.thick * h
-            for (i in 0..steps) {
-                val u = i.toFloat() / steps
-                val y = topY + sin(2.0 * PI * (u * streak.waves + t + streak.phase)).toFloat() * h * 0.06f
-                if (i == 0) streakPath.moveTo(w * u, y) else streakPath.lineTo(w * u, y)
-            }
-            for (i in steps downTo 0) {
-                val u = i.toFloat() / steps
-                val y = topY + thick * (0.55f + 0.45f * sin(2.0 * PI * (u + index * 0.27f)).toFloat()) +
-                    sin(2.0 * PI * (u * streak.waves + t + streak.phase + 0.06)).toFloat() * h * 0.06f
-                streakPath.lineTo(w * u, y)
-            }
-            streakPath.close()
-            drawPath(
-                streakPath,
+    Spacer(
+        Modifier.fillMaxSize().drawWithCache {
+            val w = size.width
+            val h = size.height
+            val streakBrushes = streaks.map { streak ->
+                val topY = streak.y * h
+                val thick = streak.thick * h
                 Brush.verticalGradient(
                     listOf(Color(0xFFCDEEFF).copy(alpha = 0f), Color(0xFFCDEEFF).copy(alpha = streak.alpha), Color(0xFFCDEEFF).copy(alpha = 0f)),
                     startY = topY - h * 0.08f,
                     endY = topY + thick + h * 0.08f,
-                ),
-            )
-        }
-        motes.forEach { m ->
-            val rise = 1f - ((t * m.cycles + m.phase) % 1f)
-            val c = Offset(w * (m.x + sin(2.0 * PI * (t * 3 + m.phase)).toFloat() * m.sway), h * rise)
-            val r = m.size.dp.toPx()
-            drawCircle(Color(0xFFD6F2FF).copy(alpha = 0.10f), radius = r * 3f, center = c)
-            drawCircle(Color.White.copy(alpha = 0.55f), radius = r * 0.7f, center = c)
-        }
-        drawRect(veil)
-    }
+                )
+            }
+            onDrawBehind {
+                val t = clock?.value ?: 0.25f
+                streaks.forEachIndexed { index, streak ->
+                    streakPath.reset()
+                    val steps = 30
+                    val topY = streak.y * h
+                    val thick = streak.thick * h
+                    for (i in 0..steps) {
+                        val u = i.toFloat() / steps
+                        val y = topY + sin(2.0 * PI * (u * streak.waves + t + streak.phase)).toFloat() * h * 0.06f
+                        if (i == 0) streakPath.moveTo(w * u, y) else streakPath.lineTo(w * u, y)
+                    }
+                    for (i in steps downTo 0) {
+                        val u = i.toFloat() / steps
+                        val y = topY + thick * (0.55f + 0.45f * sin(2.0 * PI * (u + index * 0.27f)).toFloat()) +
+                            sin(2.0 * PI * (u * streak.waves + t + streak.phase + 0.06)).toFloat() * h * 0.06f
+                        streakPath.lineTo(w * u, y)
+                    }
+                    streakPath.close()
+                    drawPath(streakPath, streakBrushes[index])
+                }
+                motes.forEach { m ->
+                    val rise = 1f - ((t * m.cycles + m.phase) % 1f)
+                    val c = Offset(w * (m.x + sin(2.0 * PI * (t * 3 + m.phase)).toFloat() * m.sway), h * rise)
+                    val r = m.size.dp.toPx()
+                    drawCircle(Color(0xFFD6F2FF).copy(alpha = 0.10f), radius = r * 3f, center = c)
+                    drawCircle(Color.White.copy(alpha = 0.55f), radius = r * 0.7f, center = c)
+                }
+                drawRect(veil)
+            }
+        },
+    )
 }
 
 /**

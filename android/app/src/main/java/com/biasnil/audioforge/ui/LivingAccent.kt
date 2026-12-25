@@ -1,40 +1,41 @@
 package com.biasnil.audioforge.ui
 
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.graphics.drawscope.rotate
-import kotlin.math.abs
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.biasnil.audioforge.data.ColourStyle
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.sin
-import kotlin.math.cos
 
 /** Which theme's objects [LivingAccent] draws over the background (0 none, for Classic and the plain colour backdrops). */
 object ThemeObjectKind {
@@ -59,53 +60,89 @@ private fun Color.hueShifted(degrees: Float): Color {
 
 /**
  * Three soft lights over every background, in the colour of the playing cover (else the theme's colour), and, for the
- * special themes, the theme's own objects (fish, leaves, glass cubes, ribbons of light, butterflies, flat shapes...)
- * drawn in shades of that same colour, so everything on the screen follows the current colour as it changes.
+ * special themes, the theme's own objects drawn in shades of that same colour.
  */
 @Composable
 fun LivingAccent(kind: Int = ThemeObjectKind.NONE) {
     val container = LocalAppContainer.current
     val playback = container.playback
     val settings by container.store.settings.collectAsStateWithLifecycle()
-    val track by remember { playback.state.map { it.current }.distinctUntilChanged() }.collectAsStateWithLifecycle(initialValue = null)
+    val track by remember { playback.state.map { it.current }.distinctUntilChanged() }
+        .collectAsStateWithLifecycle(initialValue = null)
     val cover = track?.let { rememberCoverArt(it, decodeSize = 64.dp).value }
     val fromCover = remember(cover) { cover?.themeColor() }
     val followsCover = settings.colourStyle == ColourStyle.AudioForge && settings.coverColours && track != null && track?.isRadio == false
     val targetColour = if (followsCover) fromCover ?: MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primary
     val colour by animateColorAsState(targetColour, tween(900), label = "livingAccent")
     val moving = LocalBackdropAnimated.current
-    val clock = rememberInfiniteTransition(label = "livingAccentDrift")
-        .animateFloat(0f, 1f, infiniteRepeatable(tween(40_000, easing = LinearEasing)), label = "drift")
-    // The shades are made once per colour change, not once per frame.
-    val shades = remember(colour) { listOf(colour, colour.hueShifted(35f), colour.hueShifted(-35f), lerp(colour, Color.White, 0.55f)) }
-    val scratch = remember { Path() }
-    Canvas(Modifier.fillMaxSize()) {
-        val t = if (moving) clock.value else 0f
-        for (k in 0..2) {
-            val a = 2.0 * PI * (t + k / 3f)
-            val centre = Offset(size.width * (0.15f + 0.35f * k + 0.12f * sin(a).toFloat()), size.height * (0.12f + 0.38f * k + 0.06f * sin(a * 2).toFloat()))
-            val radius = size.width * 0.65f
-            drawCircle(Brush.radialGradient(listOf(colour.copy(alpha = 0.30f), Color.Transparent), center = centre, radius = radius), radius, centre)
-        }
-        if (kind != ThemeObjectKind.NONE) drawThemeObjects(kind, t, shades, scratch)
+    val clock = if (moving) {
+        rememberInfiniteTransition(label = "livingAccentDrift")
+            .animateFloat(0f, 1f, infiniteRepeatable(tween(40_000, easing = LinearEasing)), label = "drift")
+    } else {
+        null
     }
+    val shades = remember(colour) {
+        listOf(colour, colour.hueShifted(35f), colour.hueShifted(-35f), lerp(colour, Color.White, 0.55f))
+    }
+    val scratch = remember { Path() }
+
+    Spacer(
+        Modifier.fillMaxSize().drawWithCache {
+            val w = size.width
+            val h = size.height
+            val radius = w * 0.65f
+            val glowBrush = Brush.radialGradient(
+                listOf(colour.copy(alpha = 0.30f), Color.Transparent),
+                center = Offset.Zero,
+                radius = radius,
+            )
+            val auroraBrushes = if (kind == ThemeObjectKind.AURORA) {
+                List(3) { i ->
+                    Brush.verticalGradient(
+                        listOf(Color.Transparent, shades[i].copy(alpha = 0.20f), Color.Transparent),
+                        startY = h * 0.05f,
+                        endY = h * 0.6f,
+                    )
+                }
+            } else {
+                emptyList()
+            }
+
+            onDrawBehind {
+                val t = clock?.value ?: 0f
+                for (k in 0..2) {
+                    val a = 2.0 * PI * (t + k / 3f)
+                    val cx = w * (0.15f + 0.35f * k + 0.12f * sin(a).toFloat())
+                    val cy = h * (0.12f + 0.38f * k + 0.06f * sin(a * 2).toFloat())
+                    translate(cx, cy) { drawCircle(glowBrush, radius, Offset.Zero) }
+                }
+                if (kind != ThemeObjectKind.NONE) drawThemeObjects(kind, t, shades, auroraBrushes, scratch)
+            }
+        },
+    )
 }
 
 /** Where object [i] of [n] sits across the screen (0..1), spread evenly with a little scatter. */
-private fun spread(i: Int, n: Int, seed: Float): Float = ((i + 0.5f + 0.35f * sin(seed * 12.9898f + i * 78.233f)) / n).coerceIn(0.02f, 0.98f)
+private fun spread(i: Int, n: Int, seed: Float): Float =
+    ((i + 0.5f + 0.35f * sin(seed * 12.9898f + i * 78.233f)) / n).coerceIn(0.02f, 0.98f)
 
 private fun cyc(t: Float, cycles: Int, phase: Float): Float {
     val v = t * cycles + phase
     return v - kotlin.math.floor(v)
 }
 
-private fun DrawScope.drawThemeObjects(kind: Int, t: Float, shades: List<Color>, path: Path) {
+private fun DrawScope.drawThemeObjects(
+    kind: Int,
+    t: Float,
+    shades: List<Color>,
+    auroraBrushes: List<Brush>,
+    path: Path,
+) {
     val w = size.width
     val h = size.height
     val tau = (2.0 * PI).toFloat()
     when (kind) {
         ThemeObjectKind.AQUA -> {
-            // Fish swimming across at different depths, each in another shade of the colour.
             for (i in 0 until 6) {
                 val dir = if (i % 2 == 0) 1f else -1f
                 val f = cyc(t, 1 + i % 3, i * 0.17f)
@@ -124,7 +161,6 @@ private fun DrawScope.drawThemeObjects(kind: Int, t: Float, shades: List<Color>,
             }
         }
         ThemeObjectKind.ECO -> {
-            // Leaves drifting down and turning, in shades of the colour.
             for (i in 0 until 9) {
                 val f = cyc(t, 1 + i % 2, i * 0.11f)
                 val x = w * spread(i, 9, 1f) + sin(tau * (f * 2f + i * 0.3f)) * w * 0.05f
@@ -137,7 +173,6 @@ private fun DrawScope.drawThemeObjects(kind: Int, t: Float, shades: List<Color>,
             }
         }
         ThemeObjectKind.AERO -> {
-            // Soft clouds and twinkling sparkles.
             for (i in 0 until 3) {
                 val x = (cyc(t, 1, i * 0.33f) * 1.4f - 0.2f) * w
                 val y = h * (0.12f + 0.2f * i)
@@ -155,14 +190,13 @@ private fun DrawScope.drawThemeObjects(kind: Int, t: Float, shades: List<Color>,
             }
         }
         ThemeObjectKind.AURORA -> {
-            // Curtains of light swaying across the sky and the odd shooting star.
             for (i in 0 until 3) {
                 val x0 = w * (0.2f + 0.3f * i)
                 val sway = sin(tau * (t * 2f + i * 0.31f)) * w * 0.06f
-                val col = shades[i + 0]
                 drawRect(
-                    Brush.verticalGradient(listOf(Color.Transparent, col.copy(alpha = 0.20f), Color.Transparent), startY = h * 0.05f, endY = h * 0.6f),
-                    topLeft = Offset(x0 + sway - w * 0.09f, h * 0.05f), size = Size(w * 0.18f, h * 0.55f),
+                    auroraBrushes[i],
+                    topLeft = Offset(x0 + sway - w * 0.09f, h * 0.05f),
+                    size = Size(w * 0.18f, h * 0.55f),
                 )
             }
             for (i in 0 until 2) {
@@ -175,7 +209,6 @@ private fun DrawScope.drawThemeObjects(kind: Int, t: Float, shades: List<Color>,
             }
         }
         ThemeObjectKind.DARK_AERO -> {
-            // Glossy glass cubes tumbling slowly.
             for (i in 0 until 7) {
                 val f = cyc(t, 1 + i % 2, i * 0.14f)
                 val x = w * spread(i, 7, 3f) + sin(tau * (f + i)) * w * 0.03f
@@ -189,7 +222,6 @@ private fun DrawScope.drawThemeObjects(kind: Int, t: Float, shades: List<Color>,
             }
         }
         ThemeObjectKind.TECHNOZEN -> {
-            // Rounded cubes drifting up and butterflies fluttering, all in the colour.
             for (i in 0 until 6) {
                 val f = cyc(t, 1, i * 0.17f)
                 val s = w * (0.02f + 0.01f * (i % 3))
@@ -208,7 +240,6 @@ private fun DrawScope.drawThemeObjects(kind: Int, t: Float, shades: List<Color>,
             }
         }
         ThemeObjectKind.METRO -> {
-            // Flat circles, rings and triangles drifting, in flat shades of the colour (no gloss).
             for (i in 0 until 9) {
                 val f = cyc(t, 1 + i % 2, i * 0.1f)
                 val c = Offset(w * spread(i, 9, 5f) + sin(tau * (f + i)) * w * 0.02f, h * (1.08f - f * 1.2f))
@@ -219,7 +250,10 @@ private fun DrawScope.drawThemeObjects(kind: Int, t: Float, shades: List<Color>,
                     1 -> drawCircle(col, s, c, style = Stroke(s * 0.4f))
                     else -> {
                         path.reset()
-                        path.moveTo(c.x, c.y - s); path.lineTo(c.x + s, c.y + s); path.lineTo(c.x - s, c.y + s); path.close()
+                        path.moveTo(c.x, c.y - s)
+                        path.lineTo(c.x + s, c.y + s)
+                        path.lineTo(c.x - s, c.y + s)
+                        path.close()
                         drawPath(path, col)
                     }
                 }

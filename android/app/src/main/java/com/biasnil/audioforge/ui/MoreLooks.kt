@@ -9,6 +9,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -45,6 +46,10 @@ private class LookDot(val x: Float, val y: Float, val size: Float, val cycles: I
 
 @Composable
 private fun rememberLookClocks(label: String): Pair<State<Float>, State<Float>> {
+    if (!LocalBackdropAnimated.current) {
+        val still = remember { mutableFloatStateOf(0f) }
+        return still to still
+    }
     val infinite = rememberInfiniteTransition(label = label)
     val clock = infinite.animateFloat(
         initialValue = 0f,
