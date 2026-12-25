@@ -93,5 +93,5 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: AudioForge-android10-${{ inputs.variant || 'release' }}
+          name: TrackFusion-android10-${{ inputs.variant || 'release' }}
           path: android/app/build/outputs/apk/github/${{ inputs.variant || 'release' }}/*.apk
