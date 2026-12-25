@@ -123,8 +123,8 @@ fun PlainLyricsView(lines: List<String>, modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = modifier.fillMaxSize(),
     ) {
-        items(lines) { line ->
-            Text(line, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.fillMaxWidth())
+        items(lines.size, key = { it }) { index ->
+            Text(lines[index], style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.fillMaxWidth())
         }
     }
 }

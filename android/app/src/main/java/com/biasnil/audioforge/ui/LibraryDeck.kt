@@ -33,6 +33,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -210,30 +212,43 @@ fun DeckLetter(letter: String) {
     }
 }
 
-/** Three little bars that dance while the song plays (and stand still when it is paused). */
+/** Three little bars that dance while the song plays (zero layout passes, zero ticks when paused). */
 @Composable
 fun PlayingBars(color: Color, playing: Boolean, modifier: Modifier = Modifier) {
-    val transition = rememberInfiniteTransition(label = "deckBars")
-    val a by transition.animateFloat(
+    val transition = if (playing) rememberInfiniteTransition(label = "deckBars") else null
+    val a = transition?.animateFloat(
         initialValue = 0.3f, targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(420, easing = LinearEasing), RepeatMode.Reverse), label = "a",
     )
-    val b by transition.animateFloat(
+    val b = transition?.animateFloat(
         initialValue = 1f, targetValue = 0.25f,
         animationSpec = infiniteRepeatable(tween(560, easing = LinearEasing), RepeatMode.Reverse), label = "b",
     )
-    val c by transition.animateFloat(
+    val c = transition?.animateFloat(
         initialValue = 0.4f, targetValue = 0.9f,
         animationSpec = infiniteRepeatable(tween(340, easing = LinearEasing), RepeatMode.Reverse), label = "c",
     )
-    val heights = if (playing) listOf(a, b, c) else listOf(0.5f, 0.8f, 0.4f)
+    val resting = arrayOf(0.5f, 0.8f, 0.4f)
+    val animated = arrayOf(a, b, c)
     Row(
         modifier.height(16.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
-        heights.forEach { h ->
-            Box(Modifier.width(3.dp).fillMaxHeight(h).clip(RoundedCornerShape(50)).background(color))
+        for (i in 0..2) {
+            val state = animated[i]
+            val rest = resting[i]
+            Box(
+                Modifier
+                    .width(3.dp)
+                    .fillMaxHeight()
+                    .graphicsLayer {
+                        transformOrigin = TransformOrigin(0.5f, 1f)
+                        scaleY = state?.value ?: rest
+                    }
+                    .clip(RoundedCornerShape(50))
+                    .background(color),
+            )
         }
     }
 }

@@ -1139,9 +1139,9 @@ private fun TransportButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val press by animateFloatAsState(if (pressed) 0.92f else 1f, MotionTokens.pressSpring(), label = "transportPress")
+    val pressState = animateFloatAsState(if (pressed) 0.92f else 1f, MotionTokens.pressSpring(), label = "transportPress")
     var kicked by remember { mutableStateOf(false) }
-    val hop by animateDpAsState(
+    val hopState = animateDpAsState(
         targetValue = if (kicked) nudge else 0.dp,
         animationSpec = MotionTokens.transportSpring(),
         label = "transportHop",
@@ -1151,8 +1151,9 @@ private fun TransportButton(
         modifier = Modifier
             .size(size)
             .graphicsLayer {
-                scaleX = press
-                scaleY = press
+                val s = pressState.value
+                scaleX = s
+                scaleY = s
             }
             .clip(CircleShape)
             .background(Color.Black.copy(alpha = if (strong) 0.90f else 0.80f))
@@ -1162,7 +1163,10 @@ private fun TransportButton(
             },
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.offset(x = hop), contentAlignment = Alignment.Center) { content() }
+        Box(
+            Modifier.graphicsLayer { translationX = hopState.value.toPx() },
+            contentAlignment = Alignment.Center,
+        ) { content() }
     }
 }
 
@@ -1170,19 +1174,30 @@ private fun TransportButton(
 @Composable
 private fun StageArtPlaceholder(station: String?, playing: Boolean, modifier: Modifier = Modifier) {
     val accent = MaterialTheme.colorScheme.primary
-    val rings = rememberInfiniteTransition(label = "stationRings")
-    val phase by rings.animateFloat(0f, 1f, infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "stationPhase")
+    val phaseState = if (playing && station != null) {
+        rememberInfiniteTransition(label = "stationRings").animateFloat(
+            0f,
+            1f,
+            infiniteRepeatable(tween(2600, easing = LinearEasing)),
+            label = "stationPhase",
+        )
+    } else {
+        null
+    }
+    val gradient = remember(accent) {
+        Brush.verticalGradient(listOf(lerp(accent, Color.White, 0.10f), lerp(accent, Color.Black, 0.60f)))
+    }
     Box(
-        modifier.background(Brush.verticalGradient(listOf(lerp(accent, Color.White, 0.10f), lerp(accent, Color.Black, 0.60f)))),
+        modifier.background(gradient),
         contentAlignment = Alignment.Center,
     ) {
         if (station != null) {
             Canvas(Modifier.fillMaxSize()) {
                 val reach = size.minDimension * 0.47f
                 val inner = size.minDimension * 0.17f
+                val phase = phaseState?.value
                 for (i in 0 until 3) {
-                    // Rings ripple out while it plays; paused, they rest at three fixed sizes.
-                    val p = if (playing) (phase + i / 3f) % 1f else (i + 1) / 3.6f
+                    val p = if (phase != null) (phase + i / 3f) % 1f else (i + 1) / 3.6f
                     drawCircle(Color.White.copy(alpha = (1f - p) * 0.45f), radius = inner + (reach - inner) * p, style = Stroke(2.dp.toPx()))
                 }
             }
