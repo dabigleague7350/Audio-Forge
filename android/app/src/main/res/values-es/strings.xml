@@ -499,7 +499,7 @@
     
     <string name="effects_width">Anchura estéreo</string>
     <string name="effects_width_short">Ancho</string>
-    <string name="effects_width_explanation">0 % es mono, 100 % es el original y 200 % es extra ancho.</string>
+    <string name="effects_width_explanation" formatted="false">0 % es mono, 100 % es el original y 200 % es extra ancho.</string>
     <string name="effects_reverb">Reverberación</string>
     <string name="effects_small_room">Sala pequeña</string>
     <string name="effects_large_room">Sala grande</string>
@@ -532,7 +532,7 @@
     <string name="tone_loudness">Sonoridad</string>
     <string name="tone_loudness_explanation">Refuerza los graves y agudos cuando el volumen del teléfono es bajo para que la música conserve cuerpo. A volumen máximo no cambia nada.</string>
     <string name="tone_limiter">Limitador</string>
-    <string name="tone_limiter_explanation">Reduce suavemente los picos fuertes en lugar de distorsionar, cuando el volumen supera el 100 % o se usan refuerzo de graves y efectos.</string>
+    <string name="tone_limiter_explanation" formatted="false">Reduce suavemente los picos fuertes en lugar de distorsionar, cuando el volumen supera el 100 % o se usan refuerzo de graves y efectos.</string>
     <string name="karaoke">Karaoke</string>
     <string name="karaoke_explanation">Reduce la voz del cantante para que puedas cantar. Funciona mejor con grabaciones de estudio cuya voz está en el centro; puede quedar algo de voz o eco.</string>
     <string name="karaoke_voice">Quitar</string>

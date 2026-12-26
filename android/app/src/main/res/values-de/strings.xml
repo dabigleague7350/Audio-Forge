@@ -499,7 +499,7 @@
     
     <string name="effects_width">Stereobreite</string>
     <string name="effects_width_short">Breite</string>
-    <string name="effects_width_explanation">0 % ist Mono, 100 % ist das Original, 200 % ist extra breit.</string>
+    <string name="effects_width_explanation" formatted="false">0 % ist Mono, 100 % ist das Original, 200 % ist extra breit.</string>
     <string name="effects_reverb">Hall</string>
     <string name="effects_small_room">Kleiner Raum</string>
     <string name="effects_large_room">Großer Raum</string>
@@ -532,7 +532,7 @@
     <string name="tone_loudness">Loudness</string>
     <string name="tone_loudness_explanation">Verstärkt Bass und Höhen bei niedriger Telefonlautstärke, damit Musik voll klingt. Bei voller Lautstärke ändert sich nichts.</string>
     <string name="tone_limiter">Limiter</string>
-    <string name="tone_limiter_explanation">Senkt laute Spitzen sanft ab, statt Verzerrungen zu erzeugen, wenn die Lautstärke über 100 % liegt oder Bassverstärkung und Effekte aktiv sind.</string>
+    <string name="tone_limiter_explanation" formatted="false">Senkt laute Spitzen sanft ab, statt Verzerrungen zu erzeugen, wenn die Lautstärke über 100 % liegt oder Bassverstärkung und Effekte aktiv sind.</string>
     <string name="karaoke">Karaoke</string>
     <string name="karaoke_explanation">Entfernt die Stimme des Sängers, damit du mitsingen kannst. Funktioniert am besten bei Studiotiteln mit mittiger Stimme; ein Rest oder Echo kann bleiben.</string>
     <string name="karaoke_voice">Entfernen</string>

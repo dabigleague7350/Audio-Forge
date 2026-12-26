@@ -499,7 +499,7 @@
     
     <string name="effects_width">عرض الاستيريو</string>
     <string name="effects_width_short">العرض</string>
-    <string name="effects_width_explanation">0٪ أحادي، و100٪ هو الصوت الأصلي، و200٪ أعرض من المعتاد.</string>
+    <string name="effects_width_explanation" formatted="false">0٪ أحادي، و100٪ هو الصوت الأصلي، و200٪ أعرض من المعتاد.</string>
     <string name="effects_reverb">الصدى</string>
     <string name="effects_small_room">غرفة صغيرة</string>
     <string name="effects_large_room">غرفة كبيرة</string>
@@ -532,7 +532,7 @@
     <string name="tone_loudness">تعزيز الجهارة</string>
     <string name="tone_loudness_explanation">يعزز الجهير والطبقات العالية عندما يكون مستوى صوت الهاتف منخفضاً، لتبقى الموسيقى غنية. لا يتغير شيء عند أعلى مستوى للصوت.</string>
     <string name="tone_limiter">Ограничитель</string>
-    <string name="tone_limiter_explanation">يخفض القمم العالية بسلاسة بدلاً من التشويش، عند تجاوز مستوى الصوت 100٪ أو استخدام تعزيز الجهير والمؤثرات.</string>
+    <string name="tone_limiter_explanation" formatted="false">يخفض القمم العالية بسلاسة بدلاً من التشويش، عند تجاوز مستوى الصوت 100٪ أو استخدام تعزيز الجهير والمؤثرات.</string>
     <string name="karaoke">كاريوكي</string>
     <string name="karaoke_explanation">يخفض صوت المغني لتتمكن من الغناء معه. يعمل بشكل أفضل مع التسجيلات الاستوديو التي يكون فيها الصوت في المنتصف؛ قد يبقى جزء منه أو صداه.</string>
     <string name="karaoke_voice">إزالة الصوت</string>

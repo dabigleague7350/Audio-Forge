@@ -499,7 +499,7 @@
     
     <string name="effects_width">Ширина стерео</string>
     <string name="effects_width_short">Ширина</string>
-    <string name="effects_width_explanation">0% — моно, 100% — исходная ширина, 200% — расширенное стерео.</string>
+    <string name="effects_width_explanation" formatted="false">0% — моно, 100% — исходная ширина, 200% — расширенное стерео.</string>
     <string name="effects_reverb">Реверберация</string>
     <string name="effects_small_room">Небольшая комната</string>
     <string name="effects_large_room">Большая комната</string>
@@ -532,7 +532,7 @@
     <string name="tone_loudness">Тонкомпенсация</string>
     <string name="tone_loudness_explanation">Усиливает басы и высокие частоты при низкой громкости телефона, чтобы музыка звучала насыщенно. На максимальной громкости ничего не меняется.</string>
     <string name="tone_limiter">Лимитер</string>
-    <string name="tone_limiter_explanation">Плавно снижает громкие пики вместо треска при громкости выше 100%, усилении басов и эффектах.</string>
+    <string name="tone_limiter_explanation" formatted="false">Плавно снижает громкие пики вместо треска при громкости выше 100%, усилении басов и эффектах.</string>
     <string name="karaoke">Караоке</string>
     <string name="karaoke_explanation">Убирает голос певца, чтобы можно было подпевать. Лучше работает со студийными записями, где голос расположен по центру; часть голоса или эхо могут остаться.</string>
     <string name="karaoke_voice">Убрать голос</string>

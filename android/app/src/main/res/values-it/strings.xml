@@ -34,10 +34,10 @@
     <string name="settings_stats">Brani: %1$d\nAlbum: %2$d\nArtisti: %3$d\nGeneri: %4$d</string>
     <string name="settings_appearance">Aspetto</string>
     <string name="settings_dark_theme">Tema scuro</string>
-    <string name="settings_theme_look">Tema dell'app</string>
+    <string name="settings_theme_look">Tema dell\'app</string>
     <string name="settings_background_bubbles">Bolle di sfondo</string>
     <string name="settings_clear_mode">Pulsante modalità pulita</string>
-    <string name="settings_interface_sounds">Suoni dell'interfaccia</string>
+    <string name="settings_interface_sounds">Suoni dell\'interfaccia</string>
     <string name="settings_cover_colours">Colori dalla copertina</string>
     <string name="settings_keep_screen_on">Mantieni schermo acceso</string>
     <string name="settings_rhythm_games">Giochi di ritmo</string>
@@ -146,7 +146,7 @@
     <string name="folders_added">Cartelle aggiunte</string>
     <string name="folders_none">Nessuna cartella aggiunta.</string>
     <string name="folders_add">Aggiungi cartella</string>
-    <string name="folders_explanation">Le cartelle aggiunte vengono analizzate insieme alle sottocartelle, come nell'app desktop. Usale per la musica che la libreria del telefono non rileva, ad esempio le cartelle su una scheda SD.</string>
+    <string name="folders_explanation">Le cartelle aggiunte vengono analizzate insieme alle sottocartelle, come nell\'app desktop. Usale per la musica che la libreria del telefono non rileva, ad esempio le cartelle su una scheda SD.</string>
     <string name="folders_internal_storage">Memoria interna</string>
     <string name="playlist_name_hint">Inserisci il nome della playlist</string>
     <string name="playlist_add_tracks">Aggiungi brani</string>
@@ -154,7 +154,7 @@
     <string name="playlist_add_count">Aggiungi (%1$d)</string>
     <string name="playlist_nothing_to_add">Tutti i brani della tua libreria sono già in questa playlist.</string>
     <string name="playlist_is_empty">Questa playlist è vuota. Usa «Aggiungi brani» per riempirla.</string>
-    <string name="playlist_delete_confirm">Eliminare «%1$s»? L'operazione non può essere annullata.</string>
+    <string name="playlist_delete_confirm">Eliminare «%1$s»? L\'operazione non può essere annullata.</string>
     <string name="playlist_track_unavailable">Non è più nella tua libreria</string>
     <string name="playlist_unknown_track">Brano non disponibile</string>
     <string name="settings_mirror_layout">Inverti layout</string>
@@ -173,7 +173,7 @@
     <string name="error_cannot_play">Impossibile riprodurre %1$s</string>
     <string name="eq_preset_custom">Personalizzato</string>
     <string name="eq_post_gain">Guadagno post-equalizzatore</string>
-    <string name="eq_post_gain_explanation">Livello complessivo dopo l'equalizzatore. Abbassalo se le bande potenziate distorcono i brani ad alto volume.</string>
+    <string name="eq_post_gain_explanation">Livello complessivo dopo l\'equalizzatore. Abbassalo se le bande potenziate distorcono i brani ad alto volume.</string>
     <string name="settings_replaygain_explanation">Uniforma il volume tra i brani usando i tag ReplayGain (MP3, FLAC, OGG, Opus, M4A).</string>
     <string name="settings_crossfade_duration">Durata della dissolvenza incrociata: %1$d s</string>
     <string name="settings_lyrics_explanation">I testi provengono da LRCLIB (gratis, senza chiave), poi da Musixmatch se aggiungi una chiave API da musixmatch.com (le chiavi gratuite restituiscono solo un estratto), infine da un file .lrc o .txt con lo stesso nome accanto al brano in una cartella aggiunta. La chiave viene salvata cifrata su questo telefono.</string>
@@ -198,7 +198,7 @@
     <string name="tags_error_write">Impossibile salvare i tag.</string>
     <string name="cover_change">Cambia copertina</string>
     <string name="cover_changed">Copertina aggiornata.</string>
-    <string name="cover_error_image">Impossibile leggere quell'immagine.</string>
+    <string name="cover_error_image">Impossibile leggere quell\'immagine.</string>
     <string name="wallpaper_global_explanation">Viene mostrato dietro «In riproduzione» per i brani senza uno sfondo personalizzato.</string>
     <string name="wallpaper_choose_video">Scegli video</string>
     <string name="wallpaper_clear">Cancella</string>
@@ -210,8 +210,8 @@
     <string name="wallpaper_remove_confirm">Rimuovere questa assegnazione dello sfondo? Il file video non verrà eliminato.</string>
     <string name="wallpaper_done_count">Fatto (%1$d)</string>
     <string name="wallpaper_select_all_shown">Seleziona / deseleziona tutto ciò che è mostrato</string>
-    <string name="settings_waveform_seekbar">Barra di ricerca della forma d'onda</string>
-    <string name="settings_waveform_seekbar_info">Mostra la forma d'onda del brano nella schermata In riproduzione; si riempie durante la riproduzione. Tocca o trascina per cercare. Solo brani locali inferiori a 10 minuti; gli altri mantengono il cursore normale.</string>
+    <string name="settings_waveform_seekbar">Barra di ricerca della forma d\'onda</string>
+    <string name="settings_waveform_seekbar_info">Mostra la forma d\'onda del brano nella schermata In riproduzione; si riempie durante la riproduzione. Tocca o trascina per cercare. Solo brani locali inferiori a 10 minuti; gli altri mantengono il cursore normale.</string>
     <string name="settings_wallpaper_enabled">Mostra sfondi video</string>
     <string name="settings_wallpaper_opacity">Opacità dello sfondo: %1$d%%</string>
     <string name="settings_wallpaper_size">Dimensione immagine: %1$d%%</string>
@@ -242,7 +242,7 @@
     <string name="queue_next_from_list">Prossimo dalla tua lista</string>
     <string name="queue_random_note">La riproduzione casuale sceglie il brano successivo quando serve.</string>
     <string name="queue_smart_footer">Casuale intelligente: ogni brano viene riprodotto una volta, in questo ordine.</string>
-    <string name="queue_nothing_after">Non c'è niente dopo questo brano.</string>
+    <string name="queue_nothing_after">Non c\'è niente dopo questo brano.</string>
     <string name="queue_repeating">In ripetizione.</string>
     <string name="various_artists">Artisti vari</string>
     <string name="back_15">Indietro di 15 secondi</string>
@@ -263,7 +263,7 @@
     <string name="delete_ellipsis">Elimina…</string>
     <string name="delete_one_title">Eliminare «%1$s»?</string>
     <string name="delete_many_title">Eliminare %1$d brani?</string>
-    <string name="delete_warning">Il file verrà rimosso da questo telefono. L'operazione non può essere annullata.</string>
+    <string name="delete_warning">Il file verrà rimosso da questo telefono. L\'operazione non può essere annullata.</string>
     <string name="import_songs">Importa brani</string>
     <string name="playlist_add_to_title">Aggiungi alla playlist</string>
     <string name="playlist_new_ellipsis">Nuova playlist…</string>
@@ -321,13 +321,13 @@
     
     <string name="analysis_some_done">Analizzati %1$d brani su %2$d</string>
     <string name="analysis_stop">Ferma</string>
-    <string name="analysis_background_note">Puoi continuare a usare l'app. In background, l'analisi prosegue solo quando il telefono è in carica.</string>
+    <string name="analysis_background_note">Puoi continuare a usare l\'app. In background, l\'analisi prosegue solo quando il telefono è in carica.</string>
     <string name="smart_locked">Esegui «Analizza tonalità e BPM dei brani» (sopra) per sbloccare queste opzioni.</string>
     <string name="smart_transitions">Transizioni intelligenti</string>
     <string name="smart_beat_matched">Dissolvenze sincronizzate al ritmo</string>
     <string name="smart_harmonic">Casuale armonico</string>
     <string name="smart_options_footer">Transizioni intelligenti: i brani dello stesso album vengono riprodotti senza pause; le dissolvenze iniziano quando la fine del brano sfuma davvero e il silenzio iniziale e finale viene saltato. Dissolvenze sincronizzate al ritmo (richiede la dissolvenza attiva): il tempo del brano successivo viene adattato e i battiti allineati durante la dissolvenza, poi torna gradualmente alla velocità normale. Casuale armonico: la riproduzione intelligente affianca brani con tonalità compatibili e tempi simili.</string>
-    <string name="tags_fill_from_analysis">Compila BPM e tonalità dall'analisi</string>
+    <string name="tags_fill_from_analysis">Compila BPM e tonalità dall\'analisi</string>
     <string name="lyrics_full_screen">Testi a schermo intero</string>
     <string name="lyrics_earlier">− Prima</string>
     <string name="lyrics_later">Dopo +</string>
@@ -335,7 +335,7 @@
     <string name="lyrics_reset">Reimposta</string>
     <string name="visualizer">Visualizzatore</string>
     <string name="settings_lyrics_lock_screen">Testi su schermata di blocco e Android Auto</string>
-    <string name="settings_lyrics_lock_screen_explanation">Mostra la riga cantata (testi sincronizzati) al posto dell'artista nella notifica di riproduzione, nella schermata di blocco e in auto.</string>
+    <string name="settings_lyrics_lock_screen_explanation">Mostra la riga cantata (testi sincronizzati) al posto dell\'artista nella notifica di riproduzione, nella schermata di blocco e in auto.</string>
     <string name="auto_nothing_playing">Niente in riproduzione</string>
     <string name="error_skipped">Impossibile riprodurre «%1$s» — saltato.</string>
     <string name="duplicates_find">Trova duplicati</string>
@@ -356,7 +356,7 @@
     <string name="genre_all_done">Generi rilevati per tutti i %1$d brani</string>
     <string name="genre_some_done">Generi rilevati per %1$d brani su %2$d</string>
     <string name="genre_detected">Rilevato: %1$s</string>
-    <string name="tags_fill_genre">Compila genere dall'analisi</string>
+    <string name="tags_fill_genre">Compila genere dall\'analisi</string>
     <string name="visualizer_explanation">Appare al posto della copertina quando tocchi il pulsante del visualizzatore nella schermata In riproduzione. I colori seguono la copertina del brano.</string>
     <string name="visualizer_classic_bars">Barre classiche</string>
     <string name="visualizer_spectrum">Spettro</string>
@@ -385,7 +385,7 @@
     <string name="folder_podcast">Podcast</string>
     <string name="folders_podcast_explanation">I brani nelle cartelle podcast appaiono solo nella scheda Podcast, riprendono da dove li hai lasciati e non vengono analizzati.</string>
     <string name="widgets_settings_row">Widget schermata Home</string>
-    <string name="widgets_intro">Aggiungi un lettore alla schermata Home. Ogni stile è gratuito e l'anteprima mostra cosa è in riproduzione.</string>
+    <string name="widgets_intro">Aggiungi un lettore alla schermata Home. Ogni stile è gratuito e l\'anteprima mostra cosa è in riproduzione.</string>
     <string name="widgets_background">Sfondo</string>
     <string name="widgets_background_cover">Colori copertina</string>
     <string name="widgets_background_black">Nero</string>
@@ -415,7 +415,7 @@
     <string name="update_up_to_date">Aggiornato</string>
     <string name="update_failed">Impossibile controllare gli aggiornamenti</string>
     <string name="update_auto">Controlla aggiornamenti automaticamente</string>
-    <string name="update_auto_explanation">Al massimo una volta al giorno, quando si aprono le Impostazioni. Chiede a GitHub solo il numero dell'ultima versione. Non viene scaricato o installato nulla.</string>
+    <string name="update_auto_explanation">Al massimo una volta al giorno, quando si aprono le Impostazioni. Chiede a GitHub solo il numero dell\'ultima versione. Non viene scaricato o installato nulla.</string>
     <string name="report_describe">Descrivi il problema:</string>
     <string name="email_copied">Indirizzo email copiato</string>
     <string name="no_browser">Nessuna app può aprire questo link.</string>
@@ -448,7 +448,7 @@
     <string name="stats_short_minutes">%1$s min</string>
     <string name="stats_podcasts">Podcast: %1$s, %2$s</string>
     <string name="stats_genres_hint">I generi provengono da «Rileva generi» nelle Impostazioni o dal tag genere di ogni brano.</string>
-    <string name="stats_since">L'ascolto viene registrato da Track Fusion 1.4.1 in poi, quindi le riproduzioni precedenti non sono incluse. Un brano conta dopo 30 secondi, o dopo metà durata se è più corto. Tutto resta sul telefono.</string>
+    <string name="stats_since">L\'ascolto viene registrato da Track Fusion 1.4.1 in poi, quindi le riproduzioni precedenti non sono incluse. Un brano conta dopo 30 secondi, o dopo metà durata se è più corto. Tutto resta sul telefono.</string>
     <string name="year_in_review_share">Condividi riepilogo annuale</string>
     <string name="year_in_review_top_genre">Genere principale: %1$s</string>
     <string name="podcast_search">Cerca podcast</string>
@@ -499,15 +499,15 @@
     
     <string name="effects_width">Ampiezza stereo</string>
     <string name="effects_width_short">Ampiezza</string>
-    <string name="effects_width_explanation">0% è mono, 100% è l'originale, 200% è extra ampio.</string>
+    <string name="effects_width_explanation" formatted="false">0% è mono, 100% è l\'originale, 200% è extra ampio.</string>
     <string name="effects_reverb">Riverbero</string>
     <string name="effects_small_room">Stanza piccola</string>
     <string name="effects_large_room">Stanza grande</string>
     <string name="effects_plate">Piastra</string>
     <string name="effects_mix">Mix</string>
     <string name="effects_android_spatial">Audio spaziale Android</string>
-    <string name="effects_android_spatial_explanation">Usa l'audio spaziale del telefono, con rilevamento dei movimenti della testa sugli auricolari compatibili. Attivandolo, il Surround 3D viene disattivato.</string>
-    <string name="effects_android_spatial_off_in_system">L'audio spaziale è disattivato nelle impostazioni del telefono. Attivalo prima lì (di solito in Audio o nelle impostazioni Bluetooth degli auricolari).</string>
+    <string name="effects_android_spatial_explanation">Usa l\'audio spaziale del telefono, con rilevamento dei movimenti della testa sugli auricolari compatibili. Attivandolo, il Surround 3D viene disattivato.</string>
+    <string name="effects_android_spatial_off_in_system">L\'audio spaziale è disattivato nelle impostazioni del telefono. Attivalo prima lì (di solito in Audio o nelle impostazioni Bluetooth degli auricolari).</string>
     <string name="effects_reset">Reimposta effetti</string>
     <string name="headphones_correction">Correzione cuffie</string>
     <string name="headphones_correction_explanation">Bilancia il suono delle cuffie usando le misurazioni del progetto AutoEq. Funziona offline. Il tuo equalizzatore continua ad applicarsi.</string>
@@ -532,15 +532,15 @@
     <string name="tone_loudness">Loudness</string>
     <string name="tone_loudness_explanation">Aumenta bassi e alti quando il volume del telefono è basso, così la musica resta piena. Al volume massimo non cambia nulla.</string>
     <string name="tone_limiter">Limiter</string>
-    <string name="tone_limiter_explanation">Riduce gradualmente i picchi più alti invece di distorcere, quando il volume supera il 100% o sono attivi bass boost ed effetti.</string>
+    <string name="tone_limiter_explanation" formatted="false">Riduce gradualmente i picchi più alti invece di distorcere, quando il volume supera il 100% o sono attivi bass boost ed effetti.</string>
     <string name="karaoke">Karaoke</string>
-    <string name="karaoke_explanation">Riduce la voce del cantante per permetterti di cantare. Funziona meglio con brani in studio con la voce al centro; potrebbe restarne una parte o l'eco.</string>
+    <string name="karaoke_explanation">Riduce la voce del cantante per permetterti di cantare. Funziona meglio con brani in studio con la voce al centro; potrebbe restarne una parte o l\'eco.</string>
     <string name="karaoke_voice">Rimuovi</string>
     <string name="karaoke_key">Tonalità</string>
     <string name="karaoke_key_explanation">Alza o abbassa la musica di semitoni senza cambiarne la velocità.</string>
     <string name="listening">Ascolto</string>
     <string name="listening_mono">Mono</string>
-    <string name="listening_mono_explanation">Entrambe le orecchie riproducono l'intero brano. Utile con un solo auricolare o quando senti da un solo orecchio.</string>
+    <string name="listening_mono_explanation">Entrambe le orecchie riproducono l\'intero brano. Utile con un solo auricolare o quando senti da un solo orecchio.</string>
     <string name="listening_balance">Bilanciamento</string>
     <string name="listening_balance_left">S %1$d%%</string>
     <string name="listening_balance_right">D %1$d%%</string>
@@ -548,19 +548,19 @@
     <string name="listening_skip_silence">Salta silenzi</string>
     <string name="usb_dac">DAC USB</string>
     <string name="usb_bit_perfect">Uscita bit-perfect</string>
-    <string name="usb_bit_perfect_explanation">Invia la musica al DAC USB così com'è (qualità CD, 16 bit), senza mix o ricampionamento. Quando è attivo, vengono esclusi equalizzatore, effetti, ReplayGain, volume dell'app e dissolvenza incrociata. I tasti volume del telefono potrebbero non funzionare; disattivalo qui per ripristinarli.</string>
-    <string name="usb_bit_perfect_no_device">Collega un DAC USB che supporti l'uscita bit-perfect.</string>
+    <string name="usb_bit_perfect_explanation">Invia la musica al DAC USB così com\'è (qualità CD, 16 bit), senza mix o ricampionamento. Quando è attivo, vengono esclusi equalizzatore, effetti, ReplayGain, volume dell\'app e dissolvenza incrociata. I tasti volume del telefono potrebbero non funzionare; disattivalo qui per ripristinarli.</string>
+    <string name="usb_bit_perfect_no_device">Collega un DAC USB che supporti l\'uscita bit-perfect.</string>
     <string name="usb_bit_perfect_blocked">Imposta la velocità su 1× e la tonalità karaoke su 0 per usarlo.</string>
     <string name="usb_bit_perfect_unsupported">Il DAC non può riprodurre il formato di questo brano (%1$s kHz) in modalità bit-perfect, quindi verrà riprodotto normalmente.</string>
     <string name="usb_bit_perfect_active">Bit-perfect: %1$s kHz, 16 bit, senza modifiche.</string>
     <string name="skip_silence_podcasts">Podcast</string>
     <string name="skip_silence_podcasts_explanation">Salta tutte le pause per far durare meno gli episodi.</string>
     <string name="skip_silence_songs">Brani</string>
-    <string name="skip_silence_songs_explanation">Salta solo il silenzio prima dell'inizio del brano e alla fine. Le parti tranquille nel mezzo restano.</string>
+    <string name="skip_silence_songs_explanation">Salta solo il silenzio prima dell\'inizio del brano e alla fine. Le parti tranquille nel mezzo restano.</string>
     <string name="settings_appearance_summary">Chiaro o scuro, colori, widget e layout Home</string>
     <string name="settings_playback_summary">ReplayGain, dissolvenza incrociata, timer di spegnimento e ripresa</string>
     <string name="settings_smart_summary">Tonalità, BPM, generi e riproduzione casuale intelligente</string>
-    <string name="settings_visualizer_summary">L'animazione nella schermata In riproduzione</string>
+    <string name="settings_visualizer_summary">L\'animazione nella schermata In riproduzione</string>
     <string name="settings_wallpaper_summary">Video dietro la schermata In riproduzione</string>
     <string name="settings_lyrics_summary">Testi nella schermata di blocco, tonalità Musixmatch</string>
     <string name="settings_library_summary">Aggiornamento, duplicati, statistiche di ascolto</string>
@@ -611,7 +611,7 @@
     <string name="autofill_use_cover">Usa questa copertina</string>
     <string name="autofill_note">Invia titolo e artista ad Apple, poi a Deezer e MusicBrainz se Apple non trova risultati (puoi disattivare ogni servizio in Impostazioni &gt; Libreria &gt; Servizi musicali). Prima ripulisce nomi come «Artista - Titolo (Lyrics)» e corregge titolo e artista. Puoi controllare tutto prima di salvare.</string>
     <string name="covers_find">Trova copertine mancanti</string>
-    <string name="covers_find_explanation">Cerca una copertina per ogni album che ne è privo su Apple e Deezer (invia nome dell'album e artista; per i brani senza album, titolo e artista). Le copertine restano nell'app; i file musicali non vengono modificati.</string>
+    <string name="covers_find_explanation">Cerca una copertina per ogni album che ne è privo su Apple e Deezer (invia nome dell\'album e artista; per i brani senza album, titolo e artista). Le copertine restano nell\'app; i file musicali non vengono modificati.</string>
     <string name="covers_progress">Controllati %1$d di %2$d album e brani · %3$d copertine trovate</string>
 
     
@@ -629,7 +629,7 @@
     <string name="free_books_some_failed">Impossibile scaricare alcune parti (%1$d di %2$d).</string>
     <string name="free_books_on_phone">Questo libro è nei tuoi audiolibri.</string>
     <string name="free_books_couldnt_start">Impossibile avviare il download.</string>
-    <string name="free_books_note">Salvato nella cartella Audiolibri del telefono, con copertina e nomi dei capitoli. Continua anche se chiudi l'app.</string>
+    <string name="free_books_note">Salvato nella cartella Audiolibri del telefono, con copertina e nomi dei capitoli. Continua anche se chiudi l\'app.</string>
     <string name="free_books_chapters">Capitoli</string>
     <string name="info_about">Altre informazioni</string>
     <string name="info_got_it">Capito</string>
@@ -646,13 +646,13 @@
     <string name="editor_cut">Taglia</string>
     <string name="editor_undo">Annulla</string>
     <string name="editor_volume">Volume</string>
-    <string name="editor_volume_explanation">Aumenta o riduce il volume dell'intero brano. La normalizzazione porta il punto più alto appena sotto il massimo, per ottenere il volume maggiore senza distorsione.</string>
+    <string name="editor_volume_explanation">Aumenta o riduce il volume dell\'intero brano. La normalizzazione porta il punto più alto appena sotto il massimo, per ottenere il volume maggiore senza distorsione.</string>
     <string name="editor_normalize">Normalizza</string>
     <string name="editor_save">Salva…</string>
     <string name="editor_saving">Salvataggio…</string>
     <string name="editor_save_title">Salva il brano modificato</string>
-    <string name="editor_save_text">Salvare una nuova copia accanto all'originale o sostituire l'originale? La sostituzione non può essere annullata.</string>
-    <string name="editor_save_text_copy_only">È stata salvata una nuova copia M4A accanto all'originale. Android non può scrivere in questo formato, quindi non è possibile sostituire l'originale.</string>
+    <string name="editor_save_text">Salvare una nuova copia accanto all\'originale o sostituire l\'originale? La sostituzione non può essere annullata.</string>
+    <string name="editor_save_text_copy_only">È stata salvata una nuova copia M4A accanto all\'originale. Android non può scrivere in questo formato, quindi non è possibile sostituire l\'originale.</string>
     <string name="editor_save_copy">Salva come nuova copia</string>
     <string name="editor_save_replace">Sostituisci</string>
     <string name="editor_saved_copy">Nuova copia salvata in %1$s.</string>
@@ -669,7 +669,7 @@
     <string name="editor_lrc_exported">Il file .lrc è stato salvato.</string>
     <string name="tags_file_name">Nome file</string>
     <string name="lrc_access_title">Aggiornare anche il file dei testi?</string>
-    <string name="lrc_access_text">Se accanto al brano c'è un file di testo .lrc, Track Fusion può rinominarlo e aggiornare titolo e artista. Android richiede di scegliere una volta la cartella del brano.</string>
+    <string name="lrc_access_text">Se accanto al brano c\'è un file di testo .lrc, Track Fusion può rinominarlo e aggiornare titolo e artista. Android richiede di scegliere una volta la cartella del brano.</string>
     <string name="lrc_access_choose">Scegli cartella</string>
     <string name="lrc_access_skip">Non ora</string>
     <string name="lrc_access_never">Non chiedere più</string>
@@ -691,7 +691,7 @@
     <string name="editor_did_restore">Ripristinato %1$s</string>
     <string name="editor_did_restore_all">Tutto è tornato come prima</string>
     <string name="editor_did_normalize">Volume impostato su %1$s</string>
-    <string name="editor_waveform_desc">Forma d'onda. Posizione di riproduzione a %1$s.</string>
+    <string name="editor_waveform_desc">Forma d\'onda. Posizione di riproduzione a %1$s.</string>
     <string name="editor_overview">Brano intero</string>
 
     
@@ -740,15 +740,15 @@
     <string name="downloads_smart_titles">Rilevamento intelligente del titolo</string>
     <string name="downloads_smart_titles_summary">Ripulisce i nomi dei brani dai link</string>
     <string name="downloads_smart_titles_example">Esempio: «Ed Sheeran - Perfect (Official Music Video)» viene salvato come Perfect, di Ed Sheeran. Puoi controllare e modificare ogni brano prima del download.</string>
-    <string name="downloads_title_order">Quale parte è l'artista</string>
+    <string name="downloads_title_order">Quale parte è l\'artista</string>
     <string name="downloads_order_automatic">Automatico (consigliato)</string>
-    <string name="downloads_order_artist_first">Prima l'artista: «Artista - Titolo»</string>
+    <string name="downloads_order_artist_first">Prima l\'artista: «Artista - Titolo»</string>
     <string name="downloads_order_title_first">Prima il titolo: «Titolo - Artista»</string>
     <string name="downloads_phrases">Frasi da rimuovere</string>
     <string name="downloads_phrases_note">Vengono rimosse solo se tutto il testo è tra parentesi, come (Official Video) o [Lyrics]. Remix, versioni live e ospiti restano.</string>
     <string name="downloads_phrase_add_hint">Aggiungi una frase</string>
     <string name="downloads_phrase_add">Aggiungi</string>
-    <string name="downloads_phrase_exists">Già nell'elenco</string>
+    <string name="downloads_phrase_exists">Già nell\'elenco</string>
     <string name="downloads_phrase_remove">Rimuovi %1$s</string>
     <string name="downloads_phrases_reset">Ripristina frasi predefinite</string>
     <string name="autofill_fixed">Titolo e artista corretti da %1$s. Controllali e tocca Salva.</string>

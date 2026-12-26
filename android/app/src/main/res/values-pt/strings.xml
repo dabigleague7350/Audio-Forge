@@ -499,7 +499,7 @@
     
     <string name="effects_width">Largura estéreo</string>
     <string name="effects_width_short">Largura</string>
-    <string name="effects_width_explanation">0% é mono, 100% é o original e 200% é extra amplo.</string>
+    <string name="effects_width_explanation" formatted="false">0% é mono, 100% é o original e 200% é extra amplo.</string>
     <string name="effects_reverb">Reverberação</string>
     <string name="effects_small_room">Sala pequena</string>
     <string name="effects_large_room">Sala grande</string>
@@ -532,7 +532,7 @@
     <string name="tone_loudness">Intensidade sonora</string>
     <string name="tone_loudness_explanation">Reforça os graves e agudos quando o volume do telemóvel está baixo, para a música continuar encorpada. No volume máximo não altera nada.</string>
     <string name="tone_limiter">Limitador</string>
-    <string name="tone_limiter_explanation">Reduz suavemente os picos altos em vez de distorcer, quando o volume ultrapassa 100% ou são usados reforço de graves e efeitos.</string>
+    <string name="tone_limiter_explanation" formatted="false">Reduz suavemente os picos altos em vez de distorcer, quando o volume ultrapassa 100% ou são usados reforço de graves e efeitos.</string>
     <string name="karaoke">Karaoke</string>
     <string name="karaoke_explanation">Reduz a voz do cantor para poderes cantar. Funciona melhor em gravações de estúdio com a voz ao centro; pode permanecer alguma voz ou eco.</string>
     <string name="karaoke_voice">Remover</string>
