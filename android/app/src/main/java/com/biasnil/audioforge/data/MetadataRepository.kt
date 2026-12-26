@@ -2,10 +2,14 @@ package com.biasnil.audioforge.data
 
 import android.content.Context
 import android.util.Log
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -112,44 +116,44 @@ class MetadataRepository(
         val id = bestSongMatch(recordings, name, artist)?.resourceUrl?.substringAfterLast('/')
             ?: return@withContext emptyList<String>()
         delay(1_100)
+        coroutineContext.ensureActive()
         parseListedServices(fetch("https://musicbrainz.org/ws/2/release?recording=$id&inc=url-rels&limit=100&fmt=json"))
     }
 
     /** "01 - Marble Zone (Mega Drive Version) [Remastered]" -> "Marble Zone". */
     private fun cleanSongTitle(raw: String): String = raw
-        .replace(Regex("^\\s*\\d{1,3}\\s*[-.)_:]*\\s+"), "")
-        .replace(Regex("\\s*[(\\[][^)\\]]*[)\\]]"), "")
-        .replace(Regex("\\s+"), " ")
+        .replace(TRACK_PREFIX_REGEX, "")
+        .replace(BRACKETED_REGEX, "")
+        .replace(MULTI_SPACE_REGEX, " ")
         .trim()
         .ifBlank { raw.trim() }
 
+    private suspend fun fetchProvider(label: String, block: () -> List<FoundInfo>): List<FoundInfo>? = try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w(TAG, "$label song search failed", e)
+        null
+    }
+
     private suspend fun searchSongsOnce(title: String, artist: String): List<FoundInfo> = withContext(Dispatchers.IO) {
+        val batches = coroutineScope {
+            val apple = if (useApple) async { fetchProvider("Apple") { parseItunesResults(fetch(itunesSongSearchUrl(title, artist))) } } else null
+            val deezer = if (useDeezer) async { fetchProvider("Deezer") { parseDeezerResults(fetch(deezerSongSearchUrl(title, artist))) } } else null
+            val brainz = if (useMusicBrainz) async { fetchProvider("MusicBrainz") { parseMusicBrainzResults(fetch(musicBrainzSongSearchUrl(title, artist))) } } else null
+            val audioDb = if (useAudioDb) async { fetchProvider("TheAudioDB") { parseAudioDbResults(fetchAudioDb(audioDbSongSearchUrl(title, artist))) } } else null
+            listOfNotNull(apple?.await(), deezer?.await(), brainz?.await(), audioDb?.await())
+        }
+        if (batches.isEmpty()) throw IOException("Music catalogues could not be reached. Check your connection and enabled services.")
         val results = LinkedHashMap<String, FoundInfo>()
-        var reached = false
-        fun collect(items: List<FoundInfo>) {
-            items.forEach { item ->
-                if (item.title.isBlank()) return@forEach
+        for (items in batches) {
+            for (item in items) {
+                if (item.title.isBlank()) continue
                 val key = listOf(normalizeName(item.title), normalizeName(item.artist), normalizeName(item.album)).joinToString("|")
                 if (key !in results) results[key] = item
             }
         }
-        if (useApple) {
-            try { collect(parseItunesResults(fetch(itunesSongSearchUrl(title, artist)))); reached = true }
-            catch (e: Exception) { Log.w(TAG, "Apple song search failed", e) }
-        }
-        if (useDeezer) {
-            try { collect(parseDeezerResults(fetch(deezerSongSearchUrl(title, artist)))); reached = true }
-            catch (e: Exception) { Log.w(TAG, "Deezer song search failed", e) }
-        }
-        if (useMusicBrainz) {
-            try { collect(parseMusicBrainzResults(fetch(musicBrainzSongSearchUrl(title, artist)))); reached = true }
-            catch (e: Exception) { Log.w(TAG, "MusicBrainz song search failed", e) }
-        }
-        if (useAudioDb) {
-            try { collect(parseAudioDbResults(fetchAudioDb(audioDbSongSearchUrl(title, artist)))); reached = true }
-            catch (e: Exception) { Log.w(TAG, "TheAudioDB song search failed", e) }
-        }
-        if (!reached) throw IOException("Music catalogues could not be reached. Check your connection and enabled services.")
         rankSongMatches(results.values.toList(), title, artist).take(24)
     }
 
@@ -290,6 +294,9 @@ class MetadataRepository(
         /** Apple asks for about 20 searches a minute at most. */
         private const val REQUEST_SPACING_MS = 3_000L
         private const val CHECK_SIZE_PX = 64
+        private val TRACK_PREFIX_REGEX = Regex("^\\s*\\d{1,3}\\s*[-.)_:]*\\s+")
+        private val BRACKETED_REGEX = Regex("\\s*[(\\[][^)\\]]*[)\\]]")
+        private val MULTI_SPACE_REGEX = Regex("\\s+")
 
         /** Where a found cover for [track] (or its album) is kept (it may not exist). */
         fun coverFile(dir: File, track: Track): File {

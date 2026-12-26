@@ -1,17 +1,5 @@
 package com.biasnil.audioforge.ui
 
-import android.animation.ValueAnimator
-import androidx.compose.animation.core.snap
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.SpringSpec
@@ -64,8 +52,8 @@ internal object MotionTokens {
     fun <T> contentTween(): FiniteAnimationSpec<T> =
         tween(durationMillis = contentMs, easing = softLanding)
 
-    fun <T> stageTween(animationsEnabled: Boolean = true): FiniteAnimationSpec<T> =
-        if (animationsEnabled) tween(durationMillis = stageMs, easing = softLanding) else snap()
+    fun <T> stageTween(): FiniteAnimationSpec<T> =
+        tween(durationMillis = stageMs, easing = softLanding)
 
     fun <T> ambientTween(): FiniteAnimationSpec<T> =
         tween(durationMillis = ambientMs, easing = softLanding)
@@ -110,24 +98,3 @@ internal object MotionTokens {
     const val coverPausedScale = 0.94f
     val skipNudge: Dp = 3.dp
 }
-
-/** True when Android's system animator scale allows decorative motion. */
-internal val LocalSystemMotionEnabled = compositionLocalOf { true }
-
-/** Re-check the system animation scale when the app resumes from Android Settings. */
-@Composable
-internal fun rememberSystemAnimationsEnabled(): Boolean {
-    val owner = LocalLifecycleOwner.current
-    var enabled by remember(owner) { mutableStateOf(ValueAnimator.areAnimatorsEnabled()) }
-    DisposableEffect(owner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                enabled = ValueAnimator.areAnimatorsEnabled()
-            }
-        }
-        owner.lifecycle.addObserver(observer)
-        onDispose { owner.lifecycle.removeObserver(observer) }
-    }
-    return enabled
-}
-

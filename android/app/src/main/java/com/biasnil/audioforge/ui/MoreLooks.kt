@@ -105,13 +105,10 @@ fun AuroraBackground(
     light: Boolean = false,
     veil: Color = Color.Black.copy(alpha = 0.12f),
     tint: Color? = null,
-    showBubbles: Boolean = true,
-    showTouchEffects: Boolean = true,
-    listenToTouch: Boolean = true,
 ) {
     // Light and dark are the same scene now (Round 7): the same curtains, ridges, lake, silk and
     // bubbles, only recoloured for daylight. Switching Appearance no longer jumps to a different place.
-    if (listenToTouch) BackdropTouchTimer()
+    BackdropTouchTimer()
     val curtains = remember {
         val random = Random(5)
         val palette = listOf(Color(0xFF3DFFB0), Color(0xFF46C8FF), Color(0xFF7A6BFF), Color(0xFFB6FF5A), Color(0xFF00B3A6), Color(0xFFFF5AD1))
@@ -290,11 +287,9 @@ fun AuroraBackground(
             center = Offset(fx, h * 0.80f),
         )
         drawRect(veil)
-        if (showBubbles) drawBubbleField(AERO_BUBBLES, tb, animated)
-        if (showTouchEffects) {
-            BackdropTouch.version
-            drawBackdropTouchEffect()
-        }
+        drawBubbleField(AERO_BUBBLES, tb, animated)
+        BackdropTouch.version
+        drawBackdropTouchEffect()
         if (light) drawRect(Color.White.copy(alpha = 0.10f))
     }
 }
@@ -382,10 +377,8 @@ fun MetroBackground(
     light: Boolean = false,
     veil: Color = Color.Black.copy(alpha = 0.12f),
     tint: Color? = null,
-    showTouchEffects: Boolean = true,
-    listenToTouch: Boolean = true,
 ) {
-    if (listenToTouch) BackdropTouchTimer()
+    BackdropTouchTimer()
     val animated = LocalBackdropAnimated.current
     val (clock, _) = rememberLookClocks("metro")
     val path = remember { Path() }
@@ -523,10 +516,8 @@ fun MetroBackground(
         val bx2 = (1.15f - ((t * 1f + 0.4f) % 1f) * 1.3f) * w
         butterfly(Offset(bx2, h * 0.52f + wave(t, 4f, 0.3f) * 18.dp.toPx()), 11.dp.toPx(), wave(t, 170f, 0.2f), teal.copy(alpha = 0.92f), ink)
         drawRect(veil)
-        if (showTouchEffects) {
-            BackdropTouch.version
-            drawBackdropTouchEffect()
-        }
+        BackdropTouch.version
+        drawBackdropTouchEffect()
     }
 }
 
@@ -573,12 +564,9 @@ fun DarkAeroBackground(
     light: Boolean = false,
     veil: Color = Color.Black.copy(alpha = 0.12f),
     tint: Color? = null,
-    showBubbles: Boolean = true,
-    showTouchEffects: Boolean = true,
-    listenToTouch: Boolean = true,
 ) {
     if (light) { PearlAeroBackground(modifier, veil, tint); return }
-    if (listenToTouch) BackdropTouchTimer()
+    BackdropTouchTimer()
     val cubes = remember {
         val random = Random(77)
         List(11) { LookDot(0.04f + random.nextFloat() * 0.92f, 0.04f + random.nextFloat() * 0.70f, 22f + random.nextFloat() * 44f, if (it % 2 == 0) 1 else -1, random.nextFloat()) }
@@ -644,11 +632,9 @@ fun DarkAeroBackground(
             glossCube(Offset(d.x * w, d.y * h + bob), d.size.dp.toPx(), deg, glint, path)
         }
         drawRect(veil)
-        if (showBubbles) drawBubbleField(AERO_BUBBLES, tb, animated)
-        if (showTouchEffects) {
-            BackdropTouch.version
-            drawBackdropTouchEffect()
-        }
+        drawBubbleField(AERO_BUBBLES, tb, animated)
+        BackdropTouch.version
+        drawBackdropTouchEffect()
         if (light) drawRect(Color.White.copy(alpha = 0.42f))
         sparks.forEach { s ->
             val tw = 0.5f + 0.5f * wave(t, s.cycles.toFloat(), s.phase)
@@ -696,11 +682,8 @@ fun TechnozenBackground(
     light: Boolean = false,
     veil: Color = Color.Black.copy(alpha = 0.12f),
     tint: Color? = null,
-    showBubbles: Boolean = true,
-    showTouchEffects: Boolean = true,
-    listenToTouch: Boolean = true,
 ) {
-    if (listenToTouch) BackdropTouchTimer()
+    BackdropTouchTimer()
     val cubes = remember {
         val random = Random(73)
         List(9) { LookDot(random.nextFloat(), random.nextFloat(), 9f + random.nextFloat() * 16f, 1 + random.nextInt(3), random.nextFloat()) }
@@ -843,11 +826,9 @@ fun TechnozenBackground(
             butterfly(Offset(bx, by), (9f + i * 1.5f).dp.toPx(), wave(t, 140f + i * 10f, i * 0.1f), green.copy(alpha = 0.92f), Color.White)
         }
         drawRect(veil)
-        if (showBubbles) drawBubbleField(AERO_BUBBLES, tb, animated)
-        if (showTouchEffects) {
-            BackdropTouch.version
-            drawBackdropTouchEffect()
-        }
+        drawBubbleField(AERO_BUBBLES, tb, animated)
+        BackdropTouch.version
+        drawBackdropTouchEffect()
     }
 }
 

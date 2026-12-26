@@ -400,17 +400,9 @@ fun FrutigerAeroBackground(
     veil: Color = Color.Black.copy(alpha = 0.12f),
     /** The accent chosen in Settings > Appearance (a custom colour, or the playing cover's); the sky takes some of it. */
     tint: Color? = null,
-    /** Disable embedded bubbles when the shared interactive field is drawn above this underlay. */
-    showBubbles: Boolean = true,
-    /** Disable duplicate touch reactions when used as a frozen underlay. */
-    showTouchEffects: Boolean = true,
-    /** Keep the dark readability wash on by default; disable it for a rich underlay. */
-    dimBackground: Boolean = true,
-    /** Avoid starting a second touch timer for a decorative underlay. */
-    listenToTouch: Boolean = true,
 ) {
     val bubbles = AERO_BUBBLES
-    if (listenToTouch) BackdropTouchTimer()
+    BackdropTouchTimer()
     val sparks = remember {
         val random = Random(5)
         List(34) { Spark(random.nextFloat(), random.nextFloat(), 3f + random.nextFloat() * 5f, 2 + random.nextInt(5), random.nextFloat()) }
@@ -523,7 +515,7 @@ fun FrutigerAeroBackground(
                 drawOval(glossBrush, topLeft = Offset(-w * 0.1f, h * 0.86f), size = Size(w * 1.2f, h * 0.13f))
                 drawRect(hazeBrush, topLeft = Offset(0f, h * 0.62f), size = Size(w, h * 0.16f))
                 if (tint != null) drawRect(tint.copy(alpha = 0.22f))
-                if (!light && dimBackground) drawRect(Color(0xFF03122A).copy(alpha = 0.45f))
+                if (!light) drawRect(Color(0xFF03122A).copy(alpha = 0.45f))
             }
         },
     )
@@ -615,11 +607,9 @@ fun FrutigerAeroBackground(
                     drawPath(ribbonPath, Color.White.copy(alpha = a))
                 }
                 drawRect(veil)
-                if (showBubbles) drawBubbleField(bubbles, tb, animated)
-                if (showTouchEffects) {
-                    BackdropTouch.version
-                    drawBackdropTouchEffect()
-                }
+                drawBubbleField(bubbles, tb, animated)
+                BackdropTouch.version
+                drawBackdropTouchEffect()
                 sparks.forEach { s ->
                     val twinkle = 0.5f + 0.5f * sin(2.0 * PI * (t * s.cycles + s.phase)).toFloat()
                     val alpha = twinkle * twinkle * 0.9f

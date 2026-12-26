@@ -9,12 +9,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
@@ -27,26 +27,32 @@ import android.graphics.Canvas as AndroidCanvas
 @Composable
 fun CartoonDoodles() {
     val tilePx = with(LocalDensity.current) { 260.dp.roundToPx() }
-    val brush = remember(tilePx) {
-        ShaderBrush(ImageShader(doodleTile(tilePx).asImageBitmap(), TileMode.Repeated, TileMode.Repeated))
-    }
     val scheme = MaterialTheme.colorScheme
-    val ink = lerp(scheme.onBackground, scheme.primary, 0.4f)
+    val inkArgb = lerp(scheme.onBackground, scheme.primary, 0.4f).toArgb()
+    // Pre-tint the bitmap once per (size, color) so full-screen redraws skip live ColorFilter passes.
+    val brush = remember(tilePx, inkArgb) {
+        ShaderBrush(ImageShader(doodleTile(tilePx, inkArgb).asImageBitmap(), TileMode.Repeated, TileMode.Repeated))
+    }
     Canvas(Modifier.fillMaxSize()) {
-        drawRect(brush, alpha = 0.11f, colorFilter = ColorFilter.tint(ink))
+        drawRect(brush, alpha = 0.11f)
     }
 }
 
-/** The tile is the same everywhere, so it is drawn once. */
-private var cachedTile: Bitmap? = null
+private val tileLock = Any()
+private val tileCache = object : LinkedHashMap<Pair<Int, Int>, Bitmap>(4, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Pair<Int, Int>, Bitmap>?): Boolean = size > 2
+}
 
 /** One seamless tile: a 4 x 4 scatter, each doodle inside its own cell so nothing is cut at the edges. */
-private fun doodleTile(size: Int): Bitmap {
-    cachedTile?.let { if (it.width == size) return it }
+private fun doodleTile(size: Int, inkColor: Int): Bitmap {
+    val key = size to inkColor
+    synchronized(tileLock) {
+        tileCache[key]?.let { return it }
+    }
     val tile = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     val canvas = AndroidCanvas(tile)
     val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = android.graphics.Color.WHITE
+        color = inkColor
         strokeWidth = size / 120f
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
@@ -100,7 +106,9 @@ private fun doodleTile(size: Int): Bitmap {
             canvas.drawCircle(col * cell + cell * 0.08f, row * cell + cell * 0.08f, size / 160f, ink)
         }
     }
-    cachedTile = tile
+    synchronized(tileLock) {
+        tileCache[key] = tile
+    }
     return tile
 }
 

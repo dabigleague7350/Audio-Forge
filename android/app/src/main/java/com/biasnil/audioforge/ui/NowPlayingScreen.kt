@@ -1672,7 +1672,7 @@ private fun Extras(
                         tint = if (wallpaperOn) accent else normal.copy(alpha = 0.55f),
                     )
                 }
-                NowPlayingExtras.ROTATE -> ExtraSlot(slot, onHold = { onOpenPage(Page.SettingsSectionPage("wallpaper")) }, onClick = onToggleLandscape) {
+                NowPlayingExtras.ROTATE -> ExtraSlot(slot, onHold = { onOpenPage(Page.SettingsSectionPage("appearance")) }, onClick = onToggleLandscape) {
                     Icon(
                         imageVector = AppIcons.Rotate,
                         modifier = Modifier.size(20.dp),

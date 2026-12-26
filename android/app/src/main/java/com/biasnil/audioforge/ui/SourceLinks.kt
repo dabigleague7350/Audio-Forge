@@ -16,6 +16,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,6 +31,7 @@ import com.biasnil.audioforge.data.BandcampTrack
 import com.biasnil.audioforge.data.ShowcaseSearchRepository
 import com.biasnil.audioforge.data.ShowcaseVideo
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -48,7 +50,13 @@ fun SourceLinkButtons(artist: String, title: String, modifier: Modifier = Modifi
     var videos by remember(title, artist) { mutableStateOf<List<ShowcaseVideo>>(emptyList()) }
     var bandcamp by remember(title, artist) { mutableStateOf<List<BandcampTrack>>(emptyList()) }
     var listed by remember(title, artist) { mutableStateOf<List<String>>(emptyList()) }
+    var checkingListed by remember(title, artist) { mutableStateOf(false) }
+    var searchJob by remember(title, artist) { mutableStateOf<Job?>(null) }
     var tab by remember(title, artist) { mutableStateOf(0) } // 0 catalogues, 1 YouTube, 2 Bandcamp
+
+    DisposableEffect(title, artist) {
+        onDispose { searchJob?.cancel() }
+    }
 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         if (showNote) Text(
@@ -57,13 +65,15 @@ fun SourceLinkButtons(artist: String, title: String, modifier: Modifier = Modifi
             style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
         )
         fun searchHere() {
+            searchJob?.cancel()
             loading = true
             error = null
             results = null
             videos = emptyList()
             bandcamp = emptyList()
             listed = emptyList()
-            scope.launch {
+            checkingListed = false
+            searchJob = scope.launch {
                 try {
                     coroutineScope {
                         // YouTube and Bandcamp are asked alongside the catalogues; one failing just leaves its tab empty.
@@ -98,7 +108,14 @@ fun SourceLinkButtons(artist: String, title: String, modifier: Modifier = Modifi
                     loading = false
                 }
                 // Slower (MusicBrainz is rate limited), so it fills in after the results are up.
-                if (results != null) listed = quietly { container.metadata.listedOn(title, artist) }
+                if (results != null && artist.isNotBlank()) {
+                    checkingListed = true
+                    try {
+                        listed = quietly { container.metadata.listedOn(title, artist) }
+                    } finally {
+                        checkingListed = false
+                    }
+                }
             }
         }
 
@@ -124,7 +141,10 @@ fun SourceLinkButtons(artist: String, title: String, modifier: Modifier = Modifi
                 selected = tab,
                 onSelect = { tab = it },
             )
-            if (listed.isNotEmpty()) Text("MusicBrainz also lists this song on ${listed.joinToString(", ")}.",
+            if (checkingListed) Text("Checking streaming services on MusicBrainz…",
+                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+            else if (listed.isNotEmpty()) Text("MusicBrainz also lists this song on ${listed.joinToString(", ")}.",
                 color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
                 style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
             if (tab == 1) {
