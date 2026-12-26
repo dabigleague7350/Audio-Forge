@@ -54,8 +54,16 @@ fun AquaBackground(
     light: Boolean = false,
     veil: Color = Color.Black.copy(alpha = 0.12f),
     tint: Color? = null,
+    /** Disable embedded bubbles when the shared interactive field is drawn above this underlay. */
+    showBubbles: Boolean = true,
+    /** Disable duplicate touch reactions when used as a frozen underlay. */
+    showTouchEffects: Boolean = true,
+    /** Keep the dark readability wash on by default; disable it for a rich underlay. */
+    dimBackground: Boolean = true,
+    /** Avoid starting a second touch timer for a decorative underlay. */
+    listenToTouch: Boolean = true,
 ) {
-    BackdropTouchTimer()
+    if (listenToTouch) BackdropTouchTimer()
     val fishes = remember {
         listOf(
             Fish(0.34f, 26f, 1, 0.10f, Color(0xFFFFD23F), Color(0xFF1B1B1B), true),
@@ -156,7 +164,7 @@ fun AquaBackground(
             }
         }
         if (tint != null) drawRect(tint.copy(alpha = 0.22f))
-        if (!light) drawRect(Color(0xFF021226).copy(alpha = 0.42f))
+        if (!light && dimBackground) drawRect(Color(0xFF021226).copy(alpha = 0.42f))
     }
 
     // Layer 2: everything that moves.
@@ -257,9 +265,11 @@ fun AquaBackground(
             drawOval(Color.White.copy(alpha = 0.10f + 0.08f * (0.5f + 0.5f * wob)), topLeft = Offset(cx - 16.dp.toPx(), cy), size = Size(32.dp.toPx() * (1f + 0.15f * wob), 6.dp.toPx()))
         }
         drawRect(veil)
-                drawBubbleField(bubbles, tb, animated)
-                BackdropTouch.version
-                drawBackdropTouchEffect()
+                if (showBubbles) drawBubbleField(bubbles, tb, animated)
+                if (showTouchEffects) {
+                    BackdropTouch.version
+                    drawBackdropTouchEffect()
+                }
             }
         },
     )
@@ -397,8 +407,16 @@ fun EcoBackground(
     light: Boolean = false,
     veil: Color = Color.Black.copy(alpha = 0.12f),
     tint: Color? = null,
+    /** Disable embedded bubbles when the shared interactive field is drawn above this underlay. */
+    showBubbles: Boolean = true,
+    /** Disable duplicate touch reactions when used as a frozen underlay. */
+    showTouchEffects: Boolean = true,
+    /** Keep the dark readability wash on by default; disable it for a rich underlay. */
+    dimBackground: Boolean = true,
+    /** Avoid starting a second touch timer for a decorative underlay. */
+    listenToTouch: Boolean = true,
 ) {
-    BackdropTouchTimer()
+    if (listenToTouch) BackdropTouchTimer()
     val turbines = remember {
         listOf(
             Turbine(0.16f, 0f, 0.17f, 1.0f, 0.0f),
@@ -500,7 +518,7 @@ fun EcoBackground(
             drawPath(crest, Color.White.copy(alpha = 0.22f), style = Stroke(2.dp.toPx()))
         }
         if (tint != null) drawRect(tint.copy(alpha = 0.22f))
-        if (!light) drawRect(Color(0xFF020F1C).copy(alpha = 0.45f))
+        if (!light && dimBackground) drawRect(Color(0xFF020F1C).copy(alpha = 0.45f))
     }
 
     // Layer 2: everything that moves.
@@ -634,9 +652,11 @@ fun EcoBackground(
             }
         }
         drawRect(veil)
-                drawBubbleField(AERO_BUBBLES, tb, animated)
-                BackdropTouch.version
-                drawBackdropTouchEffect()
+                if (showBubbles) drawBubbleField(AERO_BUBBLES, tb, animated)
+                if (showTouchEffects) {
+                    BackdropTouch.version
+                    drawBackdropTouchEffect()
+                }
             }
         },
     )

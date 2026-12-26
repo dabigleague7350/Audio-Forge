@@ -722,9 +722,12 @@ private fun AppBackdrop(modifier: Modifier = Modifier) {
     // Keep the caller's pause state: the library beneath a page is covered, so its scenery must not
     // continue animating just because this background composable was entered again.
     val inheritedMotionAllowed = LocalBackdropAnimated.current
+    val systemAnimationsEnabled = rememberSystemAnimationsEnabled()
     CompositionLocalProvider(
+        LocalSystemMotionEnabled provides systemAnimationsEnabled,
         LocalBackdropAnimated provides (
             inheritedMotionAllowed &&
+                systemAnimationsEnabled &&
                 !BackdropPolicy.nowPlayingPage &&
                 !BackdropPolicy.settingsPage
         )
@@ -764,27 +767,61 @@ private fun AppBackdropBody(modifier: Modifier = Modifier) {
         val ownColour = settings.colourStyle != ColourStyle.AudioForge || (settings.coverColours && !BeatBubbles.gameMode && current != null && !current.isRadio)
         // Decorative scenery uses the same selected accent, not a hard-coded blue, whenever the look has its own colour.
         val tint: androidx.compose.ui.graphics.Color? = if (settings.skyTint || ownColour) accent else null
-        when {
-            // Use the detailed hybrid scenes where they exist; colour blending preserves their depth and detail.
-            settings.extraLook == 1 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook ->
-                ColourSynced(tint, light) { AuroraScene(light = light, veil = veil, tint = tint) }
-            settings.extraLook == 2 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook ->
-                ColourSynced(tint, light) { MetroScene(light = light, veil = veil, tint = tint) }
-            settings.extraLook == 3 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook ->
-                ColourSynced(tint, light) { DarkAeroScene(light = light, veil = veil, tint = tint) }
-            settings.extraLook == 4 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook ->
-                ColourSynced(tint, light) { TechnozenScene(light = light, veil = veil, tint = tint) }
-            settings.extraLook == 6 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook ->
-                CosmosBackground(light = light, veil = veil, tint = tint)
-            settings.extraLook == 7 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook ->
-                SynthwaveBackground(light = light, veil = veil, tint = tint)
-            settings.ecoLook -> EcoMeadowBackground(light = light, veil = veil, tint = tint)
-            settings.aquaLook -> AquaDeepBackground(light = light, veil = veil, tint = tint)
-            settings.frutigerAero -> AeroGlassBackground(light = light, veil = veil, tint = tint)
-            settings.colourfulBackground -> CoverBackdrop(playback.current, Modifier.fillMaxSize())
-            ownColour -> ColourBackdrop(accent, light)
-            else -> ClassicVinylBackground(light = light, tint = null)
+        // Resolve a stable identity for the wallpaper. Light/dark is part of the transition key,
+        // so changing Appearance fades between the matching day/night artwork too.
+        val backdropKind = when {
+            settings.extraLook == 1 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> 1
+            settings.extraLook == 2 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> 2
+            settings.extraLook == 3 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> 3
+            settings.extraLook == 4 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> 4
+            settings.extraLook == 6 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> 8
+            settings.extraLook == 7 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> 9
+            settings.ecoLook -> 5
+            settings.aquaLook -> 6
+            settings.frutigerAero -> 0
+            settings.colourfulBackground -> 10
+            ownColour -> 11
+            else -> 12
         }
+        val backdropTarget = Triple(backdropKind, light, settings.pureBlack)
+        androidx.compose.animation.Crossfade(
+            targetState = backdropTarget,
+            animationSpec = MotionTokens.stageTween(LocalSystemMotionEnabled.current),
+            label = "themeBackdropTransition",
+        ) { target ->
+            val targetLight = target.second
+            val targetPureBlack = target.third
+            val targetVeil = glassVeil(targetLight, targetPureBlack)
+            when (target.first) {
+                1 -> ColourSynced(scene = 1, tint = tint, light = targetLight) {
+                    AuroraScene(light = targetLight, veil = targetVeil, tint = null)
+                }
+                2 -> ColourSynced(scene = 2, tint = tint, light = targetLight) {
+                    MetroScene(light = targetLight, veil = targetVeil, tint = null)
+                }
+                3 -> ColourSynced(scene = 3, tint = tint, light = targetLight) {
+                    DarkAeroScene(light = targetLight, veil = targetVeil, tint = null)
+                }
+                4 -> ColourSynced(scene = 4, tint = tint, light = targetLight) {
+                    TechnozenScene(light = targetLight, veil = targetVeil, tint = null)
+                }
+                8 -> CosmosBackground(light = targetLight, veil = targetVeil, tint = tint)
+                9 -> SynthwaveBackground(light = targetLight, veil = targetVeil, tint = tint)
+                5 -> CoreRichThemeBlend(scene = 5, light = targetLight, tint = tint) {
+                    EcoMeadowBackground(light = targetLight, veil = targetVeil, tint = null)
+                }
+                6 -> CoreRichThemeBlend(scene = 6, light = targetLight, tint = tint) {
+                    AquaDeepBackground(light = targetLight, veil = targetVeil, tint = null)
+                }
+                0 -> CoreRichThemeBlend(scene = 0, light = targetLight, tint = tint) {
+                    AeroGlassBackground(light = targetLight, veil = targetVeil, tint = null)
+                }
+                10 -> CoverBackdrop(playback.current, Modifier.fillMaxSize())
+                11 -> ColourBackdrop(accent, targetLight)
+                else -> ClassicVinylBackground(light = targetLight, tint = null)
+            }
+        }
+
         // A small, static hand-drawn pattern sits above the scenery and below its particles.
         CartoonDoodles()
         // Round 9: every look has its own bubbles. The three glass looks (Aero, Aqua, Eco) and Dark Aero
