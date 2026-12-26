@@ -61,6 +61,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -240,8 +241,10 @@ fun BeatCascadePage(onBack: () -> Unit) {
 
     val level = settings.beatDifficulty.coerceIn(0, 3)
     var notes by remember(track?.uri) { mutableStateOf(track?.let { NoteMap.cached(it.uri) }) }
-    LaunchedEffect(track?.uri) {
+    var analysisFinished by remember(track?.uri) { mutableStateOf(!playable || track?.let { NoteMap.cached(it.uri) } != null) }
+    LaunchedEffect(track?.uri, playable) {
         if (playable && notes == null && track != null) notes = NoteMap.get(appContext, track.uri)
+        analysisFinished = true
     }
     val plan = remember(notes, level, settings.beatTuneFocus, settings.beatDensity) { notes?.let { buildPlan(it, level, track?.uri.hashCode(), settings.beatTuneFocus) } }
 
@@ -510,7 +513,7 @@ fun BeatCascadePage(onBack: () -> Unit) {
             BackHandler(enabled = !paused) { paused = true; playback.pause() }
             if (paused) {
                 GameMenuCard(
-                    title = "Tiles Bubbles",
+                    title = stringResource(R.string.game_name_tiles),
                     intro = false,
                     onStart = { paused = false; playback.play() },
                     onRestart = { start() },
@@ -525,8 +528,10 @@ fun BeatCascadePage(onBack: () -> Unit) {
                 songTitle = track?.title.orEmpty(),
                 songArtist = track?.artist.orEmpty(),
                 playable = playable,
-                status = picked?.let { "${it.times.size} tiles \u00B7 ${it.holds.count { h -> h > 0 }} holds" } ?: "",
-                analysing = playable && notes == null,
+                status = picked?.let { "${it.times.size} tiles \u00B7 ${it.holds.count { h -> h > 0 }} holds" }
+                    ?: if (playable && analysisFinished) appContext.getString(R.string.game_analysis_unavailable) else "",
+                analysing = playable && !analysisFinished,
+                startEnabled = notes != null,
                 onPlay = { playback.pause(); intro = true },
                 onTest = {
                     AeroSounds.play(AeroSounds.Kind.Tap)
@@ -540,7 +545,7 @@ fun BeatCascadePage(onBack: () -> Unit) {
         if (intro && phase == 0) {
             LaunchedEffect(playState.isPlaying) { if (playState.isPlaying) playback.pause() }
             BackHandler { intro = false }
-            GameMenuCard(title = "Tiles Bubbles", intro = true, onStart = { intro = false; start() }, onRestart = {}, onQuit = { intro = false })
+            GameMenuCard(title = stringResource(R.string.game_name_tiles), intro = true, onStart = { intro = false; start() }, onRestart = {}, onQuit = { intro = false })
         }
 
         // The results card.
@@ -551,7 +556,7 @@ fun BeatCascadePage(onBack: () -> Unit) {
             // A run too short to count.
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Too short to score", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.game_too_short), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(12.dp))
                     CascadeButton("Play again", true, accent) { phase = 0 }
                     Spacer(Modifier.height(10.dp))

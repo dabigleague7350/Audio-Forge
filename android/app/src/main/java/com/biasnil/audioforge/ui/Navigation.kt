@@ -53,6 +53,7 @@ sealed interface Page {
     data object BeatCatch : Page
     /** Bubbles Slice: swipe through bubbles thrown up on the beat. */
     data object BeatSlice : Page
+    data object GameHub : Page
     data object ListeningStats : Page
     /** Settings -> Library -> Clean up song names. */
     data object CleanUpNames : Page
@@ -108,6 +109,7 @@ sealed interface Page {
         BeatTiles -> "beattiles"
         BeatCatch -> "beatcatch"
         BeatSlice -> "beatslice"
+        GameHub -> "gamehub"
         ListeningStats -> "stats"
         CleanUpNames -> "cleanup"
         LeftOutByLength -> "leftout"
@@ -156,6 +158,7 @@ sealed interface Page {
             value == "beattiles" -> BeatTiles
             value == "beatcatch" -> BeatCatch
             value == "beatslice" -> BeatSlice
+            value == "gamehub" -> GameHub
             value == "stats" -> ListeningStats
             value == "cleanup" -> CleanUpNames
             value == "leftout" -> LeftOutByLength

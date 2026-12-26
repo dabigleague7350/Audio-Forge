@@ -1,7 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
 <resources>
     <string name="app_name">Track Fusion</string>
 
-    <!-- Same tabs, same order as the desktop app -->
+    
     <string name="tab_albums">Albums</string>
     <string name="tab_tracks">Tracks</string>
     <string name="tab_artists">Artists</string>
@@ -18,14 +19,14 @@
     <string name="unknown_album">Unknown Album</string>
     <string name="unknown_artist">Unknown Artist</string>
 
-    <!-- Library -->
+    
     <string name="library_scanning">Scanning your music…</string>
     <string name="library_needs_permission">Track Fusion needs access to the music on this phone to show its music library. It only reads audio files.</string>
     <string name="library_empty">No music found. Add a folder in the Folders tab, or check that your music is on this phone.</string>
     <string name="allow_access">Allow access</string>
     <string name="refresh_library">Refresh library</string>
 
-    <!-- Tracks tab -->
+    
     <string name="search_hint">Songs, artists, albums</string>
     <string name="clear_search">Clear search</string>
     <string name="search_no_results">No tracks match your search.</string>
@@ -35,17 +36,17 @@
     <string name="sort_album">Album</string>
     <string name="sort_year">Year</string>
 
-    <!-- Folders tab -->
+    
     <string name="folders_phone_library">Phone music library</string>
-    <string name="folders_include_phone_library">Include music from the phone\'s library</string>
+    <string name="folders_include_phone_library">Include music from the phone's library</string>
     <string name="folders_added">Added folders</string>
     <string name="folders_none">No folders added.</string>
     <string name="folders_add">Add folder</string>
-    <string name="folders_explanation">Added folders are scanned including subfolders, like the desktop app. Use them for music the phone\'s library doesn\'t pick up, such as folders on an SD card.</string>
+    <string name="folders_explanation">Added folders are scanned including subfolders, like the desktop app. Use them for music the phone's library doesn't pick up, such as folders on an SD card.</string>
     <string name="folders_internal_storage">Internal storage</string>
     <string name="remove">Remove</string>
 
-    <!-- Playlists -->
+    
     <string name="playlists_empty">No playlists yet.</string>
     <string name="playlist_new">New Playlist</string>
     <string name="playlist_name_hint">Enter name for the playlist</string>
@@ -56,12 +57,12 @@
     <string name="playlist_nothing_to_add">Every track in your library is already in this playlist.</string>
     <string name="playlist_is_empty">This playlist is empty. Use Add tracks to fill it.</string>
     <string name="playlist_delete">Delete</string>
-    <string name="playlist_delete_confirm">Delete \"%1$s\"? This can\'t be undone.</string>
+    <string name="playlist_delete_confirm">Delete "%1$s"? This can't be undone.</string>
     <string name="playlist_track_unavailable">Not in your library any more</string>
     <string name="playlist_unknown_track">Unavailable track</string>
     <string name="cancel">Cancel</string>
 
-    <!-- Settings -->
+    
     <string name="settings_library">Library</string>
     <string name="settings_stats">Tracks: %1$d\nAlbums: %2$d\nArtists: %3$d\nGenres: %4$d</string>
     <string name="settings_appearance">Appearance</string>
@@ -85,7 +86,7 @@
     <string name="settings_anime_mascot">Vocal-synth guests on Home</string>
     <string name="settings_music_services">Music services</string>
 
-    <!-- Playback -->
+    
     <string name="back">Back</string>
     <string name="play">Play</string>
     <string name="pause">Pause</string>
@@ -99,34 +100,34 @@
     <string name="repeat_one">One</string>
     <string name="mode_off">Off</string>
     <string name="volume">Volume</string>
-    <string name="error_cannot_play">Couldn\'t play %1$s</string>
-    <!-- Equalizer -->
+    <string name="error_cannot_play">Couldn't play %1$s</string>
+    
     <string name="eq_preset">Preset: %1$s</string>
     <string name="eq_preset_custom">Custom</string>
     <string name="eq_post_gain">Post-gain</string>
     <string name="eq_post_gain_explanation">Overall level after the equalizer. Turn it down if boosted bands make loud tracks distort.</string>
     <string name="eq_reset">Reset equalizer</string>
 
-    <!-- Settings: playback -->
+    
     <string name="settings_playback">Playback</string>
     <string name="settings_replaygain">ReplayGain</string>
     <string name="settings_replaygain_explanation">Evens out loudness between tracks using their ReplayGain tags (MP3, FLAC, OGG, Opus, M4A).</string>
     <string name="settings_crossfade">Crossfade between tracks</string>
     <string name="settings_crossfade_duration">Crossfade duration: %1$d s</string>
 
-    <!-- Settings: lyrics -->
+    
     <string name="settings_lyrics">Lyrics (Musixmatch)</string>
     <string name="settings_lyrics_explanation">Lyrics come from LRCLIB (free, no key needed), then Musixmatch if you add an API key from musixmatch.com (free keys only return a snippet), then a same-name .lrc or .txt file next to the track in an added folder. The key is stored encrypted on this phone.</string>
     <string name="settings_musixmatch_key_hint">Musixmatch API key (optional)</string>
     <string name="settings_musixmatch_key_clear">Remove key</string>
     <string name="save">Save</string>
 
-    <!-- Now Playing: lyrics -->
+    
     <string name="show_lyrics">Lyrics</string>
     <string name="show_cover">Cover</string>
     <string name="lyrics_loading">Loading lyrics…</string>
     <string name="lyrics_not_found">No lyrics found.</string>
-    <!-- Tag editor -->
+    
     <string name="tags_edit">Edit tags</string>
     <string name="tags_title">Edit tags</string>
     <string name="tags_loading">Reading tags…</string>
@@ -135,20 +136,20 @@
     <string name="tags_remove_field">Remove field</string>
     <string name="tags_hint">Tip: long-press a song in any list to edit its tags.</string>
     <string name="tags_folder_access_title">Allow editing in this folder</string>
-    <string name="tags_folder_access_text">This folder was added before Track Fusion could edit tags, so it only has permission to read it. In the next screen, choose the same folder again and tap \"Use this folder\" to allow saving tags into its files. This is only needed once per folder.</string>
+    <string name="tags_folder_access_text">This folder was added before Track Fusion could edit tags, so it only has permission to read it. In the next screen, choose the same folder again and tap "Use this folder" to allow saving tags into its files. This is only needed once per folder.</string>
     <string name="tags_folder_access_continue">Continue</string>
     <string name="tags_error_wrong_folder">That was a different folder. Pick the same folder the song is in to allow editing.</string>
-    <string name="tags_error_unsupported">This file type can\'t be edited (Opus files aren\'t supported yet).</string>
+    <string name="tags_error_unsupported">This file type can't be edited (Opus files aren't supported yet).</string>
     <string name="tags_error_not_a_number">%1$s must be a whole number.</string>
-    <string name="tags_error_permission">Track Fusion wasn\'t allowed to change this file.</string>
-    <string name="tags_error_io">Couldn\'t read or write the file. It may have been moved or deleted.</string>
-    <string name="tags_error_write">Couldn\'t save the tags.</string>
-    <!-- Cover art -->
+    <string name="tags_error_permission">Track Fusion wasn't allowed to change this file.</string>
+    <string name="tags_error_io">Couldn't read or write the file. It may have been moved or deleted.</string>
+    <string name="tags_error_write">Couldn't save the tags.</string>
+    
     <string name="cover_change">Change cover</string>
     <string name="cover_changed">Cover updated.</string>
-    <string name="cover_error_image">Couldn\'t read that image.</string>
+    <string name="cover_error_image">Couldn't read that image.</string>
 
-    <!-- Wallpapers tab -->
+    
     <string name="wallpaper_global">Global wallpaper</string>
     <string name="wallpaper_global_explanation">Plays behind Now Playing for any song that has no wallpaper of its own.</string>
     <string name="wallpaper_none">None</string>
@@ -159,18 +160,18 @@
     <string name="wallpaper_edit_songs">Songs</string>
     <string name="wallpaper_add">Add wallpaper</string>
     <string name="wallpaper_remove_title">Remove wallpaper</string>
-    <string name="wallpaper_remove_confirm">Remove this wallpaper assignment? The video file itself isn\'t deleted.</string>
+    <string name="wallpaper_remove_confirm">Remove this wallpaper assignment? The video file itself isn't deleted.</string>
     <string name="wallpaper_done_count">Done (%1$d)</string>
     <string name="wallpaper_select_all_shown">Select / clear all shown</string>
 
-    <!-- Settings: wallpaper -->
+    
     <string name="settings_wallpaper">Video wallpaper</string>
     <string name="settings_waveform_seekbar">Waveform seek bar</string>
-    <string name="settings_waveform_seekbar_info">Show the song\'s waveform on Now Playing; it fills as the song plays. Tap or drag it to seek. Local songs under 10 minutes only; others keep the normal slider.</string>
+    <string name="settings_waveform_seekbar_info">Show the song's waveform on Now Playing; it fills as the song plays. Tap or drag it to seek. Local songs under 10 minutes only; others keep the normal slider.</string>
     <string name="settings_wallpaper_enabled">Show video wallpapers</string>
     <string name="settings_wallpaper_opacity">Wallpaper opacity: %1$d%%</string>
     <string name="settings_wallpaper_size">Picture size: %1$d%%</string>
-    <!-- Hiding phone-library folders -->
+    
     <string name="folders_phone_folders">Folders in the phone library</string>
     <string name="folders_phone_folders_explanation">Switch a folder off to hide its songs, including its subfolders. Useful for WhatsApp voice notes, recordings or ringtones that Android counts as music.</string>
     <string name="folders_phone_folders_none">No songs found in the phone library yet.</string>
@@ -178,7 +179,7 @@
     <string name="folder_hidden">Hid the “%1$s” folder. Show it again in the Folders tab.</string>
     <string name="undo">Undo</string>
 
-    <!-- Queue -->
+    
     <string name="more_options">More options</string>
     <string name="queue_play_next">Play next</string>
     <string name="queue_add">Add to queue</string>
@@ -212,13 +213,13 @@
     <string name="queue_clear_playing_next">Clear Playing Next</string>
     <string name="queue_next_from">Next From %1$s</string>
     <string name="queue_next_from_list">Next From Your List</string>
-    <string name="queue_random_note">Random shuffle picks each next song when it\'s needed.</string>
+    <string name="queue_random_note">Random shuffle picks each next song when it's needed.</string>
     <string name="queue_smart_footer">Smart shuffle: every song plays once, in this order.</string>
     <string name="queue_nothing_after">Nothing after this song.</string>
     <string name="queue_repeating">Repeating.</string>
     <string name="done">Done</string>
 
-    <!-- iOS-style tabs and lists -->
+    
     <string name="tab_songs">Songs</string>
     <string name="tab_genres">Genres</string>
     <string name="tab_more">More</string>
@@ -234,7 +235,7 @@
         <item quantity="other">%d albums</item>
     </plurals>
 
-    <!-- Now Playing extras -->
+    
     <string name="love">Love</string>
     <string name="unlove">Unlove</string>
     <string name="back_15">Back 15 seconds</string>
@@ -243,7 +244,7 @@
     <string name="sleep_minutes">%1$d minutes</string>
     <string name="sleep_end_of_song">End of current song</string>
 
-    <!-- Settings -->
+    
     <string name="settings_appearance_system">System</string>
     <string name="settings_appearance_light">Light</string>
     <string name="settings_appearance_dark">Dark</string>
@@ -252,7 +253,7 @@
     <string name="visualizer_orbit_ring">Orbit ring</string>
     <string name="settings_sleep_fade">Fade out sleep timer</string>
     <string name="settings_resume_long">Resume long tracks</string>
-    <!-- Multi-select, import, delete -->
+    
     <string name="select_songs">Select Songs</string>
     <string name="select_all">All</string>
     <string name="select_none">None</string>
@@ -262,14 +263,14 @@
     <string name="delete_song">Delete Song</string>
     <string name="delete_one_title">Delete “%1$s”?</string>
     <string name="delete_many_title">Delete %1$d songs?</string>
-    <string name="delete_warning">The file is removed from this phone. It can\'t be undone.</string>
+    <string name="delete_warning">The file is removed from this phone. It can't be undone.</string>
     <string name="import_songs">Import songs</string>
     <plurals name="imported_songs">
         <item quantity="one">Imported %d song into Music/Track Fusion.</item>
         <item quantity="other">Imported %d songs into Music/Track Fusion.</item>
     </plurals>
 
-    <!-- Playlists -->
+    
     <string name="playlist_add_to_title">Add to Playlist</string>
     <string name="playlist_new_ellipsis">New Playlist…</string>
     <plurals name="playlist_added_songs">
@@ -284,9 +285,9 @@
     <string name="m3u_imported">%1$s: %2$d of %3$d songs found</string>
     <string name="m3u_nothing_found">No songs found in that playlist.</string>
     <string name="m3u_exported">Saved %1$s as .m3u8.</string>
-    <string name="m3u_export_failed">Couldn\'t save the playlist file.</string>
+    <string name="m3u_export_failed">Couldn't save the playlist file.</string>
 
-    <!-- Smart playlists -->
+    
     <string name="smart_lists">Smart Lists</string>
     <string name="smart_loved">Loved</string>
     <string name="smart_most_played">Most Played</string>
@@ -326,25 +327,25 @@
     <string name="smart_op_yes">yes</string>
     <string name="smart_op_no">no</string>
 
-    <!-- Analysis and Smart Options -->
+    
     <string name="sort_bpm">BPM</string>
     <string name="sort_key">Key</string>
     <string name="smart_field_key">Key (e.g. 8A or Am)</string>
     <string name="smart_options">Smart Options</string>
-    <string name="analysis_start">Analyze Your Songs\' Key and BPM</string>
+    <string name="analysis_start">Analyze Your Songs' Key and BPM</string>
     <string name="analysis_all_done">All %1$d songs analyzed</string>
     <string name="analysis_some_done">%1$d of %2$d songs analyzed</string>
     <string name="analysis_running">Analyzing… %1$d of %2$d</string>
     <string name="analysis_stop">Stop</string>
-    <string name="analysis_background_note">You can keep using the app. While it\'s in the background, analysis only continues when the phone is charging.</string>
-    <string name="smart_locked">Run “Analyze Your Songs\' Key and BPM” (above) to unlock these.</string>
+    <string name="analysis_background_note">You can keep using the app. While it's in the background, analysis only continues when the phone is charging.</string>
+    <string name="smart_locked">Run “Analyze Your Songs' Key and BPM” (above) to unlock these.</string>
     <string name="smart_transitions">Smart Transitions</string>
     <string name="smart_beat_matched">Beat-Matched Crossfades</string>
     <string name="smart_harmonic">Harmonic Shuffle</string>
-    <string name="smart_options_footer">Smart Transitions: songs from the same album play gapless, crossfades start where a song\'s ending actually fades out, and silence at the start and end is skipped. Beat-Matched Crossfades (needs Crossfade on): the next song\'s tempo is matched and its beats lined up during the fade, then it eases back to normal speed. Harmonic Shuffle: Smart shuffle plays songs in compatible keys and similar tempos next to each other.</string>
+    <string name="smart_options_footer">Smart Transitions: songs from the same album play gapless, crossfades start where a song's ending actually fades out, and silence at the start and end is skipped. Beat-Matched Crossfades (needs Crossfade on): the next song's tempo is matched and its beats lined up during the fade, then it eases back to normal speed. Harmonic Shuffle: Smart shuffle plays songs in compatible keys and similar tempos next to each other.</string>
     <string name="tags_fill_from_analysis">Fill BPM and Key from analysis</string>
 
-    <!-- Lyrics, visualizer, Android Auto, skipping -->
+    
     <string name="close">Close</string>
     <string name="lyrics_full_screen">Full-screen lyrics</string>
     <string name="lyrics_earlier">− Earlier</string>
@@ -355,9 +356,9 @@
     <string name="settings_lyrics_lock_screen">Lyrics on Lock Screen &amp; Android Auto</string>
     <string name="settings_lyrics_lock_screen_explanation">Shows the line being sung (synced lyrics) in place of the artist in the playback notification, on the lock screen and in the car.</string>
     <string name="auto_nothing_playing">Nothing Playing</string>
-    <string name="error_skipped">Couldn\'t play “%1$s” — skipped.</string>
+    <string name="error_skipped">Couldn't play “%1$s” — skipped.</string>
 
-    <!-- Duplicates -->
+    
     <string name="duplicates">Duplicates</string>
     <string name="duplicates_find">Find Duplicates</string>
     <string name="duplicates_none">No duplicates. Every song is stored once.</string>
@@ -365,11 +366,11 @@
 
     <string name="settings_resume_long_explanation">Songs of 10 minutes or more (audiobooks, mixes) continue where you stopped them.</string>
 
-    <!-- Language. The language names themselves are never translated (AppLanguage.nativeName). -->
+    
     <string name="settings_language">Language</string>
     <string name="language_system">System default</string>
 
-    <!-- Equalizer presets -->
+    
     <string name="eq_preset_rock">Rock</string>
     <string name="eq_preset_pop">Pop</string>
     <string name="eq_preset_jazz">Jazz</string>
@@ -379,10 +380,10 @@
     <string name="eq_preset_blues">Blues</string>
     <string name="eq_preset_vocal_boost">Vocal Boost</string>
 
-    <!-- A playlist imported from an .m3u file with no usable file name -->
+    
     <string name="m3u_default_name">Imported Playlist</string>
 
-    <!-- Settings: About -->
+    
     <string name="settings_about">About</string>
     <string name="about_report">Report a Problem</string>
     <string name="about_source">Source Code on GitHub</string>
@@ -393,7 +394,7 @@
     <string name="update_checking">Checking…</string>
     <string name="update_available">Update available: %1$s</string>
     <string name="update_up_to_date">Up to date</string>
-    <string name="update_failed">Couldn\'t check for updates</string>
+    <string name="update_failed">Couldn't check for updates</string>
     <string name="update_auto">Check for updates automatically</string>
     <string name="update_auto_explanation">At most once a day, when Settings opens. It only asks GitHub for the number of the latest release. Nothing is downloaded or installed.</string>
     <string name="report_describe">Describe the problem:</string>
@@ -402,7 +403,7 @@
     <string name="terms_english_applies">The English version applies.</string>
     <string name="ack_service_thanks">Online service. Thank you.</string>
 
-    <!-- Duplicates: similar names, Not duplicates -->
+    
     <string name="duplicates_select">Select</string>
     <string name="duplicates_same_song">Same song (%1$d)</string>
     <string name="duplicates_similar_names">Similar names (%1$d)</string>
@@ -418,7 +419,7 @@
         <item quantity="other">%d groups dismissed</item>
     </plurals>
 
-    <!-- Genre detection. Genre names themselves are data and never translated. -->
+    
     <string name="genre_start">Detect Genres</string>
     <string name="genre_running">Detecting genres… %1$d of %2$d</string>
     <string name="genre_all_done">Genres detected for all %1$d songs</string>
@@ -426,9 +427,9 @@
     <string name="genre_detected">Detected: %1$s</string>
     <string name="tags_fill_genre">Fill Genre from analysis</string>
 
-    <!-- Visualizer styles and custom media; podcasts -->
+    
     <string name="settings_visualizer">Visualizer</string>
-    <string name="visualizer_explanation">Shows in place of the cover when you tap the visualizer button on Now Playing. Colours follow the song\'s cover.</string>
+    <string name="visualizer_explanation">Shows in place of the cover when you tap the visualizer button on Now Playing. Colours follow the song's cover.</string>
     <string name="visualizer_classic_bars">Classic bars</string>
     <string name="visualizer_spectrum">Spectrum</string>
     <string name="visualizer_neon_bars">Neon bars</string>
@@ -440,14 +441,14 @@
     <string name="visualizer_geometric">Geometric</string>
     <string name="visualizer_disc">Spinning record</string>
     <string name="custom_media">Your own GIF or video</string>
-    <string name="custom_media_explanation">While the visualizer is on, a song\'s own GIF or looping video shows instead of the style. Songs without one use the one for every song, if set.</string>
+    <string name="custom_media_explanation">While the visualizer is on, a song's own GIF or looping video shows instead of the style. Songs without one use the one for every song, if set.</string>
     <string name="custom_media_global">For every song</string>
     <string name="custom_media_choose">Choose GIF or video</string>
     <string name="custom_media_add">Add for chosen songs</string>
     <string name="custom_media_round">Round</string>
     <string name="custom_media_square">Square</string>
     <string name="custom_media_spin">Spin</string>
-    <string name="custom_media_remove_confirm">Remove this GIF or video? The file itself isn\'t deleted.</string>
+    <string name="custom_media_remove_confirm">Remove this GIF or video? The file itself isn't deleted.</string>
     <string name="tab_podcasts">Podcasts</string>
     <string name="podcasts_empty">No podcasts yet. Search for a show to subscribe to, or mark a folder as Podcast in the Folders tab.</string>
     <string name="podcast_show_summary">%1$s · %2$d unplayed</string>
@@ -456,23 +457,23 @@
     <string name="podcast_mark_played">Mark as played</string>
     <string name="podcast_mark_unplayed">Mark as unplayed</string>
     <string name="folder_podcast">Podcast</string>
-    <string name="folders_podcast_explanation">Podcast folders\' songs only show in the Podcasts tab, continue where you left them, and aren\'t analyzed.</string>
+    <string name="folders_podcast_explanation">Podcast folders' songs only show in the Podcasts tab, continue where you left them, and aren't analyzed.</string>
     <plurals name="podcast_episode_count">
         <item quantity="one">%d episode</item>
         <item quantity="other">%d episodes</item>
     </plurals>
 
-    <!-- Home-screen widgets (Settings -> Widgets) -->
+    
     <string name="widgets">Widgets</string>
     <string name="widgets_settings_row">Home-screen widgets</string>
-    <string name="widgets_intro">Put a player on your home screen. Every style is free, and each preview shows what\'s playing now.</string>
+    <string name="widgets_intro">Put a player on your home screen. Every style is free, and each preview shows what's playing now.</string>
     <string name="widgets_background">Background</string>
     <string name="widgets_background_cover">Cover colours</string>
     <string name="widgets_background_black">Black</string>
     <string name="widgets_background_translucent">Translucent</string>
     <string name="widgets_background_hint">For the widgets you add from here. To change a widget already on your home screen, long-press it and open its settings.</string>
     <string name="widgets_add">Add</string>
-    <string name="widgets_pin_unsupported">Your home screen doesn\'t let apps add widgets. Long-press an empty spot on the home screen, choose Widgets, and look for Track Fusion.</string>
+    <string name="widgets_pin_unsupported">Your home screen doesn't let apps add widgets. Long-press an empty spot on the home screen, choose Widgets, and look for Track Fusion.</string>
     <string name="widgets_size">%1$d × %2$d</string>
     <string name="widgets_preview_of">Preview of the %1$s widget</string>
     <string name="widget_style_mini">Mini</string>
@@ -492,7 +493,7 @@
     <string name="widget_desc_practical">Blurred cover, progress bar and all controls</string>
     <string name="widget_desc_feature_rich">Practical, plus the next two songs and the lyric line being sung</string>
 
-    <!-- Listening stats (Settings -> Listening stats) -->
+    
     <string name="listening_stats">Listening stats</string>
     <string name="stats_month">Month</string>
     <string name="stats_year">Year</string>
@@ -509,8 +510,8 @@
     <string name="stats_top_artists">Top artists</string>
     <string name="stats_top_albums">Top albums</string>
     <string name="stats_top_genres">Top genres</string>
-    <string name="stats_genres_hint">Genres come from Detect Genres in Settings, or from each song\'s genre tag.</string>
-    <string name="stats_since">Listening is recorded from Track Fusion 1.4.1 on, so earlier plays aren\'t included. A song counts after 30 seconds, or half of it if it\'s shorter. It all stays on your phone.</string>
+    <string name="stats_genres_hint">Genres come from Detect Genres in Settings, or from each song's genre tag.</string>
+    <string name="stats_since">Listening is recorded from Track Fusion 1.4.1 on, so earlier plays aren't included. A song counts after 30 seconds, or half of it if it's shorter. It all stays on your phone.</string>
     <string name="year_in_review">Track Fusion Year in Review</string>
     <string name="year_in_review_share">Share Year in Review</string>
     <string name="year_in_review_top_genre">Top genre: %1$s</string>
@@ -519,13 +520,13 @@
         <item quantity="other">%d plays</item>
     </plurals>
 
-    <!-- Podcast search, subscriptions and downloads (Podcasts tab) -->
+    
     <string name="podcast_search">Search podcasts</string>
     <string name="podcast_search_hint">Show name or topic</string>
-    <string name="podcast_search_privacy">Searches go to Apple\'s podcast directory.</string>
+    <string name="podcast_search_privacy">Searches go to Apple's podcast directory.</string>
     <string name="podcast_search_none">No shows found.</string>
-    <string name="podcast_search_failed">Couldn\'t search. Check your connection.</string>
-    <string name="podcast_feed_failed">Couldn\'t load this show. Check your connection.</string>
+    <string name="podcast_search_failed">Couldn't search. Check your connection.</string>
+    <string name="podcast_feed_failed">Couldn't load this show. Check your connection.</string>
     <string name="podcast_try_again">Try again</string>
     <string name="podcast_subscribe">Subscribe</string>
     <string name="podcast_unsubscribe">Unsubscribe</string>
@@ -538,7 +539,7 @@
     <string name="podcast_downloading">Downloading</string>
     <string name="podcast_downloaded">Downloaded</string>
     <string name="podcast_download_failed">Download failed</string>
-    <string name="podcast_download_refused">Couldn\'t start the download.</string>
+    <string name="podcast_download_refused">Couldn't start the download.</string>
     <plurals name="podcast_new_count">
         <item quantity="one">%d new</item>
         <item quantity="other">%d new</item>
@@ -548,7 +549,7 @@
         <item quantity="other">%d new episodes.</item>
     </plurals>
 
-    <!-- Internet radio (Radio tab) -->
+    
     <string name="tab_radio">Radio</string>
     <string name="radio_live">Live radio</string>
     <string name="radio_live_badge">LIVE</string>
@@ -561,13 +562,13 @@
     <string name="radio_recent">Recently played</string>
     <string name="radio_top">Top stations</string>
     <string name="radio_none">No stations found.</string>
-    <string name="radio_failed">Couldn\'t reach the station directory. Check your connection.</string>
+    <string name="radio_failed">Couldn't reach the station directory. Check your connection.</string>
     <string name="radio_favorite">Add to favorites</string>
     <string name="radio_unfavorite">Remove from favorites</string>
     <string name="radio_vote">Vote for this station</string>
     <string name="radio_voted">Thanks, your vote was counted.</string>
-    <string name="radio_vote_failed">Couldn\'t vote now. Radio Browser counts one vote per station every 10 minutes.</string>
-    <string name="radio_homepage">Open the station\'s website</string>
+    <string name="radio_vote_failed">Couldn't vote now. Radio Browser counts one vote per station every 10 minutes.</string>
+    <string name="radio_homepage">Open the station's website</string>
     <string name="radio_directory_note">Stations come from Radio Browser (radio-browser.info), a community-run directory. Nothing plays until you tap a station.</string>
     <string name="stats_radio">Radio: %1$s</string>
     <string name="effects">Effects</string>
@@ -586,11 +587,11 @@
     <string name="effects_plate">Plate</string>
     <string name="effects_mix">Mix</string>
     <string name="effects_android_spatial">Android spatial audio</string>
-    <string name="effects_android_spatial_explanation">Uses your phone\'s own spatial audio, with head tracking on headphones that support it. Turning it on turns 3D Surround off.</string>
-    <string name="effects_android_spatial_off_in_system">Spatial audio is off in your phone\'s settings. Turn it on there first (usually in Sound settings, or in your headphones\' Bluetooth settings).</string>
+    <string name="effects_android_spatial_explanation">Uses your phone's own spatial audio, with head tracking on headphones that support it. Turning it on turns 3D Surround off.</string>
+    <string name="effects_android_spatial_off_in_system">Spatial audio is off in your phone's settings. Turn it on there first (usually in Sound settings, or in your headphones' Bluetooth settings).</string>
     <string name="effects_reset">Reset effects</string>
     <string name="headphones_correction">Headphone correction</string>
-    <string name="headphones_correction_explanation">Evens out your headphones\' sound using measurements from the AutoEq project. Works offline. Your own EQ still applies on top.</string>
+    <string name="headphones_correction_explanation">Evens out your headphones' sound using measurements from the AutoEq project. Works offline. Your own EQ still applies on top.</string>
     <string name="headphones_choose">Choose your headphones</string>
     <string name="headphones_search_hint">Search, e.g. Sony WH-1000XM4</string>
     <string name="headphones_none_found">No headphones match. Try fewer words, like just the brand.</string>
@@ -610,11 +611,11 @@
     <string name="tone_section">Bass and volume</string>
     <string name="tone_bass">Bass</string>
     <string name="tone_loudness">Loudness</string>
-    <string name="tone_loudness_explanation">Adds bass and treble when your phone\'s volume is low, so music still sounds full. Nothing changes at full volume.</string>
+    <string name="tone_loudness_explanation">Adds bass and treble when your phone's volume is low, so music still sounds full. Nothing changes at full volume.</string>
     <string name="tone_limiter">Limiter</string>
     <string name="tone_limiter_explanation" formatted="false">Turns loud peaks down smoothly instead of crackling, for volume above 100%, bass boost and effects.</string>
     <string name="karaoke">Karaoke</string>
-    <string name="karaoke_explanation">Takes the singer\'s voice out so you can sing along. Works best on studio songs with the voice in the middle; a little of it, or its echo, may remain.</string>
+    <string name="karaoke_explanation">Takes the singer's voice out so you can sing along. Works best on studio songs with the voice in the middle; a little of it, or its echo, may remain.</string>
     <string name="karaoke_voice">Remove</string>
     <string name="karaoke_key">Key</string>
     <string name="karaoke_key_explanation">Moves the music up or down in semitones, without changing its speed.</string>
@@ -628,10 +629,10 @@
     <string name="listening_skip_silence">Skip silence</string>
     <string name="usb_dac">USB DAC</string>
     <string name="usb_bit_perfect">Bit-perfect output</string>
-    <string name="usb_bit_perfect_explanation">Sends music to your USB DAC exactly as it is (CD quality, 16-bit), with no mixing or resampling. While it\'s active, the EQ, effects, ReplayGain, the app\'s volume and crossfade are skipped. Your phone\'s volume buttons may stop working: turn your DAC\'s volume down first.</string>
+    <string name="usb_bit_perfect_explanation">Sends music to your USB DAC exactly as it is (CD quality, 16-bit), with no mixing or resampling. While it's active, the EQ, effects, ReplayGain, the app's volume and crossfade are skipped. Your phone's volume buttons may stop working: turn your DAC's volume down first.</string>
     <string name="usb_bit_perfect_no_device">Plug in a USB DAC that supports bit-perfect output.</string>
     <string name="usb_bit_perfect_blocked">Set the speed to 1× and the karaoke key to 0 to use it.</string>
-    <string name="usb_bit_perfect_unsupported">Your DAC can\'t play this song\'s format (%1$s kHz) bit-perfect, so it plays as usual.</string>
+    <string name="usb_bit_perfect_unsupported">Your DAC can't play this song's format (%1$s kHz) bit-perfect, so it plays as usual.</string>
     <string name="usb_bit_perfect_active">Bit-perfect: %1$s kHz, 16-bit, untouched.</string>
     <string name="skip_silence_podcasts">Podcasts</string>
     <string name="skip_silence_podcasts_explanation">Skips every pause, so episodes go faster.</string>
@@ -644,7 +645,7 @@
     <string name="settings_wallpaper_summary">Videos behind Now Playing</string>
     <string name="settings_lyrics_summary">Lyrics on the lock screen, Musixmatch key</string>
     <string name="settings_library_summary">Refresh, duplicates, listening stats</string>
-    <string name="settings_tabs_summary">Choose what\'s in the tab bar and in More</string>
+    <string name="settings_tabs_summary">Choose what's in the tab bar and in More</string>
     <string name="settings_about_summary">Version, updates, privacy, licences</string>
     <string name="tabbar_section">Tab bar</string>
     <string name="tabbar_explanation">Drag a tab above the line to put it in the tab bar (up to %1$d). Everything else is in More.</string>
@@ -685,57 +686,57 @@
     <string name="autofill_searching">Looking it up…</string>
     <string name="autofill_filled">Filled %1$d empty fields from %2$s. Check them, then tap Save.</string>
     <string name="autofill_nothing_new">%1$s found this song, but has nothing to add to it.</string>
-    <string name="autofill_not_found">Couldn\'t find this song on Apple, Deezer or MusicBrainz. Check the title and artist.</string>
-    <string name="autofill_offline">Couldn\'t connect. Check your internet connection.</string>
+    <string name="autofill_not_found">Couldn't find this song on Apple, Deezer or MusicBrainz. Check the title and artist.</string>
+    <string name="autofill_offline">Couldn't connect. Check your internet connection.</string>
     <string name="autofill_cover_from">Cover from %1$s</string>
     <string name="autofill_use_cover">Use this cover</string>
     <string name="autofill_note">Sends the title and artist to Apple, then Deezer and MusicBrainz if Apple has nothing (you can switch each one off in Settings, Library, Music services). Names like “Artist - Title (Lyrics)” are tidied up first, and the title and artist are fixed. Otherwise only empty fields are filled.</string>
     <string name="covers_find">Find missing covers</string>
-    <string name="covers_find_explanation">Looks up a cover for every album that has none, on Apple and Deezer (each album\'s name and artist are sent; for a song with no album, its title and artist). Covers are kept in the app; your music files aren\'t changed.</string>
+    <string name="covers_find_explanation">Looks up a cover for every album that has none, on Apple and Deezer (each album's name and artist are sent; for a song with no album, its title and artist). Covers are kept in the app; your music files aren't changed.</string>
     <string name="covers_progress">Checked %1$d of %2$d albums and songs · %3$d covers found</string>
     <string name="free_books_find">Find free audiobooks</string>
     <string name="free_books_search_hint">Title or author</string>
     <string name="free_books_search_privacy">Free public-domain audiobooks read by LibriVox volunteers, from the Internet Archive. Your search words are sent to archive.org.</string>
-    <string name="free_books_search_failed">Couldn\'t search. Check your internet connection.</string>
+    <string name="free_books_search_failed">Couldn't search. Check your internet connection.</string>
     <string name="free_books_search_none">No books found.</string>
-    <string name="free_books_load_failed">Couldn\'t load this book. Check your internet connection.</string>
+    <string name="free_books_load_failed">Couldn't load this book. Check your internet connection.</string>
     <string name="free_books_try_again">Try again</string>
     <string name="free_books_download">Download</string>
     <string name="free_books_download_again">Download again</string>
     <string name="free_books_downloading">Downloading: %1$d of %2$d parts done</string>
     <string name="free_books_stop">Stop</string>
-    <string name="free_books_some_failed">Some parts couldn\'t be downloaded (%1$d of %2$d).</string>
+    <string name="free_books_some_failed">Some parts couldn't be downloaded (%1$d of %2$d).</string>
     <string name="free_books_on_phone">This book is in your Audiobooks.</string>
-    <string name="free_books_couldnt_start">Couldn\'t start the download.</string>
-    <string name="free_books_note">Saved in your phone\'s Audiobooks folder, with the cover and chapter names. It carries on if you close the app.</string>
+    <string name="free_books_couldnt_start">Couldn't start the download.</string>
+    <string name="free_books_note">Saved in your phone's Audiobooks folder, with the cover and chapter names. It carries on if you close the app.</string>
     <string name="free_books_chapters">Chapters</string>
     <string name="info_about">More about this</string>
     <string name="info_got_it">Got it</string>
     <string name="editor_open">Edit this song</string>
     <string name="editor_title">Edit song</string>
-    <string name="editor_missing">This song isn\'t in your library any more.</string>
+    <string name="editor_missing">This song isn't in your library any more.</string>
     <string name="editor_audio">Audio</string>
     <string name="editor_lyric">Lyric</string>
     <string name="editor_opening">Opening the song…</string>
-    <string name="editor_cant_open">Couldn\'t open this song for editing.</string>
+    <string name="editor_cant_open">Couldn't open this song for editing.</string>
     <string name="editor_selected">Selected %1$s to %2$s (%3$s)</string>
     <string name="editor_play">Play</string>
     <string name="editor_stop">Stop</string>
     <string name="editor_cut">Cut</string>
     <string name="editor_undo">Undo</string>
     <string name="editor_volume">Volume</string>
-    <string name="editor_volume_explanation">Makes the whole song louder or quieter. Normalize brings its loudest moment to just under full volume, so it\'s as loud as it can be without distorting.</string>
+    <string name="editor_volume_explanation">Makes the whole song louder or quieter. Normalize brings its loudest moment to just under full volume, so it's as loud as it can be without distorting.</string>
     <string name="editor_normalize">Normalize</string>
     <string name="editor_save">Save…</string>
     <string name="editor_saving">Saving…</string>
     <string name="editor_save_title">Save the edited song</string>
-    <string name="editor_save_text">Save it as a new copy next to the original, or replace the original? Replacing can\'t be undone.</string>
-    <string name="editor_save_text_copy_only">It\'s saved as a new M4A copy next to the original. Android can\'t write this song\'s format, so the original can\'t be replaced.</string>
+    <string name="editor_save_text">Save it as a new copy next to the original, or replace the original? Replacing can't be undone.</string>
+    <string name="editor_save_text_copy_only">It's saved as a new M4A copy next to the original. Android can't write this song's format, so the original can't be replaced.</string>
     <string name="editor_save_copy">Save as a new copy</string>
     <string name="editor_save_replace">Replace</string>
     <string name="editor_saved_copy">Saved as a new copy in %1$s.</string>
     <string name="editor_replaced">The song was replaced with your edit.</string>
-    <string name="editor_save_failed">Couldn\'t save. Nothing was changed.</string>
+    <string name="editor_save_failed">Couldn't save. Nothing was changed.</string>
     <string name="editor_no_lyrics">No lyrics found for this song.</string>
     <string name="editor_back_5">Back 5 seconds</string>
     <string name="editor_shift_all">All:</string>
@@ -747,10 +748,10 @@
     <string name="editor_lrc_exported">The .lrc file was saved.</string>
     <string name="tags_file_name">File name</string>
     <string name="lrc_access_title">Update the lyrics file too?</string>
-    <string name="lrc_access_text">If this song has a .lrc lyrics file next to it, Track Fusion can rename it and update its title and artist to match. Android needs you to choose the song\'s folder once.</string>
+    <string name="lrc_access_text">If this song has a .lrc lyrics file next to it, Track Fusion can rename it and update its title and artist to match. Android needs you to choose the song's folder once.</string>
     <string name="lrc_access_choose">Choose folder</string>
     <string name="lrc_access_skip">Not now</string>
-    <string name="lrc_access_never">Don\'t ask again</string>
+    <string name="lrc_access_never">Don't ask again</string>
     <string name="editor_trim">Trim</string>
     <string name="editor_redo">Redo</string>
     <string name="editor_more">More</string>
@@ -763,7 +764,7 @@
     <string name="editor_gap">Cut part · %1$s</string>
     <string name="editor_restore">Put back</string>
     <string name="editor_restore_all">Put everything back</string>
-    <string name="editor_original_safe">Your original file isn\'t changed until you save.</string>
+    <string name="editor_original_safe">Your original file isn't changed until you save.</string>
     <string name="editor_did_cut">Cut %1$s</string>
     <string name="editor_did_trim">Trimmed to %1$s</string>
     <string name="editor_did_restore">Put back %1$s</string>
@@ -771,7 +772,7 @@
     <string name="editor_did_normalize">Volume set to %1$s</string>
     <string name="editor_waveform_desc">Waveform. Playhead at %1$s.</string>
     <string name="editor_overview">Whole song</string>
-    <!-- 1.4.4 -->
+    
     <string name="album_layout">Layout</string>
     <string name="album_layout_grid">Large covers</string>
     <string name="album_layout_small_grid">Small covers</string>
@@ -782,21 +783,21 @@
     <string name="chart_title_country">%1$s — %2$s</string>
     <string name="chart_change_country">Change country</string>
     <string name="chart_country_search">Search countries</string>
-    <string name="chart_country_phone">Phone\'s country (%1$s)</string>
+    <string name="chart_country_phone">Phone's country (%1$s)</string>
     <string name="chart_explicit">Explicit</string>
     <string name="chart_find_youtube">Find on YouTube</string>
-    <string name="chart_find_youtube_note">Opens YouTube\'s search for this song, where you pick the video. Nothing is downloaded.</string>
+    <string name="chart_find_youtube_note">Opens YouTube's search for this song, where you pick the video. Nothing is downloaded.</string>
     <string name="chart_open_apple">Open in Apple Music</string>
     <string name="chart_follow">Follow this chart</string>
     <string name="chart_unfollow">Stop following this chart</string>
-    <string name="chart_followed">Following. New songs will be marked here; it\'s checked once a day when you open Charts.</string>
+    <string name="chart_followed">Following. New songs will be marked here; it's checked once a day when you open Charts.</string>
     <string name="chart_unfollowed">Stopped following. The chart stays here.</string>
     <string name="chart_following_note">You follow this chart: songs that are new to it are marked New. Checked once a day, when you open it.</string>
     <string name="chart_new">New</string>
     <string name="chart_rank">Number %1$d</string>
     <string name="chart_offline">Connect to the internet to load this chart.</string>
-    <string name="chart_refresh_failed">couldn\'t update</string>
-    <string name="chart_unsupported_country">This chart isn\'t available for that country.</string>
+    <string name="chart_refresh_failed">couldn't update</string>
+    <string name="chart_unsupported_country">This chart isn't available for that country.</string>
     <string name="chart_updated_today">Updated today</string>
     <string name="chart_updated_yesterday">Updated yesterday</string>
     <string name="chart_updated_on">Updated %1$s</string>
@@ -804,8 +805,8 @@
     <string name="chart_subscribed">Subscribed</string>
     <string name="chart_subscribe_to">Subscribe to %1$s</string>
     <string name="chart_subscribed_to">Subscribed to %1$s</string>
-    <string name="chart_podcast_failed">Couldn\'t open this show. Check your connection.</string>
-    <string name="chart_podcast_no_feed">This show has no public feed, so it can\'t be added here.</string>
+    <string name="chart_podcast_failed">Couldn't open this show. Check your connection.</string>
+    <string name="chart_podcast_no_feed">This show has no public feed, so it can't be added here.</string>
     <string name="podcast_top">Top podcasts</string>
     <string name="settings_downloads">Download from link</string>
     <string name="settings_downloads_summary">Smart song titles, phrases to remove</string>
@@ -822,7 +823,7 @@
     <string name="downloads_order_artist_first">Artist first: “Artist - Title”</string>
     <string name="downloads_order_title_first">Title first: “Title - Artist”</string>
     <string name="downloads_phrases">Phrases to remove</string>
-    <string name="downloads_phrases_note">Taken out only when it\'s all the text inside brackets, like (Official Video) or [Lyrics]. Remixes, live versions and featured artists stay.</string>
+    <string name="downloads_phrases_note">Taken out only when it's all the text inside brackets, like (Official Video) or [Lyrics]. Remixes, live versions and featured artists stay.</string>
     <string name="downloads_phrase_add_hint">Add your own phrase</string>
     <string name="downloads_phrase_add">Add</string>
     <string name="downloads_phrase_exists">Already in the list</string>
@@ -834,12 +835,12 @@
     </plurals>
     <string name="autofill_fixed">Fixed the title and artist from %1$s. Check them, then tap Save.</string>
     <string name="autofill_fixed_filled">Fixed the title and artist, and filled %1$d empty fields from %2$s. Check them, then tap Save.</string>
-    <string name="autofill_fixed_not_found">Tidied up the title and artist, but couldn\'t find this song on Apple, Deezer or MusicBrainz. Check them, then tap Save.</string>
+    <string name="autofill_fixed_not_found">Tidied up the title and artist, but couldn't find this song on Apple, Deezer or MusicBrainz. Check them, then tap Save.</string>
     <string name="cleanup_title">Clean up song names</string>
     <string name="cleanup_note">Songs whose names look like video titles, such as “Artist - Title (Official Video)”, and what they would become. Untick or edit any, then tap Fix. Nothing changes until then, and nothing is sent anywhere.</string>
     <string name="cleanup_none">All your song names look tidy.</string>
     <string name="cleanup_progress">Fixing %1$d of %2$d…</string>
-    <string name="cleanup_some_failed">%1$d fixed; %2$d couldn\'t be changed.</string>
+    <string name="cleanup_some_failed">%1$d fixed; %2$d couldn't be changed.</string>
     <string name="cleanup_cancelled">Nothing was changed.</string>
     <string name="cleanup_was">Was: %1$s · %2$s</string>
     <string name="cleanup_edit">Edit</string>
@@ -863,7 +864,7 @@
         <item quantity="other">%d songs in added folders were left as they are: open one in Edit tags once to allow changes.</item>
     </plurals>
     <string name="length_skip">Leave out very short and very long files</string>
-    <string name="length_skip_explanation">Music under 5 seconds (ringtones, notification sounds) or over 15 minutes isn\'t added to your library by itself. You can add any of them back by hand, and songs you import are always added. Audiobooks and podcasts aren\'t affected.</string>
+    <string name="length_skip_explanation">Music under 5 seconds (ringtones, notification sounds) or over 15 minutes isn't added to your library by itself. You can add any of them back by hand, and songs you import are always added. Audiobooks and podcasts aren't affected.</string>
     <string name="length_page_title">Left out for length</string>
     <string name="length_page_note">These are under 5 seconds or over 15 minutes, so they were left out of your library. Add the ones you want; they stay in from then on.</string>
     <string name="length_add">Add</string>
@@ -886,4 +887,36 @@
     <string name="extras_home_browse">Library shortcuts on Home</string>
     <string name="error_open_file">Couldn’t open that audio file.</string>
     <string name="album_delete">Delete album</string>
-</resources>
+
+    
+    <string name="game_hub_title">Rhythm games</string>
+    <string name="game_hub_subtitle">Play along with your music</string>
+    <string name="game_start_action">Start game</string>
+    <string name="game_play_song_first">Play a song first</string>
+    <string name="game_song_length_hint">Your songs must be at least 20 seconds long. Radio cannot be used. You can also try the included test song.</string>
+    <string name="game_analysis_unavailable">Analysis unavailable. Try another song.</string>
+    <string name="game_analysis_test_fallback">Analysis unavailable. Choose another song or use the included test song.</string>
+    <string name="game_test_song_label">TEST SONG</string>
+    <string name="game_test_song_info">41 seconds, included with the app</string>
+    <string name="game_test_action">Try test song</string>
+    <string name="source_search_action">Find matches</string>
+    <string name="source_search_again">Search again</string>
+    <string name="source_searching">Searching…</string>
+    <string name="source_no_matches">No catalogue matches were found for this title and artist.</string>
+    <string name="source_different_artist">Different artist: likely a cover or another version</string>
+    <string name="source_unknown_artist">Unknown artist</string>
+
+    
+    <string name="game_name_beat">Bubbles Beat</string>
+    <string name="game_name_tiles">Tiles Bubbles</string>
+    <string name="game_name_orbit">Bubbles Orbit</string>
+    <string name="game_name_slice">Bubbles Slice</string>
+    <string name="game_desc_beat">Tap each bubble as its beat ring closes.</string>
+    <string name="game_desc_tiles">Catch the falling notes across four lanes.</string>
+    <string name="game_desc_orbit">Guide the shell around the ring to catch each beat.</string>
+    <string name="game_desc_slice">Swipe through the notes as they arc on the beat.</string>
+    <string name="game_tag_timing">TIMING</string>
+    <string name="game_tag_lanes">LANES</string>
+    <string name="game_tag_steer">STEER</string>
+    <string name="game_tag_swipe">SWIPE</string>
+<string name="source_search_note">Open the song in a service or tap a result to play it. Some results may be covers or alternate recordings.</string><string name="source_add_album">Add album name</string><string name="source_catalogues_tab">Catalogues (%1$d)</string><string name="source_youtube_tab">YouTube (%1$d)</string><string name="source_bandcamp_tab">Bandcamp (%1$d)</string><string name="source_result_summary">%1$d results from %2$s, %3$d covers or alternate recordings</string><string name="source_result_summary_no_artist">%1$d results, none by %2$s; likely covers or other recordings</string><string name="source_listed_on">MusicBrainz also lists this song on %1$s.</string><string name="source_no_youtube">No YouTube results for this search.</string><string name="source_no_bandcamp">No Bandcamp results for this search.</string><string name="source_search_failed">Music search failed. Please try again.</string><string name="game_minigame_label">MINIGAME</string><string name="game_desc_beat_long">Glass bubbles appear with the music. Tap each bubble when its ring closes and keep a continuous combo.</string><string name="game_desc_tiles_long">Bubbles fall into four lanes with your song. Tap a lane when the ring reaches the pad; hold long notes.</string><string name="game_desc_orbit_long">Guide a shell around the ring. Bubbles drift in from the edge with the beat; move your finger to each landing point to catch them. Fast passages sweep quickly around the ring.</string><string name="game_desc_slice_long">Swipe to slice notes on the beat. Chain hits, keep your timing, and watch for fast groups.</string><string name="game_find_this_song">Find this song</string><string name="game_difficulty">Difficulty</string><string name="game_combo_multiplier_ceiling">Combo multiplier ceiling: %1$dx</string><string name="game_bubbles_follow">Bubbles follow</string><string name="game_tiles_follow">Tiles follow</string><string name="game_focus_help">Mix analyses low frequencies, chords, melody, and highs separately so one instrument does not dominate, and adds notes in quieter sections. Melody and Rhythm favour one area; Everything counts each area fully. This is frequency-band detection, not stem separation.</string><string name="game_approach_speed">Approach speed</string><string name="game_note_density">Note density</string><string name="game_sound_timing">Sound timing: %1$s ms</string><string name="game_sound_timing_hint">Sound before the ring closes: move it later (+). If it sounds after, move it earlier (-). Bluetooth usually needs a later setting.</string><string name="game_on_screen">On screen</string><string name="game_score_display">Score display</string><string name="game_score_display_hint">Score, combo, and accuracy appear at the top of the screen.</string><string name="game_hit_labels">300 / 100 / 50 labels</string><string name="game_hit_labels_hint">Show the judgement label after each hit.</string><string name="game_result_card">Result card</string><string name="game_result_card_hint">Show your rank and totals when the song ends.</string><string name="game_show_lyrics">Show lyrics</string><string name="game_lyrics_hint">Time-synced lyrics during play and in Clear mode. Songs without lyrics show nothing.</string><string name="game_best_score">Best score</string><string name="game_best_combo">Best combo</string><string name="game_best_rank">Best rank</string><string name="game_tab_play">Play</string><string name="game_tab_settings">Settings</string><string name="game_paused">Paused</string><string name="game_start">Start</string><string name="game_resume">Resume</string><string name="game_minigames">Minigames</string><string name="game_close">Close</string><string name="game_find_song_on">Find this song on</string><string name="game_done">Done</string><string name="game_difficulty_easy">Easy</string><string name="game_difficulty_normal">Normal</string><string name="game_difficulty_hard">Hard</string><string name="game_difficulty_extreme">Extreme</string><string name="game_focus_melody">Melody</string><string name="game_focus_rhythm">Rhythm</string><string name="game_focus_mix">Mix</string><string name="game_focus_everything">Everything</string><string name="game_approach_slow">Slow</string><string name="game_approach_fast">Fast</string><string name="game_approach_furious">Furious</string><string name="game_density_sparse">Sparse</string><string name="game_density_dense">Dense</string><string name="game_density_every">Every note</string><string name="game_analysis_listening">Listening to the song…</string><string name="game_restart">Restart</string><string name="game_quit">Quit</string><string name="game_toggle_score">Score display</string><string name="game_toggle_judgement">300 / 100 / 50 labels</string><string name="game_toggle_result">Result card</string><string name="setup_language">Language</string><string name="setup_ready">Ready</string><string name="setup_system_default">System default</string><string name="setup_keep_current">Keeping your current settings.</string><string name="setup_choices_to_save">%1$d choices to save</string><string name="setup_back">Back</string><string name="setup_skip_to_end">Skip to end</string><string name="setup_start_listening">Start listening</string><string name="setup_next">Next</string><string name="setup_your_look">Your look</string><string name="setup_layout">Layout</string><string name="setup_sound">Sound</string><string name="setup_library_games">Library and games</string><string name="setup_theme_pack">Theme pack</string><string name="setup_look">Look</string><string name="setup_day_night">Day or night</string><string name="setup_colour">Colour</string><string name="setup_accent">Accent</string><string name="setup_pure_black">Pure black dark mode</string><string name="setup_follow_cover">Follow cover colours</string><string name="setup_colourful_background">Colourful background</string><string name="setup_background_bubbles">Background bubbles</string><string name="setup_ray_tracing">Ray tracing</string><string name="setup_ray_quality">Ray quality</string><string name="setup_light_strength">Light strength</string><string name="setup_song_rows">Song rows</string><string name="setup_track_numbers">Track numbers</string><string name="setup_mirror_layout">Mirror the layout</string><string name="setup_waveform_seek">Waveform seek bar</string><string name="setup_video_wallpapers">Video wallpapers</string><string name="setup_genre_chips">Genre chips on Home</string><string name="setup_game_card">Game card on Home</string><string name="setup_clear_mode_button">Clear mode button</string><string name="setup_lyrics_clear">Lyrics in Clear mode</string><string name="setup_live_wallpaper_clear">Live wallpaper in Clear mode</string><string name="setup_crossfade">Crossfade</string><string name="setup_crossfade_length">Crossfade length</string><string name="setup_auto_dj">Auto DJ</string><string name="setup_replaygain">ReplayGain</string><string name="setup_skip_silence_songs">Skip silence in songs</string><string name="setup_skip_silence_podcasts">Skip silence in podcasts</string><string name="setup_loudness_boost">Loudness boost</string><string name="setup_limiter">Limiter</string><string name="setup_mono_audio">Mono audio</string><string name="setup_slowed_reverb">Slowed + reverb below 1x</string><string name="setup_interface_sounds">Interface sounds</string><string name="setup_mute_ui_music">Mute them while music plays</string><string name="setup_device_music">Music on this device</string><string name="setup_game_difficulty">Game difficulty</string><string name="setup_notes_follow">Notes follow</string><string name="setup_hit_labels">Hit labels</string><string name="setup_off">Off</string><string name="setup_on">On</string><string name="setup_system">System</string><string name="setup_light">Light</string><string name="setup_dark">Dark</string><string name="setup_app_blue">App blue</string><string name="setup_material_you">Material You</string><string name="setup_custom">Custom</string><string name="setup_teal">Teal</string><string name="setup_blue">Blue</string><string name="setup_purple">Purple</string><string name="setup_pink">Pink</string><string name="setup_orange">Orange</string><string name="setup_green">Green</string><string name="setup_calm">Calm</string><string name="setup_classic">Classic</string><string name="setup_low">Low</string><string name="setup_medium">Medium</string><string name="setup_high">High</string><string name="setup_ultra">Ultra</string><string name="setup_compact">Compact</string><string name="setup_comfortable">Comfortable</string><string name="setup_large">Large</string><string name="game_too_short">Too short to score</string><string name="game_slice_intro">Swipe through bubbles at the top of their arc. Leave the urchins alone.</string></resources>

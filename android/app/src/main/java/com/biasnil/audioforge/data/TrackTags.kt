@@ -17,14 +17,14 @@ fun readTags(context: Context, base: Track): Track =
         fun tag(key: Int): String = retriever.extractMetadata(key)?.trim().orEmpty()
         base.copy(
             title = tag(MediaMetadataRetriever.METADATA_KEY_TITLE).ifEmpty { base.fileName.substringBeforeLast('.').ifEmpty { base.title } },
-            artist = tag(MediaMetadataRetriever.METADATA_KEY_ARTIST),
-            album = tag(MediaMetadataRetriever.METADATA_KEY_ALBUM),
-            genre = tag(MediaMetadataRetriever.METADATA_KEY_GENRE),
-            year = tag(MediaMetadataRetriever.METADATA_KEY_YEAR).take(4).toIntOrNull() ?: 0,
+            artist = tag(MediaMetadataRetriever.METADATA_KEY_ARTIST).ifBlank { base.artist },
+            album = tag(MediaMetadataRetriever.METADATA_KEY_ALBUM).ifBlank { base.album },
+            genre = tag(MediaMetadataRetriever.METADATA_KEY_GENRE).ifBlank { base.genre },
+            year = tag(MediaMetadataRetriever.METADATA_KEY_YEAR).take(4).toIntOrNull() ?: base.year,
             trackNumber = discTrack(
                 tag(MediaMetadataRetriever.METADATA_KEY_DISC_NUMBER),
                 tag(MediaMetadataRetriever.METADATA_KEY_CD_TRACK_NUMBER),
-            ),
+            ).takeIf { it != 0 } ?: base.trackNumber,
             durationMs = tag(MediaMetadataRetriever.METADATA_KEY_DURATION).toLongOrNull() ?: base.durationMs,
             bitrateKbps = tag(MediaMetadataRetriever.METADATA_KEY_BITRATE).toLongOrNull()?.let { (it / 1000).toInt() }
                 ?: base.bitrateKbps,

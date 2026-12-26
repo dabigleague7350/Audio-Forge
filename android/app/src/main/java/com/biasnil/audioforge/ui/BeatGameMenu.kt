@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -103,15 +104,15 @@ fun BeatGameMenu() {
             FilledIconButton(
                 onClick = { quit() },
                 modifier = Modifier.align(Alignment.TopStart),
-            ) { Icon(AppIcons.Close, contentDescription = "Finish game") }
+            ) { Icon(AppIcons.Close, contentDescription = stringResource(R.string.game_quit)) }
             FilledIconButton(onClick = { pause() }, modifier = Modifier.align(Alignment.TopEnd)) {
-                Icon(AppIcons.Pause, contentDescription = "Pause")
+                Icon(AppIcons.Pause, contentDescription = stringResource(R.string.game_paused))
             }
         }
         return
     }
     GameMenuCard(
-        title = "Bubbles Beat",
+        title = stringResource(R.string.game_name_beat),
         intro = intro,
         onStart = { if (intro) start(true) else resume() },
         onRestart = {
@@ -148,23 +149,23 @@ internal fun GameMenuCard(title: String, intro: Boolean, onStart: () -> Unit, on
                 verticalArrangement = Arrangement.spacedBy(6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(if (intro) title else "Paused", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
+                Text(if (intro) title else stringResource(R.string.game_paused), color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
                 if (intro && about.isNotEmpty()) NoDescription(about, color = Color.White.copy(alpha = 0.82f), textAlign = TextAlign.Center)
                 // Round 12: the same options as the start screen's Settings tab (GameOptions), as full-width
                 // grids under left-aligned headings; the old centred chip rows overflowed the card.
                 val accent = Color(0xFF167CF1)
-                GameOptionHeading("Difficulty")
-                GameOptionGrid(GameOptions.difficulty, settings.beatDifficulty, accent, { GameOptions.setDifficulty(container.store, it) })
-                Text("Combo multiplier ceiling: ${GameOptions.maximumComboMultiplier(settings.beatDifficulty)}x", color = Color.White.copy(alpha = 0.76f), style = MaterialTheme.typography.labelSmall)
-                GameOptionHeading("Bubbles follow")
-                GameOptionGrid(GameOptions.focus, settings.beatTuneFocus, accent, { GameOptions.setFocus(container.store, it) })
-                GameOptionHeading("Approach speed")
-                GameOptionGrid(GameOptions.approach, settings.beatApproach, accent, { GameOptions.setApproach(container.store, it) })
-                GameOptionHeading("Note density")
-                GameOptionGrid(GameOptions.density, settings.beatDensity, accent, { GameOptions.setDensity(container.store, it) })
+                GameOptionHeading(stringResource(R.string.game_difficulty))
+                GameOptionGrid(GameOptions.difficultyLabels(), settings.beatDifficulty, accent, { GameOptions.setDifficulty(container.store, it) })
+                Text(stringResource(R.string.game_combo_multiplier_ceiling, GameOptions.maximumComboMultiplier(settings.beatDifficulty)), color = Color.White.copy(alpha = 0.76f), style = MaterialTheme.typography.labelSmall)
+                GameOptionHeading(stringResource(R.string.game_bubbles_follow))
+                GameOptionGrid(GameOptions.focusLabels(), settings.beatTuneFocus, accent, { GameOptions.setFocus(container.store, it) })
+                GameOptionHeading(stringResource(R.string.game_approach_speed))
+                GameOptionGrid(GameOptions.approachLabels(), settings.beatApproach, accent, { GameOptions.setApproach(container.store, it) })
+                GameOptionHeading(stringResource(R.string.game_note_density))
+                GameOptionGrid(GameOptions.densityLabels(), settings.beatDensity, accent, { GameOptions.setDensity(container.store, it) })
                 var syncOffset by remember(settings.beatSyncMs) { mutableFloatStateOf(settings.beatSyncMs.toFloat()) }
                 Text(
-                    "Sound timing: ${if (syncOffset.toInt() > 0) "+" else ""}${syncOffset.toInt()} ms",
+                    stringResource(R.string.game_sound_timing, (if (syncOffset.toInt() > 0) "+" else "") + syncOffset.toInt()),
                     color = Color.White.copy(alpha = 0.86f),
                     style = MaterialTheme.typography.labelMedium,
                 )
@@ -182,20 +183,20 @@ internal fun GameMenuCard(title: String, intro: Boolean, onStart: () -> Unit, on
                 )
                 // Display switches live on the menu before a game, not in the pause menu.
                 if (intro) {
-                    Toggle("Score display", settings.beatShowHud) { on -> container.store.update { it.copy(beatShowHud = on) } }
-                    Toggle("300 / 100 / 50 labels", settings.beatShowJudgement) { on -> container.store.update { it.copy(beatShowJudgement = on) } }
-                    Toggle("Result card", settings.beatResultCard) { on -> container.store.update { it.copy(beatResultCard = on) } }
+                    Toggle(stringResource(R.string.game_toggle_score), settings.beatShowHud) { on -> container.store.update { it.copy(beatShowHud = on) } }
+                    Toggle(stringResource(R.string.game_toggle_judgement), settings.beatShowJudgement) { on -> container.store.update { it.copy(beatShowJudgement = on) } }
+                    Toggle(stringResource(R.string.game_toggle_result), settings.beatResultCard) { on -> container.store.update { it.copy(beatResultCard = on) } }
                 }
                 Button(
                     onClick = onStart,
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF167CF1), contentColor = Color.White),
-                ) { Text(if (intro) "Start" else "Resume", color = Color.White) }
+                ) { Text(if (intro) stringResource(R.string.game_start) else stringResource(R.string.game_resume), color = Color.White) }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val outline = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.45f))
                     val ink = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
-                    if (!intro) androidx.compose.material3.OutlinedButton(onRestart, Modifier.weight(1f), colors = ink, border = outline) { Text("Restart") }
-                    androidx.compose.material3.OutlinedButton(onQuit, Modifier.weight(1f), colors = ink, border = outline) { Text("Quit") }
+                    if (!intro) androidx.compose.material3.OutlinedButton(onRestart, Modifier.weight(1f), colors = ink, border = outline) { Text(stringResource(R.string.game_restart)) }
+                    androidx.compose.material3.OutlinedButton(onQuit, Modifier.weight(1f), colors = ink, border = outline) { Text(stringResource(R.string.game_quit)) }
                 }
             }
         }

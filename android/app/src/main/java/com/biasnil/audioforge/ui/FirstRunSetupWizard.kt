@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -33,6 +34,79 @@ private class Opt(
 )
 
 private val SWITCH = listOf("Off", "On")
+
+@Composable
+private fun setupLabel(value: String): String = when (value) {
+    "Language" -> stringResource(R.string.setup_language)
+    "Ready" -> stringResource(R.string.setup_ready)
+    "System default" -> stringResource(R.string.setup_system_default)
+    "Your look" -> stringResource(R.string.setup_your_look)
+    "Layout" -> stringResource(R.string.setup_layout)
+    "Sound" -> stringResource(R.string.setup_sound)
+    "Library and games" -> stringResource(R.string.setup_library_games)
+    "Theme pack" -> stringResource(R.string.setup_theme_pack)
+    "Look" -> stringResource(R.string.setup_look)
+    "Day or night" -> stringResource(R.string.setup_day_night)
+    "Colour" -> stringResource(R.string.setup_colour)
+    "Accent" -> stringResource(R.string.setup_accent)
+    "Pure black dark mode" -> stringResource(R.string.setup_pure_black)
+    "Follow cover colours" -> stringResource(R.string.setup_follow_cover)
+    "Colourful background" -> stringResource(R.string.setup_colourful_background)
+    "Background bubbles" -> stringResource(R.string.setup_background_bubbles)
+    "Ray tracing" -> stringResource(R.string.setup_ray_tracing)
+    "Ray quality" -> stringResource(R.string.setup_ray_quality)
+    "Light strength" -> stringResource(R.string.setup_light_strength)
+    "Song rows" -> stringResource(R.string.setup_song_rows)
+    "Track numbers" -> stringResource(R.string.setup_track_numbers)
+    "Mirror the layout" -> stringResource(R.string.setup_mirror_layout)
+    "Waveform seek bar" -> stringResource(R.string.setup_waveform_seek)
+    "Video wallpapers" -> stringResource(R.string.setup_video_wallpapers)
+    "Genre chips on Home" -> stringResource(R.string.setup_genre_chips)
+    "Game card on Home" -> stringResource(R.string.setup_game_card)
+    "Clear mode button" -> stringResource(R.string.setup_clear_mode_button)
+    "Lyrics in Clear mode" -> stringResource(R.string.setup_lyrics_clear)
+    "Live wallpaper in Clear mode" -> stringResource(R.string.setup_live_wallpaper_clear)
+    "Crossfade" -> stringResource(R.string.setup_crossfade)
+    "Crossfade length" -> stringResource(R.string.setup_crossfade_length)
+    "Auto DJ" -> stringResource(R.string.setup_auto_dj)
+    "ReplayGain" -> stringResource(R.string.setup_replaygain)
+    "Skip silence in songs" -> stringResource(R.string.setup_skip_silence_songs)
+    "Skip silence in podcasts" -> stringResource(R.string.setup_skip_silence_podcasts)
+    "Loudness boost" -> stringResource(R.string.setup_loudness_boost)
+    "Limiter" -> stringResource(R.string.setup_limiter)
+    "Mono audio" -> stringResource(R.string.setup_mono_audio)
+    "Slowed + reverb below 1x" -> stringResource(R.string.setup_slowed_reverb)
+    "Interface sounds" -> stringResource(R.string.setup_interface_sounds)
+    "Mute them while music plays" -> stringResource(R.string.setup_mute_ui_music)
+    "Music on this device" -> stringResource(R.string.setup_device_music)
+    "Game difficulty" -> stringResource(R.string.setup_game_difficulty)
+    "Notes follow" -> stringResource(R.string.setup_notes_follow)
+    "Hit labels" -> stringResource(R.string.setup_hit_labels)
+    "Off" -> stringResource(R.string.setup_off)
+    "On" -> stringResource(R.string.setup_on)
+    "System" -> stringResource(R.string.setup_system)
+    "Light" -> stringResource(R.string.setup_light)
+    "Dark" -> stringResource(R.string.setup_dark)
+    "App blue" -> stringResource(R.string.setup_app_blue)
+    "Material You" -> stringResource(R.string.setup_material_you)
+    "Custom" -> stringResource(R.string.setup_custom)
+    "Teal" -> stringResource(R.string.setup_teal)
+    "Blue" -> stringResource(R.string.setup_blue)
+    "Purple" -> stringResource(R.string.setup_purple)
+    "Pink" -> stringResource(R.string.setup_pink)
+    "Orange" -> stringResource(R.string.setup_orange)
+    "Green" -> stringResource(R.string.setup_green)
+    "Calm" -> stringResource(R.string.setup_calm)
+    "Classic" -> stringResource(R.string.setup_classic)
+    "Low" -> stringResource(R.string.setup_low)
+    "Medium" -> stringResource(R.string.setup_medium)
+    "High" -> stringResource(R.string.setup_high)
+    "Ultra" -> stringResource(R.string.setup_ultra)
+    "Compact" -> stringResource(R.string.setup_compact)
+    "Comfortable" -> stringResource(R.string.setup_comfortable)
+    "Large" -> stringResource(R.string.setup_large)
+    else -> value
+}
 
 private fun flag(title: String, read: AppSettings.() -> Boolean, write: AppSettings.(Boolean) -> AppSettings) =
     Opt(title, SWITCH, { if (read()) 1 else 0 }) { write(it == 1) }
@@ -100,16 +174,9 @@ private val PAGES: List<Pair<String, List<Opt>>> = listOf(
     ),
     "Library and games" to listOf(
         flag("Music on this device", { includePhoneLibrary }) { copy(includePhoneLibrary = it) },
-        flag("Apple lookups", { lookupApple }) { copy(lookupApple = it) },
-        flag("Deezer lookups", { lookupDeezer }) { copy(lookupDeezer = it) },
-        flag("MusicBrainz lookups", { lookupMusicBrainz }) { copy(lookupMusicBrainz = it) },
-        flag("TheAudioDB lookups", { lookupAudioDb }) { copy(lookupAudioDb = it) },
         Opt("Game difficulty", listOf("Easy", "Normal", "Hard", "Extreme"), { beatDifficulty }) { copy(beatDifficulty = it) },
         Opt("Notes follow", listOf("Melody", "Rhythm", "Mix", "Everything"), { beatTuneFocus }) { copy(beatTuneFocus = it) },
-        flag("Score bar", { beatShowHud }) { copy(beatShowHud = it) },
         flag("Hit labels", { beatShowJudgement }) { copy(beatShowJudgement = it) },
-        flag("Results card", { beatResultCard }) { copy(beatResultCard = it) },
-        flag("Rare golden characters", { rareGirlEnabled }) { copy(rareGirlEnabled = it) },
     ),
 )
 
@@ -138,7 +205,7 @@ internal fun FirstRunSetupWizard(
             .statusBarsPadding().navigationBarsPadding().padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        val title = when (page) { 0 -> "Language"; last -> "Ready"; else -> PAGES[page - 1].first }
+        val title = when (page) { 0 -> stringResource(R.string.setup_language); last -> stringResource(R.string.setup_ready); else -> setupLabel(PAGES[page - 1].first) }
         Text(title, color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black)
         LinearProgressIndicator(
             progress = { (page + 1f) / (last + 1) },
@@ -151,7 +218,7 @@ internal fun FirstRunSetupWizard(
             when (page) {
                 0 -> FlowRow(horizontalArrangement = gap, verticalArrangement = gap) {
                     (listOf("system") + AppLanguage.TAGS).forEach { tag ->
-                        SetupChip(if (tag == "system") "System default" else AppLanguage.nativeName(tag), language == tag) {
+                        SetupChip(if (tag == "system") stringResource(R.string.setup_system_default) else AppLanguage.nativeName(tag), language == tag) {
                             language = tag
                             if (tag == "ar") picks = picks + (all.indexOf(MIRROR) to 1)
                         }
@@ -159,9 +226,9 @@ internal fun FirstRunSetupWizard(
                 }
                 last -> {
                     val chosen = picks.toMap()
-                    Text(if (chosen.isEmpty()) "Keeping your current settings." else "${chosen.size} choices to save", color = Color.White)
+                    Text(if (chosen.isEmpty()) stringResource(R.string.setup_keep_current) else stringResource(R.string.setup_choices_to_save, chosen.size), color = Color.White)
                     chosen.forEach { (o, i) ->
-                        Text("${all[o].title}: ${all[o].choices[i]}", color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
+                        Text("${setupLabel(all[o].title)}: ${setupLabel(all[o].choices[i])}", color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
                     }
                 }
                 else -> PAGES[page - 1].second.forEach { opt ->
@@ -169,29 +236,29 @@ internal fun FirstRunSetupWizard(
                     fun choose(i: Int) { picks = picks + (all.indexOf(opt) to i) }
                     if (opt.choices === SWITCH) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(opt.title, Modifier.weight(1f), color = Color.White, fontWeight = FontWeight.SemiBold)
+                            Text(setupLabel(opt.title), Modifier.weight(1f), color = Color.White, fontWeight = FontWeight.SemiBold)
                             Switch(checked = now == 1, onCheckedChange = { choose(if (it) 1 else 0) })
                         }
                     } else {
-                        Text(opt.title, color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Text(setupLabel(opt.title), color = Color.White, fontWeight = FontWeight.SemiBold)
                         FlowRow(horizontalArrangement = gap, verticalArrangement = gap) {
-                            opt.choices.forEachIndexed { i, label -> SetupChip(label, i == now) { choose(i) } }
+                            opt.choices.forEachIndexed { i, label -> SetupChip(setupLabel(label), i == now) { choose(i) } }
                         }
                     }
                 }
             }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            if (page > 0) TextButton(onClick = { page-- }) { Text("Back", color = Color.White) }
+            if (page > 0) TextButton(onClick = { page-- }) { Text(stringResource(R.string.setup_back), color = Color.White) }
             Spacer(Modifier.weight(1f))
-            if (page < last) TextButton(onClick = { page = last }) { Text("Skip to end", color = Color.White) }
+            if (page < last) TextButton(onClick = { page = last }) { Text(stringResource(R.string.setup_skip_to_end), color = Color.White) }
             Button(
                 onClick = {
                     if (page < last) page++
                     else onComplete(language.takeUnless { it == "system" }) { base -> withPicks(base) }
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color(0xFF08233D)),
-            ) { Text(if (page == last) "Start listening" else "Next", fontWeight = FontWeight.Black) }
+            ) { Text(if (page == last) stringResource(R.string.setup_start_listening) else stringResource(R.string.setup_next), fontWeight = FontWeight.Black) }
         }
     }
 }

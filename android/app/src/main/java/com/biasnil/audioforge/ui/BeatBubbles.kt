@@ -1075,7 +1075,9 @@ private fun BeatBubbleLayer() {
         }
     }
 
-    if (!active && BeatBubbles.version == 0) return
+    // Keep the last frame during the game's pause menu, but never retain this app-wide Canvas after
+    // leaving Clear screen or ending the game. version is monotonic and is not an activity flag.
+    if (!UiReveal.cleanScreen || !BeatBubbles.gameEnabled) return
     Box(Modifier.fillMaxSize()) {
         Canvas(Modifier.fillMaxSize().onSizeChanged { areaSize = it }) {
             tick // redraw every frame while the bubbles are moving

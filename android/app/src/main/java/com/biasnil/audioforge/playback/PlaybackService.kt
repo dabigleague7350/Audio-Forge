@@ -3,6 +3,7 @@ package com.biasnil.audioforge.playback
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import androidx.core.app.NotificationCompat
 import android.net.Uri
 import android.os.Bundle
 import androidx.annotation.OptIn
@@ -15,6 +16,7 @@ import androidx.media3.session.CommandButton
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
+import androidx.media3.session.MediaNotification
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
@@ -439,9 +441,22 @@ class PlaybackService : MediaLibraryService() {
  */
 @OptIn(UnstableApi::class)
 private class AudioForgeNotificationProvider(
-    context: Context,
+    private val appContext: Context,
     private val label: (Int) -> String,
-) : DefaultMediaNotificationProvider(context) {
+) : DefaultMediaNotificationProvider(appContext) {
+
+    override fun addNotificationActions(
+        mediaSession: MediaSession,
+        mediaButtons: ImmutableList<CommandButton>,
+        builder: NotificationCompat.Builder,
+        actionFactory: MediaNotification.ActionFactory,
+    ): IntArray {
+        // Android still owns the media-card layout, but its tint and app label follow Track Fusion's Aero accent.
+        builder
+            .setColor(0xFF5FD9F0.toInt())
+            .setSubText(appContext.getString(R.string.app_name))
+        return super.addNotificationActions(mediaSession, mediaButtons, builder, actionFactory)
+    }
 
     override fun getMediaButtons(
         session: MediaSession,

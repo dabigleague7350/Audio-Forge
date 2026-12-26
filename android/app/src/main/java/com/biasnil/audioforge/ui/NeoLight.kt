@@ -68,7 +68,11 @@ fun NeoLightOverlay(light: Boolean, accent: Color, strength: Float, modifier: Mo
         val w = size.width
         val h = size.height
         val source = rayLightPosition(w, h)
-        drawRayTracedLight(w, h, time, source, accent, light, lit, quality, path)
+        // This full-resolution Canvas path is the compatibility fallback (not the downsampled AGSL
+        // shader). Keep its cost bounded on older GPUs; Android 13+ devices using the shader still
+        // receive the selected Ultra quality.
+        val fallbackQuality = quality.coerceIn(0, 2)
+        drawRayTracedLight(w, h, time, source, accent, light, lit, fallbackQuality, path)
     }
 }
 

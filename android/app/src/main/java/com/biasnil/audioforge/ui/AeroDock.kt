@@ -1,8 +1,7 @@
 package com.biasnil.audioforge.ui
 
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -85,7 +84,7 @@ fun AeroDock(
         barModifier
             .clip(shape)
             .background(glass)
-            .border(3.dp, Color.White.copy(alpha = 0.85f), shape)
+            .border(0.8.dp, Color.White.copy(alpha = 0.26f), shape)
             .then(if (taskbar) Modifier.navigationBarsPadding() else Modifier)
     ) {
         Row(
@@ -108,12 +107,12 @@ fun AeroDock(
                 }
                 val bounce by animateFloatAsState(
                     targetValue = if (isSelected) 1.18f else 1f,
-                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                    animationSpec = tween(durationMillis = MotionTokens.feedbackMs, easing = MotionTokens.softLanding),
                     label = "dockBounce",
                 )
                 val lift by animateFloatAsState(
                     targetValue = if (isSelected) -2f else 0f,
-                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                    animationSpec = tween(durationMillis = MotionTokens.feedbackMs, easing = MotionTokens.softLanding),
                     label = "dockLift",
                 )
                 val pill = RoundedCornerShape(if (taskbar) 8.dp else 22.dp)
@@ -133,7 +132,7 @@ fun AeroDock(
                                             Brush.verticalGradient(listOf(scheme.primary.copy(alpha = 0.30f), scheme.primary.copy(alpha = 0.12f)))
                                         }
                                     )
-                                    .border(1.dp, Color.White.copy(alpha = if (glassy) 0.70f else 0.0f), pill)
+                                    .border(0.7.dp, Color.White.copy(alpha = if (glassy) 0.28f else 0.0f), pill)
                             } else {
                                 Modifier
                             }

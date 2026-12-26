@@ -42,6 +42,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -205,8 +206,10 @@ fun BubbleSlicePage(onBack: () -> Unit) {
     val playable = track != null && !track.isRadio && track.durationMs >= 20_000L
 
     var notes by remember(track?.uri) { mutableStateOf(track?.let { NoteMap.cached(it.uri) }) }
-    LaunchedEffect(track?.uri) {
+    var analysisFinished by remember(track?.uri) { mutableStateOf(!playable || track?.let { NoteMap.cached(it.uri) } != null) }
+    LaunchedEffect(track?.uri, playable) {
         if (playable && notes == null && track != null) notes = NoteMap.get(context, track.uri)
+        analysisFinished = true
         // The test song is listened to in the background, so its game starts at once when asked for.
         NoteMap.get(context, MinigamePreview.URI)
     }
@@ -374,8 +377,9 @@ fun BubbleSlicePage(onBack: () -> Unit) {
                 status = plan?.let { p ->
                     val tempo = notes?.bpm?.let { " \u00B7 %.0f BPM".format(it) }.orEmpty()
                     "${p.times.size} bubbles$tempo"
-                } ?: "",
-                analysing = playable && notes == null,
+                } ?: if (analysisFinished && playable) context.getString(R.string.game_analysis_unavailable) else "",
+                analysing = playable && !analysisFinished,
+                startEnabled = notes != null,
                 onPlay = { playback.pause(); intro = true },
                 onTest = {
                     pendingTest = true
@@ -387,12 +391,12 @@ fun BubbleSlicePage(onBack: () -> Unit) {
                 LaunchedEffect(playState.isPlaying) { if (playState.isPlaying) playback.pause() }
                 BackHandler { intro = false }
                 GameMenuCard(
-                    title = "Bubbles Slice",
+                    title = stringResource(R.string.game_name_slice),
                     intro = true,
                     onStart = { startRun() },
                     onRestart = {},
                     onQuit = { intro = false },
-                    about = "Swipe through bubbles at the top of their arc. Leave the urchins alone.",
+                    about = stringResource(R.string.game_slice_intro),
                 )
             } else {
                 BackHandler(onBack = onBack)
@@ -468,7 +472,7 @@ fun BubbleSlicePage(onBack: () -> Unit) {
             }
             if (paused) {
                 GameMenuCard(
-                    title = "Bubbles Slice",
+                    title = stringResource(R.string.game_name_slice),
                     intro = false,
                     onStart = { paused = false; playback.play() },
                     onRestart = { startRun() },
@@ -483,7 +487,7 @@ fun BubbleSlicePage(onBack: () -> Unit) {
                 CascadeResultCard(done, accent, onAgain = { result = null; phase = 0 }, onClose = onBack)
             } else {
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Too short to score", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.game_too_short), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     GameButton("Back", false, accent, onBack)
                 }
             }

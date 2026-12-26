@@ -708,6 +708,7 @@ private fun GameStudioCard(bestScore: Int, bestRank: String, onOpenPage: (Page) 
         GameTile("Bubbles Beat", "TIMING", "Pop each beat", AppIcons.SurroundSound, listOf(Color(0xFF075B77), Color(0xFF163D78)), Page.BeatGame),
         GameTile("Tiles Bubbles", "LANES", "Catch the falling line", AppIcons.LibraryMusic, listOf(Color(0xFF65428F), Color(0xFF25366F)), Page.BeatTiles),
         GameTile("Bubbles Orbit", "STEER", "Catch the beat on the ring", AppIcons.Shuffle, listOf(Color(0xFF8A4B34), Color(0xFF6C286E)), Page.BeatCatch),
+        GameTile("Bubbles Slice", "SWIPE", "Slice through notes on the beat", AppIcons.Waveform, listOf(Color(0xFF145B4B), Color(0xFF244D86)), Page.BeatSlice),
     )
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {

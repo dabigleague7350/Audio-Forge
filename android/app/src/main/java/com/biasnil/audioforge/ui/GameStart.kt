@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -49,6 +50,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -71,7 +73,7 @@ fun GameStartScreen(
     playable: Boolean,
     status: String,
     analysing: Boolean,
-    onSwitchMode: ((Int) -> Unit)? = null,
+    startEnabled: Boolean = true,
     onPlay: () -> Unit,
     onTest: () -> Unit,
     onBack: () -> Unit,
@@ -81,7 +83,12 @@ fun GameStartScreen(
     val white = Color.White
     val soft = Color.White.copy(alpha = 0.72f)
     val card = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = 0.09f)).padding(horizontal = 16.dp, vertical = 12.dp)
-    val gameName = when (mode) { 0 -> "Bubbles Beat"; 1 -> "Tiles Bubbles"; 3 -> "Bubbles Slice"; else -> "Bubbles Orbit" }
+    val gameName = when (mode) {
+        0 -> stringResource(R.string.game_name_beat)
+        1 -> stringResource(R.string.game_name_tiles)
+        3 -> stringResource(R.string.game_name_slice)
+        else -> stringResource(R.string.game_name_orbit)
+    }
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.30f), Color.Black.copy(alpha = 0.55f))))) {
@@ -99,123 +106,120 @@ fun GameStartScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                IconButton(onClick = onBack) { Icon(AppIcons.Back, contentDescription = "Back", tint = white) }
+                IconButton(onClick = onBack) { Icon(AppIcons.Back, contentDescription = stringResource(R.string.back), tint = white) }
                 // Tiles Bubbles is a page of its own: a close button on it leaves the game straight away.
-                if (mode >= 1) IconButton(onClick = onBack) { Icon(AppIcons.Close, contentDescription = "Close", tint = white) }
+                if (mode >= 1) IconButton(onClick = onBack) { Icon(AppIcons.Close, contentDescription = stringResource(R.string.game_close), tint = white) }
             }
-            Text("MINIGAME", color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.game_minigame_label), color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Text(gameName, color = white, fontSize = 34.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
             NoDescription(
                 when (mode) {
-                    0 -> "Glass bubbles bloom on the music. Tap each one as its ring closes and build an uninterrupted combo."
-                    1 -> "Bubbles fall down four lanes to your song. Tap the lane as the ring reaches the pad; long notes become holds."
-                    else -> "Steer a shell around the ring. Bubbles drift in from the edge and reach the ring on the beat: point a finger at where each one lands to catch it. Fast passages come as a quick sweep around the ring."
+                    0 -> stringResource(R.string.game_desc_beat_long)
+                    1 -> stringResource(R.string.game_desc_tiles_long)
+                    3 -> stringResource(R.string.game_desc_slice_long)
+                    else -> stringResource(R.string.game_desc_orbit_long)
                 },
                 color = soft, fontSize = 14.sp, textAlign = TextAlign.Center,
             )
 
-            // Optional switch between the two games (not used any more: each game has its own page).
-            if (onSwitchMode != null) {
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).padding(4.dp)) {
-                    listOf("Bubbles Beat", "Tiles Bubbles").forEachIndexed { i, label ->
-                        val on = i == mode
-                        Box(
-                            Modifier.weight(1f).clip(RoundedCornerShape(50))
-                                .background(if (on) accent.copy(alpha = 0.85f) else Color.Transparent)
-                                .clickable { if (!on) { AeroSounds.play(AeroSounds.Kind.Tap); onSwitchMode(i) } }
-                                .padding(vertical = 10.dp),
-                            contentAlignment = Alignment.Center,
-                        ) { Text(label, color = white, fontWeight = FontWeight.Bold, fontSize = 14.sp) }
-                    }
-                }
-            }
+            // Keep Play / Settings in one fixed position; it should not jump when the page changes.
+            GameStartTabs(tab, accent) { tab = it }
 
+            // The page content crossfades and moves only a few pixels: no spring overshoot or layout jump.
+            androidx.compose.animation.AnimatedContent(
+                targetState = tab,
+                transitionSpec = {
+                    (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(MotionTokens.contentMs, easing = MotionTokens.softLanding)) +
+                        androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(MotionTokens.contentMs, easing = MotionTokens.softLanding)) { it / 24 }) togetherWith
+                    (androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(MotionTokens.microMs)) +
+                        androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(MotionTokens.microMs)) { -it / 32 })
+                },
+                label = "gameStartTabContent",
+            ) { currentTab ->
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             // One page at a time: only the chosen page is built, so nothing long has to scroll and draw at once.
-            if (tab != 0) GameStartTabs(tab, accent) { tab = it }
-
-            if (tab == 0) {
+            if (currentTab == 0) {
             // The song and what was found in it.
             Column(card, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (!playable) {
-                    Text("Play a song first", color = white, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text("Your own songs need to be at least 20 seconds long (not radio). Or try the test song at the bottom.", color = soft, fontSize = 13.sp, textAlign = TextAlign.Center)
+                    Text(stringResource(R.string.game_play_song_first), color = white, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.game_song_length_hint), color = soft, fontSize = 13.sp, textAlign = TextAlign.Center)
                 } else {
                     Text(songTitle, color = white, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2, textAlign = TextAlign.Center)
                     Text(songArtist, color = soft, fontSize = 14.sp, maxLines = 1)
-                    Text(if (analysing) "Listening to the song\u2026" else status, color = lerp(accent, white, 0.6f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text(if (analysing) stringResource(R.string.game_analysis_listening) else status, color = lerp(accent, white, 0.6f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
 
             // Play, right where the eye lands.
-            val ready = playable && !analysing
+            val ready = playable && !analysing && startEnabled
             Box(Modifier.alpha(if (ready) 1f else 0.4f).fillMaxWidth()) {
-                GameButton("Play $gameName", true, accent) { if (ready) onPlay() }
+                GameButton(stringResource(R.string.game_start_action), true, accent) { if (ready) onPlay() }
             }
-            GameStartTabs(tab, accent) { tab = it }
 
             // Your best.
             Row(card, horizontalArrangement = Arrangement.SpaceEvenly) {
-                GameStat("Best score", if (settings.beatBestScore > 0) "%,d".format(settings.beatBestScore) else "\u2013", white, soft)
-                GameStat("Best combo", if (settings.beatBestCombo > 0) "${settings.beatBestCombo}x" else "\u2013", white, soft)
-                GameStat("Best rank", settings.beatBestRank.ifEmpty { "\u2013" }, if (settings.beatBestRank.isEmpty()) white else rankColour(settings.beatBestRank), soft)
+                GameStat(stringResource(R.string.game_best_score), if (settings.beatBestScore > 0) "%,d".format(settings.beatBestScore) else "\u2013", white, soft)
+                GameStat(stringResource(R.string.game_best_combo), if (settings.beatBestCombo > 0) "${settings.beatBestCombo}x" else "\u2013", white, soft)
+                GameStat(stringResource(R.string.game_best_rank), settings.beatBestRank.ifEmpty { "\u2013" }, if (settings.beatBestRank.isEmpty()) white else rankColour(settings.beatBestRank), soft)
             }
 
             // (The test song is pinned to the bottom of the screen, below.)
             if (playable) {
                 Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Find this song", color = white, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.game_find_this_song), color = white, fontWeight = FontWeight.SemiBold)
                     SourceLinkButtons(artist = songArtist, title = songTitle, showNote = false)
                 }
             }
             Spacer(Modifier.height(220.dp))
             }
-            if (tab == 1) {
+            if (currentTab == 1) {
             // Round 12: every option the in-game menu has, here too, from the same list (GameOptions), so the
             // two menus can never disagree. Cards wrap two per row instead of squeezing four names into one.
             Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Difficulty", color = white, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.game_difficulty), color = white, fontWeight = FontWeight.SemiBold)
                 GameOptionGrid(
-                    labels = GameOptions.difficulty,
+                    labels = GameOptions.difficultyLabels(),
                     selected = settings.beatDifficulty,
                     accent = accent,
-                    lines = GameOptions.difficultyLines(mode),
+                    
                     onPick = { GameOptions.setDifficulty(container.store, it) },
                 )
-                Text("Combo multiplier ceiling: ${GameOptions.maximumComboMultiplier(settings.beatDifficulty)}x", color = soft, fontSize = 12.sp)
+                Text(stringResource(R.string.game_combo_multiplier_ceiling, GameOptions.maximumComboMultiplier(settings.beatDifficulty)), color = soft, fontSize = 12.sp)
             }
 
             // What the notes come from.
             Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(if (mode == 1) "Tiles follow" else "Bubbles follow", color = white, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(if (mode == 1) R.string.game_tiles_follow else R.string.game_bubbles_follow), color = white, fontWeight = FontWeight.SemiBold)
                 GameOptionGrid(
-                    labels = GameOptions.focus,
+                    labels = GameOptions.focusLabels(),
                     selected = settings.beatTuneFocus,
                     accent = accent,
-                    lines = GameOptions.focusLines,
+                    
                     onPick = { GameOptions.setFocus(container.store, it) },
                 )
                 Text(
-                    "Mix listens to bass, chords, melody and highs separately, so no single instrument takes over, and adds notes where the song plays on quietly. Melody and Rhythm favour one side; Everything lets every part count in full. This is frequency-band detection, not stem separation.",
+                    stringResource(R.string.game_focus_help),
                     color = soft, fontSize = 12.sp,
                 )
             }
 
             // How fast notes arrive, and how many.
             Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Approach speed", color = white, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.game_approach_speed), color = white, fontWeight = FontWeight.SemiBold)
                 GameOptionGrid(
-                    labels = GameOptions.approach,
+                    labels = GameOptions.approachLabels(),
                     selected = settings.beatApproach,
                     accent = accent,
                     onPick = { GameOptions.setApproach(container.store, it) },
                 )
                 Spacer(Modifier.height(4.dp))
-                Text("Note density", color = white, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.game_note_density), color = white, fontWeight = FontWeight.SemiBold)
                 GameOptionGrid(
-                    labels = GameOptions.density,
+                    labels = GameOptions.densityLabels(),
                     selected = settings.beatDensity,
                     accent = accent,
-                    lines = GameOptions.densityLines,
+                    
                     onPick = { GameOptions.setDensity(container.store, it) },
                 )
             }
@@ -224,7 +228,7 @@ fun GameStartScreen(
             Column(card, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 var sync by remember(settings.beatSyncMs) { mutableFloatStateOf(settings.beatSyncMs.toFloat()) }
                 val shown = sync.toInt()
-                Text("Sound timing: " + (if (shown > 0) "+" else "") + shown + " ms", color = white, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.game_sound_timing, (if (shown > 0) "+" else "") + shown), color = white, fontWeight = FontWeight.SemiBold)
                 Slider(
                     value = sync,
                     onValueChange = { sync = (it / 10f).toInt() * 10f },
@@ -232,19 +236,19 @@ fun GameStartScreen(
                     valueRange = -300f..300f,
                     colors = SliderDefaults.colors(thumbColor = white, activeTrackColor = accent),
                 )
-                NoDescription("Sound before the ring closes: move it later (+). Sound after it: earlier (-). Bluetooth usually needs a later setting.", color = soft, fontSize = 12.sp)
+                NoDescription(stringResource(R.string.game_sound_timing_hint), color = soft, fontSize = 12.sp)
             }
 
             // What shows on screen while you play (these were in the pause menu too; this is their home now).
             Column(card, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("On screen", color = white, fontWeight = FontWeight.SemiBold)
-                ScreenToggle("Score display", "Score, combo and accuracy along the top.", settings.beatShowHud, white, soft, accent) { on ->
+                Text(stringResource(R.string.game_on_screen), color = white, fontWeight = FontWeight.SemiBold)
+                ScreenToggle(stringResource(R.string.game_score_display), stringResource(R.string.game_score_display_hint), settings.beatShowHud, white, soft, accent) { on ->
                     container.store.update { it.copy(beatShowHud = on) }
                 }
-                ScreenToggle("300 / 100 / 50 labels", "How close each hit was, by the bubble.", settings.beatShowJudgement, white, soft, accent) { on ->
+                ScreenToggle(stringResource(R.string.game_hit_labels), stringResource(R.string.game_hit_labels_hint), settings.beatShowJudgement, white, soft, accent) { on ->
                     container.store.update { it.copy(beatShowJudgement = on) }
                 }
-                ScreenToggle("Result card", "Your rank and totals when the song ends.", settings.beatResultCard, white, soft, accent) { on ->
+                ScreenToggle(stringResource(R.string.game_result_card), stringResource(R.string.game_result_card_hint), settings.beatResultCard, white, soft, accent) { on ->
                     container.store.update { it.copy(beatResultCard = on) }
                 }
             }
@@ -252,8 +256,8 @@ fun GameStartScreen(
             // Lyrics.
             Row(card, verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Show the lyrics", color = white, fontWeight = FontWeight.SemiBold)
-                    Text("Time-synced lyrics while you play, in the game and in Clear mode. Songs without them show nothing.", color = soft, fontSize = 12.sp)
+                    Text(stringResource(R.string.game_show_lyrics), color = white, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.game_lyrics_hint), color = soft, fontSize = 12.sp)
                 }
                 Switch(
                     checked = settings.cleanLyrics,
@@ -263,20 +267,17 @@ fun GameStartScreen(
             }
 
             }
-            if (tab == 3) {
-                Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Guest cast", color = white, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    NoDescription(
-                        "Miku and Teto use the original supplied art. Neru and Gumi use distinct identity badges until solo source artwork is supplied. The original four-person image stays whole in the gallery.",
-                        color = soft, fontSize = 12.sp,
-                    )
-                    AnimeRoster()
+
                 }
-                VocaloidArtGallery(accent)
             }
         }
         // The test song, slid right down to the very end of the screen: it stays there however long the page is.
-        if (tab == 0) {
+        androidx.compose.animation.AnimatedVisibility(
+            visible = tab == 0,
+            enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(MotionTokens.feedbackMs)) +
+                androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(MotionTokens.feedbackMs)) { it / 8 },
+            exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(MotionTokens.microMs)),
+        ) {
             val coverShape = RoundedCornerShape(18.dp)
             Column(
                 Modifier
@@ -298,12 +299,12 @@ fun GameStartScreen(
                         Image(painterResource(R.drawable.minigame_cover), contentDescription = "Audacity cover", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                     }
                     Column(Modifier.weight(1f)) {
-                        Text("TEST SONG", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.game_test_song_label), color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         Text("Audacity \u00B7 Track Fusion", color = white, fontWeight = FontWeight.Bold)
-                        Text("41 seconds, comes with the app", color = soft, fontSize = 12.sp)
+                        Text(stringResource(R.string.game_test_song_info), color = soft, fontSize = 12.sp)
                     }
                 }
-                GameButton("Test it", false, accent) { onTest() }
+                GameButton(stringResource(R.string.game_test_action), false, accent) { onTest() }
             }
         }
     }
@@ -312,11 +313,21 @@ fun GameStartScreen(
 @Composable
 private fun GameStartTabs(selected: Int, accent: Color, onSelect: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).padding(4.dp)) {
-        listOf("Play", "Settings").forEachIndexed { index, label ->
+        listOf(stringResource(R.string.game_tab_play), stringResource(R.string.game_tab_settings)).forEachIndexed { index, label ->
             val isSelected = index == selected
+            val tabFill by androidx.compose.animation.animateColorAsState(
+                targetValue = if (isSelected) accent.copy(alpha = 0.90f) else Color.Transparent,
+                animationSpec = androidx.compose.animation.core.tween(MotionTokens.feedbackMs, easing = MotionTokens.softLanding),
+                label = "gameTabFill",
+            )
+            val labelColour by androidx.compose.animation.animateColorAsState(
+                targetValue = if (isSelected) Color.White else Color.White.copy(alpha = 0.76f),
+                animationSpec = androidx.compose.animation.core.tween(MotionTokens.feedbackMs, easing = MotionTokens.softLanding),
+                label = "gameTabLabel",
+            )
             Box(
                 Modifier.weight(1f).clip(RoundedCornerShape(50))
-                    .background(if (isSelected) accent.copy(alpha = 0.85f) else Color.Transparent)
+                    .background(tabFill)
                     .clickable {
                         if (!isSelected) {
                             AeroSounds.play(AeroSounds.Kind.Tap)
@@ -326,7 +337,7 @@ private fun GameStartTabs(selected: Int, accent: Color, onSelect: (Int) -> Unit)
                     .padding(vertical = 10.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(label, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(label, color = labelColour, fontWeight = FontWeight.Bold, fontSize = 14.sp)
             }
         }
     }

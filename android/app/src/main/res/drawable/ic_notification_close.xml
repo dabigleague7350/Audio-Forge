@@ -3,9 +3,8 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- A disc with an X cut out of it. -->
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:fillType="evenOdd"
-        android:pathData="M12,12m-10,0a10,10 0,1 1,20 0a10,10 0,1 1,-20 0 M16.6,8.8L15.2,7.4 12,10.6 8.8,7.4 7.4,8.8 10.6,12 7.4,15.2 8.8,16.6 12,13.4 15.2,16.6 16.6,15.2 13.4,12z" />
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
+        android:pathData="M12,2.1a9.9,9.9 0,1 1,0 19.8a9.9,9.9 0,1 1,0 -19.8M12,4.4a7.6,7.6 0,1 0,0 15.2a7.6,7.6 0,1 0,0 -15.2" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2.2" android:strokeLineCap="round"
+        android:pathData="M8.3,8.3L15.7,15.7M15.7,8.3L8.3,15.7" />
 </vector>

@@ -54,13 +54,13 @@ fun AquaBackground(
     light: Boolean = false,
     veil: Color = Color.Black.copy(alpha = 0.12f),
     tint: Color? = null,
-    /** Disable embedded bubbles when the shared interactive field is drawn above this underlay. */
+    /** Hide the seven large glass bubbles when this is a frozen layer under the shared field. */
     showBubbles: Boolean = true,
-    /** Disable duplicate touch reactions when used as a frozen underlay. */
+    /** Disable touch ripples for a decorative underlay. */
     showTouchEffects: Boolean = true,
-    /** Keep the dark readability wash on by default; disable it for a rich underlay. */
+    /** Keep the dark contrast wash on normal backgrounds, but not on a rich underlay. */
     dimBackground: Boolean = true,
-    /** Avoid starting a second touch timer for a decorative underlay. */
+    /** Avoid starting another touch observer for a decorative underlay. */
     listenToTouch: Boolean = true,
 ) {
     if (listenToTouch) BackdropTouchTimer()
@@ -265,11 +265,11 @@ fun AquaBackground(
             drawOval(Color.White.copy(alpha = 0.10f + 0.08f * (0.5f + 0.5f * wob)), topLeft = Offset(cx - 16.dp.toPx(), cy), size = Size(32.dp.toPx() * (1f + 0.15f * wob), 6.dp.toPx()))
         }
         drawRect(veil)
-                if (showBubbles) drawBubbleField(bubbles, tb, animated)
-                if (showTouchEffects) {
-                    BackdropTouch.version
-                    drawBackdropTouchEffect()
-                }
+        if (showBubbles) drawBubbleField(bubbles, tb, animated)
+        if (showTouchEffects) {
+            BackdropTouch.version
+            drawBackdropTouchEffect()
+        }
             }
         },
     )
@@ -407,13 +407,13 @@ fun EcoBackground(
     light: Boolean = false,
     veil: Color = Color.Black.copy(alpha = 0.12f),
     tint: Color? = null,
-    /** Disable embedded bubbles when the shared interactive field is drawn above this underlay. */
+    /** Hide the seven glass dew drops beneath the shared foreground bubble field. */
     showBubbles: Boolean = true,
-    /** Disable duplicate touch reactions when used as a frozen underlay. */
+    /** Disable tap ripples for the frozen decorative underlay. */
     showTouchEffects: Boolean = true,
-    /** Keep the dark readability wash on by default; disable it for a rich underlay. */
+    /** Keep the dark contrast wash on normal backgrounds, but not on a rich underlay. */
     dimBackground: Boolean = true,
-    /** Avoid starting a second touch timer for a decorative underlay. */
+    /** Avoid starting another touch observer for a decorative underlay. */
     listenToTouch: Boolean = true,
 ) {
     if (listenToTouch) BackdropTouchTimer()
@@ -652,11 +652,11 @@ fun EcoBackground(
             }
         }
         drawRect(veil)
-                if (showBubbles) drawBubbleField(AERO_BUBBLES, tb, animated)
-                if (showTouchEffects) {
-                    BackdropTouch.version
-                    drawBackdropTouchEffect()
-                }
+        if (showBubbles) drawBubbleField(AERO_BUBBLES, tb, animated)
+        if (showTouchEffects) {
+            BackdropTouch.version
+            drawBackdropTouchEffect()
+        }
             }
         },
     )

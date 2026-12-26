@@ -7,13 +7,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -24,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -60,7 +58,7 @@ fun SourceLinkButtons(artist: String, title: String, modifier: Modifier = Modifi
 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         if (showNote) Text(
-            text = "Open the song in a service, or tap a match to play it. Some matches may be covers.",
+            text = stringResource(R.string.source_search_note),
             color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
             style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
         )
@@ -100,7 +98,7 @@ fun SourceLinkButtons(artist: String, title: String, modifier: Modifier = Modifi
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    error = e.message ?: "Music search failed."
+                    error = e.message ?: context.getString(R.string.source_search_failed)
                 } finally {
                     loading = false
                 }
@@ -109,22 +107,11 @@ fun SourceLinkButtons(artist: String, title: String, modifier: Modifier = Modifi
             }
         }
 
-        services.chunked(2).forEach { pair ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                pair.forEach { (name, prefix) ->
-                    androidx.compose.material3.FilledTonalButton(
-                        onClick = { openSong(context, prefix + android.net.Uri.encode(query)) },
-                        enabled = title.isNotBlank(),
-                        modifier = Modifier.weight(1f),
-                    ) { Text(name, maxLines = 1) }
-                }
-            }
-        }
         // Game and film music is often only findable with the album's name.
         if (album.isNotBlank()) androidx.compose.material3.FilterChip(
             selected = withAlbum,
             onClick = { withAlbum = !withAlbum },
-            label = { Text("Add album name", maxLines = 1) },
+            label = { Text(stringResource(R.string.source_add_album), maxLines = 1) },
         )
         androidx.compose.runtime.LaunchedEffect(title, artist) { if (autoSearch && title.isNotBlank()) searchHere() }
 
@@ -137,7 +124,7 @@ fun SourceLinkButtons(artist: String, title: String, modifier: Modifier = Modifi
                 CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                 Spacer(Modifier.width(9.dp))
             }
-            Text(if (loading) "Searching…" else if (results != null) "Search again" else "Find matches")
+            Text(when { loading -> stringResource(R.string.source_searching); results != null -> stringResource(R.string.source_search_again); else -> stringResource(R.string.source_search_action) })
         }
 
         error?.let {
@@ -146,26 +133,30 @@ fun SourceLinkButtons(artist: String, title: String, modifier: Modifier = Modifi
         }
         results?.let { matches ->
             SettingsSegments(
-                options = listOf("Catalogues (${matches.size})", "YouTube (${videos.size})", "Bandcamp (${bandcamp.size})"),
+                options = listOf(
+                    stringResource(R.string.source_catalogues_tab, matches.size),
+                    stringResource(R.string.source_youtube_tab, videos.size),
+                    stringResource(R.string.source_bandcamp_tab, bandcamp.size),
+                ),
                 selected = tab,
                 onSelect = { tab = it },
             )
-            if (listed.isNotEmpty()) Text("MusicBrainz also lists this song on ${listed.joinToString(", ")}.",
+            if (listed.isNotEmpty()) Text(stringResource(R.string.source_listed_on, listed.joinToString(", ")),
                 color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
                 style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
             if (tab == 1) {
                 SimpleResults(
                     videos.map { Triple(it.title, listOf(it.channel, it.duration).filter { part -> part.isNotBlank() }.joinToString(" · "), "https://www.youtube.com/watch?v=${it.videoId}") },
-                    none = "No YouTube results for this search.",
+                    none = stringResource(R.string.source_no_youtube),
                 )
             } else if (tab == 2) {
                 SimpleResults(
                     bandcamp.map { Triple(it.title, listOf(it.artist, it.album).filter { part -> part.isNotBlank() }.joinToString(" · "),
                         it.url.ifBlank { "https://bandcamp.com/search?q=" + android.net.Uri.encode("${it.artist} ${it.title}") }) },
-                    none = "No Bandcamp results for this search.",
+                    none = stringResource(R.string.source_no_bandcamp),
                 )
             } else if (matches.isEmpty()) {
-                Text("No catalogue matches were found for this title and artist.",
+                Text(stringResource(R.string.source_no_matches),
                     color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
                     style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
             } else {
@@ -177,12 +168,12 @@ fun SourceLinkButtons(artist: String, title: String, modifier: Modifier = Modifi
                 }
                 val ordered = sameArtist.sortedByDescending { key(it.title) == key(title) } + (matches - sameArtist.toSet()).sortedBy { if (it.year > 0) it.year else Int.MAX_VALUE }
                 Text(
-                    if (sameArtist.isEmpty()) "${matches.size} results, none by $artist: these are likely covers or other versions"
-                    else "${sameArtist.size} by $artist, ${matches.size - sameArtist.size} covers or other versions",
+                    if (sameArtist.isEmpty()) stringResource(R.string.source_result_summary_no_artist, matches.size, artist)
+                    else stringResource(R.string.source_result_summary, sameArtist.size, artist, matches.size - sameArtist.size),
                     fontWeight = FontWeight.Bold,
                     color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
                 Column(
-                    Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState()),
+                    Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(7.dp),
                 ) {
                     ordered.forEach { match ->
@@ -197,10 +188,10 @@ fun SourceLinkButtons(artist: String, title: String, modifier: Modifier = Modifi
                             Text(match.title, fontWeight = FontWeight.SemiBold,
                                 color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
                                 maxLines = 2)
-                            if (match !in sameArtist) Text("Different artist: likely a cover or another version",
+                            if (match !in sameArtist) Text(stringResource(R.string.source_different_artist),
                                 color = androidx.compose.material3.MaterialTheme.colorScheme.error,
                                 style = androidx.compose.material3.MaterialTheme.typography.labelSmall)
-                            Text(match.artist.ifEmpty { "Unknown artist" },
+                            Text(match.artist.ifEmpty { stringResource(R.string.source_unknown_artist) },
                                 color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
                             val details = listOfNotNull(
@@ -242,7 +233,7 @@ private fun SimpleResults(items: List<Triple<String, String, String>>, none: Str
         return
     }
     Column(
-        Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState()),
+        Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         items.forEach { (title, detail, url) ->
@@ -260,17 +251,6 @@ private fun SimpleResults(items: List<Triple<String, String, String>>, none: Str
         }
     }
 }
-
-private val services = listOf(
-    "YouTube" to "https://www.youtube.com/results?search_query=",
-    "YouTube Music" to "https://music.youtube.com/search?q=",
-    "Spotify" to "https://open.spotify.com/search/",
-    "Apple Music" to "https://music.apple.com/us/search?term=",
-    "SoundCloud" to "https://soundcloud.com/search?q=",
-    "Deezer" to "https://www.deezer.com/search/",
-    "Bandcamp" to "https://bandcamp.com/search?q=",
-    "Lyrics" to "https://genius.com/search?q=",
-)
 
 /** Opens the service's own app if it is installed, else the browser; with neither, the in-app browser. */
 private fun openSong(context: android.content.Context, url: String) {

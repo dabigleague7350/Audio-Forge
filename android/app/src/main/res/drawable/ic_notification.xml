@@ -3,9 +3,12 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- Monochrome status-bar mark, the launcher icon's bubble rim and waveform. -->
-    <path android:pathData="M12,12m-10,0a10,10 0,1 1,20 0a10,10 0,1 1,-20 0"
-        android:strokeColor="#FFFFFFFF" android:strokeWidth="1.6" />
-    <path android:pathData="M7.2,11 L7.2,13 M9.6,9.6 L9.6,14.4 M12,7.6 L12,16.4 M14.4,9 L14.4,15 M16.8,10.4 L16.8,13.6"
-        android:strokeColor="#FFFFFFFF" android:strokeWidth="1.7" android:strokeLineCap="round" />
+    <!-- Compact monochrome music-disc mark for the status bar. -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M12,2.2a9.8,9.8 0,1 1,0 19.6a9.8,9.8 0,1 1,0 -19.6M12,4.3a7.7,7.7 0,1 0,0 15.4a7.7,7.7 0,1 0,0 -15.4" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M14.7,6.2v7.1a2.7,2.7 0,1 1,-1.7 -2.5V8.2l-4.1,0.9v5.2a2.7,2.7 0,1 1,-1.7 -2.5V7.8z" />
 </vector>

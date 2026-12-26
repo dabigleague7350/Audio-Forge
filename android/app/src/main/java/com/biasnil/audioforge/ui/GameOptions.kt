@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
 import com.biasnil.audioforge.audio.NoteMap
 import com.biasnil.audioforge.data.AppStore
 
@@ -30,19 +31,37 @@ import com.biasnil.audioforge.data.AppStore
  * menu always offer the same choices with the same names, and write the same settings.
  */
 internal object GameOptions {
-    val difficulty = listOf("Easy", "Normal", "Hard", "Extreme")
-    val focus = listOf("Melody", "Rhythm", "Mix", "Everything")
-    val approach = listOf("Slow", "Normal", "Fast", "Furious")
-    val density = listOf("Sparse", "Normal", "Dense", "Every")
+    @Composable
+    fun difficultyLabels(): List<String> = listOf(
+        stringResource(R.string.game_difficulty_easy),
+        stringResource(R.string.game_difficulty_normal),
+        stringResource(R.string.game_difficulty_hard),
+        stringResource(R.string.game_difficulty_extreme),
+    )
 
-    fun difficultyLines(mode: Int): List<String> = when (mode) {
-        0 -> listOf("Big targets, gentle movement", "Balanced size and movement", "More variation and challenge", "Small targets, no mercy")
-        1 -> listOf("Slow fall, calm lanes", "Quicker fall, any lane", "Fast fall, chords", "Fastest fall, dense chords")
-        else -> listOf("Long windows, relaxed chains", "Balanced chain spacing", "Tighter rhythm, quicker routes", "Tightest windows, fast sweeps")
-    }
-    val focusLines = listOf("The tune on top", "Drums and bass", "Every band, balanced", "Every part in full")
-    val approachLines = listOf("Most time to read", "The usual pace", "Less warning", "Barely any warning")
-    val densityLines = listOf("Fewer, clearer notes", "As detected", "More notes through", "Every detected note")
+    @Composable
+    fun focusLabels(): List<String> = listOf(
+        stringResource(R.string.game_focus_melody),
+        stringResource(R.string.game_focus_rhythm),
+        stringResource(R.string.game_focus_mix),
+        stringResource(R.string.game_focus_everything),
+    )
+
+    @Composable
+    fun approachLabels(): List<String> = listOf(
+        stringResource(R.string.game_approach_slow),
+        stringResource(R.string.game_difficulty_normal),
+        stringResource(R.string.game_approach_fast),
+        stringResource(R.string.game_approach_furious),
+    )
+
+    @Composable
+    fun densityLabels(): List<String> = listOf(
+        stringResource(R.string.game_density_sparse),
+        stringResource(R.string.game_difficulty_normal),
+        stringResource(R.string.game_density_dense),
+        stringResource(R.string.game_density_every),
+    )
 
     // Combo-based score multiplier ceilings by difficulty: Easy 3x, Normal 5x, Hard 7x, Extreme 10x.
     private val comboCaps = intArrayOf(50, 100, 150, 225)

@@ -46,6 +46,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -221,8 +222,12 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
     val playable = track != null && !track.isRadio && track.durationMs >= 20_000L
 
     var notes by remember(track?.uri) { mutableStateOf(track?.let { NoteMap.cached(it.uri) }) }
-    LaunchedEffect(track?.uri) {
-        if (playable && notes == null && track != null) notes = NoteMap.get(context, track.uri)
+    var analysisFinished by remember(track?.uri) { mutableStateOf(!playable || track?.let { NoteMap.cached(it.uri) } != null) }
+    LaunchedEffect(track?.uri, playable) {
+        if (playable && notes == null && track != null) {
+            notes = NoteMap.get(context, track.uri)
+        }
+        analysisFinished = true
         // The test song is listened to in the background, so its game starts at once when asked for.
         NoteMap.get(context, MinigamePreview.URI)
     }
@@ -399,8 +404,9 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
                 status = plan?.let { p ->
                     val tempo = notes?.bpm?.let { " \u00B7 %.0f BPM".format(it) }.orEmpty()
                     "${p.times.size - p.bomb.count { it }} bubbles$tempo"
-                } ?: "",
-                analysing = playable && notes == null,
+                } ?: if (analysisFinished && playable) context.getString(R.string.game_analysis_unavailable) else "",
+                analysing = playable && !analysisFinished,
+                startEnabled = notes != null,
                 onPlay = { playback.pause(); intro = true },
                 onTest = {
                     pendingTest = true
@@ -411,7 +417,7 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
             if (intro) {
                 androidx.compose.runtime.LaunchedEffect(playState.isPlaying) { if (playState.isPlaying) playback.pause() }
                 BackHandler { intro = false }
-                GameMenuCard(title = "Bubbles Orbit", intro = true, onStart = { startRun() }, onRestart = {}, onQuit = { intro = false })
+                GameMenuCard(title = stringResource(R.string.game_name_orbit), intro = true, onStart = { startRun() }, onRestart = {}, onQuit = { intro = false })
             } else {
                 BackHandler(onBack = onBack)
             }
@@ -428,6 +434,7 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
                             if (live.meter < 1f || hypot(at.x - size.width / 2f, at.y - size.height * CENTRE_Y) > reach) return false
                             live.novaUntil = playback.positionMs() + NOVA_MS
                             live.meter = 0f
+                            AeroSounds.play(AeroSounds.Kind.Power, 0.92f)
                             return true
                         }
                         val down = awaitFirstDown(requireUnconsumed = false)
@@ -457,6 +464,9 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
                 // Round 8: centred on the screen and a size smaller, so the whole orbit is in view at once.
                 val ringR = min(w, h) * 0.185f
                 val outer = hypot(w, h) * 0.5f + 60.dp.toPx()
+                // Reserve the status bar, controls and score strip. Notes begin drawing only after
+                // entering the playfield instead of passing translucently underneath the HUD.
+                val hudBottom = if (settings.beatShowHud) 184.dp.toPx() else 108.dp.toPx()
                 val gold = Color(0xFFFFE27A)
                 val ringColour = lerp(accent, Color.White, 0.55f)
                 val sinceHit = now - live.lastAt
@@ -576,40 +586,42 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
                             val fa = a + live.plan.swirl[i] * q * q
                             val p = Offset(c.x + cos(fa) * dist, c.y + sin(fa) * dist)
                             val r = baseR * (0.55f + 0.45f * (1f - q))
-                            if (live.plan.bomb[i]) {
-                                val hot = if (nova) gold else Color(0xFFFF4D6D)
-                                drawLine(hot.copy(alpha = 0.25f), onRing, p, strokeWidth = 1.5.dp.toPx())
-                                drawCircle(hot.copy(alpha = 0.7f), radius = 7.dp.toPx(), center = onRing, style = Stroke(2.dp.toPx()))
-                                drawCircle(hot.copy(alpha = 0.25f), radius = r * 1.5f, center = p)
-                                for (k in 0 until 8) {
-                                    val spike = k * TAU_F / 8f + now / 220f
-                                    drawLine(hot, p, Offset(p.x + cos(spike) * r * 1.35f, p.y + sin(spike) * r * 1.35f), strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round)
-                                }
-                                drawCircle(Color(0xFF1A0B12), radius = r * 0.78f, center = p)
-                                drawCircle(hot, radius = r * 0.30f, center = p)
-                                i++
-                                continue
-                            }
-                            val colour = when {
-                                live.plan.gold[i] -> gold
-                                speed -> Color(0xFF7DE7FF)
-                                else -> lerp(accent, Color.White, 0.25f)
-                            }
-                            // The spoke and its landing mark show where the next few bubbles will arrive.
-                            if (shownAhead < 4) {
-                                drawLine(colour.copy(alpha = 0.16f), onRing, p, strokeWidth = 1.5.dp.toPx())
-                                drawCircle(colour.copy(alpha = 0.30f + 0.5f * (1f - q)), radius = 4.dp.toPx() + 3.dp.toPx() * (1f - q), center = onRing)
-                                shownAhead++
-                            }
-                            drawCircle(colour.copy(alpha = 0.16f), radius = r, center = p)
-                            drawGlassBubble(p, r, now / 1000f, i * 0.17f)
-                            drawCircle(colour.copy(alpha = 0.95f), radius = r, center = p, style = Stroke(2.5.dp.toPx()))
-                            if (speed) {
-                                val s = r * 0.30f
-                                for (k in 0..1) {
-                                    val ox = p.x + (k - 0.5f) * s * 1.1f
-                                    drawLine(Color.White, Offset(ox - s * 0.5f, p.y - s), Offset(ox + s * 0.4f, p.y), strokeWidth = 2.dp.toPx())
-                                    drawLine(Color.White, Offset(ox + s * 0.4f, p.y), Offset(ox - s * 0.5f, p.y + s), strokeWidth = 2.dp.toPx())
+                            // Hide each whole note until it clears the HUD; its spoke is hidden with it.
+                            if (p.y - r >= hudBottom) {
+                                if (live.plan.bomb[i]) {
+                                    val hot = if (nova) gold else Color(0xFFFF4D6D)
+                                    drawLine(hot.copy(alpha = 0.25f), onRing, p, strokeWidth = 1.5.dp.toPx())
+                                    drawCircle(hot.copy(alpha = 0.7f), radius = 7.dp.toPx(), center = onRing, style = Stroke(2.dp.toPx()))
+                                    drawCircle(hot.copy(alpha = 0.25f), radius = r * 1.5f, center = p)
+                                    for (k in 0 until 8) {
+                                        val spike = k * TAU_F / 8f + now / 220f
+                                        drawLine(hot, p, Offset(p.x + cos(spike) * r * 1.35f, p.y + sin(spike) * r * 1.35f), strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round)
+                                    }
+                                    drawCircle(Color(0xFF1A0B12), radius = r * 0.78f, center = p)
+                                    drawCircle(hot, radius = r * 0.30f, center = p)
+                                } else {
+                                    val colour = when {
+                                        live.plan.gold[i] -> gold
+                                        speed -> Color(0xFF7DE7FF)
+                                        else -> lerp(accent, Color.White, 0.25f)
+                                    }
+                                    // The spoke and its landing mark show where the next few bubbles will arrive.
+                                    if (shownAhead < 4) {
+                                        drawLine(colour.copy(alpha = 0.16f), onRing, p, strokeWidth = 1.5.dp.toPx())
+                                        drawCircle(colour.copy(alpha = 0.30f + 0.5f * (1f - q)), radius = 4.dp.toPx() + 3.dp.toPx() * (1f - q), center = onRing)
+                                        shownAhead++
+                                    }
+                                    drawCircle(colour.copy(alpha = 0.16f), radius = r, center = p)
+                                    drawGlassBubble(p, r, now / 1000f, i * 0.17f)
+                                    drawCircle(colour.copy(alpha = 0.95f), radius = r, center = p, style = Stroke(2.5.dp.toPx()))
+                                    if (speed) {
+                                        val s = r * 0.30f
+                                        for (k in 0..1) {
+                                            val ox = p.x + (k - 0.5f) * s * 1.1f
+                                            drawLine(Color.White, Offset(ox - s * 0.5f, p.y - s), Offset(ox + s * 0.4f, p.y), strokeWidth = 2.dp.toPx())
+                                            drawLine(Color.White, Offset(ox + s * 0.4f, p.y), Offset(ox - s * 0.5f, p.y + s), strokeWidth = 2.dp.toPx())
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -649,11 +661,26 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
                 drawArc(Color.White.copy(alpha = 0.75f), startDeg + sweepDeg * 0.12f, sweepDeg * 0.76f, false, topLeft + Offset(2.dp.toPx(), 2.dp.toPx()), Size(box.width - 4.dp.toPx(), box.height - 4.dp.toPx()), style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
                 val handle = Offset(c.x + cos(live.aim) * ringR, c.y + sin(live.aim) * ringR)
                 drawCircle(Color.White, radius = 5.dp.toPx(), center = handle)
-                // Nova: a second shell opposite and a rainbow ring. The arc round the star is the meter.
+                // Nova: a warm glass halo and a second shell; the effect reads as one deliberate power-up,
+                // not a spinning rainbow ornament competing with the notes.
                 if (nova) {
-                    drawArc(gold, startDeg + 180f, sweepDeg, false, topLeft, box, style = Stroke(10.dp.toPx(), cap = StrokeCap.Round))
-                    val rainbow = listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)
-                    drawCircle(Brush.sweepGradient(rainbow, c), radius = ringR + 22.dp.toPx(), center = c, style = Stroke(4.dp.toPx()))
+                    val novaPulse = 0.5f + 0.5f * sin(now / 210f)
+                    val novaRadius = ringR + 20.dp.toPx() + novaPulse * 5.dp.toPx()
+                    drawCircle(
+                        Brush.radialGradient(
+                            0f to gold.copy(alpha = 0.20f + 0.06f * novaPulse),
+                            0.62f to gold.copy(alpha = 0.07f),
+                            1f to Color.Transparent,
+                            center = c,
+                            radius = novaRadius * 1.8f,
+                        ),
+                        radius = novaRadius * 1.8f,
+                        center = c,
+                    )
+                    drawArc(gold.copy(alpha = 0.92f), startDeg + 180f, sweepDeg, false, topLeft, box,
+                        style = Stroke(9.dp.toPx(), cap = StrokeCap.Round))
+                    drawCircle(gold.copy(alpha = 0.35f + 0.24f * novaPulse), radius = novaRadius,
+                        center = c, style = Stroke((1.8f + novaPulse).dp.toPx()))
                 }
                 val meterR = coreR * 2.35f
                 drawArc(gold, -90f, 360f * live.meter, false, Offset(c.x - meterR, c.y - meterR), Size(meterR * 2f, meterR * 2f), style = Stroke(4.dp.toPx(), cap = StrokeCap.Round))
@@ -697,7 +724,7 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
             }
             if (paused) {
                 GameMenuCard(
-                    title = "Bubbles Orbit",
+                    title = stringResource(R.string.game_name_orbit),
                     intro = false,
                     onStart = { paused = false; playback.play() },
                     onRestart = { startRun() },
@@ -712,7 +739,7 @@ fun BubbleOrbitPage(onBack: () -> Unit) {
                 CascadeResultCard(done, accent, onAgain = { result = null; phase = 0 }, onClose = onBack)
             } else {
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Too short to score", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.game_too_short), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     GameButton("Back", false, accent, onBack)
                 }
             }

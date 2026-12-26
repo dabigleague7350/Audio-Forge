@@ -142,14 +142,10 @@ fun GroupPage(title: String, tracks: List<Track>, onBack: () -> Unit, onOpenPage
     val state by playback.state.collectAsStateWithLifecycle()
     val albumPage = tracks.isNotEmpty() && tracks.all { it.album.equals(title, ignoreCase = true) }
 
-    // The album's own cover, softly blurred, fills the page behind everything (CoverBackdrop).
-    // Album pages keep the cover clean; other collection pages retain the interactive bubble field.
-    Box(Modifier.fillMaxSize().bubbleTaps(enabled = !albumPage)) {
-        if (!albumPage) {
-            CompositionLocalProvider(LocalBackdropAnimated provides true) {
-                BubbleField(Modifier.fillMaxSize())
-            }
-        }
+    // Album, artist and genre details all use their cover-backed page backdrop. Do not
+    // mount a second interactive bubble canvas over that artwork: the library owns the
+    // ambient field, and cover pages intentionally keep it hidden.
+    Box(Modifier.fillMaxSize().bubbleTaps(enabled = false)) {
         // (the album's blurred cover is the page backdrop at the root, faded in before the page slides)
         Scaffold(
             containerColor = androidx.compose.ui.graphics.Color.Transparent,

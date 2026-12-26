@@ -24,7 +24,7 @@ import kotlin.math.sin
 object AeroSounds {
     enum class Kind {
         PageOpen, PageClose, AlbumOpen, AlbumClose, SheetOpen, SheetClose, Tab, Tap, Dock,
-        HitPerfect, HitGood, HitOk, HitQuick, Miss, Fanfare, FanfareRare,
+        HitPerfect, HitGood, HitOk, HitQuick, Miss, Fanfare, FanfareRare, Power,
         Pop1, Pop2, Pop3,
     }
 
@@ -170,11 +170,11 @@ object AeroSounds {
             // The dock droplet, game hit cues and pops are synthesised locally.
             for (kind in listOf(
                 Kind.Dock,
-                Kind.HitPerfect, Kind.HitGood, Kind.HitOk, Kind.HitQuick, Kind.Miss,
+                Kind.HitPerfect, Kind.HitGood, Kind.HitOk, Kind.HitQuick, Kind.Miss, Kind.Power,
                 Kind.Pop1, Kind.Pop2, Kind.Pop3,
             )) {
                 try {
-                    val file = File(cacheDir, "aero_${kind.name}_v5.wav")
+                    val file = File(cacheDir, "aero_${kind.name}_v7.wav")
                     if (!file.exists()) file.writeBytes(wav(synth(kind)))
                     ids[kind] = p.load(file.absolutePath, 1)
                 } catch (_: Exception) {
@@ -278,6 +278,7 @@ object AeroSounds {
         Kind.HitOk -> marimbaHit(587.3, decay = 20.0, gain = HIT_PEAK * 0.76, sparkle = false)
         Kind.HitQuick -> marimbaHit(1318.5, decay = 22.0, gain = HIT_PEAK * 0.82, sparkle = true)
         Kind.Miss -> softMiss()
+        Kind.Power -> powerChime()
         Kind.Fanfare -> fanfare(rare = false)
         Kind.FanfareRare -> fanfare(rare = true)
         Kind.Pop1 -> bubblePop(0)
@@ -286,19 +287,20 @@ object AeroSounds {
         else -> droplet() // the rest are loaded from files, never synthesised
     }
 
-    /** A game hit: marimba body with a glassy fifth on top, and an optional sparkle a moment later. */
+    /** A warm glass-mallet hit with slightly inharmonic partials and a quiet, delayed high shimmer. */
     private fun marimbaHit(freq: Double, decay: Double, gain: Double, sparkle: Boolean): ShortArray {
-        val n = (RATE * 0.30).toInt()
+        val n = (RATE * 0.34).toInt()
         val out = DoubleArray(n)
         for (i in 0 until n) {
             val t = i.toDouble() / RATE
-            val env = (t / 0.003).coerceAtMost(1.0) * exp(-t * decay * 0.55)
-            var v = sin(2 * PI * freq * t) * 0.9 +
-                0.34 * sin(2 * PI * freq * 1.5 * t) * exp(-t * decay * 0.8) +
-                0.18 * sin(2 * PI * freq * 2.0 * t) * exp(-t * decay * 1.1)
-            if (sparkle && t > 0.045) {
-                val t2 = t - 0.045
-                v += 0.42 * sin(2 * PI * freq * 3.0 * t2) * exp(-t2 * decay)
+            val bend = 1.0 + 0.012 * exp(-t * 44.0)
+            val env = (t / 0.0025).coerceAtMost(1.0) * exp(-t * decay * 0.48)
+            var v = sin(2.0 * PI * freq * bend * t) * 0.78 +
+                0.28 * sin(2.0 * PI * freq * 2.04 * t) * exp(-t * decay * 0.72) +
+                0.11 * sin(2.0 * PI * freq * 3.91 * t) * exp(-t * decay * 1.08)
+            if (sparkle && t > 0.055) {
+                val u = t - 0.055
+                v += 0.24 * sin(2.0 * PI * freq * 4.98 * u) * exp(-u * 29.0)
             }
             out[i] = v * env
         }
@@ -341,15 +343,37 @@ object AeroSounds {
     }
 
     private fun softMiss(): ShortArray {
-        val n = (RATE * 0.20).toInt()
+        val n = (RATE * 0.24).toInt()
         val out = DoubleArray(n)
         var phase = 0.0
+        var phase2 = 0.0
         for (i in 0 until n) {
             val t = i.toDouble() / RATE
-            phase += 2.0 * PI * (200.0 - 80.0 * (t / 0.20)) / RATE
-            out[i] = sin(phase) * exp(-t * 14.0) * (1.0 - exp(-t * 1200.0))
+            val frequency = 290.0 - 115.0 * (t / 0.24)
+            phase += 2.0 * PI * frequency / RATE
+            phase2 += 2.0 * PI * (frequency * 1.49) / RATE
+            val env = exp(-t * 17.0) * (1.0 - exp(-t * 900.0))
+            out[i] = (sin(phase) * 0.72 + sin(phase2) * 0.16) * env
         }
-        return finish(out, 0.20)
+        return finish(out, 0.17)
+    }
+
+    /** A short, two-note glass lift for Orbit's Nova power; distinct from the rare-bubble fanfare. */
+    private fun powerChime(): ShortArray {
+        val n = (RATE * 0.78).toInt()
+        val out = DoubleArray(n)
+        val notes = listOf(523.25 to 0.0, 783.99 to 0.09, 1046.5 to 0.20)
+        for ((frequency, start) in notes) {
+            val first = (start * RATE).toInt()
+            var phase = 0.0
+            for (i in first until n) {
+                val t = (i - first).toDouble() / RATE
+                phase += 2.0 * PI * frequency * (1.0 + 0.018 * exp(-t * 30.0)) / RATE
+                val env = (t / 0.004).coerceAtMost(1.0) * exp(-t * 5.8)
+                out[i] += (sin(phase) + 0.18 * sin(phase * 2.76)) * env * 0.42
+            }
+        }
+        return finish(out, 0.32)
     }
 
     private fun brass(out: DoubleArray, freq: Double, start: Double, duration: Double, level: Double) {
@@ -422,20 +446,24 @@ object AeroSounds {
         return finish(withEcho(out), 0.62)
     }
 
-    /** A water droplet: a sine gliding up fast with a soft second partial and a quick decay. */
+    /** Two soft glass droplets, a fifth apart, with a short air transient and no rubbery pitch wobble. */
     private fun droplet(): ShortArray {
-        val n = (RATE * 0.22).toInt()
-        val out = ShortArray(n)
-        var phase = 0.0
-        for (i in 0 until n) {
-            val t = i.toDouble() / RATE
-            val freq = 520.0 + 900.0 * (1.0 - exp(-t * 55.0))
-            phase += 2.0 * PI * freq / RATE
-            val env = exp(-t * 22.0) * (1.0 - exp(-t * 900.0))
-            val v = (sin(phase) + 0.35 * sin(2.0 * phase)) * env * 0.5
-            out[i] = (v.coerceIn(-1.0, 1.0) * Short.MAX_VALUE).toInt().toShort()
+        val n = (RATE * 0.26).toInt()
+        val out = DoubleArray(n)
+        val tones = listOf(660.0 to 0.0, 990.0 to 0.055)
+        for ((base, start) in tones) {
+            var phase = 0.0
+            val startSample = (start * RATE).toInt()
+            for (i in startSample until n) {
+                val t = (i - startSample).toDouble() / RATE
+                val freq = base * (1.0 + 0.06 * exp(-t * 36.0))
+                phase += 2.0 * PI * freq / RATE
+                val env = exp(-t * 20.0) * (1.0 - exp(-t * 1000.0))
+                val body = sin(phase) + 0.16 * sin(phase * 2.76)
+                out[i] += body * env * if (start == 0.0) 0.62 else 0.34
+            }
         }
-        return out
+        return finish(out, 0.34)
     }
 
     private fun withEcho(dry: DoubleArray): DoubleArray {

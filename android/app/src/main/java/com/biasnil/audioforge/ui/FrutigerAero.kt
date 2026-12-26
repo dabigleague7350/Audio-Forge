@@ -400,13 +400,13 @@ fun FrutigerAeroBackground(
     veil: Color = Color.Black.copy(alpha = 0.12f),
     /** The accent chosen in Settings > Appearance (a custom colour, or the playing cover's); the sky takes some of it. */
     tint: Color? = null,
-    /** Disable embedded bubbles when the shared interactive field is drawn above this underlay. */
+    /** Suppress the legacy field when this artwork is a frozen underlay beneath the shared field. */
     showBubbles: Boolean = true,
-    /** Disable duplicate touch reactions when used as a frozen underlay. */
+    /** Suppress duplicate tap ripples when this artwork is only a decorative underlay. */
     showTouchEffects: Boolean = true,
-    /** Keep the dark readability wash on by default; disable it for a rich underlay. */
+    /** Keep the normal readability wash, except when the artwork is used as a rich underlay. */
     dimBackground: Boolean = true,
-    /** Avoid starting a second touch timer for a decorative underlay. */
+    /** Do not start a second touch observer for a decorative underlay. */
     listenToTouch: Boolean = true,
 ) {
     val bubbles = AERO_BUBBLES

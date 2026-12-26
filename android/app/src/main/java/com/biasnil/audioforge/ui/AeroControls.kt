@@ -1,9 +1,8 @@
 package com.biasnil.audioforge.ui
 
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -58,11 +57,10 @@ fun Switch(
     val accent = MaterialTheme.colorScheme.primary
     val progress by animateFloatAsState(
         targetValue = if (checked) 1f else 0f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
-        label = "cartoonSwitch",
+        animationSpec = tween(durationMillis = MotionTokens.feedbackMs, easing = MotionTokens.softLanding),
+        label = "glassSwitch",
     )
     val track = RoundedCornerShape(50)
-    val ink = Color(0xFF274060)
     Box(
         modifier
             .size(width = 60.dp, height = 34.dp)
@@ -85,28 +83,27 @@ fun Switch(
                 }
             ),
     ) {
-        // A round face that smiles when the switch is on.
+        // A simple glass orb moves with the switch state.
         Box(
             Modifier
                 .padding(4.dp)
                 .offset(x = 26.dp * progress)
                 .size(26.dp)
                 .clip(CircleShape)
-                .background(Color.White)
+                .background(Brush.linearGradient(listOf(Color.White, Color(0xFFDCEAF5))))
                 .drawBehind {
                     val w = size.width
-                    drawCircle(ink, w * 0.08f, androidx.compose.ui.geometry.Offset(w * 0.35f, w * 0.38f))
-                    drawCircle(ink, w * 0.08f, androidx.compose.ui.geometry.Offset(w * 0.65f, w * 0.38f))
-                    if (checked) {
-                        drawArc(
-                            ink, 20f, 140f, false,
-                            topLeft = androidx.compose.ui.geometry.Offset(w * 0.28f, w * 0.38f),
-                            size = androidx.compose.ui.geometry.Size(w * 0.44f, w * 0.36f),
-                            style = androidx.compose.ui.graphics.drawscope.Stroke(w * 0.08f),
-                        )
-                    } else {
-                        drawLine(ink, androidx.compose.ui.geometry.Offset(w * 0.36f, w * 0.68f), androidx.compose.ui.geometry.Offset(w * 0.64f, w * 0.68f), w * 0.08f)
-                    }
+                    // A restrained glass highlight, not a face or status glyph.
+                    drawOval(
+                        Color.White.copy(alpha = 0.92f),
+                        topLeft = androidx.compose.ui.geometry.Offset(w * 0.22f, w * 0.12f),
+                        size = androidx.compose.ui.geometry.Size(w * 0.48f, w * 0.16f),
+                    )
+                    drawCircle(
+                        Color.White.copy(alpha = 0.34f),
+                        radius = w * 0.07f,
+                        center = androidx.compose.ui.geometry.Offset(w * 0.30f, w * 0.68f),
+                    )
                 }
         )
     }

@@ -47,8 +47,10 @@ fun BeatGamePage(onBack: () -> Unit, onOpenTiles: () -> Unit, onCloseAll: () -> 
     val playable = current != null && !current.isRadio && current.durationMs >= 20_000L
     val shown = if (playable) current else null
     var notes by remember(shown?.uri) { mutableStateOf(shown?.let { NoteMap.cached(it.uri) }) }
+    var analysisFinished by remember(shown?.uri) { mutableStateOf(shown == null || shown.let { NoteMap.cached(it.uri) } != null) }
     LaunchedEffect(shown?.uri) {
         if (shown != null && notes == null) notes = NoteMap.get(appContext, shown.uri)
+        analysisFinished = true
         NoteMap.get(appContext, MinigamePreview.URI)
     }
     val status = remember(notes, settings.beatTuneFocus, settings.beatDensity) {
@@ -90,8 +92,9 @@ fun BeatGamePage(onBack: () -> Unit, onOpenTiles: () -> Unit, onCloseAll: () -> 
             songTitle = shown?.title.orEmpty(),
             songArtist = shown?.artist.orEmpty(),
             playable = playable,
-            status = status,
-            analysing = shown != null && notes == null,
+            status = if (shown != null && analysisFinished && notes == null) context.getString(R.string.game_analysis_test_fallback) else status,
+            analysing = shown != null && !analysisFinished,
+            startEnabled = notes != null,
             onPlay = { begin(useOwnMusic = true) },
             onTest = { begin(useOwnMusic = false) },
             onBack = onBack,

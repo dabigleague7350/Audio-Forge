@@ -81,8 +81,68 @@ class MediaStoreSource(private val resolver: ContentResolver) {
                 )
             }
         }
-        return tracks
+        // Android 10 does not expose AudioColumns.GENRE in the audio media projection.
+        // The Genres provider is available on the app's full supported range (API 29+),
+        // and maps the embedded file genre tag to its audio row without opening each file.
+        val audioIdsMissingGenre = tracks.asSequence()
+            .filter { it.genre.isBlank() }
+            .mapNotNull { audioId(it.uri) }
+            .toSet()
+        val genreByAudioId = queryGenreMembers(audioIdsMissingGenre)
+        return tracks.map { track ->
+            if (track.genre.isNotBlank()) track else {
+                val genre = audioId(track.uri)?.let(genreByAudioId::get).orEmpty()
+                if (genre.isBlank()) track else track.copy(genre = genre)
+            }
+        }
     }
+
+    private fun queryGenreMembers(audioIds: Set<Long>): Map<Long, String> {
+        if (audioIds.isEmpty()) return emptyMap()
+        val names = LinkedHashMap<Long, LinkedHashSet<String>>()
+        return try {
+            val genresUri = MediaStore.Audio.Genres.getContentUri(MediaStore.VOLUME_EXTERNAL)
+            resolver.query(
+                genresUri,
+                arrayOf(MediaStore.Audio.Genres._ID, MediaStore.Audio.Genres.NAME),
+                null,
+                null,
+                null,
+            )?.use { genres ->
+                val genreIdColumn = genres.getColumnIndexOrThrow(MediaStore.Audio.Genres._ID)
+                val genreNameColumn = genres.getColumnIndexOrThrow(MediaStore.Audio.Genres.NAME)
+                while (genres.moveToNext()) {
+                    val genreId = genres.getLong(genreIdColumn)
+                    val genreName = genres.getString(genreNameColumn).cleanTag()
+                    if (genreName.isBlank()) continue
+                    val membersUri = MediaStore.Audio.Genres.Members.getContentUri(MediaStore.VOLUME_EXTERNAL, genreId)
+                    resolver.query(
+                        membersUri,
+                        arrayOf(MediaStore.Audio.Genres.Members.AUDIO_ID),
+                        null,
+                        null,
+                        null,
+                    )?.use { members ->
+                        val audioIdColumn = members.getColumnIndexOrThrow(MediaStore.Audio.Genres.Members.AUDIO_ID)
+                        while (members.moveToNext()) {
+                            val audioId = members.getLong(audioIdColumn)
+                            if (audioId in audioIds) names.getOrPut(audioId) { linkedSetOf() }.add(genreName)
+                        }
+                    }
+                }
+            }
+            names.mapValues { (_, values) -> values.joinToString(", ") }
+        } catch (_: SecurityException) {
+            emptyMap()
+        } catch (_: IllegalArgumentException) {
+            // Some OEM media providers do not implement the genre members URI consistently.
+            emptyMap()
+        } catch (_: RuntimeException) {
+            emptyMap()
+        }
+    }
+
+    private fun audioId(uri: String): Long? = uri.substringAfterLast('/').toLongOrNull()
 }
 
 /** "<volume>|<relative path>/" -- see Track.folderKey. */
