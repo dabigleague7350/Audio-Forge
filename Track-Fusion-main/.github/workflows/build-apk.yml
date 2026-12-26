@@ -1,0 +1,97 @@
+name: Build APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: "release = smooth and fast (default), debug = fallback if release fails"
+        type: choice
+        options:
+          - release
+          - debug
+        default: release
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # If patch.zip is in the repo root, unpack it over the project and save the result.
+      - name: Apply patch.zip
+        run: |
+          if [ -f patch.zip ]; then
+            unzip -o patch.zip
+            rm patch.zip
+            git config user.name "github-actions"
+            git config user.email "actions@users.noreply.github.com"
+            git add -A
+            git commit -m "Android 10 port" || true
+            git push || true
+          fi
+
+      # If cleanup_unused.sh is in the repo root, run it once and commit the removals.
+      - name: Run pending cleanup script
+        run: |
+          if [ -f cleanup_unused.sh ]; then
+            sh cleanup_unused.sh
+            rm -f cleanup_unused.sh
+            git config user.name "github-actions"
+            git config user.email "actions@users.noreply.github.com"
+            git add -A
+            git commit -m "Deep clean unused assets, docs, and non-Android targets" || true
+            git push || true
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      # The runner already ships the Android SDK; just accept its licenses so
+      # Gradle can download any missing platform (e.g. API 36) by itself.
+      - name: Accept Android SDK licenses
+        run: |
+          SDKM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -1)
+          yes | "$SDKM" --licenses > /dev/null || true
+
+      - name: Build APK
+        working-directory: android
+        shell: bash
+        run: |
+          set -o pipefail
+          chmod +x gradlew
+          if [ "${{ inputs.variant }}" = "debug" ]; then
+            ./gradlew assembleGithubDebug --no-daemon --console=plain 2>&1 | tee /tmp/build.log
+          else
+            ./gradlew assembleGithubRelease --no-daemon --console=plain 2>&1 | tee /tmp/build.log
+          fi
+
+      # When the build fails, the error lines are posted on the pull request (the run log itself is
+      # only downloadable from a browser). Harmless on a branch with no pull request.
+      - name: Report build errors
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -f /tmp/build.log ]; then
+            tail -c 52000 /tmp/build.log > /tmp/tail.txt
+            { echo '```'; cat /tmp/tail.txt; echo '```'; } > /tmp/body.txt
+            PR=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$GITHUB_REF_NAME" --json number --jq '.[0].number')
+            if [ -n "$PR" ] && [ "$PR" != "null" ]; then
+              gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file /tmp/body.txt || true
+            fi
+            # And as a commit comment: it is readable from anywhere, while the run log itself sits on
+            # blob storage that some clients cannot reach.
+            gh api -X POST "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/comments" \
+              -F body=@/tmp/body.txt > /dev/null || true
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TrackFusion-android10-${{ inputs.variant || 'release' }}
+          path: android/app/build/outputs/apk/github/${{ inputs.variant || 'release' }}/*.apk

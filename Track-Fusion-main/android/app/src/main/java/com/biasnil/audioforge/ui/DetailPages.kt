@@ -1,0 +1,697 @@
+package com.biasnil.audioforge.ui
+
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.zIndex
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.biasnil.audioforge.R
+import com.biasnil.audioforge.data.Track
+import com.biasnil.audioforge.data.TrackSort
+import com.biasnil.audioforge.data.searchTracks
+import com.biasnil.audioforge.data.sortTracks
+
+/** Play next / Add to queue for a whole album, artist or playlist. */
+@Composable
+private fun QueueMenuItems(tracks: List<Track>, close: () -> Unit) {
+    val trackActions = LocalTrackActions.current
+    DropdownMenuItem(
+        text = { Text(stringResource(R.string.queue_play_next)) },
+        enabled = tracks.isNotEmpty(),
+        onClick = {
+            close()
+            trackActions.playNext(tracks)
+        },
+    )
+    DropdownMenuItem(
+        text = { Text(stringResource(R.string.queue_add)) },
+        enabled = tracks.isNotEmpty(),
+        onClick = {
+            close()
+            trackActions.addToQueue(tracks)
+        },
+    )
+}
+
+/**
+ * The album's cover, big, in the cover's own shape (square, 4:3, 16:9, tall...): never
+ * cropped to a square.
+ */
+@Composable
+private fun AlbumCover(track: Track) {
+    val cover by rememberCoverArt(track, decodeSize = 520.dp)
+    val picture = cover
+    // The picture's true shape (square, 4:3, 16:9, 21:9, tall...). Only absurd strips are limited.
+    val ratio = if (picture != null) {
+        (picture.width.toFloat() / picture.height.coerceAtLeast(1).toFloat()).coerceIn(0.4f, 3f)
+    } else 1f
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        // As wide as the album page; a tall (portrait) cover is limited in height instead so the
+        // songs stay in reach, and keeps its shape by narrowing.
+        val maxHeight = maxWidth * 1.25f
+        val width = if (maxWidth / ratio > maxHeight) maxHeight * ratio else maxWidth
+        // Round 11: rounder, so the sleeve reads as a card rather than a cropped rectangle.
+        val shape = RoundedCornerShape(28.dp)
+        Box(
+            Modifier
+                .size(width, width / ratio)
+                .shadow(16.dp, shape)
+                .clip(shape)
+        ) {
+            if (picture != null) {
+                androidx.compose.foundation.Image(
+                    bitmap = picture.asImageBitmap(),
+                    contentDescription = null,
+                    // The box already has the picture's shape, so Fit shows all of it (Crop only hid the
+                    // edges of covers outside the old 0.5..2 range).
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                CoverImage(track, decodeSize = 200.dp, modifier = Modifier.fillMaxSize())
+            }
+        }
+    }
+}
+
+/**
+ * An album's, artist's or genre's songs (the iOS SongCollectionView): a
+ * cover header with Play and Shuffle, then the songs. Tapping one plays the
+ * group from there.
+ */
+@Composable
+fun GroupPage(title: String, tracks: List<Track>, onBack: () -> Unit, onOpenPage: (Page) -> Unit, icon: androidx.compose.ui.graphics.vector.ImageVector = AppIcons.MusicNote) {
+    val container = LocalAppContainer.current
+    val playback = container.playback
+    val settings by container.store.settings.collectAsStateWithLifecycle()
+    val trackActions = LocalTrackActions.current
+    val state by playback.state.collectAsStateWithLifecycle()
+    val albumPage = tracks.isNotEmpty() && tracks.all { it.album.equals(title, ignoreCase = true) }
+
+    // The album's own cover, softly blurred, fills the page behind everything (CoverBackdrop).
+    // Album pages keep the cover clean; other collection pages retain the interactive bubble field.
+    Box(Modifier.fillMaxSize().bubbleTaps(enabled = !albumPage)) {
+        if (!albumPage) {
+            CompositionLocalProvider(LocalBackdropAnimated provides true) {
+                BubbleField(Modifier.fillMaxSize())
+            }
+        }
+        // (the album's blurred cover is the page backdrop at the root, faded in before the page slides)
+        Scaffold(
+            containerColor = androidx.compose.ui.graphics.Color.Transparent,
+            topBar = {
+                DetailTopBar(title, onBack, transparent = true, icon = icon) {
+                    OverflowMenu { close -> QueueMenuItems(tracks, close) }
+                }
+            },
+            bottomBar = {
+                MiniPlayerBar(
+                    state = state,
+                    onOpenNowPlaying = { onOpenPage(Page.NowPlaying) },
+                    modifier = Modifier.navigationBarsPadding(),
+                )
+            },
+        ) { innerPadding ->
+            if (tracks.isEmpty()) {
+                // e.g. the group's last track was retagged or its folder removed
+                LaunchedEffect(Unit) { onBack() }
+                return@Scaffold
+            }
+            val rows = remember(tracks) { albumRows(tracks) }
+            LazyColumn(Modifier.padding(innerPadding)) {
+                item(key = "header") {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        AlbumCover(tracks.firstOrNull { it.folderCoverUri != null } ?: tracks.first())
+                        Spacer(Modifier.height(10.dp))
+                        // Round 10: the album says more about itself than a song count -- who made it, what
+                        // it is, when, and how many discs it runs to -- and it ends on the cover's own five
+                        // colours, read off the artwork, so every album gets a header of its own.
+                        val lead = tracks.first()
+                        if (lead.artist.isNotBlank() && !lead.artist.equals(title, ignoreCase = true)) {
+                            Text(
+                                text = lead.artist,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                        val facts = remember(tracks) { albumFacts(tracks) }
+                        if (facts.isNotEmpty()) {
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = facts,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = pluralStringResource(R.plurals.song_count, tracks.size, tracks.size),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        // Albums also get Love (every song on it) and Add to playlist, at the two ends.
+                        val stats by container.songData.stats.collectAsStateWithLifecycle()
+                        val loved = albumPage && tracks.all { stats[it.uri]?.favorite == true }
+                        PlayShuffleButtons(
+                            onPlay = { playback.playQueue(tracks, 0, from = title) },
+                            onShuffle = { playback.playShuffled(tracks, from = title) },
+                            onQueue = { trackActions.addToQueue(tracks) },
+                            loved = loved,
+                            onLove = if (albumPage) {
+                                { container.songData.setFavorite(tracks.map { it.uri }, !loved) }
+                            } else null,
+                            onAddToPlaylist = if (albumPage) {
+                                { trackActions.addToPlaylist(tracks) }
+                            } else null,
+                        )
+                    }
+                }
+                // Round 10: a boxed set is one album with two (or five) discs, and it used to arrive as one
+                // long list numbered 1..n twice over, which read like a mistake. Discs with more than one
+                // disc in the file tags are grouped under a small "CD 1 / CD 2" header, and each disc's
+                // songs count from 1 again, the way the sleeve prints them.
+                items(rows, key = { row -> row.key }) { row ->
+                    when (row) {
+                        is AlbumRow.Disc -> DiscHeader(row.disc, row.count, row.durationMs)
+                        is AlbumRow.Song -> TrackRow(
+                            track = row.track,
+                            isCurrent = row.track.uri == state.current?.uri,
+                            onClick = { playback.playQueue(tracks, row.index, from = title) },
+                            onLongClick = { trackActions.showMenu(row.track) },
+                            large = true,
+                            number = if (UiPrefs.showTrackNumbers) row.number.takeIf { it > 0 } else null,
+                            albumNumber = row.number,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * One playlist, like the iOS PlaylistDetailView: its cover (tap to change),
+ * Play / Shuffle, then the songs -- drag the handle to reorder, ✕ to
+ * remove. A song that's no longer in the library stays listed (so it can be
+ * removed). ⋯ has queueing, the cover, .m3u export, rename and delete.
+ */
+@Composable
+fun PlaylistPage(playlistId: String, onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
+    val container = LocalAppContainer.current
+    val settings by container.store.settings.collectAsStateWithLifecycle()
+    val libraryTracks by container.library.tracks.collectAsStateWithLifecycle()
+    val state by container.playback.state.collectAsStateWithLifecycle()
+    val trackActions = LocalTrackActions.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val changeCover = rememberPlaylistCoverPicker()
+    var confirmingDelete by rememberSaveable { mutableStateOf(false) }
+    var renaming by rememberSaveable { mutableStateOf(false) }
+
+    val playlist = settings.playlists.firstOrNull { it.id == playlistId }
+    if (playlist == null) {
+        LaunchedEffect(Unit) { onBack() } // deleted
+        return
+    }
+    // Each entry keyed by URI + which copy of it this is, so reordering keeps identities.
+    val entries = remember(playlist.trackUris, libraryTracks) {
+        val seen = HashMap<String, Int>()
+        playlist.trackUris.map { uri ->
+            val copy = seen.merge(uri, 1, Int::plus) ?: 1
+            PlaylistRow("$uri#$copy", uri, container.library.trackFor(uri))
+        }
+    }
+    val playable = remember(entries) { entries.mapNotNull { it.track } }
+    val listState = rememberLazyListState()
+    val reorder = remember(listState) { ReorderState<PlaylistRow>(listState) { it.key } }
+    LaunchedEffect(playlist.trackUris) { reorder.clear() }
+    val latestEntries = rememberUpdatedState(entries)
+    val shown = reorder.order ?: entries
+
+    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("audio/x-mpegurl")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            try {
+                container.library.exportM3u(playable, uri)
+                trackActions.showMessage(context.getString(R.string.m3u_exported, playlist.name))
+            } catch (e: Exception) {
+                trackActions.showMessage(context.getString(R.string.m3u_export_failed))
+            }
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            DetailTopBar(playlist.name, onBack) {
+                IconButton(onClick = { onOpenPage(Page.AddTracks(playlistId)) }) {
+                    Icon(AppIcons.Add, contentDescription = stringResource(R.string.playlist_add_tracks))
+                }
+                PlaylistMenu(
+                    playable = playable,
+                    hasOwnCover = playlist.coverFile != null,
+                    onChangeCover = { changeCover(playlistId) },
+                    onUseAlbumCovers = { container.library.removePlaylistCover(playlistId) },
+                    onExport = { export.launch(playlist.name.replace('/', '-') + ".m3u8") },
+                    onRename = { renaming = true },
+                    onDelete = { confirmingDelete = true },
+                )
+            }
+        },
+        bottomBar = {
+            MiniPlayerBar(
+                state = state,
+                onOpenNowPlaying = { onOpenPage(Page.NowPlaying) },
+                modifier = Modifier.navigationBarsPadding(),
+            )
+        },
+    ) { innerPadding ->
+        LazyColumn(state = listState, modifier = Modifier.padding(innerPadding)) {
+            item(key = "header") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    PlaylistCover(
+                        playlist = playlist,
+                        tracks = playable,
+                        size = 200.dp,
+                        modifier = Modifier
+                            .shadow(12.dp, RoundedCornerShape(10.dp))
+                            .clickable { changeCover(playlistId) },
+                    )
+                    if (playable.isNotEmpty()) {
+                        Spacer(Modifier.height(16.dp))
+                        PlayShuffleButtons(
+                            onPlay = { container.playback.playQueue(playable, 0, from = playlist.name) },
+                            onShuffle = { container.playback.playShuffled(playable, from = playlist.name) },
+                        )
+                    }
+                }
+            }
+            if (entries.isEmpty()) {
+                item(key = "empty") {
+                    CenteredText(
+                        stringResource(R.string.playlist_is_empty),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                    )
+                }
+            }
+            itemsIndexed(shown, key = { _, row -> row.key }) { index, row ->
+                val dragged = row.key == reorder.draggedKey
+                val rowModifier = if (dragged) {
+                    Modifier
+                        .zIndex(1f)
+                        .graphicsLayer { translationY = reorder.offset }
+                        .shadow(8.dp)
+                        .background(MaterialTheme.colorScheme.background)
+                } else {
+                    Modifier.animateItem()
+                }
+                val trailing: @Composable () -> Unit = {
+                    RemoveAndDragControls(
+                        onRemove = {
+                            val position = entries.indexOfFirst { it.key == row.key }
+                            if (position >= 0) container.library.removeFromPlaylist(playlistId, position)
+                        },
+                        dragHandle = reorder.handleModifier(row.key, { latestEntries.value }) { moved ->
+                            container.library.setPlaylistUris(playlistId, moved.map { it.uri })
+                        },
+                    )
+                }
+                val track = row.track
+                if (track != null) {
+                    TrackRow(
+                        track = track,
+                        isCurrent = track.uri == state.current?.uri,
+                        // Queue = the playlist's playable tracks, starting at this one.
+                        // (counted by position, so a song that's in the playlist twice starts from this copy)
+                        onClick = {
+                            container.playback.playQueue(
+                                playable,
+                                shown.take(index).count { it.track != null },
+                                from = playlist.name,
+                            )
+                        },
+                        onLongClick = { trackActions.showMenu(track) },
+                        trailing = trailing,
+                        modifier = rowModifier,
+                    )
+                } else {
+                    ListItem(
+                        colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                        headlineContent = {
+                            Text(
+                                text = unavailableTrackLabel(row.uri),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                        supportingContent = { Text(stringResource(R.string.playlist_track_unavailable)) },
+                        trailingContent = trailing,
+                        modifier = rowModifier,
+                    )
+                }
+            }
+        }
+    }
+
+    if (renaming) {
+        NameDialog(
+            title = stringResource(R.string.playlist_rename),
+            initial = playlist.name,
+            confirm = stringResource(R.string.save),
+            onDismiss = { renaming = false },
+            onConfirm = { name ->
+                renaming = false
+                container.library.renamePlaylist(playlistId, name)
+            },
+        )
+    }
+    if (confirmingDelete) {
+        ConfirmDeletePlaylist(playlist.name, onDismiss = { confirmingDelete = false }) {
+            confirmingDelete = false
+            container.library.deletePlaylist(playlistId) // the page then closes itself
+        }
+    }
+}
+
+/** A playlist page's ⋮ menu: queueing, the cover, .m3u export, rename and delete. */
+@Composable
+private fun PlaylistMenu(
+    playable: List<Track>,
+    hasOwnCover: Boolean,
+    onChangeCover: () -> Unit,
+    onUseAlbumCovers: () -> Unit,
+    onExport: () -> Unit,
+    onRename: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    OverflowMenu { close ->
+        QueueMenuItems(playable, close)
+        HorizontalDivider()
+        DropdownMenuItem(text = { Text(stringResource(R.string.cover_change)) }, onClick = {
+            close()
+            onChangeCover()
+        })
+        if (hasOwnCover) {
+            DropdownMenuItem(text = { Text(stringResource(R.string.playlist_use_album_covers)) }, onClick = {
+                close()
+                onUseAlbumCovers()
+            })
+        }
+        DropdownMenuItem(text = { Text(stringResource(R.string.m3u_export)) }, enabled = playable.isNotEmpty(), onClick = {
+            close()
+            onExport()
+        })
+        DropdownMenuItem(text = { Text(stringResource(R.string.rename)) }, onClick = {
+            close()
+            onRename()
+        })
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.playlist_delete), color = MaterialTheme.colorScheme.error) },
+            onClick = {
+                close()
+                onDelete()
+            },
+        )
+    }
+}
+
+/** A playlist row's ✕ (remove) button and drag handle; [dragHandle] comes from [ReorderState.handleModifier]. */
+@Composable
+private fun RemoveAndDragControls(onRemove: () -> Unit, dragHandle: Modifier) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onRemove, modifier = Modifier.size(36.dp)) {
+            Icon(AppIcons.Close, contentDescription = stringResource(R.string.remove), modifier = Modifier.size(18.dp))
+        }
+        Icon(
+            imageVector = AppIcons.DragHandle,
+            contentDescription = stringResource(R.string.queue_reorder),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .size(40.dp)
+                .padding(8.dp)
+                .then(dragHandle),
+        )
+    }
+}
+
+/** One playlist entry: [key] is unique even when a song is in the playlist twice. */
+private data class PlaylistRow(val key: String, val uri: String, val track: Track?)
+
+/** Every library track not already in the playlist, with checkboxes -- the desktop's "Add Tracks..." picker. */
+@Composable
+fun AddTracksPage(playlistId: String, onBack: () -> Unit) {
+    val container = LocalAppContainer.current
+    val settings by container.store.settings.collectAsStateWithLifecycle()
+    val libraryTracks by container.library.tracks.collectAsStateWithLifecycle()
+    var query by rememberSaveable { mutableStateOf("") }
+    var selected by rememberSaveable { mutableStateOf(listOf<String>()) }
+
+    val playlist = settings.playlists.firstOrNull { it.id == playlistId }
+    if (playlist == null) {
+        LaunchedEffect(Unit) { onBack() }
+        return
+    }
+    val groups by container.library.groups.collectAsStateWithLifecycle()
+    val alreadyIn = remember(playlist.trackUris) { playlist.trackUris.toSet() }
+    val shown = rememberInBackground(groups, alreadyIn, query, debounceMs = if (query.isBlank()) 0 else SEARCH_DELAY_MS) {
+        searchTracks(groups.byTitle.filter { it.uri !in alreadyIn }, query)
+    }.orEmpty()
+
+    Scaffold(
+        topBar = {
+            DetailTopBar(stringResource(R.string.playlist_add_to, playlist.name), onBack) {
+                TextButton(
+                    enabled = selected.isNotEmpty(),
+                    onClick = {
+                        // Added in list order, not tap order.
+                        val chosen = selected.toSet()
+                        container.library.addToPlaylist(playlistId, groups.byTitle.map { it.uri }.filter { it in chosen })
+                        onBack()
+                    },
+                ) { Text(stringResource(R.string.playlist_add_count, selected.size)) }
+            }
+        },
+    ) { innerPadding ->
+        Column(Modifier.padding(innerPadding)) {
+            SearchField(
+                query = query,
+                onQueryChange = { query = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+            if (groups.ready && shown.isEmpty() && query.isBlank()) {
+                Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+                    CenteredText(stringResource(R.string.playlist_nothing_to_add))
+                }
+            }
+            LazyColumn {
+                itemsIndexed(shown, key = { _, track -> track.uri }) { _, track ->
+                    val checked = track.uri in selected
+                    ListItem(
+                        colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                        leadingContent = { Checkbox(checked = checked, onCheckedChange = null) },
+                        headlineContent = { Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        supportingContent = { Text(trackSubtitle(track), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        modifier = Modifier.clickable {
+                            selected = if (checked) selected - track.uri else selected + track.uri
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** A readable name for a playlist entry whose file isn't in the library any more. */
+@Composable
+private fun unavailableTrackLabel(uri: String): String {
+    // Document URIs end in e.g. "primary:Music/Song.mp3"; MediaStore ones in a numeric id.
+    val name = Uri.parse(uri).lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':')
+    return if (name != null && '.' in name) name else stringResource(R.string.playlist_unknown_track)
+}
+
+/**
+ * One line of an album's song list: a disc header, or a song with the number it is played as (its own
+ * track number, or its place on the disc when the tags do not carry one).
+ */
+internal sealed class AlbumRow {
+    abstract val key: String
+
+    data class Disc(val disc: Int, val count: Int, val durationMs: Long) : AlbumRow() {
+        override val key: String get() = "disc-$disc"
+    }
+
+    data class Song(val index: Int, val track: Track, val number: Int) : AlbumRow() {
+        override val key: String get() = "song-${track.uri}"
+    }
+}
+
+/**
+ * The album's songs as rows. A single-disc album is a plain list; a multi-disc one gets a header before
+ * each disc and numbers its songs from one again -- unless the tags carry no track numbers at all, in
+ * which case nobody has told us where the discs break and the list stays as it is.
+ */
+internal fun albumRows(tracks: List<Track>): List<AlbumRow> {
+    val discs = tracks.map { it.trackNumber / 1000 }.distinct()
+    if (discs.size <= 1) {
+        return tracks.mapIndexed { index, track ->
+            val tagged = track.trackNumber % 1000
+            AlbumRow.Song(index, track, if (tagged > 0) tagged else index + 1)
+        }
+    }
+    val out = ArrayList<AlbumRow>(tracks.size + discs.size)
+    var headerIndex = -1
+    var current = Int.MIN_VALUE
+    var onDisc = 0
+    var discStart = 0
+    tracks.forEachIndexed { index, track ->
+        val disc = track.trackNumber / 1000
+        if (disc != current) {
+            if (headerIndex >= 0) {
+                out[headerIndex] = AlbumRow.Disc(
+                    disc = current,
+                    count = index - discStart,
+                    durationMs = tracks.subList(discStart, index).sumOf { it.durationMs },
+                )
+            }
+            current = disc
+            onDisc = 0
+            discStart = index
+            out += AlbumRow.Disc(disc, 0, 0L)
+            headerIndex = out.lastIndex
+        }
+        onDisc++
+        val tagged = track.trackNumber % 1000
+        out += AlbumRow.Song(index, track, if (tagged > 0) tagged else onDisc)
+    }
+    if (headerIndex >= 0) {
+        out[headerIndex] = AlbumRow.Disc(
+            disc = current,
+            count = tracks.size - discStart,
+            durationMs = tracks.subList(discStart, tracks.size).sumOf { it.durationMs },
+        )
+    }
+    return out
+}
+
+/**
+ * "1987 · Rock · 2 CDs · 1 h 14 min" -- whatever the album actually knows about itself, in that order,
+ * with anything missing simply left out. Empty when the files carry nothing.
+ */
+internal fun albumFacts(tracks: List<Track>): String {
+    val lead = tracks.firstOrNull() ?: return ""
+    val parts = ArrayList<String>(4)
+    if (lead.year > 0) parts += lead.year.toString()
+    if (lead.genre.isNotBlank()) parts += lead.genre
+    val discs = tracks.map { it.trackNumber / 1000 }.distinct().size
+    if (discs > 1) parts += "$discs CDs"
+    val total = tracks.sumOf { it.durationMs }
+    if (total > 0) {
+        val minutes = total / 60_000
+        parts += if (minutes >= 60) "${minutes / 60} h ${minutes % 60} min" else "$minutes min"
+    }
+    return parts.joinToString("  \u00B7  ")
+}
+
+/** The small "CD 1" rule between two discs of the same album. */
+@Composable
+private fun DiscHeader(disc: Int, count: Int, durationMs: Long) {
+    val minutes = durationMs / 60_000
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = if (disc > 0) "CD $disc" else "Songs",
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f),
+        )
+        Spacer(Modifier.width(10.dp))
+        Box(
+            Modifier
+                .weight(1f)
+                .height(1.dp)
+                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)),
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = if (minutes > 0) "$count \u00B7 $minutes min" else "$count",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}

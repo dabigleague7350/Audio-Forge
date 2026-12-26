@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press the app icon on the home screen: these play straight away. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="shuffle_all"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_shuffle"
+        android:shortcutShortLabel="@string/shortcut_shuffle_all"
+        android:shortcutLongLabel="@string/shortcut_shuffle_all_long">
+        <intent
+            android:action="com.biasnil.audioforge.SHUFFLE_ALL"
+            android:targetClass="com.biasnil.audioforge.MainActivity"
+            android:targetPackage="com.biasnil.audioforge" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="shuffle_loved"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_loved"
+        android:shortcutShortLabel="@string/shortcut_loved"
+        android:shortcutLongLabel="@string/shortcut_loved_long">
+        <intent
+            android:action="com.biasnil.audioforge.SHUFFLE_LOVED"
+            android:targetClass="com.biasnil.audioforge.MainActivity"
+            android:targetPackage="com.biasnil.audioforge" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="play_newest"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_newest"
+        android:shortcutShortLabel="@string/shortcut_newest"
+        android:shortcutLongLabel="@string/shortcut_newest_long">
+        <intent
+            android:action="com.biasnil.audioforge.PLAY_NEWEST"
+            android:targetClass="com.biasnil.audioforge.MainActivity"
+            android:targetPackage="com.biasnil.audioforge" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="play_top"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_top"
+        android:shortcutShortLabel="@string/shortcut_top"
+        android:shortcutLongLabel="@string/shortcut_top_long">
+        <intent
+            android:action="com.biasnil.audioforge.PLAY_MOST_PLAYED"
+            android:targetClass="com.biasnil.audioforge.MainActivity"
+            android:targetPackage="com.biasnil.audioforge" />
+    </shortcut>
+</shortcuts>

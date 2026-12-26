@@ -1,0 +1,51 @@
+# Privacy
+
+Track Fusion is a music player that works on your phone. It has no accounts, no ads, no analytics and no tracking.
+
+# What the app reads
+
+The music library on your phone, if you allow it, and the folders you add yourself.
+
+# What stays on your phone
+
+Your settings, playlists, play counts and loved songs, the lyrics cache, your podcast subscriptions, your listening history (for Listening stats), Key/BPM analysis and genre detection results, and your Musixmatch API key, which is encrypted with the Android Keystore. Also your audiobook bookmarks and progress, and album covers found online.
+
+Uninstalling the app or clearing its storage deletes all of this. If Android backup is turned on for your phone, Android may include the app's settings and playlists in your phone's backup to your Google account, as it does for most apps. The Musixmatch key can't be restored from a backup and has to be entered again.
+
+# What leaves your phone, and only when needed
+
+LRCLIB (lrclib.net): to find lyrics, the song's title and artist, or a search made from the file name.
+
+Musixmatch: the song's title and artist, and your API key. Only if you added a key.
+
+GitHub (api.github.com): one request for the number of the latest Track Fusion release, to tell you about updates. You can turn this off in Settings, under About.
+
+Apple (itunes.apple.com): the words you type when you search for podcasts. Show artwork in the results is loaded from Apple's servers.
+
+Apple (rss.marketingtools.apple.com and itunes.apple.com), for Top podcasts and Charts: when you open them, the country chosen and which chart; at most once a day per chart. Subscribing to a show from Top podcasts asks Apple for its feed address. Find on YouTube opens YouTube with the song's artist and title; nothing is downloaded.
+
+Apple (itunes.apple.com), for missing tags and covers: when you tap Find missing info in the tag editor, the song's title and artist; when you use Find missing covers in Settings, each album's name and artist, or for a song with no album, its title and artist. Covers are downloaded from Apple's servers.
+
+Deezer (api.deezer.com): the same song or album details, only when Apple has no match. Covers are downloaded from Deezer's servers.
+
+Internet Archive (archive.org), for free audiobooks: the words you type when you use Find free audiobooks in the Audiobooks tab, and which book you open or download. Covers and the books' audio files are downloaded from archive.org; downloads are made by Android's download manager and saved in your phone's Audiobooks folder.
+
+Download from link (GitHub version only): the link you paste or share goes to the site it points to (for example YouTube), which sends back the video's details and audio; the cover comes from the same site. The downloader (yt-dlp) checks GitHub (github.com) for a newer version once each time the app starts and you use it. Downloads are saved in your phone's Music or Audiobooks folder.
+
+Podcast hosts: when you open a show, check for new episodes or download an episode, the show's feed, artwork and audio are fetched from the servers the show uses. Downloads are made by Android's download manager and saved in your phone's Podcasts folder.
+
+Radio Browser (radio-browser.info): what you search for in the Radio tab (a station name, tag or country), and which station you play, which it counts. Station logos are loaded from the stations' websites.
+
+Radio stations: when you play a station, its stream comes from the station's own server, which sees your IP address.
+
+These services see your phone's IP address, as any website you visit does. Their own privacy policies apply.
+
+Genre detection runs entirely on your phone. Nothing is uploaded.
+
+# Your files
+
+The app changes a song's tags or cover only when you tap Save, and deletes a song only after you confirm.
+
+# Contact
+
+https://github.com/dabigleague7350/Track-Fusion/pulls

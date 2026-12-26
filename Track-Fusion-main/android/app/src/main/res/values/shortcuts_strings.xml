@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shortcut_shuffle_all">Shuffle all</string>
+    <string name="shortcut_shuffle_all_long">Shuffle all songs</string>
+    <string name="shortcut_loved">Loved</string>
+    <string name="shortcut_loved_long">Shuffle loved songs</string>
+    <string name="shortcut_newest">New</string>
+    <string name="shortcut_newest_long">Play recently added</string>
+    <string name="shortcut_top">Top songs</string>
+    <string name="shortcut_top_long">Play most played songs</string>
+</resources>
