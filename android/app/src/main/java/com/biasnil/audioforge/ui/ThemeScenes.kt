@@ -154,6 +154,7 @@ fun AeroGlassBackground(
         val random = Random(17)
         List(11) { Mote(random.nextFloat(), random.nextFloat(), 12f + random.nextFloat() * 34f, 1 + random.nextInt(2), random.nextFloat()) }
     }
+    val layered = LocalSceneLayered.current
     Canvas(modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
@@ -161,7 +162,7 @@ fun AeroGlassBackground(
         val top = tintMix(if (light) Color(0xFF9EDCFF) else Color(0xFF021639), tint, 0.18f)
         val mid = tintMix(if (light) Color(0xFF5BB8F0) else Color(0xFF0A4FA6), tint, 0.18f)
         val bottom = tintMix(if (light) Color(0xFFE6F8FF) else Color(0xFF1F9BD6), tint, 0.14f)
-        drawRect(Brush.verticalGradient(0f to top, 0.55f to mid, 1f to bottom))
+        if (!layered) drawRect(Brush.verticalGradient(0f to top, 0.55f to mid, 1f to bottom))
         // one broad diagonal beam of light, the way Aero's wallpapers have it
         val beam = Path()
         beam.moveTo(w * 0.15f, 0f)
@@ -214,6 +215,7 @@ fun AquaDeepBackground(
         val random = Random(29)
         List(26) { Mote(random.nextFloat(), random.nextFloat(), 1.5f + random.nextFloat() * 5f, 1 + random.nextInt(3), random.nextFloat()) }
     }
+    val layered = LocalSceneLayered.current
     Canvas(modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
@@ -221,7 +223,7 @@ fun AquaDeepBackground(
         val surface = tintMix(if (light) Color(0xFF7FEBF2) else Color(0xFF0C9DB5), tint, 0.16f)
         val middle = tintMix(if (light) Color(0xFF28B9D0) else Color(0xFF06566E), tint, 0.16f)
         val deep = tintMix(if (light) Color(0xFF0E7C97) else Color(0xFF021C2B), tint, 0.12f)
-        drawRect(Brush.verticalGradient(listOf(surface, middle, deep)))
+        if (!layered) drawRect(Brush.verticalGradient(listOf(surface, middle, deep)))
         // the shimmering surface: a bright band at the very top
         drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = if (light) 0.55f else 0.30f), Color.Transparent), startY = 0f, endY = h * 0.14f), size = Size(w, h * 0.14f))
         // sun shafts sinking from the surface
@@ -278,6 +280,7 @@ fun EcoMeadowBackground(
         val random = Random(53)
         List(22) { Mote(random.nextFloat(), 0.35f + random.nextFloat() * 0.55f, 1.2f + random.nextFloat() * 2.2f, 1 + random.nextInt(3), random.nextFloat()) }
     }
+    val layered = LocalSceneLayered.current
     Canvas(modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
@@ -285,7 +288,7 @@ fun EcoMeadowBackground(
         // golden hour by day, a deep forest night otherwise
         val skyTop = tintMix(if (light) Color(0xFFFFE9A8) else Color(0xFF020E08), tint, 0.10f)
         val skyBottom = tintMix(if (light) Color(0xFFD6EE8A) else Color(0xFF0B3318), tint, 0.12f)
-        drawRect(Brush.verticalGradient(listOf(skyTop, skyBottom), startY = 0f, endY = h * 0.7f))
+        if (!layered) drawRect(Brush.verticalGradient(listOf(skyTop, skyBottom), startY = 0f, endY = h * 0.7f))
         // the sun, low and warm; at night a pale moon
         val sun = Offset(w * 0.72f, h * 0.20f)
         val sunColour = if (light) Color(0xFFFFF3C4) else Color(0xFFE8F4D8)

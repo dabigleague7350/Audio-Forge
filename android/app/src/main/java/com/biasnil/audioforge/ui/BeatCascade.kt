@@ -510,7 +510,7 @@ fun BeatCascadePage(onBack: () -> Unit) {
             BackHandler(enabled = !paused) { paused = true; playback.pause() }
             if (paused) {
                 GameMenuCard(
-                    title = "Tiles Beat",
+                    title = "Tiles Bubbles",
                     intro = false,
                     onStart = { paused = false; playback.play() },
                     onRestart = { start() },
@@ -530,7 +530,7 @@ fun BeatCascadePage(onBack: () -> Unit) {
                 onPlay = { playback.pause(); intro = true },
                 onTest = {
                     AeroSounds.play(AeroSounds.Kind.Tap)
-                    playback.playQueue(listOf(com.biasnil.audioforge.data.MinigamePreview.track), 0, from = "Tiles Beat")
+                    playback.playQueue(listOf(com.biasnil.audioforge.data.MinigamePreview.track), 0, from = "Tiles Bubbles")
                     pendingTest = true
                 },
                 onBack = onBack,
@@ -540,7 +540,7 @@ fun BeatCascadePage(onBack: () -> Unit) {
         if (intro && phase == 0) {
             LaunchedEffect(playState.isPlaying) { if (playState.isPlaying) playback.pause() }
             BackHandler { intro = false }
-            GameMenuCard(title = "Tiles Beat", intro = true, onStart = { intro = false; start() }, onRestart = {}, onQuit = { intro = false })
+            GameMenuCard(title = "Tiles Bubbles", intro = true, onStart = { intro = false; start() }, onRestart = {}, onQuit = { intro = false })
         }
 
         // The results card.

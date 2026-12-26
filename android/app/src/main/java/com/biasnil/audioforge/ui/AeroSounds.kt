@@ -13,10 +13,10 @@ import kotlin.math.exp
 import kotlin.math.sin
 
 /**
- * The interface sounds. Pages, albums and Now Playing open and close with soft glassy chimes
- * that are synthesised once (nothing bundled for those); the navigation bar and taps use the
- * keypad click, bubbles pop with one of three pop recordings (and, rarely, a little fanfare),
- * and the app greets you with the bubbles intro. All of them play through a SoundPool on the
+ * The interface sounds, one water-and-glass family. Pages, albums and Now Playing open and close
+ * with glass notes and bubbles (res/raw/sfx_*), taps are a small glass tick, the dock is a water
+ * droplet and bubbles pop with one of three synthesised pops (rarely, a little fanfare). The app
+ * greets you with a bubble stream timed to the intro animation. All of them play through a SoundPool on the
  * media volume without taking audio focus, so the music is never interrupted. Settings can
  * switch them off; during playback, interface sounds are ducked and gameplay bubbles remain
  * quietly audible.
@@ -29,7 +29,7 @@ object AeroSounds {
     }
 
     /**
-     * The bubbles inside the minigames (Bubbles Beat, Bubbles Orbit, Tiles Beat) make no sound of their own: no
+     * The bubbles inside the minigames (Bubbles Beat, Bubbles Orbit, Tiles Bubbles) make no sound of their own: no
      * hit chimes and no miss bloop, so the song plays alone. Set to false to bring the hit cues back.
      */
     const val GAME_BUBBLES_SILENT = true
@@ -160,9 +160,16 @@ object AeroSounds {
             // The golden bubble's fanfare is the original recording again (the synthesised brass is gone).
             ids[Kind.Fanfare] = p.load(app, R.raw.bubble_rare, 1)
             ids[Kind.FanfareRare] = ids[Kind.Fanfare] ?: 0
-            // Game hit and character-find cues are synthesised locally and start without a file's leading silence.
+            // Pages, albums and Now Playing: bundled glass-and-bubble sounds.
+            ids[Kind.PageOpen] = p.load(app, R.raw.sfx_page_open, 1)
+            ids[Kind.PageClose] = p.load(app, R.raw.sfx_page_close, 1)
+            ids[Kind.AlbumOpen] = p.load(app, R.raw.sfx_album_open, 1)
+            ids[Kind.AlbumClose] = p.load(app, R.raw.sfx_album_close, 1)
+            ids[Kind.SheetOpen] = p.load(app, R.raw.sfx_sheet_open, 1)
+            ids[Kind.SheetClose] = p.load(app, R.raw.sfx_sheet_close, 1)
+            // The dock droplet, game hit cues and pops are synthesised locally.
             for (kind in listOf(
-                Kind.PageOpen, Kind.PageClose, Kind.AlbumOpen, Kind.AlbumClose, Kind.SheetOpen, Kind.SheetClose, Kind.Dock,
+                Kind.Dock,
                 Kind.HitPerfect, Kind.HitGood, Kind.HitOk, Kind.HitQuick, Kind.Miss,
                 Kind.Pop1, Kind.Pop2, Kind.Pop3,
             )) {
@@ -184,7 +191,7 @@ object AeroSounds {
     fun play(kind: Kind, rate: Float = 1f) {
         if (!allowed()) return
         when (kind) {
-            // The navigation bar and taps: the keypad click, higher for the taps.
+            // Tabs and taps: the glass tick, higher for the taps.
             Kind.Tab -> playId(keypadId, 0.9f, rate)
             // The navigation bar has its own sound now: a water droplet, a little higher for each tab.
             Kind.Dock -> playId(ids[Kind.Dock] ?: return, 0.9f, rate)
@@ -263,16 +270,6 @@ object AeroSounds {
     private const val RATE = 22050
 
     private fun synth(kind: Kind): ShortArray = when (kind) {
-        // A soft breath of air with a marimba note inside it: a page sliding in, and the same breath
-        // falling away as it closes. The bubbles keep their own recordings; only these are synthesised.
-        Kind.PageOpen -> airPage(listOf(880.0), rising = true, air = 0.30, tail = 0.24, gain = 0.34)
-        Kind.PageClose -> airPage(listOf(659.3), rising = false, air = 0.26, tail = 0.20, gain = 0.28)
-        // Albums open with two marimba notes riding the same breath.
-        Kind.AlbumOpen -> airPage(listOf(587.3, 880.0), rising = true, air = 0.34, tail = 0.34, gain = 0.36)
-        Kind.AlbumClose -> airPage(listOf(784.0, 493.9), rising = false, air = 0.28, tail = 0.28, gain = 0.30)
-        // Now Playing is the big one: a longer breath and a four note run up (or down, on the way out).
-        Kind.SheetOpen -> airPage(listOf(523.3, 659.3, 784.0, 1046.5), rising = true, air = 0.42, tail = 0.50, gain = 0.38)
-        Kind.SheetClose -> airPage(listOf(1046.5, 784.0, 587.3), rising = false, air = 0.34, tail = 0.36, gain = 0.32)
         // The navigation bar: a pair of water droplets, the second a fifth up.
         Kind.Dock -> droplet()
         // Game feedback: rounder marimba-and-glass hits with a breath of air, so they sit under the song.
@@ -286,46 +283,7 @@ object AeroSounds {
         Kind.Pop1 -> bubblePop(0)
         Kind.Pop2 -> bubblePop(1)
         Kind.Pop3 -> bubblePop(2)
-        else -> airPage(listOf(1046.5, 784.0, 523.3), rising = false, air = 0.26, tail = 0.34, gain = 0.30)
-    }
-
-    /**
-     * The app's page sound: a breath of filtered air sweeping up (or down) with one or more soft
-     * marimba notes inside it. Warmer and rounder than a bare chime, and it never masks the music.
-     */
-    private fun airPage(notes: List<Double>, rising: Boolean, air: Double, tail: Double, gain: Double): ShortArray {
-        val step = 0.065
-        val seconds = (notes.size - 1) * step + tail + 0.10
-        val out = DoubleArray((seconds * RATE).toInt())
-        notes.forEachIndexed { index, freq -> marimbaInto(out, freq, index * step, tail, 0.9 - index * 0.06) }
-        val random = java.util.Random((notes.first() * 1000).toLong())
-        var low = 0.0
-        for (i in out.indices) {
-            val t = i.toDouble() / RATE
-            val k = (t / seconds).coerceIn(0.0, 1.0)
-            val centre = if (rising) 420.0 + 2400.0 * k else 2600.0 - 2100.0 * k
-            val a = (2.0 * PI * centre / RATE).coerceIn(0.0, 1.0)
-            low += (random.nextDouble() * 2.0 - 1.0 - low) * a
-            val env = sin(PI * k)
-            out[i] += low * env * env * air
-        }
-        return finish(withEcho(out), gain)
-    }
-
-    /** A soft marimba note: a fast wooden attack, the body, and a little air on top. */
-    private fun marimbaInto(out: DoubleArray, freq: Double, start: Double, tail: Double, level: Double) {
-        val startIndex = (start * RATE).toInt()
-        val length = ((tail + 0.12) * RATE).toInt()
-        for (i in 0 until length) {
-            val index = startIndex + i
-            if (index >= out.size) break
-            val t = i.toDouble() / RATE
-            val env = (t / 0.0025).coerceAtMost(1.0) * exp(-t * 7.5)
-            val v = sin(2 * PI * freq * t) +
-                0.30 * sin(2 * PI * freq * 4.0 * t) * exp(-t * 16.0) +
-                0.10 * sin(2 * PI * freq * 9.2 * t) * exp(-t * 26.0)
-            out[index] += v * env * level
-        }
+        else -> droplet() // the rest are loaded from files, never synthesised
     }
 
     /** A game hit: marimba body with a glassy fifth on top, and an optional sparkle a moment later. */

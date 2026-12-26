@@ -48,4 +48,4 @@ L'application ne modifie les balises ou la pochette d'un morceau que lorsque vou
 
 # Contact
 
-workacckwanrong@gmail.com
+https://github.com/dabigleague7350/Track-Fusion/pulls

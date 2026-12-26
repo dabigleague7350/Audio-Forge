@@ -75,12 +75,13 @@ fun MetroScene(
         List(11) { Mote(0.03f + it * 0.094f + random.nextFloat() * 0.02f, 0.06f + random.nextFloat() * 0.05f, 9f + random.nextFloat() * 6f, it % palette.size, random.nextFloat()) } to palette
     }
 
+    val layered = LocalSceneLayered.current
     Canvas(modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
         val skyTop = if (light) Color(0xFFBDE7FF) else Color(0xFF0A0E2A)
         val skyBottom = if (light) Color(0xFFFFF1CF) else Color(0xFF241A5A)
-        drawRect(Brush.verticalGradient(listOf(skyTop, skyBottom)))
+        if (!layered) drawRect(Brush.verticalGradient(listOf(skyTop, skyBottom)))
         if (tint != null) drawRect(tint.copy(alpha = 0.16f))
         // Three paper hills, each with a thin darker lip underneath, like cut card stacked up.
         val hillColours = if (light) listOf(Color(0xFFBFE6A0), Color(0xFF8FD08A), Color(0xFF5DB872)) else listOf(Color(0xFF1B2A6B), Color(0xFF14205A), Color(0xFF0C1646))
@@ -248,13 +249,14 @@ fun TechnozenScene(
         List(4) { Mote(random.nextFloat(), 0.25f + random.nextFloat() * 0.4f, 9f + random.nextFloat() * 4f, 1 + it % 2, random.nextFloat()) }
     }
 
+    val layered = LocalSceneLayered.current
     Canvas(modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
         val floorY = h * 0.72f
         val wallTop = if (light) Color(0xFFFFFFFF) else Color(0xFF0D2418)
         val wallBottom = if (light) Color(0xFFE6F6D2) else Color(0xFF06140E)
-        drawRect(Brush.verticalGradient(listOf(wallTop, wallBottom), startY = 0f, endY = floorY), size = Size(w, floorY))
+        if (!layered) drawRect(Brush.verticalGradient(listOf(wallTop, wallBottom), startY = 0f, endY = floorY), size = Size(w, floorY))
         // The round window onto the garden.
         val pc = Offset(w * 0.5f, h * 0.30f)
         val pr = w * 0.30f
@@ -278,7 +280,7 @@ fun TechnozenScene(
         // The window's frame, drawn over the hills' edge.
         drawCircle(if (light) Color(0xFFFFFFFF) else Color(0xFF1F4A33), radius = pr, center = pc, style = Stroke(6.dp.toPx()))
         // The floor: glossy, reflecting the wall.
-        drawRect(Brush.verticalGradient(listOf(if (light) Color(0xFFF4FBE9) else Color(0xFF0B2216), if (light) Color(0xFFCFEAA6) else Color(0xFF04100A)), startY = floorY, endY = h), topLeft = Offset(0f, floorY), size = Size(w, h - floorY))
+        if (!layered) drawRect(Brush.verticalGradient(listOf(if (light) Color(0xFFF4FBE9) else Color(0xFF0B2216), if (light) Color(0xFFCFEAA6) else Color(0xFF04100A)), startY = floorY, endY = h), topLeft = Offset(0f, floorY), size = Size(w, h - floorY))
         drawLine(Color.White.copy(alpha = if (light) 0.9f else 0.2f), Offset(0f, floorY), Offset(w, floorY), 2.dp.toPx())
         // The window's reflection in the floor.
         drawOval((if (light) Color(0xFFBFF3FF) else Color(0xFF16603A)).copy(alpha = 0.30f), topLeft = Offset(pc.x - pr * 0.7f, floorY + h * 0.03f), size = Size(pr * 1.4f, h * 0.10f))

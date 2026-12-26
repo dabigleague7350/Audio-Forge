@@ -312,9 +312,9 @@ private fun ThemeGroupLabel(text: String) {
 }
 
 /** The six packs: accent, second colour for the preview, the look behind the library, and the window. */
-private class ThemePack(val name: String, val accent: Int, val second: Int, val look: Int, val extraLook: Int, val pureBlack: Boolean)
+internal class ThemePack(val name: String, val accent: Int, val second: Int, val look: Int, val extraLook: Int, val pureBlack: Boolean)
 
-private val THEME_PACKS = listOf(
+internal val THEME_PACKS = listOf(
     // One pack per look, each with that look's own accent, so a pack never paints one scene in another's colour.
     ThemePack("Aero", 0xFF5FD9F0.toInt(), 0xFF63D2FF.toInt(), look = 1, extraLook = 0, pureBlack = true),
     ThemePack("Aurora", 0xFF4FD6C8.toInt(), 0xFFB48CFF.toInt(), look = 1, extraLook = 1, pureBlack = false),

@@ -292,10 +292,13 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 return@produceState
             }
             val cached = Waveforms.cached(track.uri)
-            value = WaveformResult(cached, cached != null)
-            if (cached == null) {
+            if (cached != null) {
+                value = WaveformResult(cached, true)
+            } else {
+                // Keep the last bars up until the new ones are ready, so the waveform never goes flat.
+                val hadBars = value.data != null
                 // The first seconds show up almost at once; the whole song replaces them.
-                val whole = Waveforms.load(context, track.uri) { firstPart -> value = WaveformResult(firstPart, false) }
+                val whole = Waveforms.load(context, track.uri) { firstPart -> if (!hadBars) value = WaveformResult(firstPart, false) }
                 value = WaveformResult(whole, true)
             }
         }
@@ -688,8 +691,8 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                                             change.consume()
                                             speed.addPosition(change.uptimeMillis, change.position)
                                             moved += amount
-                                            val maxDrag = size.width.toFloat().coerceAtLeast(1f) * 0.42f
-                                            val x = (start + moved * 0.58f).coerceIn(-maxDrag, maxDrag)
+                                            val maxDrag = size.width.toFloat().coerceAtLeast(1f) * 0.9f
+                                            val x = (start + moved * 0.92f).coerceIn(-maxDrag, maxDrag)
                                             swipeScope.launch { coverSwipe.snapTo(x) }
                                         },
                                         onDragCancel = { swipeScope.launch { coverSwipe.animateTo(0f, MotionTokens.feedbackTween()) } },
@@ -704,13 +707,13 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                                                     val forward = dx < 0f
                                                     swipeInFlight = true
                                                     try {
-                                                        // Short, crisp toss instead of clearing the entire stage to an empty void.
-                                                        val outX = if (forward) -width * 0.36f else width * 0.36f
-                                                        coverSwipe.animateTo(outX, tween(110, easing = MotionTokens.crispExit))
+                                                        // The old cover leaves the screen, the new one springs in from the other side.
+                                                        val outX = if (forward) -width * 1.1f else width * 1.1f
+                                                        coverSwipe.animateTo(outX, tween(150, easing = MotionTokens.crispExit))
                                                         slideDir = if (forward) 1 else -1
                                                         if (forward) playback.next() else playback.previous()
-                                                        coverSwipe.snapTo(if (forward) width * 0.28f else -width * 0.28f)
-                                                        coverSwipe.animateTo(0f, MotionTokens.contentTween())
+                                                        coverSwipe.snapTo(if (forward) width * 1.1f else -width * 1.1f)
+                                                        coverSwipe.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.76f, stiffness = 320f))
                                                     } finally {
                                                         swipeInFlight = false
                                                     }
@@ -728,7 +731,8 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                                     translationY = -p * size.height * 0.015f
                                     scaleX = 1f - p * 0.05f
                                     scaleY = scaleX
-                                    alpha = (1f - swipeP * 0.72f - bloom.value * 0.14f).coerceIn(0f, 1f)
+                                    alpha = (1f - swipeP * 0.1f - bloom.value * 0.14f).coerceIn(0f, 1f)
+                                    rotationZ = coverSwipe.value / size.width.coerceAtLeast(1f) * 5f
                                     // The shared dp-based frame clip below avoids per-frame integer radius snapping.
                                 }
                                 // Every picture size is the same rounded card with a soft shadow, never a faded edge.
@@ -894,7 +898,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 text = {
                     Column {
                         TextButton(onClick = { gamePicker = false; onOpenPage(Page.BeatGame) }) { Text("Bubbles Beat") }
-                        TextButton(onClick = { gamePicker = false; onOpenPage(Page.BeatTiles) }) { Text("Tiles Beat") }
+                        TextButton(onClick = { gamePicker = false; onOpenPage(Page.BeatTiles) }) { Text("Tiles Bubbles") }
                         TextButton(onClick = { gamePicker = false; onOpenPage(Page.BeatCatch) }) { Text("Bubbles Orbit") }
                     }
                 },
@@ -911,7 +915,8 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                         artist = track.artist,
                         title = track.title,
                         album = track.album,
-                        modifier = Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState()),
+                        autoSearch = true,
+                        modifier = Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
                     )
                 },
                 confirmButton = { TextButton(onClick = { showSourceLinks = false }) { Text("Done") } },
@@ -1619,7 +1624,7 @@ private fun Extras(
                     var open by remember { mutableStateOf(false) }
                     ExtraSlot(slot, onHold = { openSettings("playback") }, onClick = { open = true }) {
                         Text(rateText(state.rate), color = if (state.rate == 1f) normal else accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, maxLines = 1)
-                        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                        GlassMenu(expanded = open, onDismissRequest = { open = false }) {
                             Row(Modifier.width(260.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Slider(value = state.rate.coerceIn(0.25f, 4f), onValueChange = { onRate(it) }, valueRange = 0.25f..4f, modifier = Modifier.weight(1f))
                                 Spacer(Modifier.width(8.dp))
@@ -1672,7 +1677,7 @@ private fun Extras(
                         tint = if (wallpaperOn) accent else normal.copy(alpha = 0.55f),
                     )
                 }
-                NowPlayingExtras.ROTATE -> ExtraSlot(slot, onHold = { onOpenPage(Page.SettingsSectionPage("appearance")) }, onClick = onToggleLandscape) {
+                NowPlayingExtras.ROTATE -> ExtraSlot(slot, onHold = { onOpenPage(Page.SettingsSectionPage("wallpaper")) }, onClick = onToggleLandscape) {
                     Icon(
                         imageVector = AppIcons.Rotate,
                         modifier = Modifier.size(20.dp),
@@ -1689,7 +1694,7 @@ private fun Extras(
                             modifier = Modifier.size(20.dp),
                             tint = if (state.volumePercent > 100) Color(0xFFFF9500) else normal,
                         )
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false; onVolumeDone() }) {
+                        GlassMenu(expanded = menu, onDismissRequest = { menu = false; onVolumeDone() }) {
                             // The app's own volume, up to 200% (above 100% boosts, and the bar turns orange).
                             Row(
                                 modifier = Modifier.width(260.dp).padding(horizontal = 14.dp),
@@ -1766,7 +1771,6 @@ private fun rememberGenre(track: Track): String {
             value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 runCatching { com.biasnil.audioforge.data.readTags(context, track).genre }.getOrDefault("")
             }
-            if (value.isBlank() && container.genres.genreFor(track) == null) container.genreAnalyzer.start(listOf(track))
         }
     }
     return tagged.ifBlank {

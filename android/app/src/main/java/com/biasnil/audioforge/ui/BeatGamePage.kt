@@ -15,7 +15,7 @@ import com.biasnil.audioforge.audio.NoteMap
 import com.biasnil.audioforge.data.MinigamePreview
 
 /**
- * Beat Bubbles's start page (the osu!-style game of Clear mode). It is the same screen Tiles Beat opens on
+ * Beat Bubbles's start page (the osu!-style game of Clear mode). It is the same screen Tiles Bubbles opens on
  * ([GameStartScreen]): the song, the difficulty, what the analysis found, your best, the options, and the test
  * song at the end. Play starts the song (yours, or a shuffle of your library when nothing plays) and the game;
  * the test button does the same with Audacity.

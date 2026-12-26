@@ -8,7 +8,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /** One song found on Bandcamp. */
-data class BandcampTrack(val title: String, val artist: String, val album: String)
+data class BandcampTrack(val title: String, val artist: String, val album: String, val url: String = "")
 
 /**
  * The search Bandcamp's own website uses; no key. It is not a public API, so it can change
@@ -44,7 +44,7 @@ object BandcampSearch {
         fun JSONObject.text(key: String) = if (isNull(key)) "" else optString(key)
         return (0 until results.length())
             .mapNotNull { results.optJSONObject(it) }
-            .map { BandcampTrack(it.text("name"), it.text("band_name"), it.text("album_name")) }
+            .map { BandcampTrack(it.text("name"), it.text("band_name"), it.text("album_name"), it.text("item_url_path")) }
             .filter { it.title.isNotBlank() }
             .take(limit)
     }

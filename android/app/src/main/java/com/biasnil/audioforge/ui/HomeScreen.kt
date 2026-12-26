@@ -706,7 +706,7 @@ private fun GameStudioCard(bestScore: Int, bestRank: String, onOpenPage: (Page) 
     data class GameTile(val title: String, val tag: String, val description: String, val icon: ImageVector, val colours: List<Color>, val page: Page)
     val games = listOf(
         GameTile("Bubbles Beat", "TIMING", "Pop each beat", AppIcons.SurroundSound, listOf(Color(0xFF075B77), Color(0xFF163D78)), Page.BeatGame),
-        GameTile("Tiles Beat", "LANES", "Catch the falling line", AppIcons.LibraryMusic, listOf(Color(0xFF65428F), Color(0xFF25366F)), Page.BeatTiles),
+        GameTile("Tiles Bubbles", "LANES", "Catch the falling line", AppIcons.LibraryMusic, listOf(Color(0xFF65428F), Color(0xFF25366F)), Page.BeatTiles),
         GameTile("Bubbles Orbit", "STEER", "Catch the beat on the ring", AppIcons.Shuffle, listOf(Color(0xFF8A4B34), Color(0xFF6C286E)), Page.BeatCatch),
     )
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

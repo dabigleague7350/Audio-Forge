@@ -57,7 +57,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.biasnil.audioforge.R
 
 /**
- * The start screen both minigames share: Bubbles Beat (mode 0) and Tiles Beat (mode 1) open on exactly the
+ * The start screen both minigames share: Bubbles Beat (mode 0) and Tiles Bubbles (mode 1) open on exactly the
  * same page. The song, a switch between the two games, the difficulty, what the song's analysis found, your
  * best run, what the bubbles follow, the sound timing and the lyrics; Play at the top and, at the very end, the
  * test song (Audacity, which ships with the app) with its cover.
@@ -81,7 +81,7 @@ fun GameStartScreen(
     val white = Color.White
     val soft = Color.White.copy(alpha = 0.72f)
     val card = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = 0.09f)).padding(horizontal = 16.dp, vertical = 12.dp)
-    val gameName = when (mode) { 0 -> "Bubbles Beat"; 1 -> "Tiles Beat"; 3 -> "Bubbles Slice"; else -> "Bubbles Orbit" }
+    val gameName = when (mode) { 0 -> "Bubbles Beat"; 1 -> "Tiles Bubbles"; 3 -> "Bubbles Slice"; else -> "Bubbles Orbit" }
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.30f), Color.Black.copy(alpha = 0.55f))))) {
@@ -100,7 +100,7 @@ fun GameStartScreen(
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 IconButton(onClick = onBack) { Icon(AppIcons.Back, contentDescription = "Back", tint = white) }
-                // Tiles Beat is a page of its own: a close button on it leaves the game straight away.
+                // Tiles Bubbles is a page of its own: a close button on it leaves the game straight away.
                 if (mode >= 1) IconButton(onClick = onBack) { Icon(AppIcons.Close, contentDescription = "Close", tint = white) }
             }
             Text("MINIGAME", color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -117,7 +117,7 @@ fun GameStartScreen(
             // Optional switch between the two games (not used any more: each game has its own page).
             if (onSwitchMode != null) {
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).padding(4.dp)) {
-                    listOf("Bubbles Beat", "Tiles Beat").forEachIndexed { i, label ->
+                    listOf("Bubbles Beat", "Tiles Bubbles").forEachIndexed { i, label ->
                         val on = i == mode
                         Box(
                             Modifier.weight(1f).clip(RoundedCornerShape(50))

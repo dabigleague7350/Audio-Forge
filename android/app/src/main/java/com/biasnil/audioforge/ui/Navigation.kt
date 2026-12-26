@@ -47,7 +47,7 @@ sealed interface Page {
     data object Widgets : Page
     /** The Beat Bubbles minigame (osu!-style, in Clean screen): its preview song, scoring and best score. */
     data object BeatGame : Page
-    /** Beat Tiles, the four-lane VSRG rhythm mode. */
+    /** Tiles Bubbles, the four-lane VSRG rhythm mode. */
     data object BeatTiles : Page
     /** Bubbles Orbit: steer a shell around a ring to catch bubbles on the beat. */
     data object BeatCatch : Page

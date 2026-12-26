@@ -136,14 +136,9 @@ fun rememberTrackActions(
     var newPlaylistFor by remember { mutableStateOf<List<Track>?>(null) }
     playlistPickFor?.let { tracks ->
         val playlists = container.store.settings.value.playlists
-        AlertDialog(
-            onDismissRequest = { playlistPickFor = null },
-            title = { Text(stringResource(R.string.playlist_add_to_title)) },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
+        GlassMenu(true, { playlistPickFor = null }, stringResource(R.string.playlist_add_to_title)) {
                     playlists.forEach { playlist ->
-                        TextButton(
-                            onClick = {
+                        GlassMenuRow(playlist.name) {
                                 playlistPickFor = null
                                 container.library.addToPlaylistUnique(playlist.id, tracks.map { it.uri })
                                 showMessage(
@@ -151,22 +146,13 @@ fun rememberTrackActions(
                                         R.plurals.playlist_added_songs, tracks.size, tracks.size, playlist.name,
                                     )
                                 )
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) { Text(playlist.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                            }
                     }
-                    TextButton(
-                        onClick = {
+                    GlassMenuRow(stringResource(R.string.playlist_new_ellipsis)) {
                             playlistPickFor = null
                             newPlaylistFor = tracks
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text(stringResource(R.string.playlist_new_ellipsis)) }
+                        }
                 }
-            },
-            confirmButton = {},
-            dismissButton = { TextButton(onClick = { playlistPickFor = null }) { Text(stringResource(R.string.cancel)) } },
-        )
     }
     newPlaylistFor?.let { tracks ->
         NewPlaylistDialog(
@@ -238,11 +224,7 @@ fun rememberTrackActions(
     var groupMenu by remember { mutableStateOf<Pair<String, List<Track>>?>(null) }
     var groupIsAlbum by remember { mutableStateOf(false) }
     groupMenu?.let { (title, tracks) ->
-        AlertDialog(
-            onDismissRequest = { groupMenu = null },
-            title = { Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
+        GlassMenu(true, { groupMenu = null }, title) {
                     QueueMenuButtons(
                         onPlayNext = {
                             groupMenu = null
@@ -285,12 +267,6 @@ fun rememberTrackActions(
                         }
                     }
                 }
-            },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = { groupMenu = null }) { Text(stringResource(R.string.cancel)) }
-            },
-        )
     }
 
     menuTrackUri?.let { uri ->
@@ -298,11 +274,7 @@ fun rememberTrackActions(
         if (track == null) {
             menuTrackUri = null
         } else {
-            AlertDialog(
-                onDismissRequest = { menuTrackUri = null },
-                title = { Text(cleanTrackTitle(track.title, track.trackNumber), maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                text = {
-                    Column(Modifier.verticalScroll(rememberScrollState())) {
+            GlassMenu(true, { menuTrackUri = null }, cleanTrackTitle(track.title, track.trackNumber)) {
                         QueueMenuButtons(
                             onPlayNext = {
                                 menuTrackUri = null
@@ -318,69 +290,42 @@ fun rememberTrackActions(
                             onRate = { container.songData.setRating(track.uri, it) },
                         )
                         val loved = container.songData.isFavorite(track.uri)
-                        TextButton(
-                            onClick = {
+                        GlassMenuRow(stringResource(if (loved) R.string.unlove else R.string.love)) {
                                 menuTrackUri = null
                                 container.songData.toggleFavorite(track.uri)
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) { Text(stringResource(if (loved) R.string.unlove else R.string.love)) }
-                        TextButton(
-                            onClick = {
+                            }
+                        GlassMenuRow(stringResource(R.string.playlist_add_to_title)) {
                                 menuTrackUri = null
                                 addToPlaylist(listOf(track))
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) { Text(stringResource(R.string.playlist_add_to_title)) }
-                        TextButton(
-                            onClick = {
+                            }
+                        GlassMenuRow(stringResource(R.string.tags_edit)) {
                                 menuTrackUri = null
                                 onOpenPage(Page.EditTags(track.uri))
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) { Text(stringResource(R.string.tags_edit)) }
-                        TextButton(
-                            onClick = {
+                            }
+                        GlassMenuRow(stringResource(R.string.editor_open)) {
                                 menuTrackUri = null
                                 onOpenPage(Page.SongEditor(track.uri))
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) { Text(stringResource(R.string.editor_open)) }
-                        TextButton(
-                            onClick = {
+                            }
+                        GlassMenuRow(stringResource(R.string.cover_change)) {
                                 menuTrackUri = null
                                 changeCover(track)
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) { Text(stringResource(R.string.cover_change)) }
+                            }
                         // Phone-library songs only: hide their whole folder (WhatsApp audio, ringtones...).
                         if (track.folderKey.isNotEmpty()) {
                             val folderName = folderPath(track.folderKey).substringAfterLast('/')
-                            TextButton(
-                                onClick = {
+                            GlassMenuRow(stringResource(R.string.folder_hide, folderName)) {
                                     menuTrackUri = null
                                     container.library.setFolderHidden(track.folderKey, hidden = true)
                                     showUndoable(context.getString(R.string.folder_hidden, folderName)) {
                                         container.library.setFolderHidden(track.folderKey, hidden = false)
                                     }
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                            ) { Text(stringResource(R.string.folder_hide, folderName)) }
+                                }
                         }
-                        TextButton(
-                            onClick = {
+                        GlassMenuRow(stringResource(R.string.delete_song), color = MaterialTheme.colorScheme.error) {
                                 menuTrackUri = null
                                 delete(listOf(track))
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) { Text(stringResource(R.string.delete_song), color = MaterialTheme.colorScheme.error) }
+                            }
                     }
-                },
-                confirmButton = {},
-                dismissButton = {
-                    TextButton(onClick = { menuTrackUri = null }) { Text(stringResource(R.string.cancel)) }
-                },
-            )
         }
     }
 
@@ -436,15 +381,11 @@ private fun RatingRow(initial: Int, onRate: (Int) -> Unit) {
 
 @Composable
 private fun QueueMenuButtons(onPlayNext: () -> Unit, onAddToQueue: () -> Unit) {
-    TextButton(onClick = onPlayNext, modifier = Modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.queue_play_next))
-    }
-    TextButton(onClick = onAddToQueue, modifier = Modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.queue_add))
-    }
+    GlassMenuRow(stringResource(R.string.queue_play_next), onClick = onPlayNext)
+    GlassMenuRow(stringResource(R.string.queue_add), onClick = onAddToQueue)
 }
 
 @Composable
 private fun MenuButton(label: String, color: Color = Color.Unspecified, onClick: () -> Unit) {
-    TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) { Text(label, color = color) }
+    GlassMenuRow(label, color, onClick)
 }

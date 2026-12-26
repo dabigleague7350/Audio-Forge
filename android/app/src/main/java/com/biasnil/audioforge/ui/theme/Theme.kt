@@ -97,7 +97,8 @@ fun AudioForgeTheme(
 ) {
     val scheme = colorScheme(darkTheme, style)
     MaterialTheme(
-        colorScheme = if (accent != null) scheme.withAccent(accent, darkTheme) else scheme,
+        colorScheme = (if (accent != null) scheme.withAccent(accent, darkTheme) else scheme)
+            .copy(outline = androidx.compose.ui.graphics.Color.Transparent, outlineVariant = androidx.compose.ui.graphics.Color.Transparent),
         // Round 8: the phone's own font, always. The bundled Papyrus face is gone -- it made every
         // heading look like broken lettering on the phone, and a font is not a theme.
         typography = Typography(),

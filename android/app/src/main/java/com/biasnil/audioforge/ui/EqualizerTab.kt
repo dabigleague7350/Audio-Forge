@@ -115,7 +115,7 @@ private fun PresetMenu(bandGains: List<Float>, enabled: Boolean, onApply: (List<
         TextButton(onClick = { expanded = true }, enabled = enabled) {
             Text(stringResource(R.string.eq_preset, currentName))
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        GlassMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             EqualizerPresets.forEach { (name, gains) ->
                 DropdownMenuItem(
                     text = { Text(presetName(name)) },

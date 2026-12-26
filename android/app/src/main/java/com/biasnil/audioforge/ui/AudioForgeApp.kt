@@ -117,7 +117,7 @@ internal object BackdropPolicy {
     var settingsPage by androidx.compose.runtime.mutableStateOf(false)
 }
 
-/** True while Tiles Beat or Bubbles Orbit is being played (set by the game pages). The host then draws no
+/** True while Tiles Bubbles or Bubbles Orbit is being played (set by the game pages). The host then draws no
  *  theme background and keeps nothing else running behind the game, the way Bubbles Beat's clear mode does. */
 internal object MinigameRun {
     var playing by androidx.compose.runtime.mutableStateOf(false)
@@ -131,7 +131,7 @@ internal const val PAGE_MS = MotionTokens.pageMs
 internal const val SHEET_EXIT_MS = MotionTokens.sheetExitMs
 
 /** How much of a song has to play before its BPM, key and genre are analysed automatically. */
-internal const val AUTO_ANALYSIS_AFTER_MS = 7_000L
+internal const val AUTO_ANALYSIS_AFTER_MS = 15_000L
 
 internal val SOFT_LANDING = MotionTokens.softLanding
 
@@ -148,7 +148,7 @@ private fun closeSoundFor(page: Page): AeroSounds.Kind = when (page) {
     else -> AeroSounds.Kind.PageClose
 }
 
-internal const val CURRENT_ONBOARDING_VERSION = 4
+internal const val CURRENT_ONBOARDING_VERSION = 5
 
 @Composable
 fun AudioForgeApp(container: AppContainer) {
@@ -238,30 +238,15 @@ fun AudioForgeApp(container: AppContainer) {
                 val setupContext = LocalContext.current
                 FirstRunSetupWizard(
                     initialLanguage = AppLanguage.current(setupContext),
-                    initialMirrorLayout = prefs.mirrorLayout,
-                    initialFavorite = prefs.mascotFavorite,
-                ) { choice ->
-                    container.store.update { current ->
-                        current.copy(
-                            onboardingComplete = true,
-                            onboardingVersion = CURRENT_ONBOARDING_VERSION,
-                            mascotFavorite = choice.favoriteMascot,
-                            mascotAutoRotate = choice.mascotAutoRotate,
-                            mascotMotion = choice.mascotMotion,
-                            mascotReactions = choice.mascotReactions,
-                            includePhoneLibrary = choice.includePhoneLibrary,
-                            homeBrowseChips = choice.homeBrowseChips,
-                            homeBeatCard = choice.homeBeatCard,
-                            animeMascot = choice.animeMascot,
-                            uiSounds = choice.uiSounds,
-                            mirrorLayout = choice.mirrorLayout,
-                            crossfadeEnabled = choice.crossfadeEnabled,
-                        )
+                    initial = prefs,
+                ) { languageTag, choose ->
+                    container.store.update {
+                        choose(it).copy(onboardingComplete = true, onboardingVersion = CURRENT_ONBOARDING_VERSION)
                     }
                     container.store.flush()
                     val activity = hostActivity(setupContext)
-                    if (activity != null && choice.languageTag != AppLanguage.current(setupContext)) {
-                        AppLanguage.set(activity, choice.languageTag)
+                    if (activity != null && languageTag != AppLanguage.current(setupContext)) {
+                        AppLanguage.set(activity, languageTag)
                     }
                 }
             } else {
@@ -601,19 +586,6 @@ private fun AudioForgeAppContent(container: AppContainer, requestAudioPermission
                         // A page that has just been opened starts empty and fades its content in as
                         // soon as the slide has mostly finished, so building a heavy page (a long
                         // album) never steals frames from the animation.
-                        val justOpened = remember(pages) { SystemClock.uptimeMillis() - openedAt[0] < 400L }
-                        var ready by remember(pages) { mutableStateOf(!justOpened) }
-                        LaunchedEffect(pages) {
-                            if (!ready) {
-                                delay(PAGE_MS - 60L)
-                                ready = true
-                            }
-                        }
-                        val contentAlpha by animateFloatAsState(
-                            targetValue = if (ready) 1f else 0f,
-                            animationSpec = tween(durationMillis = if (justOpened) 160 else 0),
-                            label = "pageContentAlpha",
-                        )
                         // Pages opened over (or returning to) Now Playing carry their own backdrop so their
                         // text never ghosts transparently on top of the player controls mid-transition.
                         val overSheet = stack.contains(Page.NowPlaying) || returningToSheet || holdOverSheet
@@ -621,11 +593,7 @@ private fun AudioForgeAppContent(container: AppContainer, requestAudioPermission
                             if (overSheet) {
                                 PageBackdrop(page)
                             }
-                            if (ready) {
-                                Box(Modifier.fillMaxSize().graphicsLayer { alpha = contentAlpha }) {
-                                    SeeThroughScreens { PageContent(page, onOpenPage = openPage, onBack = closePage, onCloseAll = { }) }
-                                }
-                            }
+                            SeeThroughScreens { PageContent(page, onOpenPage = openPage, onBack = closePage, onCloseAll = { }) }
                         }
                     } else {
                         Box(Modifier.fillMaxSize()) // nothing open: the library shows through
@@ -650,26 +618,9 @@ private fun AudioForgeAppContent(container: AppContainer, requestAudioPermission
                         slideOutVertically(MotionTokens.sheetExitOffset()) { it }
                     },
                 ) {
-                    val justOpened = remember { !returningToSheet && !holdOverSheet && SystemClock.uptimeMillis() - openedAt[0] < 400L }
-                    var ready by remember { mutableStateOf(!justOpened) }
-                    LaunchedEffect(Unit) {
-                        if (!ready) {
-                            delay(PAGE_MS / 2L)
-                            ready = true
-                        }
-                    }
-                    val contentAlpha by animateFloatAsState(
-                        targetValue = if (ready) 1f else 0f,
-                        animationSpec = tween(durationMillis = if (justOpened) 240 else 0),
-                        label = "sheetContentAlpha",
-                    )
                     Box(Modifier.fillMaxSize()) {
                         CoverBackdrop(currentSong, Modifier.fillMaxSize())
-                        if (ready) {
-                            Box(Modifier.fillMaxSize().graphicsLayer { alpha = contentAlpha }) {
-                                PageContent(Page.NowPlaying, onOpenPage = openPage, onBack = closePage)
-                            }
-                        }
+                        PageContent(Page.NowPlaying, onOpenPage = openPage, onBack = closePage)
                     }
                 }
 
@@ -767,20 +718,20 @@ private fun AppBackdropBody(modifier: Modifier = Modifier) {
         when {
             // Use the detailed hybrid scenes where they exist; colour blending preserves their depth and detail.
             settings.extraLook == 1 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook ->
-                ColourSynced(tint, light) { AuroraScene(light = light, veil = veil, tint = tint) }
+                ColourSynced(1, tint, light) { AuroraScene(light = light, veil = veil, tint = tint) }
             settings.extraLook == 2 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook ->
-                ColourSynced(tint, light) { MetroScene(light = light, veil = veil, tint = tint) }
+                ColourSynced(2, tint, light) { MetroScene(light = light, veil = veil, tint = tint) }
             settings.extraLook == 3 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook ->
-                ColourSynced(tint, light) { DarkAeroScene(light = light, veil = veil, tint = tint) }
+                ColourSynced(3, tint, light) { DarkAeroScene(light = light, veil = veil, tint = tint) }
             settings.extraLook == 4 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook ->
-                ColourSynced(tint, light) { TechnozenScene(light = light, veil = veil, tint = tint) }
+                ColourSynced(4, tint, light) { TechnozenScene(light = light, veil = veil, tint = tint) }
             settings.extraLook == 6 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook ->
                 CosmosBackground(light = light, veil = veil, tint = tint)
             settings.extraLook == 7 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook ->
                 SynthwaveBackground(light = light, veil = veil, tint = tint)
-            settings.ecoLook -> EcoMeadowBackground(light = light, veil = veil, tint = tint)
-            settings.aquaLook -> AquaDeepBackground(light = light, veil = veil, tint = tint)
-            settings.frutigerAero -> AeroGlassBackground(light = light, veil = veil, tint = tint)
+            settings.ecoLook -> CoreRichThemeBlend(5, light, tint) { EcoMeadowBackground(light = light, veil = veil, tint = tint) }
+            settings.aquaLook -> CoreRichThemeBlend(6, light, tint) { AquaDeepBackground(light = light, veil = veil, tint = tint) }
+            settings.frutigerAero -> CoreRichThemeBlend(0, light, tint) { AeroGlassBackground(light = light, veil = veil, tint = tint) }
             settings.colourfulBackground -> CoverBackdrop(playback.current, Modifier.fillMaxSize())
             ownColour -> ColourBackdrop(accent, light)
             else -> ClassicVinylBackground(light = light, tint = null)
@@ -1183,7 +1134,16 @@ private fun MoreList(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit, onOpe
     }
 
     // Sorting uses stable destination keys, never localized titles, list indices or random values.
-    val entries = (pages + moreSettingsEntries(onOpenPage))
+    // Discover is a two-column grid: the games tile fills its gap, and stats joins only to keep the count even.
+    fun extra(key: String, title: String, caption: String, icon: androidx.compose.ui.graphics.vector.ImageVector, page: Page) =
+        MoreEntry(key, title) { tint, modifier ->
+            MoreTile(icon, title, caption, tint, { AeroSounds.play(AeroSounds.Kind.Tap); onOpenPage(page) }, modifier)
+        }
+    val core = pages + moreSettingsEntries(onOpenPage) +
+        extra("page-Games", "Rhythm games", "Pop bubbles to your songs", AppIcons.Gamepad, Page.BeatGame)
+    val uneven = core.count { MorePageLayout.sectionKey(it.key) == "discover" } % 2 == 1
+    val withStats = if (uneven) core + extra("page-Stats", "Listening stats", "What you play most", AppIcons.MusicNote, Page.ListeningStats) else core
+    val entries = withStats
         .sortedWith(compareBy<MoreEntry> { MorePageLayout.orderIndex(it.key) }.thenBy { it.key })
     val sections = MorePageLayout.sectionOrder.mapNotNull { sectionKey ->
         val sectionEntries = entries.filter { MorePageLayout.sectionKey(it.key) == sectionKey }

@@ -237,7 +237,7 @@ private fun LevelShowcase() {
         ) { Text(if (testing) "Connecting\u2026" else "Connect and test") }
         if (testing) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
         routes?.forEach { (name, ok) ->
-            Text(
+            if (ok || !name.startsWith("Invidious")) Text(
                 if (ok) "\u2713 $name is connected" else "\u2717 $name could not be reached. Check your internet connection and try again.",
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(top = 4.dp),

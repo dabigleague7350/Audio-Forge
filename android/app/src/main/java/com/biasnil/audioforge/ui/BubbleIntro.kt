@@ -34,8 +34,16 @@ import kotlin.random.Random
  */
 private const val INTRO_MS = 2200L
 
-/** When in the run (0..1) the screen starts rising in from below: as the last bubbles clear the top. */
+/** When in the run (0..1) the screen starts rising in from below, following the last bubbles up. */
 private const val REVEAL_AT = 0.58f
+
+/**
+ * New bubbles enter at one steady rate from the first frame until this point of the run, then the
+ * stream drains. It matches [REVEAL_AT], so the app rises into the gap they leave.
+ */
+private const val SPAWN_UNTIL = REVEAL_AT
+private const val STREAM_BUBBLES = 420
+private const val HERO_BUBBLES = 18
 
 /** The longest the run waits for its own sound; past this the bubbles go without it. */
 private const val SOUND_WAIT_MS = 900
@@ -59,9 +67,8 @@ object UiReveal {
 
 /**
  * One bubble of the transition: where it sits across the screen ([x], 0..1), its size in dp, how much
- * it drifts sideways and how fast it wobbles, how far below the bottom edge it is waiting when the
- * transition starts ([start], a share of the screen height) and how fast it climbs ([travel], how much
- * of its own journey it covers by the end).
+ * it drifts sideways and how fast it wobbles, when it enters at the bottom edge ([born]) and how long
+ * it takes to climb off the top ([climb]), both as shares of the run.
  */
 private class TransitBubble(
     val x: Float,
@@ -69,13 +76,16 @@ private class TransitBubble(
     val amp: Float,
     val freq: Float,
     val phase: Float,
-    /** How far below the bottom edge it waits when the transition starts, as a share of the height. */
-    val start: Float,
-    /** How much of its climb it still has to do: 1 = it only just clears the top by the end. */
-    val travel: Float,
+    /** When it leaves the bottom edge (0..SPAWN_UNTIL). */
+    val born: Float,
+    /** How long its climb takes. born + climb never passes 1, so all are gone by the end. */
+    val climb: Float,
     /** 0 = behind the others (small, hazy), 1 = in front (big, crisp). */
     val depth: Float,
 )
+
+/** Across-screen place of bubble number [i]: bubbles born one after another land well apart. */
+private fun spreadX(i: Int, jitter: Float): Float = (i * 0.618034f + jitter * 0.08f) % 1f
 
 private fun smooth01(x: Float): Float {
     val t = x.coerceIn(0f, 1f)
@@ -96,59 +106,39 @@ private fun smooth01(x: Float): Float {
 @Composable
 fun BubbleIntroOverlay() {
     var done by remember { mutableStateOf(false) }
-    var progress by remember { mutableFloatStateOf(0f) }
+    var time by remember { mutableFloatStateOf(0f) }
     val bubbles = remember {
         val random = Random(1999)
-        val list = ArrayList<TransitBubble>(338)
-        // A thick stream, and every single bubble starts *below* the bottom edge (Round 8: they used to
-        // begin halfway up the screen, so the stream looked like it came out of the middle). Each one waits
-        // its own depth under the screen, so they arrive in a long, steady column instead of all at once.
-        for (k in 0 until 320) {
+        val list = ArrayList<TransitBubble>(STREAM_BUBBLES + HERO_BUBBLES)
+        // One steady stream: births are evenly spaced (with a little jitter), so there is no burst at
+        // the start, no lull in the middle and no second wave. Every bubble starts below the bottom edge.
+        for (k in 0 until STREAM_BUBBLES) {
             val big = random.nextFloat()
-            val depth = 0.35f + random.nextFloat() * 0.65f
             list.add(
                 TransitBubble(
-                    x = random.nextFloat(),
+                    x = spreadX(k, random.nextFloat()),
                     size = 9f + big * big * big * 92f,
                     amp = 3f + random.nextFloat() * 11f,
                     freq = 0.9f + random.nextFloat() * 1.8f,
                     phase = random.nextFloat(),
-                    // Up to two and a half screens of waiting room below the bottom edge.
-                    start = random.nextFloat() * random.nextFloat() * 2.5f,
-                    // Everything has passed the top edge by the time the transition ends.
-                    travel = 1.05f + random.nextFloat() * 0.9f,
-                    depth = depth,
+                    born = (k + random.nextFloat()) / STREAM_BUBBLES * SPAWN_UNTIL,
+                    climb = 0.30f + random.nextFloat() * (1f - SPAWN_UNTIL - 0.30f),
+                    depth = 0.35f + random.nextFloat() * 0.65f,
                 )
             )
         }
-        // Two dozen heroes floating slowly through the stream, also from below.
-        for (k in 0 until 18) {
+        // The big slow heroes, spaced evenly through the same stream.
+        for (k in 0 until HERO_BUBBLES) {
             list.add(
                 TransitBubble(
-                    x = 0.04f + random.nextFloat() * 0.92f,
+                    x = 0.04f + spreadX(k, random.nextFloat()) * 0.92f,
                     size = 92f + random.nextFloat() * 86f,
                     amp = 8f + random.nextFloat() * 10f,
                     freq = 0.25f + random.nextFloat() * 0.3f,
                     phase = random.nextFloat(),
-                    start = random.nextFloat() * 1.6f,
-                    travel = 1.15f + random.nextFloat() * 0.5f,
+                    born = (k + random.nextFloat()) / HERO_BUBBLES * SPAWN_UNTIL,
+                    climb = 1f - SPAWN_UNTIL,
                     depth = 1f,
-                )
-            )
-        }
-        // A second wave from deeper down, so the end of the stream is as full as its start.
-        for (k in 0 until 230) {
-            val big = random.nextFloat()
-            list.add(
-                TransitBubble(
-                    x = random.nextFloat(),
-                    size = 9f + big * big * big * 92f,
-                    amp = 3f + random.nextFloat() * 11f,
-                    freq = 0.9f + random.nextFloat() * 1.8f,
-                    phase = random.nextFloat(),
-                    start = 1.3f + random.nextFloat() * 2.5f,
-                    travel = 1f + random.nextFloat() * 0.05f,
-                    depth = 0.35f + random.nextFloat() * 0.65f,
                 )
             )
         }
@@ -197,10 +187,8 @@ fun BubbleIntroOverlay() {
             withFrameNanos { }
             val elapsed = SystemClock.uptimeMillis() - started
             if (elapsed >= INTRO_MS) break
-            // Eased out: the stream is already climbing in the first frames instead of easing in from
-            // a standstill, which is what made the start feel slow.
             val raw = (elapsed.toFloat() / INTRO_MS).coerceIn(0f, 1f)
-            progress = 1f - (1f - raw) * (1f - raw)
+            time = raw
             if (raw >= REVEAL_AT) UiReveal.introHolding = false
         }
         UiReveal.introHolding = false
@@ -208,8 +196,11 @@ fun BubbleIntroOverlay() {
     }
     if (done) return
     Canvas(Modifier.fillMaxSize()) {
-        val p = progress
-        if (p <= 0f) return@Canvas
+        // Bubbles move in real time, so the stream stays even; the screen-wide effects (haze, sway,
+        // scramble, foam ring) keep the eased-out clock.
+        val raw = time
+        if (raw <= 0f) return@Canvas
+        val p = 1f - (1f - raw) * (1f - raw)
         val w = size.width
         val h = size.height
         val unit = 1.dp.toPx()
@@ -230,25 +221,24 @@ fun BubbleIntroOverlay() {
         // The whole column boils: a slow sideways sway of everything, like looking up through water.
         val boil = sin(2.0 * PI * p * 2.2).toFloat() * 5f * unit
         bubbles.forEach { b ->
-            val local = p
+            // 0 as it leaves the bottom edge, 1 as it clears the top; outside that it isn't drawn.
+            val up = (raw - b.born) / b.climb
+            if (up <= 0f || up >= 1f) return@forEach
             val r = (b.size * unit / 2f) * (0.55f + 0.45f * b.depth)
-            // A buoyant climb from under the bottom edge: each bubble waits its own depth below the screen
-            // and then rises all the way past the top, a little quicker the higher it gets.
-            val rise = local * b.travel
-            val travel = (1f + b.start) * h + 2f * r
-            // Near the end the stream scrambles: each bubble darts higher and aside by its own amount.
-            val scramble = smooth01((p - 0.7f) / 0.25f)
-            val y = h + r + b.start * h - rise * travel - scramble * ((b.phase * 7.3f) % 1f) * h * 0.18f
+            // Near the end the top of the stream scrambles: each bubble darts higher and aside by its
+            // own amount, more the further up it is, so none pops into view above the bottom edge.
+            val scramble = smooth01((p - 0.7f) / 0.25f) * up
+            val y = h + r - up * (h + 2f * r) - scramble * ((b.phase * 7.3f) % 1f) * h * 0.18f
             if (y + r < -unit || y - r > h + unit) return@forEach
-            val sway = sin(2.0 * PI * (p * b.freq + b.phase)).toFloat() * b.amp * unit * (0.6f + 0.6f * b.depth)
+            val sway = sin(2.0 * PI * (raw * b.freq + b.phase)).toFloat() * b.amp * unit * (0.6f + 0.6f * b.depth)
             val x = b.x * w + sway + boil + scramble * sin(b.phase * 40f + p * 9f) * 28f * unit
             if (x + r < 0f || x - r > w) return@forEach
             // Bubbles squish slightly as they rise and wobble, and pop out of sight at the very top.
-            val wobble = sin(2.0 * PI * (p * 2.4f + b.phase)).toFloat() * 0.05f
+            val wobble = sin(2.0 * PI * (raw * 2.4f + b.phase)).toFloat() * 0.05f
             val fadeEdge = ((y + r) / (h * 0.14f)).coerceIn(0f, 1f)
             val alpha = ((0.82f + 0.18f * b.depth) * fadeEdge).coerceIn(0f, 1f)
             if (alpha <= 0.02f || r < 1.2f) return@forEach
-            // Keep the denser 338-bubble stream affordable at startup: small bubbles use a simple body
+            // Keep the dense stream affordable at startup: small bubbles use a simple body
             // and rim, while only larger bubbles receive the full multi-layer glass reflection.
             withTransform({
                 translate(x, y)

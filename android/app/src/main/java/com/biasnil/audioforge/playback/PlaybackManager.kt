@@ -1213,7 +1213,9 @@ class PlaybackManager(
         val player = slot.player
         _state.value = PlaybackState(
             current = slot.track ?: queue.currentItem,
-            isPlaying = player.isPlaying || (slot === active && incoming.player.isPlaying),
+            // Buffering between songs still counts as playing, so the icon and waveform don't stall.
+            isPlaying = player.isPlaying || (slot === active && incoming.player.isPlaying) ||
+                (player.playWhenReady && player.playbackState == Player.STATE_BUFFERING),
             durationMs = player.knownDurationMs ?: (slot.track ?: queue.currentItem)?.durationMs ?: 0L,
             shuffleMode = queue.shuffleMode,
             repeatMode = queue.repeatMode,

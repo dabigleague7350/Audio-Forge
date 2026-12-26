@@ -128,8 +128,6 @@ private val SETTINGS_CATALOG: List<SettingEntry> = listOf(
     SettingEntry("tabs.bar", SettingsSection.Tabs, R.string.tabbar_section, R.string.settings_tabs_summary, listOf("tabs", "tab bar", "more", "hide", "reorder", "menu")),
     // About
     SettingEntry("extras.rhythm_games", SettingsSection.Extras, R.string.settings_rhythm_games, aliases = listOf("minigame", "osu", "vsrg", "magic tiles", "beat bubbles", "beat tiles", "game")),
-    SettingEntry("extras.anime_mascot", SettingsSection.Extras, R.string.settings_anime_mascot, aliases = listOf("anime", "home", "character", "mascot", "vocaloid", "vocal synth", "miku", "teto", "neru", "gumi")),
-    SettingEntry("extras.guest_favorite", SettingsSection.Extras, R.string.settings_anime_mascot, aliases = listOf("favorite guest", "first guest", "greeting character", "miku", "teto", "neru", "gumi", "mascot")),
     SettingEntry("extras.beat_hud", SettingsSection.Extras, R.string.extras_beat_hud, aliases = listOf("osu", "score", "combo", "minigame", "beat bubbles", "game")),
     SettingEntry("extras.beat_judgement", SettingsSection.Extras, R.string.extras_beat_judgement, aliases = listOf("osu", "300", "miss", "minigame", "beat bubbles", "hit")),
     SettingEntry("extras.beat_result", SettingsSection.Extras, R.string.extras_beat_result, aliases = listOf("osu", "rank", "results", "minigame", "beat bubbles")),

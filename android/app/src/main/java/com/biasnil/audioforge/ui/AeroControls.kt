@@ -1,5 +1,6 @@
 package com.biasnil.audioforge.ui
 
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -58,23 +59,17 @@ fun Switch(
     val progress by animateFloatAsState(
         targetValue = if (checked) 1f else 0f,
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
-        label = "aeroSwitch",
+        label = "cartoonSwitch",
     )
     val track = RoundedCornerShape(50)
+    val ink = Color(0xFF274060)
     Box(
         modifier
-            .size(width = 54.dp, height = 30.dp)
+            .size(width = 60.dp, height = 34.dp)
             .alpha(if (enabled) 1f else 0.45f)
             .clip(track)
-            .background(
-                if (checked) {
-                    Brush.verticalGradient(listOf(lerp(accent, Color.White, 0.30f), accent))
-                } else {
-                    Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.04f)))
-                }
-            )
-            .border(1.dp, Color.White.copy(alpha = if (checked) 0.85f else 0.40f), track)
-            .aeroGloss(15.dp)
+            .background(if (checked) lerp(accent, Color.White, 0.15f) else Color(0xFFAEBBCB))
+            .border(3.dp, Color.White, track)
             .then(
                 if (onCheckedChange != null && enabled) {
                     Modifier.clickable(
@@ -90,15 +85,29 @@ fun Switch(
                 }
             ),
     ) {
+        // A round face that smiles when the switch is on.
         Box(
             Modifier
-                .padding(3.dp)
-                .offset(x = 24.dp * progress)
-                .size(24.dp)
+                .padding(4.dp)
+                .offset(x = 26.dp * progress)
+                .size(26.dp)
                 .clip(CircleShape)
-                .background(Brush.radialGradient(listOf(Color.White, Color(0xFFDDF5FF), Color(0xFF8CD2F0))))
-                .border(1.dp, Color.White.copy(alpha = 0.95f), CircleShape)
-                .aeroGloss(12.dp, strength = 0.8f)
+                .background(Color.White)
+                .drawBehind {
+                    val w = size.width
+                    drawCircle(ink, w * 0.08f, androidx.compose.ui.geometry.Offset(w * 0.35f, w * 0.38f))
+                    drawCircle(ink, w * 0.08f, androidx.compose.ui.geometry.Offset(w * 0.65f, w * 0.38f))
+                    if (checked) {
+                        drawArc(
+                            ink, 20f, 140f, false,
+                            topLeft = androidx.compose.ui.geometry.Offset(w * 0.28f, w * 0.38f),
+                            size = androidx.compose.ui.geometry.Size(w * 0.44f, w * 0.36f),
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(w * 0.08f),
+                        )
+                    } else {
+                        drawLine(ink, androidx.compose.ui.geometry.Offset(w * 0.36f, w * 0.68f), androidx.compose.ui.geometry.Offset(w * 0.64f, w * 0.68f), w * 0.08f)
+                    }
+                }
         )
     }
 }

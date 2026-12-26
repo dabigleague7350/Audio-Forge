@@ -105,53 +105,6 @@ internal fun AnimeFigure(look: MascotLook, motion: FigureMotion, modifier: Modif
     }
 }
 
-/**
- * Home's rotating Vocal-synth guest.
- */
-@Composable
-fun AnimeMascot(modifier: Modifier = Modifier, onSay: (String?) -> Unit = {}) {
-    val container = LocalAppContainer.current
-    val settings by container.store.settings.collectAsStateWithLifecycle()
-    if (!settings.animeMascot) return
-    val playing by remember { container.playback.state.map { it.isPlaying }.distinctUntilChanged() }
-        .collectAsStateWithLifecycle(initialValue = false)
-    var taps by remember { mutableIntStateOf(0) }
-    val lines = remember(playing) {
-        if (playing) {
-            listOf("This one's warm!", "Turn up the glow.", "Forged for replay.")
-        } else {
-            listOf("Take your time~", "Spark a song?", "I saved your spot.")
-        }
-    }
-    val line = lines[taps % lines.size]
-    LaunchedEffect(line, settings.mascotReactions) { onSay(if (settings.mascotReactions) line else null) }
-    val beat = remember { Animatable(0f) }
-    LaunchedEffect(playing, settings.mascotMotion) {
-        beat.snapTo(0f)
-        while (settings.mascotMotion) {
-            val ms = if (playing) 420 else 1600
-            beat.animateTo(1f, MotionTokens.mascotTween(ms))
-            beat.animateTo(0f, MotionTokens.mascotTween(ms))
-        }
-    }
-    Column(
-        modifier.clickable { taps++ },
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Image(
-            painter = painterResource(if (playing) R.drawable.mascot_ember_happy else R.drawable.mascot_ember),
-            contentDescription = "Ember",
-            modifier = Modifier.weight(1f).graphicsLayer {
-                scaleY = 1f + 0.05f * beat.value
-                translationY = -4.dp.toPx() * beat.value
-            },
-        )
-        if (settings.mascotReactions) {
-            Text(line, color = Color.White, fontSize = 11.sp, maxLines = 1)
-        }
-    }
-}
-
 /** One member of the four-guest roster, bobbing slightly out of step with the others. */
 @Composable
 internal fun RosterFigure(look: MascotLook, index: Int) {

@@ -219,7 +219,7 @@ fun RowScope.PlaylistsHeaderActions(onOpenPage: (Page) -> Unit) {
         IconButton(onClick = { expanded = true }) {
             Icon(AppIcons.Add, contentDescription = stringResource(R.string.playlist_new))
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        GlassMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(text = { Text(stringResource(R.string.playlist_new)) }, onClick = {
                 expanded = false
                 creating = true
@@ -391,20 +391,12 @@ fun GroupedRow(
 /** A long-press menu as a dialog of buttons; each button gets a `close` to call. */
 @Composable
 fun MenuDialog(title: String, onDismiss: () -> Unit, buttons: @Composable (close: () -> Unit) -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-        text = { Column(Modifier.verticalScroll(rememberScrollState())) { buttons(onDismiss) } },
-        confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-    )
+    GlassMenu(true, onDismiss, title) { buttons(onDismiss) }
 }
 
 @Composable
 fun MenuDialogButton(text: String, destructive: Boolean = false, onClick: () -> Unit) {
-    TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
-        Text(text, color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
-    }
+    GlassMenuRow(text, if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface, onClick)
 }
 
 /** Also Up next's "Save as playlist" and Add to Playlist's "New Playlist...". */

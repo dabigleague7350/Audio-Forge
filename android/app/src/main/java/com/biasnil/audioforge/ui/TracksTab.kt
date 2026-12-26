@@ -291,7 +291,7 @@ fun SortMenu(sort: TrackSort, onSortChange: (TrackSort) -> Unit, onSelectSongs: 
         IconButton(onClick = { expanded = true }) {
             Icon(AppIcons.Sort, contentDescription = stringResource(R.string.sort_by, stringResource(sort.label())))
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        GlassMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             TrackSort.entries.forEach { option ->
                 DropdownMenuItem(
                     text = {

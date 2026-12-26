@@ -253,7 +253,7 @@ fun MusicServicesSection() {
         ) { Text(if (testing) "Connecting\u2026" else "Connect and test all") }
         if (testing) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
         results?.forEach { (name, ok) ->
-            Text(
+            if (ok || !name.startsWith("Invidious")) Text(
                 if (ok) "\u2713 $name is connected" else "\u2717 $name could not be reached. Check your internet connection and try again.",
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(top = 4.dp),

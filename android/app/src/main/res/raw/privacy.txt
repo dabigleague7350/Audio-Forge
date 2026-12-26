@@ -48,4 +48,4 @@ The app changes a song's tags or cover only when you tap Save, and deletes a son
 
 # Contact
 
-workacckwanrong@gmail.com
+https://github.com/dabigleague7350/Track-Fusion/pulls

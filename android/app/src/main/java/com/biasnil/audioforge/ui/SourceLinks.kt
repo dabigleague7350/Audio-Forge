@@ -1,6 +1,8 @@
 package com.biasnil.audioforge.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -16,7 +18,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,7 +32,6 @@ import com.biasnil.audioforge.data.BandcampTrack
 import com.biasnil.audioforge.data.ShowcaseSearchRepository
 import com.biasnil.audioforge.data.ShowcaseVideo
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -41,7 +41,7 @@ import kotlinx.coroutines.launch
  * website or another app. Matches may include covers or alternate recordings.
  */
 @Composable
-fun SourceLinkButtons(artist: String, title: String, modifier: Modifier = Modifier, album: String = "", showNote: Boolean = true) {
+fun SourceLinkButtons(artist: String, title: String, modifier: Modifier = Modifier, album: String = "", showNote: Boolean = true, autoSearch: Boolean = false) {
     val container = LocalAppContainer.current
     val scope = rememberCoroutineScope()
     var results by remember(title, artist) { mutableStateOf<List<com.biasnil.audioforge.data.FoundInfo>?>(null) }
@@ -50,36 +50,33 @@ fun SourceLinkButtons(artist: String, title: String, modifier: Modifier = Modifi
     var videos by remember(title, artist) { mutableStateOf<List<ShowcaseVideo>>(emptyList()) }
     var bandcamp by remember(title, artist) { mutableStateOf<List<BandcampTrack>>(emptyList()) }
     var listed by remember(title, artist) { mutableStateOf<List<String>>(emptyList()) }
-    var checkingListed by remember(title, artist) { mutableStateOf(false) }
-    var searchJob by remember(title, artist) { mutableStateOf<Job?>(null) }
     var tab by remember(title, artist) { mutableStateOf(0) } // 0 catalogues, 1 YouTube, 2 Bandcamp
-
-    DisposableEffect(title, artist) {
-        onDispose { searchJob?.cancel() }
-    }
+    var withAlbum by remember(title, artist) { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // Track numbers and "unknown artist" only spoil a search.
+    val base = listOf(artist.takeUnless { it.contains("unknown", true) }.orEmpty(), cleanTrackTitle(title))
+        .filter { it.isNotBlank() }.joinToString(" ")
+    val query = if (withAlbum) "$base $album" else base
 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         if (showNote) Text(
-            text = "Matches from the music catalogues, YouTube and Bandcamp show up here. Some may be covers or other versions.",
+            text = "Open the song in a service, or tap a match to play it. Some matches may be covers.",
             color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
             style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
         )
         fun searchHere() {
-            searchJob?.cancel()
             loading = true
             error = null
             results = null
             videos = emptyList()
             bandcamp = emptyList()
             listed = emptyList()
-            checkingListed = false
-            searchJob = scope.launch {
+            scope.launch {
                 try {
                     coroutineScope {
                         // YouTube and Bandcamp are asked alongside the catalogues; one failing just leaves its tab empty.
-                        val query = "$artist $title".trim()
                         val youtube = async { quietly { ShowcaseSearchRepository.searchYoutube(query, 8) } }
-                        val camp = async { quietly { BandcampSearch.search(query, 8) } }
+                        val camp = async { quietly { BandcampSearch.search(base, 8) } }
                         val catalogues = try {
                             Result.success(container.metadata.searchSongs(title, artist, album))
                         } catch (e: CancellationException) {
@@ -108,18 +105,30 @@ fun SourceLinkButtons(artist: String, title: String, modifier: Modifier = Modifi
                     loading = false
                 }
                 // Slower (MusicBrainz is rate limited), so it fills in after the results are up.
-                if (results != null && artist.isNotBlank()) {
-                    checkingListed = true
-                    try {
-                        listed = quietly { container.metadata.listedOn(title, artist) }
-                    } finally {
-                        checkingListed = false
-                    }
-                }
+                if (results != null) listed = quietly { container.metadata.listedOn(title, artist) }
             }
         }
 
-        OutlinedButton(
+        services.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                pair.forEach { (name, prefix) ->
+                    androidx.compose.material3.FilledTonalButton(
+                        onClick = { openSong(context, prefix + android.net.Uri.encode(query)) },
+                        enabled = title.isNotBlank(),
+                        modifier = Modifier.weight(1f),
+                    ) { Text(name, maxLines = 1) }
+                }
+            }
+        }
+        // Game and film music is often only findable with the album's name.
+        if (album.isNotBlank()) androidx.compose.material3.FilterChip(
+            selected = withAlbum,
+            onClick = { withAlbum = !withAlbum },
+            label = { Text("Add album name", maxLines = 1) },
+        )
+        androidx.compose.runtime.LaunchedEffect(title, artist) { if (autoSearch && title.isNotBlank()) searchHere() }
+
+        androidx.compose.material3.FilledTonalButton(
             enabled = title.isNotBlank() && !loading,
             onClick = { searchHere() },
             modifier = Modifier.fillMaxWidth(),
@@ -128,7 +137,7 @@ fun SourceLinkButtons(artist: String, title: String, modifier: Modifier = Modifi
                 CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                 Spacer(Modifier.width(9.dp))
             }
-            Text(if (loading) "Searching…" else "Search")
+            Text(if (loading) "Searching…" else if (results != null) "Search again" else "Find matches")
         }
 
         error?.let {
@@ -141,20 +150,18 @@ fun SourceLinkButtons(artist: String, title: String, modifier: Modifier = Modifi
                 selected = tab,
                 onSelect = { tab = it },
             )
-            if (checkingListed) Text("Checking streaming services on MusicBrainz…",
-                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-                style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
-            else if (listed.isNotEmpty()) Text("MusicBrainz also lists this song on ${listed.joinToString(", ")}.",
+            if (listed.isNotEmpty()) Text("MusicBrainz also lists this song on ${listed.joinToString(", ")}.",
                 color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
                 style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
             if (tab == 1) {
                 SimpleResults(
-                    videos.map { it.title to listOf(it.channel, it.duration).filter { part -> part.isNotBlank() }.joinToString(" · ") },
+                    videos.map { Triple(it.title, listOf(it.channel, it.duration).filter { part -> part.isNotBlank() }.joinToString(" · "), "https://www.youtube.com/watch?v=${it.videoId}") },
                     none = "No YouTube results for this search.",
                 )
             } else if (tab == 2) {
                 SimpleResults(
-                    bandcamp.map { it.title to listOf(it.artist, it.album).filter { part -> part.isNotBlank() }.joinToString(" · ") },
+                    bandcamp.map { Triple(it.title, listOf(it.artist, it.album).filter { part -> part.isNotBlank() }.joinToString(" · "),
+                        it.url.ifBlank { "https://bandcamp.com/search?q=" + android.net.Uri.encode("${it.artist} ${it.title}") }) },
                     none = "No Bandcamp results for this search.",
                 )
             } else if (matches.isEmpty()) {
@@ -182,6 +189,7 @@ fun SourceLinkButtons(artist: String, title: String, modifier: Modifier = Modifi
                         Column(
                             Modifier.fillMaxWidth()
                                 .clip(RoundedCornerShape(15.dp))
+                                .clickable { openSong(context, "https://www.youtube.com/results?search_query=" + android.net.Uri.encode("${match.artist} ${match.title}")) }
                                 .background(androidx.compose.material3.MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.58f))
                                 .padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalArrangement = Arrangement.spacedBy(3.dp),
@@ -225,9 +233,10 @@ private suspend fun <T> quietly(block: suspend () -> List<T>): List<T> = try {
 
 /** A scrolling list of (title, detail) cards. */
 @Composable
-private fun SimpleResults(items: List<Pair<String, String>>, none: String) {
+private fun SimpleResults(items: List<Triple<String, String, String>>, none: String) {
     val colors = androidx.compose.material3.MaterialTheme.colorScheme
     val type = androidx.compose.material3.MaterialTheme.typography
+    val context = androidx.compose.ui.platform.LocalContext.current
     if (items.isEmpty()) {
         Text(none, color = colors.onSurfaceVariant, style = type.bodySmall)
         return
@@ -236,10 +245,11 @@ private fun SimpleResults(items: List<Pair<String, String>>, none: String) {
         Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-        items.forEach { (title, detail) ->
+        items.forEach { (title, detail, url) ->
             Column(
                 Modifier.fillMaxWidth()
                     .clip(RoundedCornerShape(15.dp))
+                    .clickable { openSong(context, url) }
                     .background(colors.surfaceVariant.copy(alpha = 0.58f))
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp),
@@ -248,5 +258,27 @@ private fun SimpleResults(items: List<Pair<String, String>>, none: String) {
                 if (detail.isNotBlank()) Text(detail, color = colors.onSurfaceVariant, style = type.bodySmall)
             }
         }
+    }
+}
+
+private val services = listOf(
+    "YouTube" to "https://www.youtube.com/results?search_query=",
+    "YouTube Music" to "https://music.youtube.com/search?q=",
+    "Spotify" to "https://open.spotify.com/search/",
+    "Apple Music" to "https://music.apple.com/us/search?term=",
+    "SoundCloud" to "https://soundcloud.com/search?q=",
+    "Deezer" to "https://www.deezer.com/search/",
+    "Bandcamp" to "https://bandcamp.com/search?q=",
+    "Lyrics" to "https://genius.com/search?q=",
+)
+
+/** Opens the service's own app if it is installed, else the browser; with neither, the in-app browser. */
+private fun openSong(context: android.content.Context, url: String) {
+    val view = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+    try {
+        context.startActivity(view)
+    } catch (e: android.content.ActivityNotFoundException) {
+        InAppBrowser.open(url)
     }
 }

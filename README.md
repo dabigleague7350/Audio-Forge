@@ -1,6 +1,6 @@
 # Track Fusion
 
-Track Fusion is an Android music-player fork of [Audio-Forge](https://github.com/biasnil/Audio-Forge). This repository contains the Android app source, GitHub-specific downloader integration, custom themes, and rhythm mini-games.
+Track Fusion is an Android music-player fork of [Audio-Forge](https://github.com/biasnil/Audio-Forge). Track Fusion is made by [dabigleague7350](https://github.com/dabigleague7350). This repository contains the Android app source, GitHub-specific downloader integration, custom themes, and rhythm mini-games.
 
 ## Features
 
@@ -9,7 +9,7 @@ Track Fusion is an Android music-player fork of [Audio-Forge](https://github.com
 - Equalizer, effects, visualizers, and on-device music analysis.
 - Appearance choices including Classic, Aero, Aqua, Eco, Aurora, Metro, Dark Aero, Technozen, Cosmos, Synthwave, custom accents, and light/dark variants.
 - Cover-based backgrounds, animated scenery, a light doodle texture, visualizer media, and video wallpapers.
-- Beat Bubbles, Beat Tiles, Bubbles Orbit, and Bubbles Slice.
+- Beat Bubbles, Tiles Bubbles, Bubbles Orbit, and Bubbles Slice.
 - Radio, podcasts, audiobooks, and chart pages.
 - In-app discovery for music catalogue matches, YouTube video results, and Bandcamp track results from the Now Playing source-search tool.
 - Direct tool pages for Wallpapers, Effects, and Visualizers from the Now Playing long-press shortcuts.

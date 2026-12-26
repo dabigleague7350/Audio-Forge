@@ -63,10 +63,13 @@ internal fun settingsSurface(): Modifier {
     return Modifier
         .padding(horizontal = 12.dp, vertical = 5.dp)
         .clip(shape)
-        .background(scheme.surface.copy(alpha = 0.80f))
-        .background(scheme.primary.copy(alpha = 0.07f))
-        .border(1.dp, scheme.onSurface.copy(alpha = 0.10f), shape)
+        .background(panelFill(scheme.surface))
 }
+
+/** A faint white wash on dark looks instead of a black slab; light looks keep their pale card. */
+private fun panelFill(surface: androidx.compose.ui.graphics.Color) =
+    if (surface.red + surface.green + surface.blue < 1.5f) androidx.compose.ui.graphics.Color.White.copy(alpha = 0.08f)
+    else surface.copy(alpha = 0.80f)
 
 /** Related options on one card. */
 @Composable
@@ -106,7 +109,7 @@ internal fun SettingsGroupLabel(text: String) {
         modifier = Modifier
             .padding(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 3.dp)
             .clip(RoundedCornerShape(50))
-            .background(scheme.surface.copy(alpha = 0.80f))
+            .background(panelFill(scheme.surface))
             .padding(horizontal = 12.dp, vertical = 5.dp),
     )
 }

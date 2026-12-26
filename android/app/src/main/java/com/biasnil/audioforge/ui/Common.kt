@@ -324,16 +324,6 @@ fun TabHeader(
                 modifier = Modifier
                     .padding(horizontal = 78.dp)
                     .clip(RoundedCornerShape(50))
-                    .background(
-                        androidx.compose.ui.graphics.Brush.horizontalGradient(
-                            listOf(
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.34f),
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
-                            )
-                        )
-                    )
-                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.22f))
-                    .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f), RoundedCornerShape(50))
                     .padding(start = 10.dp, end = 18.dp, top = 2.dp, bottom = 2.dp),
             ) {
                 // Round 9: a page with no icon used to open with a bare 3dp bar of accent colour, which
@@ -692,13 +682,6 @@ fun PageHero(title: String, subtitle: String, icon: ImageVector, modifier: Modif
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 6.dp)
             .clip(RoundedCornerShape(26.dp))
-            .background(
-                androidx.compose.ui.graphics.Brush.horizontalGradient(
-                    listOf(accent.copy(alpha = 0.55f), accent.copy(alpha = 0.18f), accent.copy(alpha = 0.05f)),
-                )
-            )
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.30f))
-            .border(1.dp, accent.copy(alpha = 0.30f), RoundedCornerShape(26.dp))
             .height(96.dp),
     ) {
         Canvas(Modifier.fillMaxSize()) {

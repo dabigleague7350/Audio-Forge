@@ -48,4 +48,4 @@ Radio Browser（radio-browser.info）：你在「電台」分頁中搜尋的內�
 
 # 聯絡方式
 
-workacckwanrong@gmail.com
+https://github.com/dabigleague7350/Track-Fusion/pulls

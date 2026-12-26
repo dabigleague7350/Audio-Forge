@@ -1,8 +1,6 @@
 package com.biasnil.audioforge.ui
 
-import android.graphics.Paint
 import android.os.Build
-import androidx.annotation.RequiresApi
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -17,10 +15,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.atan2
@@ -54,6 +49,14 @@ import kotlin.random.Random
 @Composable
 fun NeoLightOverlay(light: Boolean, accent: Color, strength: Float, modifier: Modifier = Modifier, quality: Int = 1) {
     if (strength <= 0.01f) return
+    // Android 13+: the real ray tracer. Older phones (or a driver that refuses it) keep the simple light below.
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val tracer = remember { runCatching { android.graphics.RuntimeShader(RAY_TRACER_PROGRAM) }.getOrNull() }
+        if (tracer != null) {
+            RayTracedScene(tracer, light, accent, strength, quality, modifier.fillMaxSize())
+            return
+        }
+    }
     // The light grows on a curve, and a light window needs a little more of it to show at all.
     val s = strength.coerceIn(0f, 1f)
     val lit = (s * s * 0.62f * (if (light) 1.25f else 1f)).coerceAtMost(0.7f)
@@ -65,9 +68,7 @@ fun NeoLightOverlay(light: Boolean, accent: Color, strength: Float, modifier: Mo
         val w = size.width
         val h = size.height
         val source = rayLightPosition(w, h)
-        val gpu = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            RayLightGpu.paint(this, w, h, time, accent, light, lit, quality, source)
-        if (!gpu) drawRayTracedLight(w, h, time, source, accent, light, lit, quality, path)
+        drawRayTracedLight(w, h, time, source, accent, light, lit, quality, path)
     }
 }
 
@@ -311,128 +312,3 @@ private fun DrawScope.drawGlassReflection(l: Offset, w: Float, h: Float, colour:
         )
     }
 }
-
-/**
- * The GPU half: one AGSL program. Only touched on Android 13+; a driver that rejects it returns false and the
- * canvas version is drawn instead.
- */
-@RequiresApi(Build.VERSION_CODES.TIRAMISU)
-internal object RayLightGpu {
-    private var shader: android.graphics.RuntimeShader? = null
-    private var paint: Paint? = null
-    private var unusable = false
-
-    fun paint(
-        into: DrawScope,
-        width: Float,
-        height: Float,
-        time: Float,
-        accent: Color,
-        light: Boolean,
-        strength: Float,
-        quality: Int,
-        source: Offset,
-    ): Boolean {
-        if (unusable) return false
-        val program = shader ?: runCatching { android.graphics.RuntimeShader(RAY_LIGHT_PROGRAM) }
-            .onFailure { unusable = true }
-            .getOrNull()
-            ?: return false
-        shader = program
-        val brush = paint ?: Paint(Paint.ANTI_ALIAS_FLAG).also {
-            // Light, not paint: Screen adds the pass to what is under it, so the look's own colours stay.
-            runCatching { it.blendMode = android.graphics.BlendMode.SCREEN }
-            paint = it
-        }
-        return runCatching {
-            program.setFloatUniform("uSize", width, height)
-            program.setFloatUniform("uTime", time)
-            program.setFloatUniform("uLight", if (light) 1f else 0f)
-            program.setFloatUniform("uStrength", strength.coerceIn(0f, 1f))
-            program.setFloatUniform("uQuality", quality.coerceIn(0, 3).toFloat())
-            program.setFloatUniform("uLightPos", source.x, source.y)
-            program.setColorUniform("uAccent", accent.toArgb())
-            brush.shader = program
-            into.drawIntoCanvas { canvas -> canvas.nativeCanvas.drawRect(0f, 0f, width, height, brush) }
-            true
-        }.getOrDefault(false)
-    }
-}
-
-/**
- * AGSL: the same light model per pixel. Volumetric rays by angle around the light, Blinn-Phong glints on a grid of
- * facets that each hash to their own normal, bloom, a glass-floor reflection and bounce light. Everything is added
- * light with its own alpha (premultiplied), so the look underneath shows through untouched.
- */
-private const val RAY_LIGHT_PROGRAM = """
-uniform float2 uSize;
-uniform float uTime;
-uniform float uLight;
-uniform float uStrength;
-uniform float uQuality;
-uniform float2 uLightPos;
-layout(color) uniform half4 uAccent;
-
-float hash21(float2 p) {
-    p = fract(p * float2(123.34, 456.21));
-    p += dot(p, p + 45.32);
-    return fract(p.x * p.y);
-}
-
-half4 main(float2 fragCoord) {
-    float2 size = max(uSize, float2(1.0, 1.0));
-    float aspect = size.x / size.y;
-    float2 uv = fragCoord / size;
-    float2 lp = uLightPos / size;
-    float2 d = (uv - lp) * float2(aspect, 1.0);
-    float dist = length(d);
-    float3 accent = float3(uAccent.rgb);
-    float3 warm = mix(float3(1.0, 0.95, 0.84), accent, 0.30);
-
-    // Bloom around the source.
-    float bloom = exp(-dist * 3.2) * 0.85 + exp(-dist * 9.0) * 0.6;
-
-    // Volumetric rays: angular streaks that shimmer, fanned toward the middle of the screen.
-    float ang = atan(d.y, d.x);
-    float streak = 0.0;
-    for (int i = 0; i < 3; i++) {
-        float fi = float(i);
-        float a = ang * (9.0 + fi * 7.0) + uTime * (0.10 + 0.05 * fi) + fi * 1.7;
-        float s = 0.5 + 0.5 * sin(a) * sin(a * 0.37 + uTime * 0.21);
-        streak += pow(max(s, 0.0), 6.0) * (1.0 - fi * 0.22);
-    }
-    float2 axis = normalize((float2(0.5, 0.5) - lp) * float2(aspect, 1.0) + float2(0.0001, 0.0));
-    float fan = smoothstep(0.25, 0.85, dot(normalize(d + float2(0.0001, 0.0)), axis));
-    float rays = streak * fan * exp(-dist * 1.35) * (0.6 + 0.2 * uQuality);
-
-    // Glints: every cell is a facet with its own normal; Blinn-Phong decides when it catches the light.
-    float2 cells = float2(18.0 * aspect, 18.0);
-    float2 cuv = uv * cells;
-    float2 cid = floor(cuv);
-    float2 cf = fract(cuv) - 0.5;
-    float2 tilt = (float2(hash21(cid), hash21(cid + 17.7)) - 0.5) * 1.3;
-    float3 n = normalize(float3(tilt, 1.0));
-    float2 cc = (cid + 0.5) / cells;
-    float2 toL = (lp - cc) * float2(aspect, 1.0);
-    float3 ldir = normalize(float3(toL, 0.55));
-    float3 hv = normalize(ldir + float3(0.0, 0.0, 1.0));
-    float spec = pow(max(dot(n, hv), 0.0), 110.0);
-    float present = step(0.55 - 0.08 * uQuality, hash21(cid + 3.1));
-    float glint = spec * present * (1.0 - smoothstep(0.0, 0.34, length(cf)));
-
-    // The light's reflection on the glass floor.
-    float2 rd = float2((uv.x - lp.x) * aspect * 2.6, (uv.y - 0.93) * 7.0);
-    float refl = exp(-dot(rd, rd)) * (0.55 + 0.45 * sin(uv.y * 160.0 + uTime * 2.0));
-
-    // Bounce light from the sides.
-    float bounce = (1.0 - smoothstep(0.0, 0.34, uv.x)) * (1.0 - lp.x) + smoothstep(0.66, 1.0, uv.x) * lp.x;
-
-    float3 col = warm * (bloom * 0.9 + rays * 0.55)
-        + mix(warm, float3(1.0), 0.5) * glint * 2.4
-        + accent * (refl * 0.35 + bounce * 0.10);
-    float k = uStrength * 1.6 * mix(1.0, 0.8, uLight);
-    float3 rgb = clamp(col, 0.0, 1.0) * k;
-    float a = clamp(max(rgb.r, max(rgb.g, rgb.b)), 0.0, 1.0);
-    return half4(half3(rgb), half(a));
-}
-"""

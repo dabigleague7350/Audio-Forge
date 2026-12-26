@@ -263,52 +263,8 @@ private fun ExtrasSettings(onOpenPage: (Page) -> Unit) {
     SettingsGroupLabel("Rhythm games")
     SettingAnchor("extras.rhythm_games") {
         SettingsLinkRow("Open Bubbles Beat") { onOpenPage(Page.BeatGame) }
-        SettingsLinkRow("Open Tiles Beat") { onOpenPage(Page.BeatTiles) }
+        SettingsLinkRow("Open Tiles Bubbles") { onOpenPage(Page.BeatTiles) }
         SettingsLinkRow("Open Bubbles Orbit") { onOpenPage(Page.BeatCatch) }
-    }
-    SettingAnchor("extras.anime_mascot") {
-        SettingsSwitchRow(
-            label = "Vocal-synth guests on Home",
-            checked = settings.animeMascot,
-            info = "Shows a rotating Miku, Teto, Neru, or Gumi companion. Tap to switch guests; browse the expanded art set in Bubbles Beat → Guests.",
-            onCheckedChange = { on -> store.update { it.copy(animeMascot = on) } },
-        )
-    }
-    SettingAnchor("extras.guest_favorite") {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("First greeting guest", style = MaterialTheme.typography.titleSmall)
-            NoDescription("Choose who starts on Home. Tap the companion there to rotate through everyone.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            val guests = listOf("Miku", "Teto", "Neru", "Gumi")
-            SettingsSegments(
-                options = guests,
-                selected = guests.indexOf(settings.mascotFavorite),
-                onSelect = { i -> store.update { it.copy(mascotFavorite = guests[i]) } },
-            )
-        }
-    }
-    SettingAnchor("extras.guest_rotation") {
-        SettingsSwitchRow(
-            label = "Rotate the greeting guest",
-            info = "Let Miku, Teto, Neru and Gumi take turns on Home. Tap the artwork to switch immediately.",
-            checked = settings.mascotAutoRotate,
-            onCheckedChange = { on -> store.update { it.copy(mascotAutoRotate = on) } },
-        )
-    }
-    SettingAnchor("extras.guest_motion") {
-        SettingsSwitchRow(
-            label = "Companion animations",
-            info = "Gentle breathing, a playback sway and a small hop when tapped.",
-            checked = settings.mascotMotion,
-            onCheckedChange = { on -> store.update { it.copy(mascotMotion = on) } },
-        )
-    }
-    SettingAnchor("extras.guest_reactions") {
-        SettingsSwitchRow(
-            label = "Supportive reactions",
-            info = "Short music-themed encouragement beneath the companion artwork.",
-            checked = settings.mascotReactions,
-            onCheckedChange = { on -> store.update { it.copy(mascotReactions = on) } },
-        )
     }
     SettingAnchor("extras.replay_welcome") {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

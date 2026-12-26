@@ -76,7 +76,7 @@ internal fun OverflowMenu(content: @Composable (close: () -> Unit) -> Unit) {
         IconButton(onClick = { expanded = true }) {
             Icon(AppIcons.MoreVert, contentDescription = stringResource(R.string.more_options))
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        GlassMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             content { expanded = false }
         }
     }

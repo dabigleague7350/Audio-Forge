@@ -14,7 +14,6 @@ import java.net.URL
 
 /** The app's own links (Settings -> About). */
 object AboutLinks {
-    const val SUPPORT_EMAIL = "workacckwanrong@gmail.com"
     const val REPO_URL = "https://github.com/biasnil/Audio-Forge"
     /** Not /releases/latest: that is the newest *desktop* release (see [newestAndroidRelease]). */
     const val RELEASES_API = "https://api.github.com/repos/biasnil/Audio-Forge/releases?per_page=30"

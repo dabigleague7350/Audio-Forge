@@ -171,7 +171,7 @@ fun AlbumsHeaderActions() {
         IconButton(onClick = { open = true }) {
             Icon(albumLayoutIcon(current), contentDescription = stringResource(R.string.album_layout))
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        GlassMenu(expanded = open, onDismissRequest = { open = false }) {
             AlbumLayout.entries.forEach { layout ->
                 DropdownMenuItem(
                     text = {

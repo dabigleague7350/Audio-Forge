@@ -11,7 +11,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
-/** Works out waveforms before Now Playing is opened: this song, the next ones, then the rest of the library. */
+/** Works out waveforms before Now Playing is opened: this song and the next ones only, to keep the phone free. */
 @Composable
 fun WaveformPrewarm() {
     val container = LocalAppContainer.current
@@ -23,10 +23,10 @@ fun WaveformPrewarm() {
     val wanted = settings.waveformSeekBar
     LaunchedEffect(uri, wanted, tracks) {
         if (!wanted) return@LaunchedEffect
-        delay(1500) // let the app and the song start first
+        delay(4000) // let the song change settle first
         val soon = listOfNotNull(container.playback.state.value.current) +
             container.playback.queueState.value.upcoming.take(5).map { it.item }
-        for (track in soon.asSequence() + tracks.asSequence()) {
+        for (track in soon) {
             if (track.isRadio || track.durationMs >= PlaybackManager.LONG_TRACK_MS) continue
             if (Waveforms.stored(context, track.uri)) continue
             Waveforms.load(context, track.uri)

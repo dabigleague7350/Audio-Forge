@@ -57,11 +57,12 @@ fun AuroraScene(
         List(5) { Mote(random.nextFloat(), 0.16f + random.nextFloat() * 0.22f, 7f + random.nextFloat() * 5f, 1 + it % 2, random.nextFloat()) }
     }
 
+    val layered = LocalSceneLayered.current
     Canvas(modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
         val horizon = h * 0.74f
-        drawRect(Brush.verticalGradient(0f to Color(0xFFB8E4FF), 0.45f to Color(0xFFE7DCFF), 0.74f to Color(0xFFFFE5EE), 1f to Color(0xFFD5ECF7)))
+        if (!layered) drawRect(Brush.verticalGradient(0f to Color(0xFFB8E4FF), 0.45f to Color(0xFFE7DCFF), 0.74f to Color(0xFFFFE5EE), 1f to Color(0xFFD5ECF7)))
         // The low sun behind the peaks.
         val sun = Offset(w * 0.70f, horizon - h * 0.04f)
         drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.95f), Color(0xFFFFE9B8).copy(alpha = 0.4f), Color.Transparent), center = sun, radius = w * 0.55f), radius = w * 0.55f, center = sun)
@@ -242,15 +243,16 @@ fun DarkAeroScene(
         List(36) { Mote(random.nextFloat(), random.nextFloat(), 0.6f + random.nextFloat() * 1.6f, 1 + random.nextInt(3), random.nextFloat()) }
     }
 
+    val layered = LocalSceneLayered.current
     Canvas(modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
         val horizon = h * 0.62f
-        drawRect(Brush.verticalGradient(0f to p.skyTop, 0.5f to p.skyMid, 1f to p.skyBottom, startY = 0f, endY = horizon))
+        if (!layered) drawRect(Brush.verticalGradient(0f to p.skyTop, 0.5f to p.skyMid, 1f to p.skyBottom, startY = 0f, endY = horizon))
         // A glow along the horizon.
         drawRect(Brush.verticalGradient(listOf(Color.Transparent, p.glow.copy(alpha = if (light) 0.35f else 0.28f)), startY = horizon - h * 0.16f, endY = horizon), topLeft = Offset(0f, horizon - h * 0.16f), size = Size(w, h * 0.16f))
         // The mirror floor.
-        drawRect(Brush.verticalGradient(listOf(p.floorTop, p.floorBottom), startY = horizon, endY = h), topLeft = Offset(0f, horizon), size = Size(w, h - horizon))
+        if (!layered) drawRect(Brush.verticalGradient(listOf(p.floorTop, p.floorBottom), startY = horizon, endY = h), topLeft = Offset(0f, horizon), size = Size(w, h - horizon))
         // Pillars and their reflections.
         pillars.forEach { pl ->
             val x = pl.x * w

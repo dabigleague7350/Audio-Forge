@@ -65,8 +65,6 @@ fun AboutSection(onOpenPage: (Page) -> Unit) {
     val update by container.updates.state.collectAsStateWithLifecycle()
     val upToDate = stringResource(R.string.update_up_to_date)
     val failed = stringResource(R.string.update_failed)
-    val describe = stringResource(R.string.report_describe)
-    val emailCopied = stringResource(R.string.email_copied)
 
     // The automatic check (at most once a day), when Settings opens.
     LaunchedEffect(Unit) { container.updates.checkIfDue() }
@@ -79,11 +77,20 @@ fun AboutSection(onOpenPage: (Page) -> Unit) {
     ) {
         SettingAnchor("about.report") {
             AboutRow(AppIcons.Feedback, stringResource(R.string.about_report), accent = true) {
-                reportProblem(context, describe, emailCopied)
+                openLink(context, "https://github.com/dabigleague7350/Track-Fusion/pulls")
             }
         }
         AboutDivider()
         AboutRow(AppIcons.Code, stringResource(R.string.about_source), accent = true) {
+            openLink(context, "https://github.com/dabigleague7350/Track-Fusion")
+        }
+        AboutDivider()
+        // Credits: this fork first, then the project it is built on.
+        AboutRow(AppIcons.HeartOutline, "Track Fusion by dabigleague7350", accent = true) {
+            openLink(context, "https://github.com/dabigleague7350")
+        }
+        AboutDivider()
+        AboutRow(AppIcons.Description, "Based on Audio-Forge by biasnil", accent = true) {
             openLink(context, AboutLinks.REPO_URL)
         }
         AboutDivider()
@@ -180,39 +187,6 @@ private fun AboutDivider() {
         thickness = 0.5.dp,
         color = MaterialTheme.colorScheme.outlineVariant,
     )
-}
-
-/**
- * Opens an email to the developer with the app, Android and device
- * versions filled in (no logs, file names or library data). The subject
- * and the device block stay in English so every report can be read.
- * With no email app, the address is copied instead.
- */
-private fun reportProblem(context: Context, describeLine: String, copiedMessage: String) {
-    val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")).apply {
-        putExtra(Intent.EXTRA_EMAIL, arrayOf(AboutLinks.SUPPORT_EMAIL))
-        putExtra(Intent.EXTRA_SUBJECT, "Track Fusion Android – problem report")
-        putExtra(
-            Intent.EXTRA_TEXT,
-            """
-            |$describeLine
-            |
-            |
-            |---
-            |App: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})
-            |Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})
-            |Device: ${Build.MANUFACTURER} ${Build.MODEL}
-            |Language: ${Locale.getDefault().toLanguageTag()}
-            """.trimMargin(),
-        )
-    }
-    try {
-        context.startActivity(intent)
-    } catch (e: ActivityNotFoundException) {
-        val clipboard = context.getSystemService(ClipboardManager::class.java)
-        clipboard.setPrimaryClip(ClipData.newPlainText("email", AboutLinks.SUPPORT_EMAIL))
-        Toast.makeText(context, copiedMessage, Toast.LENGTH_SHORT).show()
-    }
 }
 
 /** Opens [url] inside the app (see [InAppBrowser]); anything that isn't a web address goes to the app that handles it. */

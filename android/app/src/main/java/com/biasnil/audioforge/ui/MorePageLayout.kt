@@ -26,6 +26,8 @@ internal object MorePageLayout {
         "page-Audiobooks",
         "page-Podcasts",
         "page-Charts",
+        "page-Games",
+        "page-Stats",
         // Sound tools.
         "page-Equalizer",
         "page-Effects",
@@ -66,6 +68,8 @@ internal object MorePageLayout {
         "page-Podcasts" -> Color(0xFFBE185D)
         "page-Charts" -> Color(0xFF1D4ED8)
         "page-Audiobooks" -> Color(0xFF0E7490)
+        "page-Games" -> Color(0xFFDB2777)
+        "page-Stats" -> Color(0xFF15803D)
         "page-Equalizer" -> Color(0xFF4F46E5)
         "page-Effects" -> Color(0xFF9333EA)
         "page-Genres" -> Color(0xFF4D7C0F)
