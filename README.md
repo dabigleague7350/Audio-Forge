@@ -1,68 +1,44 @@
-# Track Fusion
+# Track Fusion — Combined Stages 1–9
 
-Track Fusion is an Android music-player fork of [Audio-Forge](https://github.com/biasnil/Audio-Forge). This repository contains the Android app source, GitHub-specific downloader integration, custom themes, and rhythm mini-games.
+Repository: `https://github.com/dabigleague7350/Track-Fusion`  
+Verified base: `7ee89e6e3e0b081836035fdcc006e6e90d3ab745` (`Android 10 port`, 2026-12-26)
 
-## Features
+## Stage coverage
 
-- Local music library with songs, albums, artists, genres, folders, playlists, and search.
-- Playback queue, Now Playing, synced/plain lyrics, waveform seeking, and playback controls.
-- Equalizer, effects, visualizers, and on-device music analysis.
-- Appearance choices including Classic, Aero, Aqua, Eco, Aurora, Metro, Dark Aero, Technozen, Cosmos, Synthwave, custom accents, and light/dark variants.
-- Cover-based backgrounds, animated scenery, a light doodle texture, visualizer media, and video wallpapers.
-- Beat Bubbles, Beat Tiles, Bubbles Orbit, and Bubbles Slice.
-- Radio, podcasts, audiobooks, and chart pages.
-- In-app discovery for music catalogue matches, YouTube video results, and Bandcamp track results from the Now Playing source-search tool.
-- Direct tool pages for Wallpapers, Effects, and Visualizers from the Now Playing long-press shortcuts.
+| Stage | What is included | Merge handling |
+|---:|---|---|
+| 1 | Shared animation-token system and coordinated transitions | `MotionTokens.kt` is included from the original Stage 1 archive and is byte-identical to the current baseline. The original Stage 1 whole-tree script is not replayed over this newer source, because its many older source anchors have since evolved. |
+| 2 | Mini-player playback activity bars and shared AeroDock layout metrics | Both updated Kotlin files are included as overlays. `Bars.kt` routes `AppTabBar` through `AeroDock`, and `AudioForgeApp.kt` uses `MiniPlayerBar`. |
+| 3 | Initial hybrid rich-theme compositor | Preserved in the lineage of Stage 4; its standalone `MixedScenes.kt` is superseded by Stage 4. The cumulative installer accepts the known Stage 3 state and upgrades it. |
+| 4 | Refined hybrid rich-theme compositor | Exact Stage 4 file is embedded in the Stage 6 installer and installed when the base source has the known main/Stage 3 state. |
+| 5 | Aero, Aqua and Eco legacy-art + modern-scene composition; duplicate-effect controls | Applied by the guarded Stage 5 script embedded in Stage 6. |
+| 6 | Explicit theme IDs and one-pass tint compositing | Applied by the cumulative Stage 6 installer. |
+| 7 | Bounded wallpaper and light/dark crossfade | Applied by the cumulative Stage 7 installer. |
+| 8 | Pure-black/soft-dark transition state and shared motion timing | Applied by the cumulative Stage 8 installer. |
+| 9 | Android system reduced-motion support | Reads `ValueAnimator.areAnimatorsEnabled()` on composition and when the app resumes. Pauses decorative backdrop drift and snaps the theme crossfade when system animations are disabled. Gameplay timing is unchanged. |
 
-Availability of download and update features depends on the selected build flavour.
+## Install
 
-## Requirements
+1. Create or use a feature branch based on the verified base commit above.
+2. Upload this archive to the repository root renamed as `patch.zip`.
+3. Run **Actions → Build APK → Run workflow**, selecting **Release**.
+4. Review the resulting source commit and install/test the APK before merging.
 
-- Android 10 or newer (minimum SDK 29).
-- JDK 17.
-- Android SDK / Build Tools compatible with compile and target SDK 36.
-- Kotlin and Jetpack Compose (versions managed by the Gradle version catalog).
+The repository workflow extracts `patch.zip`, then calls the root `cleanup_unused.sh` hook. That hook applies Stages 3–8 in dependency order, then Stage 9. Temporary helper scripts are removed only after successful installation. The hook is designed to be safe to run again after a completed install.
 
-Material You dynamic colours and other Android 12+ features fall back to the app palette on older Android versions.
+## Why some original stage files are not shipped separately
 
-## Build locally
+- Stage 1's shared token file is already in the baseline (same SHA-1 Git blob as the original Stage 1 file); replaying the older all-files script would risk replacing newer code.
+- Stage 3 is superseded by Stage 4. The Stage 6 installer embeds Stage 4 and handles a known Stage 3 source state.
+- Stages 5–8 are cumulative; Stage 8 embeds the guarded Stages 5–7 installers. Applying separate copies would duplicate/conflict with the same source edits.
 
-```bash
-git clone https://github.com/dabigleague7350/Track-Fusion.git
-cd Track-Fusion/android
-chmod +x gradlew
-./gradlew assembleGithubDebug
-./gradlew assembleGithubRelease
-```
+## Validation and limits
 
-APK outputs are written under `android/app/build/outputs/apk/`.
+- Stage 1 `MotionTokens.kt` content hash: `98942e97234857d2c6d510b0d7af4fdc49b007ce8b19598acd47ab0ad4156179`; Git blob SHA-1: `0404f1941fb170ae565dba290213ae2dfc8323ea`.
+- Stage 2 overlay hashes: `MiniPlayerBar.kt` `d39832e78619088e3b23017a3820c3949724b6b744a0b30f5e96e4a4f478a975`, `AeroDock.kt` `9b6394c6e569ab89716c9bff17b9f85816db499e9dc287275f1f02a160513177`.
+- Current main's `MixedScenes.kt` blob SHA-1 is `290edb82a0f86126cf552d88b8d49891f72a3983`, which is an explicitly accepted Stage 6 installer baseline.
+- Stage 9 fixture: first application passed; second application correctly reports already applied.
+- All eight input archives passed ZIP CRC checks; final archive integrity and manifest hashes are recorded in `PATCH_MANIFEST.md`.
+- Shell and Python syntax checks passed for the combined installers.
 
-The GitHub flavour includes the GitHub-specific link downloader. The Play flavour uses its Play-compatible implementation. To build a Play App Bundle:
-
-```bash
-./gradlew bundlePlayRelease
-```
-
-When no `android/keystore.properties` file is supplied, the GitHub workflow uses the debug signing key for its release APK. That is suitable for direct testing/installing, not a Play Store upload.
-
-## Build with GitHub Actions
-
-1. Open the repository's **Actions** tab.
-2. Select **Build APK**.
-3. Choose `release` (default) or `debug`.
-4. Select **Run workflow**.
-5. Download the `TrackFusion-android10-<variant>` artifact when the run succeeds.
-
-The workflow is manually dispatched and builds the GitHub flavour. A trusted `patch.zip` placed in the repository root is extracted before the build. For the corrected consolidated archive, rename `TrackFusion-Ultimate-Patch-FIXED.zip` to `patch.zip` before adding it to the repository root. This version also fixes the failed build's `NowPlayingScreen.kt` callback-scope error. The Actions build must still be rerun to verify compilation. Only apply patch archives whose source you trust.
-
-## Repository layout
-
-- `.github/workflows/build-apk.yml` — GitHub Actions APK workflow.
-- `android/app/src/main/` — shared Android source and resources.
-- `android/app/src/github/` — GitHub-flavour source.
-- `android/app/src/play/` — Play-flavour source.
-- `android/gradle/` and `android/gradlew` — Gradle wrapper/configuration.
-
-## Licence
-
-GNU General Public License v3.0. See [LICENSE](LICENSE).
+A full Android Gradle build, emulator run, GPU/frame profiling, and on-device visual QA were not performed here. These remain required checks in GitHub Actions and on a device before merging.

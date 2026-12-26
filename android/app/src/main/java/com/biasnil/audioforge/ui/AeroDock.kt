@@ -24,7 +24,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -36,15 +35,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.biasnil.audioforge.R
 
+/** Shared spacing for the two persistent controls at the bottom of the app. */
+internal object DockMetrics {
+    val horizontalInset = 14.dp
+    val verticalGap = 4.dp
+    val dockBottomInset = 8.dp
+    val dockCornerRadius = 30.dp
+}
+
 /**
- * The new navigation bar: a floating bar of curved glass with a bright gloss over its top half.
+ * The navigation bar: curved glass with a bright gloss over its top half.
  * Every tab shows its icon with its name underneath; the selected one sits in a glowing glass
- * pill and its icon bounces up. Home is a glossy orb in the Windows 7 and Aero 7 looks.
- *
- *  - Classic: the app's own surface colours and accent.
- *  - Frutiger Aero: aqua glass.
- *  - Windows 7: a full-width taskbar of dark blue glass.
- *  - Aero 7 mix: aqua-to-blue glass that floats like Aero and glows like the taskbar.
+ * pill and its icon bounces up. Home uses the same plain icon style as the other tabs.
  */
 @Composable
 fun AeroDock(
@@ -58,7 +60,7 @@ fun AeroDock(
     val scheme = MaterialTheme.colorScheme
 
     val taskbar = win7 && !mix
-    val shape = if (taskbar) RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp) else RoundedCornerShape(30.dp)
+    val shape = if (taskbar) RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp) else RoundedCornerShape(DockMetrics.dockCornerRadius)
     // The bar has no background of its own: the sky, hills or cover show straight through it.
     val glass: Brush = Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
     val glassy = aero || win7 || mix
@@ -71,7 +73,12 @@ fun AeroDock(
         Modifier
             .navigationBarsPadding()
             .fillMaxWidth()
-            .padding(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 8.dp)
+            .padding(
+                start = DockMetrics.horizontalInset,
+                end = DockMetrics.horizontalInset,
+                top = DockMetrics.verticalGap,
+                bottom = DockMetrics.dockBottomInset,
+            )
     }
 
     Box(
@@ -127,7 +134,6 @@ fun AeroDock(
                                 Modifier
                                     .background(
                                         if (glassy) {
-                                            // A glowing glass capsule: bright at the top, melting into the bar below.
                                             Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.30f), Color(0xFFA8EBFF).copy(alpha = 0.08f)))
                                         } else {
                                             Brush.verticalGradient(listOf(scheme.primary.copy(alpha = 0.30f), scheme.primary.copy(alpha = 0.12f)))
@@ -142,8 +148,6 @@ fun AeroDock(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                         ) {
-                            // Every tab plays the same glass blip a little higher than the one before, so
-                            // sliding along the bar plays a tiny rising scale.
                             if (!isSelected) {
                                 val position = items.indexOfFirst { it.first == key }.coerceAtLeast(0)
                                 AeroSounds.play(AeroSounds.Kind.Dock, 0.88f + 0.08f * position)
@@ -162,7 +166,6 @@ fun AeroDock(
                         contentAlignment = Alignment.Center,
                     ) {
                         if (orb) {
-                            // The glossy start orb.
                             Box(
                                 Modifier
                                     .size(30.dp)
@@ -184,9 +187,6 @@ fun AeroDock(
                                 icon,
                                 contentDescription = label,
                                 tint = if (isSelected) accent else onBar.copy(alpha = if (glassy) 0.85f else 0.75f),
-                                // Round 11: a touch bigger, and the label under it with it -- the dock is
-                                // the one control on every screen, and its words were the smallest text in
-                                // the app at a size nobody could read from arm's length.
                                 modifier = Modifier.size(28.dp),
                             )
                         }
