@@ -49,11 +49,16 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import kotlinx.coroutines.Job
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -107,6 +112,8 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -116,6 +123,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -127,6 +135,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -150,6 +159,10 @@ import com.biasnil.audioforge.ui.theme.AudioForgeTheme
 import com.biasnil.audioforge.ui.theme.isDark
 import com.biasnil.audioforge.ui.theme.themeStyle
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -189,11 +202,9 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
         onDispose { view.keepScreenOn = before }
     }
 
-    val coverNow by rememberCoverArt(track, decodeSize = 400.dp)
-    // The last cover stays until the next one has loaded, so nothing blanks between songs.
-    val coverHold = remember { arrayOfNulls<Bitmap>(1) }
-    if (coverNow != null) coverHold[0] = coverNow
-    val cover = coverHold[0]
+    // The picture changes in one step, when the next song's cover is ready (or known to be missing).
+    val settledCover = rememberSettledCover(track, decodeSize = 400.dp)
+    val cover = settledCover.value.cover
     val themeColor = remember(cover) { cover?.themeColor() }
 
     AudioForgeTheme(darkTheme = true, style = settings.themeStyle, accent = themeColor) {
@@ -240,11 +251,14 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
             }
         }
         val liveColour = if (videoUri != null && videoShowing && backdropFrames.live && !showVisualizer) videoColour else null
-        val pageAccent by animateColorAsState(
+        val pageAccentFade = animateColorAsState(
             targetValue = liveColour ?: themeColor ?: MaterialTheme.colorScheme.primary,
             animationSpec = MotionTokens.ambientLongTween(),
             label = "pageAccent",
         )
+        // The theme is rebuilt whenever its accent changes, so while a video plays the accent moves in
+        // small steps instead of on every frame.
+        val pageAccent by remember(pageAccentFade) { derivedStateOf { pageAccentFade.value.stepped() } }
 
         // Which way the last song change went (+1 next / auto-advance, -1 previous), so
         // the title slides the right way. It resets itself a moment later.
@@ -255,13 +269,14 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 slideDir = 1
             }
         }
+        // The old name leaves quickly and the new one follows it in from the side the song came from. Text is
+        // only moved and faded (scaling it made it shimmer), and the two barely overlap, so no doubled words.
         val songChange: AnimatedContentTransitionScope<Track>.() -> ContentTransform = {
             val dir = slideDir.coerceIn(-1, 1)
-            (fadeIn(MotionTokens.contentTween()) +
-                scaleIn(MotionTokens.contentTween(), initialScale = 0.96f) +
-                slideInHorizontally(MotionTokens.contentTween()) { it * dir / 10 }) togetherWith
-                (fadeOut(MotionTokens.quickTween()) +
-                    scaleOut(MotionTokens.contentTween(), targetScale = 0.985f))
+            (fadeIn(tween(MotionTokens.contentMs, delayMillis = 90, easing = MotionTokens.softLanding)) +
+                slideInHorizontally(tween(MotionTokens.stageMs, delayMillis = 60, easing = MotionTokens.softLanding)) { it * dir / 8 }) togetherWith
+                (fadeOut(tween(110, easing = MotionTokens.crispExit)) +
+                    slideOutHorizontally(tween(MotionTokens.microMs, easing = MotionTokens.crispExit)) { -it * dir / 12 })
         }
 
         // Warm the covers of the songs on either side of this one, once its change has
@@ -286,24 +301,27 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
         // Waveform seek bar: worked out once per local song, in the background.
         val context = LocalContext.current
         val wantWaveform = settings.waveformSeekBar && !track.isRadio && !state.isLongTrack
-        val waveformResult by produceState(WaveformResult(null, false), track.uri, wantWaveform) {
+        val waveformResult by produceState(WaveformResult(track.uri, null, false), track.uri, wantWaveform) {
             if (!wantWaveform) {
-                value = WaveformResult(null, true)
+                value = WaveformResult(track.uri, null, true)
                 return@produceState
             }
             val cached = Waveforms.cached(track.uri)
             if (cached != null) {
-                value = WaveformResult(cached, true)
+                value = WaveformResult(track.uri, cached, true)
             } else {
                 // Keep the last bars up until the new ones are ready, so the waveform never goes flat.
                 val hadBars = value.data != null
                 // The first seconds show up almost at once; the whole song replaces them.
-                val whole = Waveforms.load(context, track.uri) { firstPart -> if (!hadBars) value = WaveformResult(firstPart, false) }
-                value = WaveformResult(whole, true)
+                val whole = Waveforms.load(context, track.uri) { firstPart -> if (!hadBars) value = WaveformResult(track.uri, firstPart, false) }
+                value = WaveformResult(track.uri, whole, true)
             }
         }
+        // Until the new song's answer is in, the last bars stay up (unless this song's are already at hand).
+        val current = waveformResult.uri == track.uri
+        val waveform = if (current) waveformResult.data else Waveforms.cached(track.uri) ?: waveformResult.data
         // Until it has loaded the bar shows low placeholder bars; if it can't be made, the slider stays.
-        val showWaveform = wantWaveform && (waveformResult.data != null || !waveformResult.finished)
+        val showWaveform = wantWaveform && (waveform != null || !current || !waveformResult.finished)
 
         val extraKeys = remember(settings.nowPlayingExtras) { NowPlayingExtras.resolve(settings.nowPlayingExtras) }
         var skipPulse by remember { mutableStateOf(0) }
@@ -318,20 +336,14 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
         }
 
         val coverSwipe = remember { Animatable(0f) }
-        var swipeInFlight by remember { mutableStateOf(false) }
-        // Gentle pulse on button-triggered song changes; skipped when a swipe already glided the cover.
-        val bloom = remember { Animatable(0f) }
-        var bloomUri by remember { mutableStateOf(track.uri) }
-        LaunchedEffect(track.uri) {
-            if (track.uri != bloomUri) {
-                bloomUri = track.uri
-                if (!swipeInFlight) {
-                    bloom.animateTo(0.45f, tween(80, easing = androidx.compose.animation.core.FastOutLinearInEasing))
-                    bloom.animateTo(0f, tween(180, easing = androidx.compose.animation.core.LinearOutSlowInEasing))
-                }
-            }
-        }
+        // While a swipe flies the card off it keeps the picture it had; the next one is put on out of sight.
+        var swipeHold by remember { mutableStateOf<SettledCover?>(null) }
+        var swiping by remember { mutableStateOf(false) }
         val swipeScope = androidx.compose.runtime.rememberCoroutineScope()
+        // The pull gesture outlives a change of song, so it reads these through state.
+        val trackNow by rememberUpdatedState(track)
+        val backNow by rememberUpdatedState(onBack)
+        val openPageNow by rememberUpdatedState(onOpenPage)
         // The title opens the song editor, the artist opens the artist's page.
         fun editorFor(t: Track): (() -> Unit)? = if (t.isRadio) null else ({ onOpenPage(Page.SongEditor(t.uri)) })
         fun artistFor(t: Track): (() -> Unit)? = if (t.isRadio || t.artist.isBlank()) null else ({ onOpenPage(Page.ArtistDetail(t.artist)) })
@@ -358,7 +370,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 onReplay = {
                     AeroSounds.play(AeroSounds.Kind.Tap)
                     playback.seekTo(0L)
-                    if (!playback.state.value.isPlaying) playback.togglePlayPause()
+                    playback.play()
                 },
                 onShuffle = playback::cycleShuffleMode,
                 onRepeat = playback::cycleRepeatMode,
@@ -385,7 +397,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             position = positionState,
                             onSeek = playback::seekTo,
                             useWaveform = showWaveform,
-                            waveform = waveformResult.data,
+                            waveform = waveform,
                             positionNow = playback::positionMs,
                             waveHeight = waveHeight,
                             seekUi = seekUi,
@@ -453,7 +465,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 onRepeat = playback::cycleRepeatMode,
                 onReplay = {
                     playback.seekTo(0L)
-                    if (!playback.state.value.isPlaying) playback.togglePlayPause()
+                    playback.play()
                 },
                 sleepOn = state.sleepTimer != SleepTimer.Off,
                 onAddToPlaylist = { trackActions.addToPlaylist(listOf(track)) },
@@ -495,7 +507,9 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
             // (Compose's blur() does nothing before Android 12). While the song's video plays,
             // a blurred copy of the video fades in over it, like a mirror of the wallpaper.
             // Both change with a crossfade, never with a cut.
-            val soft = remember(cover) { cover?.let { SoftBlur.fromCover(it) } }
+            val soft by produceState<ImageBitmap?>(null, cover) {
+                value = cover?.let { picture -> withContext(Dispatchers.Default) { SoftBlur.fromCover(picture) } }
+            }
             Crossfade(targetState = soft, animationSpec = MotionTokens.ambientTween(), label = "softCover", modifier = Modifier.fillMaxSize()) { image ->
                 if (image != null) {
                     Image(
@@ -516,23 +530,29 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 val wash = MaterialTheme.colorScheme.primary
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(wash.copy(alpha = 0.50f), wash.copy(alpha = 0.14f), Color.Transparent))))
             }
-            val mirrorAlpha by animateFloatAsState(
+            val mirror = animateFloatAsState(
                 targetValue = if (backdropFrames.live && videoShowing && !lyricsMode && !showVisualizer) 0.85f else 0f,
                 animationSpec = tween(700),
                 label = "mirror",
             )
-            if (mirrorAlpha > 0.01f) {
-                VideoBackdrop(backdropFrames, Modifier.fillMaxSize().alpha(mirrorAlpha))
-                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.18f * mirrorAlpha / 0.85f)))
+            // Both fades are read only while drawing: read here, they rebuilt the whole screen on every frame.
+            val mirrorShowing by remember(mirror) { derivedStateOf { mirror.value > 0.01f } }
+            if (mirrorShowing) {
+                VideoBackdrop(backdropFrames, Modifier.fillMaxSize().graphicsLayer { alpha = mirror.value })
+                Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = 0.18f * mirror.value / 0.85f)) })
             }
-            val tint by animateColorAsState(
+            val tint = animateColorAsState(
                 targetValue = (liveColour ?: themeColor)?.copy(alpha = if (liveColour != null) 0.42f else 0.35f) ?: Color.Transparent,
                 animationSpec = tween(900),
                 label = "tint",
             )
             // Top wash in the picture's colour, and a deeper one under the deck so the controls sit on a
             // calm, matching ground instead of whatever the backdrop happens to show there.
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(tint, Color.Transparent, Color.Transparent))))
+            Box(
+                Modifier.fillMaxSize().drawBehind {
+                    drawRect(Brush.verticalGradient(listOf(tint.value, Color.Transparent, Color.Transparent)))
+                },
+            )
             Box(
                 Modifier.fillMaxSize().background(
                     Brush.verticalGradient(
@@ -569,10 +589,25 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             horizontalArrangement = Arrangement.spacedBy(18.dp),
                         ) {
                             val coverSize = (screenHeight - 230.dp).coerceIn(90.dp, 260.dp)
-                            CoverImage(track, decodeSize = coverSize, modifier = Modifier.size(coverSize), cornerRadius = 20.dp)
-                            val (title, subtitle) = nowPlayingText(track, state.liveTitle)
+                            AnimatedContent(
+                                targetState = track,
+                                contentKey = { it.uri },
+                                transitionSpec = songChange,
+                                label = "lyricsCover",
+                            ) { shown ->
+                                CoverImage(shown, decodeSize = coverSize, modifier = Modifier.size(coverSize), cornerRadius = 20.dp)
+                            }
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                TitleBlock(title, subtitle, large = true, modifier = Modifier.fillMaxWidth(), onTitle = editorFor(track), onArtist = artistFor(track))
+                                AnimatedContent(
+                                    targetState = track,
+                                    contentKey = { it.uri },
+                                    transitionSpec = songChange,
+                                    modifier = Modifier.fillMaxWidth().clipToBounds(),
+                                    label = "lyricsTitle",
+                                ) { shown ->
+                                    val (title, subtitle) = nowPlayingText(shown, state.liveTitle)
+                                    TitleBlock(title, subtitle, large = true, modifier = Modifier.fillMaxWidth(), onTitle = editorFor(shown), onArtist = artistFor(shown))
+                                }
                                 extrasRow()
                             }
                         }
@@ -611,11 +646,19 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                         onUpNext = { onOpenPage(Page.UpNext) },
                         onFullLyrics = { onOpenPage(Page.FullLyrics) },
                     )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        CoverImage(track, decodeSize = 56.dp, modifier = Modifier.size(56.dp))
-                        Spacer(Modifier.width(12.dp))
-                        val (title, subtitle) = nowPlayingText(track, state.liveTitle)
-                        TitleBlock(title, subtitle, large = false, modifier = Modifier.weight(1f), onTitle = editorFor(track), onArtist = artistFor(track))
+                    AnimatedContent(
+                        targetState = track,
+                        contentKey = { it.uri },
+                        transitionSpec = songChange,
+                        modifier = Modifier.fillMaxWidth().clipToBounds(),
+                        label = "lyricsHeader",
+                    ) { shown ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CoverImage(shown, decodeSize = 56.dp, modifier = Modifier.size(56.dp))
+                            Spacer(Modifier.width(12.dp))
+                            val (title, subtitle) = nowPlayingText(shown, state.liveTitle)
+                            TitleBlock(title, subtitle, large = false, modifier = Modifier.weight(1f), onTitle = editorFor(shown), onArtist = artistFor(shown))
+                        }
                     }
                     LyricsContent(
                         lyrics = lyrics,
@@ -638,17 +681,17 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 // Picture size (Settings > Wallpaper): 100% makes the card as large as the stage allows; less shrinks the
                 // cover, the live wallpaper or the visualizer (down to 55%), with the colours of the page around it.
                 val frameScale = (0.55f + 0.45f * settings.videoWallpaperSizePercent / 100f).coerceIn(0.55f, 1f)
+                // The picture sits back a little while paused. Both values are read only by its layers.
                 val playScale by animateFloatAsState(
-                            targetValue = if (state.isPlaying) 1f else MotionTokens.coverPausedScale,
-                            animationSpec = MotionTokens.pressSpring(),
-                            label = "coverPlayScale",
-                        )
-                        val cornerRadius by animateDpAsState(
-                            targetValue = if (state.isPlaying) MotionTokens.coverPlayingRadius else MotionTokens.coverPausedRadius,
-                            animationSpec = MotionTokens.stageTween(),
-                            label = "coverCornerRadius",
-                        )
-                        val frameShape = RoundedCornerShape(cornerRadius)
+                    targetValue = if (state.isPlaying) 1f else MotionTokens.coverPausedScale,
+                    animationSpec = MotionTokens.pressSpring(),
+                    label = "coverPlayScale",
+                )
+                val cornerRadius = animateDpAsState(
+                    targetValue = if (state.isPlaying) MotionTokens.coverPlayingRadius else MotionTokens.coverPausedRadius,
+                    animationSpec = MotionTokens.stageTween(),
+                    label = "coverCornerRadius",
+                )
                 val stage: @Composable (Modifier) -> Unit = { outer ->
                 Box(
                     modifier = outer,
@@ -671,13 +714,50 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                                     scaleX = playScale
                                     scaleY = playScale
                                 }
-                                .pointerInput(track.uri) {
+                                // Pull the cover down to put the player away (it follows the finger), push it up
+                                // for the album.
+                                .pointerInput(Unit) {
                                     var dy = 0f
-                                    detectVerticalDragGestures(
-                                        onDragStart = { dy = 0f },
-                                        onVerticalDrag = { change, amount -> change.consume(); dy += amount },
-                                        onDragEnd = { if (dy > size.height * 0.2f) onBack() else if (dy < -size.height * 0.2f && !track.isRadio && track.album.isNotBlank()) onOpenPage(Page.AlbumDetail(track.album)) },
-                                    )
+                                    val speed = androidx.compose.ui.input.pointer.util.VelocityTracker()
+                                    var settling: Job? = null
+                                    var dragging = false
+                                    fun settle(velocity: Float) {
+                                        settling = swipeScope.launch {
+                                            animate(PlayerPull.offset, 0f, velocity, PullSettle) { value, _ -> PlayerPull.offset = value }
+                                        }
+                                    }
+                                    try {
+                                        detectVerticalDragGestures(
+                                            onDragStart = {
+                                                settling?.cancel()
+                                                dragging = true
+                                                dy = PlayerPull.offset
+                                                speed.resetTracking()
+                                            },
+                                            onVerticalDrag = { change, amount ->
+                                                change.consume()
+                                                dy += amount
+                                                // The sheet moves with the finger, so the speed is taken from the distance travelled.
+                                                speed.addPosition(change.uptimeMillis, Offset(0f, dy))
+                                                PlayerPull.offset = dy.coerceAtLeast(0f)
+                                            },
+                                            onDragCancel = { dragging = false; settle(0f) },
+                                            onDragEnd = {
+                                                dragging = false
+                                                val v = speed.calculateVelocity().y
+                                                val away = if (abs(v) > 1000f) v > 0f && dy > 0f else dy > size.height * 0.2f
+                                                when {
+                                                    away -> backNow()
+                                                    dy < -size.height * 0.2f && !trackNow.isRadio && trackNow.album.isNotBlank() ->
+                                                        openPageNow(Page.AlbumDetail(trackNow.album))
+                                                    else -> settle(v)
+                                                }
+                                            },
+                                        )
+                                    } finally {
+                                        // Cut off mid-drag (the layout changed under the finger): nothing stays half pulled.
+                                        if (dragging) PlayerPull.offset = 0f
+                                    }
                                 }
                                 // Swipe left for the next song, right for the previous one. This sits before the
                                 // moving layer, so the finger's position doesn't shift under it.
@@ -685,8 +765,15 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                                     var start = 0f // where the card was when the finger landed
                                     var moved = 0f // how far the finger itself has travelled
                                     val speed = androidx.compose.ui.input.pointer.util.VelocityTracker()
+                                    var flying: Job? = null
                                     detectHorizontalDragGestures(
-                                        onDragStart = { start = coverSwipe.value; moved = 0f; speed.resetTracking() },
+                                        onDragStart = {
+                                            // A second swipe takes over from one still in flight (its song has already changed).
+                                            flying?.cancel()
+                                            start = coverSwipe.value
+                                            moved = 0f
+                                            speed.resetTracking()
+                                        },
                                         onHorizontalDrag = { change, amount ->
                                             change.consume()
                                             speed.addPosition(change.uptimeMillis, change.position)
@@ -702,42 +789,59 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                                             val v = speed.calculateVelocity().x
                                             // A flick counts by its direction (flicking back cancels), a slow drag by its distance.
                                             val skips = if (abs(v) > 900f) v * dx > 0f else abs(dx) > width * 0.22f
-                                            swipeScope.launch {
-                                                if (skips) {
-                                                    val forward = dx < 0f
-                                                    swipeInFlight = true
-                                                    try {
+                                            flying = swipeScope.launch {
+                                                if (!skips) {
+                                                    coverSwipe.animateTo(0f, MotionTokens.feedbackTween())
+                                                    return@launch
+                                                }
+                                                val forward = dx < 0f
+                                                val leaving = settledCover.value
+                                                // The card keeps the old picture while it leaves, so the old art never slides back in.
+                                                swipeHold = leaving
+                                                swiping = true
+                                                try {
+                                                    slideDir = if (forward) 1 else -1
+                                                    // At once, so the sound doesn't wait for the animation and no swipe is lost.
+                                                    if (forward) playback.next() else playback.previous()
+                                                    if (playback.state.value.current?.uri != leaving.track.uri) {
                                                         // The old cover leaves the screen, the new one springs in from the other side.
                                                         val outX = if (forward) -width * 1.1f else width * 1.1f
                                                         coverSwipe.animateTo(outX, tween(150, easing = MotionTokens.crispExit))
-                                                        slideDir = if (forward) 1 else -1
-                                                        if (forward) playback.next() else playback.previous()
+                                                        // The next cover is normally ready by now; a slow one gets a moment.
+                                                        withTimeoutOrNull(700L) {
+                                                            snapshotFlow { settledCover.value }.first { it.track.uri != leaving.track.uri }
+                                                        }
+                                                        swipeHold = null
                                                         coverSwipe.snapTo(if (forward) width * 1.1f else -width * 1.1f)
-                                                        coverSwipe.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.76f, stiffness = 320f))
-                                                    } finally {
-                                                        swipeInFlight = false
                                                     }
-                                                } else {
-                                                    coverSwipe.animateTo(0f, MotionTokens.feedbackTween())
+                                                    // Springs in. Still the same song (rewound, or the last one): the card just comes back.
+                                                    coverSwipe.animateTo(0f, spring(dampingRatio = 0.76f, stiffness = 320f))
+                                                } finally {
+                                                    swipeHold = null
+                                                    swiping = false
                                                 }
                                             }
                                         },
                                     )
                                 }
                                 .graphicsLayer {
-                                    val swipeP = (abs(coverSwipe.value) / (size.width.coerceAtLeast(1f) * 0.42f)).coerceIn(0f, 1f)
-                                    val p = maxOf(swipeP, bloom.value).coerceIn(0f, 1f)
+                                    // Follows the finger, dipping and tilting a little on the way out.
+                                    val p = (abs(coverSwipe.value) / (size.width.coerceAtLeast(1f) * 0.42f)).coerceIn(0f, 1f)
                                     translationX = coverSwipe.value
                                     translationY = -p * size.height * 0.015f
                                     scaleX = 1f - p * 0.05f
                                     scaleY = scaleX
-                                    alpha = (1f - swipeP * 0.1f - bloom.value * 0.14f).coerceIn(0f, 1f)
+                                    alpha = 1f - p * 0.1f
                                     rotationZ = coverSwipe.value / size.width.coerceAtLeast(1f) * 5f
-                                    // The shared dp-based frame clip below avoids per-frame integer radius snapping.
                                 }
                                 // Every picture size is the same rounded card with a soft shadow, never a faded edge.
-                                .shadow(14.dp, frameShape, clip = false, ambientColor = Color.Black, spotColor = Color.Black)
-                                .clip(frameShape)
+                                .graphicsLayer {
+                                    shadowElevation = 14.dp.toPx()
+                                    shape = RoundedCornerShape(cornerRadius.value)
+                                    clip = true
+                                    ambientShadowColor = Color.Black
+                                    spotShadowColor = Color.Black
+                                }
                                 .pointerInput(track.uri) {
                                     detectTapGestures(
                                         onDoubleTap = { showOriginalShape = !showOriginalShape },
@@ -750,44 +854,21 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             NowPlayingVisualizer(track, themeColor ?: MaterialTheme.colorScheme.primary, cover, Modifier.aspectRatio(1f))
                         }
                     } else {
-                        // Nothing to show as a cover (radio, or a file without art): station artwork instead of a black hole.
-                        if (cover == null) StageArtPlaceholder(track.station?.name, state.isPlaying, Modifier.fillMaxSize())
-                        // The cover is always underneath: it shows while a video loads, when a
-                        // song has no video, and if a video can't play.
-                        Crossfade(targetState = cover, animationSpec = MotionTokens.quickTween(), label = "stageCover", modifier = Modifier.fillMaxSize()) { bitmap ->
-                            if (bitmap != null) {
-                                val image = remember(bitmap) { bitmap.asImageBitmap() }
-                                // A tiny copy, stretched over the whole card, is a soft wash of the cover's own colours.
-                                val wash = remember(bitmap) {
-                                    val w = 24
-                                    val h = (24f * bitmap.height / bitmap.width.coerceAtLeast(1)).toInt().coerceIn(8, 96)
-                                    android.graphics.Bitmap.createScaledBitmap(bitmap, w, h, true).asImageBitmap()
-                                }
-                                // Album art is meant to be square: one that is a little off is trimmed to fill the card
-                                // exactly. Anything further from square is shown whole over the wash, its edges faded.
-                                val shape = bitmap.width.toFloat() / bitmap.height.coerceAtLeast(1)
-                                val fills = true
-                                Image(
-                                    bitmap = wash,
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Crop,
-                                    filterQuality = FilterQuality.High,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
-                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Image(
-                                        bitmap = image,
-                                        contentDescription = null,
-                                        contentScale = if (fills) ContentScale.Crop else ContentScale.Fit,
-                                        filterQuality = FilterQuality.Medium,
-                                        modifier = if (fills) Modifier.fillMaxSize() else Modifier.aspectRatio(shape).fadingEdges(vertical = shape > 1f),
-                                    )
-                                }
-                            }
-                        }
+                        // The cover is always underneath: it shows while a video loads, when a song has no video,
+                        // and if a video can't play. Each song's picture swells in over the last one; a swipe
+                        // brings its own motion, so nothing is added then.
+                        AnimatedContent(
+                            targetState = swipeHold ?: settledCover.value,
+                            contentKey = { it.track.uri },
+                            transitionSpec = {
+                                if (swiping) EnterTransition.None togetherWith ExitTransition.None else coverChange(slideDir)
+                            },
+                            modifier = Modifier.fillMaxSize(),
+                            label = "stageSong",
+                        ) { shown -> StageCover(shown, state.isPlaying) }
                         WallpaperStage(
                             videoUri = videoUri,
-                            playing = state.isPlaying,
+                            playing = state.isPlaying, // don't stop the video for a moment on every seek
                             frames = backdropFrames,
                             onFailed = { failed -> failedVideos = failedVideos + failed },
                             onShowing = { videoShowing = it },
@@ -961,6 +1042,69 @@ private fun TopBar(
         }
         IconButton(onClick = onUpNext) {
             Icon(AppIcons.ListBullet, contentDescription = stringResource(R.string.up_next), tint = Color.White)
+        }
+    }
+}
+
+/** How the player settles back after a pull on its cover: quick, with the smallest of overshoots. */
+private val PullSettle = spring<Float>(dampingRatio = 0.82f, stiffness = 380f)
+
+/** The colour rounded to a coarse grid, so a slow fade changes it a few dozen times rather than every frame. */
+private fun Color.stepped(): Color =
+    Color((red * 32).roundToInt() / 32f, (green * 32).roundToInt() / 32f, (blue * 32).roundToInt() / 32f, alpha)
+
+/** The next song's picture eases in from the side it comes from, over the last one as that gives way. */
+private fun coverChange(direction: Int): ContentTransform {
+    val dir = direction.coerceIn(-1, 1)
+    return (fadeIn(tween(MotionTokens.contentMs, easing = MotionTokens.softLanding)) +
+        scaleIn(tween(MotionTokens.stageMs, easing = MotionTokens.softLanding), initialScale = 0.94f) +
+        slideInHorizontally(tween(MotionTokens.stageMs, easing = MotionTokens.softLanding)) { dir * it / 8 }) togetherWith
+        (scaleOut(tween(MotionTokens.stageMs, easing = MotionTokens.crispExit), targetScale = 0.96f) +
+            slideOutHorizontally(tween(MotionTokens.stageMs, easing = MotionTokens.crispExit)) { -dir * it / 16 } +
+            fadeOut(tween(MotionTokens.microMs, delayMillis = 160)))
+}
+
+/** One song's picture on the card: its cover over a soft wash of the cover's colours, or the stand-in. */
+@Composable
+private fun StageCover(shown: SettledCover, playing: Boolean) {
+    // A cover that arrives after its song (a slow load) still fades in.
+    Crossfade(
+        targetState = shown.cover to shown.known,
+        animationSpec = MotionTokens.contentTween(),
+        label = "stageCover",
+        modifier = Modifier.fillMaxSize(),
+    ) { (bitmap, known) ->
+        if (bitmap != null) {
+            val image = remember(bitmap) { bitmap.asImageBitmap() }
+            // A tiny copy, stretched over the whole card, is a soft wash of the cover's own colours.
+            val wash = remember(bitmap) {
+                val w = 24
+                val h = (24f * bitmap.height / bitmap.width.coerceAtLeast(1)).toInt().coerceIn(8, 96)
+                android.graphics.Bitmap.createScaledBitmap(bitmap, w, h, true).asImageBitmap()
+            }
+            // Album art is meant to be square: one that is a little off is trimmed to fill the card
+            // exactly. Anything further from square is shown whole over the wash, its edges faded.
+            val shape = bitmap.width.toFloat() / bitmap.height.coerceAtLeast(1)
+            val fills = true
+            Image(
+                bitmap = wash,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                filterQuality = FilterQuality.High,
+                modifier = Modifier.fillMaxSize(),
+            )
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Image(
+                    bitmap = image,
+                    contentDescription = null,
+                    contentScale = if (fills) ContentScale.Crop else ContentScale.Fit,
+                    filterQuality = FilterQuality.Medium,
+                    modifier = if (fills) Modifier.fillMaxSize() else Modifier.aspectRatio(shape).fadingEdges(vertical = shape > 1f),
+                )
+            }
+        } else if (known) {
+            // Radio, or a file without art: station artwork instead of a black hole.
+            StageArtPlaceholder(shown.track.station?.name, playing, Modifier.fillMaxSize())
         }
     }
 }
@@ -1148,7 +1292,7 @@ private fun TimeRow(state: PlaybackState, seekUi: SeekUi, position: State<Long>)
 }
 
 /** What the waveform loader found for the playing song: [finished] = it stopped trying, [data] null = no waveform. */
-private class WaveformResult(val data: FloatArray?, val finished: Boolean)
+private class WaveformResult(val uri: String, val data: FloatArray?, val finished: Boolean)
 
 /** ±15 s for long tracks (audiobooks, mixes). */
 @Composable
@@ -1403,7 +1547,8 @@ private fun ModeStrip(
     onSleep: () -> Unit,
     /** The song menu, the same one a long press on the picture opens. */
     onMore: () -> Unit,
-    genre: String = "",
+    /** Null while it is still being read. */
+    genre: String? = "",
     onHold: () -> Unit = {},
 ) {
     val accent = MaterialTheme.colorScheme.primary
@@ -1448,7 +1593,23 @@ private fun ModeStrip(
                 onClick = onLove,
             )
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(genre.ifBlank { "Unknown genre" }, color = muted, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // Nothing while the next song's tag is read, then the name fades in.
+                Crossfade(
+                    targetState = genre?.ifBlank { "Unknown genre" }.orEmpty(),
+                    animationSpec = MotionTokens.contentTween(),
+                    modifier = Modifier.fillMaxWidth(),
+                    label = "genre",
+                ) { name ->
+                    Text(
+                        name,
+                        modifier = Modifier.fillMaxWidth(),
+                        color = muted,
+                        style = MaterialTheme.typography.labelLarge,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
             ModeIcon(AppIcons.Replay, stringResource(R.string.replay_song), muted, slot, onClick = onReplay)
             val repeatLabel = stringResource(
@@ -1759,21 +1920,27 @@ private fun NowPlayingVisualizer(track: Track, color: Color, cover: Bitmap?, mod
 }
 
 
-/** The song's genre: from the library, else the file's own tag, else detected from the audio. */
+/**
+ * The song's genre: from the library, else the file's own tag, else detected from the audio.
+ * Null while the tag is still being read.
+ */
 @Composable
-private fun rememberGenre(track: Track): String {
+private fun rememberGenre(track: Track): String? {
     val context = LocalContext.current
     val container = LocalAppContainer.current
     val detected by container.genres.genres.collectAsStateWithLifecycle()
-    val tagged by produceState(track.genre, track.uri, track.genre) {
-        value = track.genre
-        if (value.isBlank() && !track.isRadio) {
-            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                runCatching { com.biasnil.audioforge.data.readTags(context, track).genre }.getOrDefault("")
-            }
-        }
+    // Keyed by the song, so the one before can never show for a moment.
+    var tagged by remember(track.uri, track.genre) {
+        mutableStateOf(track.genre.takeIf { it.isNotBlank() || track.isRadio })
     }
-    return tagged.ifBlank {
+    LaunchedEffect(track.uri, track.genre) {
+        if (tagged != null) return@LaunchedEffect
+        val read = withContext(Dispatchers.IO) {
+            runCatching { com.biasnil.audioforge.data.readTags(context, track).genre }.getOrDefault("")
+        }
+        tagged = read
+    }
+    return tagged?.ifBlank {
         detected[track.uri]?.let { container.genres.genreFor(track) }
             ?.takeIf { it.status == com.biasnil.audioforge.data.DetectedGenre.Status.OK }?.broad.orEmpty()
     }

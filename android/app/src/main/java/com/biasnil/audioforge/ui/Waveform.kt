@@ -10,6 +10,7 @@ import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -17,6 +18,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.runtime.withFrameNanos
@@ -222,12 +224,12 @@ private fun heightAt(bars: FloatArray?, n: Int): Float =
  * Built to stay light and never jump:
  *  - the scrolling runs on its own smooth clock that follows the player gently, instead of
  *    stepping with the player's coarse position updates;
- *  - after a seek it holds on the place you chose until the player has really arrived there
- *    (so it can't snap back to the old spot for a moment);
+ *  - after a seek it runs on from the place you chose until the player has arrived there, so it
+ *    neither snaps back to the old spot nor stands still;
  *  - all bars are drawn as one shape per colour with a soft fade at both edges, not one
  *    shape per bar, and nothing but the drawing is redone every frame;
- *  - when the waveform changes (the rest of the song arrives, or the next song starts) the
- *    bars morph into their new heights instead of being replaced at once.
+ *  - when the rest of a song arrives the bars morph into their new heights, and when the next
+ *    song starts the old bars sink away while the new ones rise.
  *
  * [trackKey] identifies the song, so the bar knows a different song started.
  */
@@ -268,9 +270,10 @@ fun WaveformSeekBar(
 
     // The bar's own clock (ms). Only the drawing reads it.
     val display = remember { mutableFloatStateOf(positionNow().toFloat()) }
-    // After a seek: keep the clock on the chosen place until this time (frame nanos, 0 = no hold).
+    // After a seek: run on from the chosen place until this time (nanos, 0 = no hold), unless the player gets there first.
     val holdUntil = remember { longArrayOf(0L) }
-    val lastTrack = remember { arrayOf(trackKey) }
+    // True while the ±3 s glide moves the clock itself.
+    val gliding = remember { booleanArrayOf(false) }
     LaunchedEffect(isPlaying) {
         var last = withFrameNanos { it }
         while (true) {
@@ -278,73 +281,92 @@ fun WaveformSeekBar(
                 val now = withFrameNanos { it }
                 val dt = (now - last) / 1_000_000f
                 last = now
-                // A skip owns the playhead briefly while its glide runs. Advancing the clock
-                // underneath that animation used to double the motion, then snap to the engine's
-                // delayed seek position: the waveform appeared to teleport and jitter.
-                if (now > holdUntil[0]) {
+                if (!gliding[0]) {
+                    val real = latestPositionNow().toFloat()
                     var next = display.floatValue + dt * latestRate
-                    val target = latestPositionNow().toFloat()
-                    val error = target - next
-                    // Far off (a seek from elsewhere, a new song): jump. Otherwise ease in.
-                    next = if (abs(error) > 400f) target else next + error * 0.08f
+                    val error = real - next
+                    if (abs(error) < ARRIVED_MS) holdUntil[0] = 0L
+                    next = when {
+                        // Keep rolling from where you let go while the player catches up.
+                        now < holdUntil[0] -> next
+                        // Far off (a seek from elsewhere): jump. Otherwise ease in.
+                        abs(error) > 400f -> real
+                        else -> next + error * 0.08f
+                    }
                     display.floatValue = next.coerceAtLeast(0f)
                 }
             } else {
                 last = System.nanoTime()
-                if (last > holdUntil[0]) display.floatValue = latestPositionNow().toFloat()
+                if (!gliding[0]) {
+                    val real = latestPositionNow().toFloat()
+                    if (abs(real - display.floatValue) < ARRIVED_MS || last > holdUntil[0]) display.floatValue = real
+                }
                 delay(100)
             }
         }
     }
-    LaunchedEffect(trackKey) {
-        if (lastTrack[0] != trackKey) {
-            lastTrack[0] = trackKey
-            holdUntil[0] = 0L
-            display.floatValue = latestPositionNow().toFloat()
-        }
-    }
 
-    // Bar heights morph from the old set to the new one whenever the waveform changes.
+    // Bar heights morph from the old set to the new one whenever this song's waveform changes.
     val target = remember(waveform) { barHeights(waveform) }
     val morph = remember { Animatable(1f) }
     val fromBars = remember { arrayOfNulls<FloatArray>(1) }
     val toBars = remember { arrayOfNulls<FloatArray>(1) }
     var morphRevision by remember { mutableStateOf(0) }
+    // A new song: the last one's bars are kept where they were, to sink away while the new ones rise.
+    // This is worked out while composing, so no frame shows the old bars at the new song's position.
+    val lastTrack = remember { arrayOf(trackKey) }
+    val swap = remember(trackKey) {
+        if (lastTrack[0] == trackKey) {
+            null
+        } else {
+            lastTrack[0] = trackKey
+            // Read without observing: the clock changes every frame and must not recompose this.
+            SongSwap(toBars[0], Snapshot.withoutReadObservation { display.floatValue }).also {
+                fromBars[0] = target
+                toBars[0] = target
+                holdUntil[0] = 0L
+                display.floatValue = positionNow().toFloat()
+            }
+        }
+    }
+    LaunchedEffect(swap) {
+        swap?.progress?.animateTo(1f, tween(MotionTokens.ambientMs, easing = MotionTokens.softLanding))
+    }
     LaunchedEffect(target) {
+        if (toBars[0] === target) return@LaunchedEffect
         fromBars[0] = toBars[0]
         toBars[0] = target
         morphRevision++
         morph.snapTo(0f)
         morph.animateTo(1f, MotionTokens.waveformMorphTween())
     }
-    // A new song also dips the brightness a little and brings it back.
-    val songFade = remember { Animatable(1f) }
-    val skipMotion = remember { Animatable(0f) }
+    // The bar fades up when it first appears.
+    val appear = remember { Animatable(0.35f) }
+    LaunchedEffect(Unit) { appear.animateTo(1f, MotionTokens.ambientLongTween()) }
     val skipGlide = remember { Animatable(1f) }
-    LaunchedEffect(skipPulse) {
-        if (skipPulse > 0) {
-            skipMotion.snapTo(1f)
-            skipMotion.animateTo(0f, MotionTokens.skipPulseTween())
-        }
-    }
     LaunchedEffect(skipPulse, skipTargetMs) {
         if (skipPulse > 0) {
             val from = display.floatValue
-            val target = skipTargetMs.coerceIn(0L, latestDuration).toFloat()
-            holdUntil[0] = System.nanoTime() + 650_000_000L
-            skipGlide.snapTo(0f)
-            skipGlide.animateTo(1f, MotionTokens.seekGlideTween()) {
-                display.floatValue = from + (target - from) * value
+            val goal = skipTargetMs.coerceIn(0L, latestDuration)
+            holdUntil[0] = 0L
+            gliding[0] = true
+            try {
+                skipGlide.snapTo(0f)
+                skipGlide.animateTo(1f, MotionTokens.seekGlideTween()) {
+                    // Aim at where the player is by now (it plays on during the glide), so there's no step at the end.
+                    val real = latestPositionNow()
+                    val aim = if (abs(real - goal) < 2_000L) real else goal
+                    display.floatValue = from + (aim - from) * value
+                }
+            } finally {
+                gliding[0] = false
             }
-            display.floatValue = target
         }
-    }
-    LaunchedEffect(trackKey) {
-        songFade.snapTo(0.35f)
-        songFade.animateTo(1f, MotionTokens.ambientLongTween())
     }
 
     val path = remember { Path() }
+    val lastSongPath = remember { Path() }
+    val brushes = remember { WaveBrushes() }
     // Bars beyond either end of the song: faint stubs, so the ends are not an empty gap you cannot grab.
     val ghostPath = remember { Path() }
     // While scrubbing fast: how hard (0..1) and which way the bars are being dragged (the echo trail follows it).
@@ -447,81 +469,63 @@ fun WaveformSeekBar(
         val redrawOnNewBars = morphRevision
         val width = size.width
         val height = size.height
-        val pitch = PITCH_DP.dp.toPx()
-        val barWidth = BAR_DP.dp.toPx()
-        val minBar = 4.dp.toPx()
-        // Air above and below: a bar can no longer run into the top or bottom edge of the card (the "broken edges").
-        val railGap = 7.dp.toPx()
-        val maxBar = (height - 2f * railGap).coerceAtLeast(minBar)
         val centre = width / 2f
         val inset = sideInset.toPx().coerceAtMost(width * 0.18f)
         val shownMs = latestDrag ?: display.floatValue
         val blend = morph.value
         val from = fromBars[0]
         val to = toBars[0]
-        val dim = songFade.value
+        val dim = appear.value
+        // 0 -> 1 as one song's bars give way to the next one's.
+        val arrived = swap?.progress?.value ?: 1f
 
         path.rewind()
         ghostPath.rewind()
-        val currentBar = floor(shownMs / MS_PER_BAR).toInt()
-        val halfBars = (centre / pitch).toInt() + 2
-        // The loudness right at the playhead: the glow under it beats with the song.
-        val beat = if (isPlaying && latestDrag == null) heightAt(to, currentBar).coerceIn(0f, 1f) else 0f
-        for (n in (currentBar - halfBars)..(currentBar + halfBars)) {
-            val startMs = n * MS_PER_BAR
-            val outside = n < 0 || (latestDuration > 0 && startMs > latestDuration)
-            // x of this bar's left edge; it slides smoothly with the clock.
-            val x = centre + (startMs - shownMs) / MS_PER_BAR * pitch
-            if (x + pitch < inset || x > width - inset) continue
-            if (outside) {
-                val stub = 5.dp.toPx()
-                ghostPath.addRoundRect(
-                    RoundRect(
-                        left = x + (pitch - barWidth) / 2f,
-                        top = (height - stub) / 2f,
-                        right = x + (pitch + barWidth) / 2f,
-                        bottom = (height + stub) / 2f,
-                        cornerRadius = CornerRadius(barWidth / 2f),
-                    )
-                )
-                continue
-            }
-            val a = heightAt(from, n)
-            val b = heightAt(to, n)
-            val amplitude = a + (b - a) * blend
-            // Height follows the music only; the floor keeps quiet parts from breaking into dots.
-            // Columns grow in from one side and shrink away at the other.
-            val mid = x + pitch / 2f
-            val t = (minOf(mid - inset, width - inset - mid) / ((width - 2f * inset) * 0.24f)).coerceIn(0f, 1f)
-            val grow = 0.35f + 0.65f * t * t * (3f - 2f * t)
-            val barHeight = ((0.14f + 0.86f * amplitude.coerceIn(0f, 1f)) * maxBar * grow).coerceAtLeast(minBar)
-            path.addRoundRect(
-                RoundRect(
-                    left = x + (pitch - barWidth) / 2f,
-                    top = (height - barHeight) / 2f,
-                    right = x + (pitch + barWidth) / 2f,
-                    bottom = (height + barHeight) / 2f,
-                    cornerRadius = CornerRadius(barWidth / 2f),
-                )
+        lastSongPath.rewind()
+        addBars(
+            path = path,
+            stubs = ghostPath,
+            from = from,
+            to = to,
+            blend = blend,
+            shownMs = shownMs,
+            endMs = if (latestDuration > 0) latestDuration.toFloat() else Float.MAX_VALUE,
+            inset = inset,
+            heightScale = 0.35f + 0.65f * arrived,
+        )
+        if (swap != null && arrived < 1f) {
+            addBars(
+                path = lastSongPath,
+                stubs = null,
+                from = swap.bars,
+                to = swap.bars,
+                blend = 1f,
+                shownMs = swap.shownMs,
+                endMs = swap.bars?.let { it.size * MS_PER_BAR } ?: Float.MAX_VALUE,
+                inset = inset,
+                heightScale = 1f - 0.65f * arrived,
             )
+        }
+        // The loudness right at the playhead: the glow under it beats with the song, gliding from bar to bar.
+        val currentBar = floor(shownMs / MS_PER_BAR).toInt()
+        val beat = if (isPlaying && latestDrag == null) {
+            val here = heightAt(to, currentBar)
+            (here + (heightAt(to, currentBar + 1) - here) * (shownMs / MS_PER_BAR - currentBar)).coerceIn(0f, 1f)
+        } else {
+            0f
         }
         // A soft pool of light under the playhead.
         val glowHalf = 72.dp.toPx()
         drawRect(
-            brush = Brush.horizontalGradient(
-                listOf(Color.Transparent, activeColor.copy(alpha = (0.12f + 0.16f * beat) * dim), Color.Transparent),
-                startX = centre - glowHalf,
-                endX = centre + glowHalf,
-            ),
+            brush = brushes.glow(activeColor, centre, glowHalf),
             topLeft = Offset(centre - glowHalf, 0f),
             size = Size(glowHalf * 2f, height),
+            alpha = (0.12f + 0.16f * beat) * dim,
         )
         // The glow dies away toward the top and bottom, so it melts into the card instead of ending in a hard band.
         // (Nothing else is on this layer yet, so only the glow is faded.)
         drawRect(
-            brush = Brush.verticalGradient(
-                colorStops = arrayOf(0f to Color.Transparent, 0.35f to Color.Black, 0.65f to Color.Black, 1f to Color.Transparent),
-            ),
+            brush = brushes.glowFade,
             topLeft = Offset(centre - glowHalf, 0f),
             size = Size(glowHalf * 2f, height),
             blendMode = BlendMode.DstIn,
@@ -532,22 +536,11 @@ fun WaveformSeekBar(
         // All the bars once in the "not played yet" colour, then the same shape again
         // in the "played" colour, but only left of the playhead. The background card is unchanged.
         clipRect(left = inset, top = 0f, right = width - inset, bottom = height) {
-            drawPath(path, color = inactiveColor.copy(alpha = inactiveColor.alpha * dim))
-            clipRect(right = centre) {
-                drawPath(path, color = activeColor.copy(alpha = activeColor.alpha * dim))
-            }
+            drawBars(lastSongPath, activeColor, inactiveColor, dim * (1f - arrived), centre)
+            drawBars(path, activeColor, inactiveColor, dim * arrived, centre)
         }
         // Bars (and rails) fade in from the left edge and out toward it on the right, instead of being cut off.
-        // An eased curve that starts where the bars are clipped, so none pops in or out.
-        val from0 = inset / width
-        val span = (1f - 2f * from0) * 0.24f
-        val ease = listOf(0f to 0f, 0.25f to 0.16f, 0.5f to 0.5f, 0.75f to 0.84f, 1f to 1f)
-        val stops = ease.map { (at, a) -> (from0 + span * at) to Color.Black.copy(alpha = a) } +
-            ease.asReversed().map { (at, a) -> (1f - from0 - span * at) to Color.Black.copy(alpha = a) }
-        drawRect(
-            Brush.horizontalGradient(colorStops = stops.toTypedArray()),
-            blendMode = BlendMode.DstIn,
-        )
+        drawRect(brushes.edges(width, inset), blendMode = BlendMode.DstIn)
         // The playhead.
         if (showPlayhead) drawRoundRect(
             color = activeColor,
@@ -598,6 +591,122 @@ fun WaveformSeekBar(
     }
 }
 
+/** The bars of the song just left, drawn sinking away while the next song's rise. */
+private class SongSwap(val bars: FloatArray?, val shownMs: Float) {
+    val progress = Animatable(0f)
+}
+
+/** Adds the bars around [shownMs] to [path], and faint stubs for what lies past either end of the song to [stubs]. */
+private fun DrawScope.addBars(
+    path: Path,
+    stubs: Path?,
+    from: FloatArray?,
+    to: FloatArray?,
+    blend: Float,
+    shownMs: Float,
+    endMs: Float,
+    inset: Float,
+    heightScale: Float,
+) {
+    val width = size.width
+    val height = size.height
+    val pitch = PITCH_DP.dp.toPx()
+    val barWidth = BAR_DP.dp.toPx()
+    val minBar = 4.dp.toPx()
+    // Air above and below: a bar can no longer run into the top or bottom edge of the card (the "broken edges").
+    val railGap = 7.dp.toPx()
+    val maxBar = (height - 2f * railGap).coerceAtLeast(minBar)
+    val centre = width / 2f
+    val currentBar = floor(shownMs / MS_PER_BAR).toInt()
+    val halfBars = (centre / pitch).toInt() + 2
+    for (n in (currentBar - halfBars)..(currentBar + halfBars)) {
+        val startMs = n * MS_PER_BAR
+        // x of this bar's left edge; it slides smoothly with the clock.
+        val x = centre + (startMs - shownMs) / MS_PER_BAR * pitch
+        if (x + pitch < inset || x > width - inset) continue
+        if (n < 0 || startMs > endMs) {
+            val stub = 5.dp.toPx()
+            stubs?.addRoundRect(
+                RoundRect(
+                    left = x + (pitch - barWidth) / 2f,
+                    top = (height - stub) / 2f,
+                    right = x + (pitch + barWidth) / 2f,
+                    bottom = (height + stub) / 2f,
+                    cornerRadius = CornerRadius(barWidth / 2f),
+                )
+            )
+            continue
+        }
+        val a = heightAt(from, n)
+        val b = heightAt(to, n)
+        val amplitude = a + (b - a) * blend
+        // Height follows the music only; the floor keeps quiet parts from breaking into dots.
+        // Columns grow in from one side and shrink away at the other.
+        val mid = x + pitch / 2f
+        val t = (minOf(mid - inset, width - inset - mid) / ((width - 2f * inset) * 0.24f)).coerceIn(0f, 1f)
+        val grow = 0.35f + 0.65f * t * t * (3f - 2f * t)
+        val barHeight = ((0.14f + 0.86f * amplitude.coerceIn(0f, 1f)) * maxBar * grow * heightScale).coerceAtLeast(minBar)
+        path.addRoundRect(
+            RoundRect(
+                left = x + (pitch - barWidth) / 2f,
+                top = (height - barHeight) / 2f,
+                right = x + (pitch + barWidth) / 2f,
+                bottom = (height + barHeight) / 2f,
+                cornerRadius = CornerRadius(barWidth / 2f),
+            )
+        )
+    }
+}
+
+/** One song's bars: "not played yet" all along, "played" left of the playhead at [centre]. */
+private fun DrawScope.drawBars(path: Path, activeColor: Color, inactiveColor: Color, alpha: Float, centre: Float) {
+    if (alpha <= 0f) return
+    drawPath(path, color = inactiveColor.copy(alpha = inactiveColor.alpha * alpha))
+    clipRect(right = centre) {
+        drawPath(path, color = activeColor.copy(alpha = activeColor.alpha * alpha))
+    }
+}
+
+/** The seek bar's gradients, made again only when a size or colour changes (new ones every frame churned memory). */
+private class WaveBrushes {
+    private var glowColour = Color.Unspecified
+    private var glowCentre = -1f
+    private var glowBrush: Brush? = null
+    private var edgeWidth = -1f
+    private var edgeInset = -1f
+    private var edgeBrush: Brush? = null
+
+    val glowFade: Brush = Brush.verticalGradient(
+        0f to Color.Transparent, 0.35f to Color.Black, 0.65f to Color.Black, 1f to Color.Transparent,
+    )
+
+    fun glow(colour: Color, centre: Float, half: Float): Brush {
+        val kept = glowBrush
+        if (kept != null && colour == glowColour && centre == glowCentre) return kept
+        glowColour = colour
+        glowCentre = centre
+        return Brush.horizontalGradient(
+            listOf(Color.Transparent, colour, Color.Transparent),
+            startX = centre - half,
+            endX = centre + half,
+        ).also { glowBrush = it }
+    }
+
+    /** An eased curve that starts where the bars are clipped, so none pops in or out. */
+    fun edges(width: Float, inset: Float): Brush {
+        val kept = edgeBrush
+        if (kept != null && width == edgeWidth && inset == edgeInset) return kept
+        edgeWidth = width
+        edgeInset = inset
+        val from = inset / width
+        val span = (1f - 2f * from) * 0.24f
+        val ease = listOf(0f to 0f, 0.25f to 0.16f, 0.5f to 0.5f, 0.75f to 0.84f, 1f to 1f)
+        val stops = ease.map { (at, a) -> (from + span * at) to Color.Black.copy(alpha = a) } +
+            ease.asReversed().map { (at, a) -> (1f - from - span * at) to Color.Black.copy(alpha = a) }
+        return Brush.horizontalGradient(colorStops = stops.toTypedArray()).also { edgeBrush = it }
+    }
+}
+
 /** m:ss for the scrub preview. */
 private fun formatScrub(ms: Float): String {
     val total = (ms / 1000f).toLong().coerceAtLeast(0L)
@@ -608,4 +717,6 @@ private fun formatScrub(ms: Float): String {
 private const val PITCH_DP = 12f
 private const val SCRUB_GAIN = 1f
 private const val BAR_DP = 8f
-private const val HOLD_NANOS = 450_000_000L
+/** The longest the bar runs on by itself after a seek, and how close the player must be to take over again. */
+private const val HOLD_NANOS = 1_200_000_000L
+private const val ARRIVED_MS = 250f

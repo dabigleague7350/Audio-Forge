@@ -325,8 +325,12 @@ class PlaybackManager(
     fun playShuffled(tracks: List<Track>, from: String? = null) = playQueue(tracks.shuffled(), 0, from)
 
     fun togglePlayPause() {
-        if (active.player.isPlaying) pause() else play()
+        if (active.player.isPlayingOrLoading) pause() else play()
     }
+
+    /** Playing, or asked to and only waiting for the sound. */
+    private val Player.isPlayingOrLoading: Boolean
+        get() = isPlaying || (playWhenReady && playbackState == Player.STATE_BUFFERING)
 
     fun play() {
         if (queue.isEmpty) return
@@ -1287,9 +1291,9 @@ class PlaybackManager(
          * on its own.
          */
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-            if (slot === active && crossfading) {
-                incoming.player.playWhenReady = playWhenReady
-            }
+            if (slot !== active) return
+            if (crossfading) incoming.player.playWhenReady = playWhenReady
+            publish() // a pause while still buffering changes no other state
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {

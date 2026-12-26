@@ -7,9 +7,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import android.os.SystemClock
+import androidx.compose.animation.ContentTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.delay
@@ -26,12 +24,16 @@ import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
@@ -121,6 +123,26 @@ internal object BackdropPolicy {
  *  theme background and keeps nothing else running behind the game, the way Bubbles Beat's clear mode does. */
 internal object MinigameRun {
     var playing by androidx.compose.runtime.mutableStateOf(false)
+}
+
+/** How far Now Playing has been pulled down by a finger on its cover; the sheet follows. */
+internal object PlayerPull {
+    var offset by androidx.compose.runtime.mutableFloatStateOf(0f)
+}
+
+/**
+ * One page giving way to another. Pages are see-through, so the one leaving is gone before the arriving one
+ * is more than faintly there. Going deeper moves towards the start edge, going back towards the end edge.
+ */
+private fun pageChange(from: List<Page>, to: List<Page>, rightToLeft: Boolean): ContentTransform {
+    val deeper = to.size >= from.size
+    val side = (if (deeper) 1 else -1) * (if (rightToLeft) -1 else 1)
+    val wait = MotionTokens.pageOutMs - 30
+    val enter = fadeIn(tween(MotionTokens.pageInMs, delayMillis = wait, easing = LinearOutSlowInEasing)) +
+        slideInHorizontally(tween(MotionTokens.pageMs, delayMillis = wait, easing = MotionTokens.softLanding)) { side * it / 10 }
+    val exit = fadeOut(tween(MotionTokens.pageOutMs, easing = FastOutLinearInEasing)) +
+        slideOutHorizontally(tween(MotionTokens.pageOutMs, easing = FastOutLinearInEasing)) { -side * it / 16 }
+    return enter togetherWith exit
 }
 
 /** Quick to start moving, very gentle to stop: the "smooth" feel of the page and player transitions. */
@@ -277,7 +299,6 @@ private tailrec fun hostActivity(context: android.content.Context): android.app.
 private fun AudioForgeAppContent(container: AppContainer, requestAudioPermission: () -> Unit) {
     CompositionLocalProvider(LocalAppContainer provides container) {
         var stack by rememberSaveable(stateSaver = PageStackSaver) { mutableStateOf(emptyList<Page>()) }
-        val openedAt = remember { longArrayOf(0L) }
         fun leaveGameOverlay() {
             if (UiReveal.cleanScreen && BeatBubbles.gameEnabled) {
                 BeatBubbles.endSession(showCard = false)
@@ -289,7 +310,6 @@ private fun AudioForgeAppContent(container: AppContainer, requestAudioPermission
         }
         val openPage: (Page) -> Unit = { page ->
             if (page != Page.BeatGame && page != Page.BeatTiles && page != Page.BeatCatch) leaveGameOverlay()
-            openedAt[0] = SystemClock.uptimeMillis()
             AeroSounds.play(openSoundFor(page))
             stack = stack + page
         }
@@ -361,6 +381,7 @@ private fun AudioForgeAppContent(container: AppContainer, requestAudioPermission
             .collectAsStateWithLifecycle(initialValue = null)
         // The waveform bar of the playing song (and the next) is worked out in the background, kept for next time.
         WaveformPrewarm()
+        PlayerArtPrewarm(currentSong)
         val snackbarHostState = remember { SnackbarHostState() }
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
@@ -442,9 +463,11 @@ private fun AudioForgeAppContent(container: AppContainer, requestAudioPermission
                 // to be there, already built, underneath it.
                 val onRealPage = stack.any { it != Page.NowPlaying }
                 var libraryHidden by remember { mutableStateOf(false) }
+                val playerPulled by remember { derivedStateOf { PlayerPull.offset > 0.5f } }
                 LaunchedEffect(covered) {
                     if (covered) {
-                        delay(PAGE_MS + 150L)
+                        // Well after every transition has ended, also one that started a moment late.
+                        delay(PAGE_MS + 420L)
                         libraryHidden = true
                     } else {
                         libraryHidden = false
@@ -458,7 +481,7 @@ private fun AudioForgeAppContent(container: AppContainer, requestAudioPermission
                         .layout { measurable, constraints ->
                             val placeable = measurable.measure(constraints)
                             layout(placeable.width, placeable.height) {
-                                if (!(covered && libraryHidden)) placeable.place(0, 0)
+                                if (!(covered && libraryHidden) || playerPulled) placeable.place(0, 0)
                             }
                         }
                         .then(
@@ -498,36 +521,45 @@ private fun AudioForgeAppContent(container: AppContainer, requestAudioPermission
                         .drawBehind { drawRect(androidx.compose.ui.graphics.Color.Black.copy(alpha = dim.value)) }
                 )
 
-                // Pages slide over the library from the right and leave the same way. Only the page that
-                // moves is animated (a plain translation, no zoom, no fade, nothing squeezed to the
-                // left), so each frame is one cheap layer move. The page underneath never moves.
+                // Pages are see-through and share one background behind them, so two of them must never be
+                // drawn over each other: the one leaving fades away first, then the one arriving fades in as
+                // it slides the last little way (see pageChange). Everything that moves is a plain layer
+                // move or fade, so no frame of a transition has to lay a page out again.
                 // Now Playing is not one of these pages: it is a sheet of its own (see below) that
                 // rises over whatever is open without touching it, so the album page you came from
                 // keeps its background and stays exactly as it was, and is already there when the
                 // sheet leaves.
-                // The page's background goes first: it fades in over the library (the album's own
-                // blurred cover for an album, artist or genre; the main background otherwise) and
-                // the page then slides over it. On the way out it fades back while the page leaves.
                 val sheetOpen = stack.lastOrNull() == Page.NowPlaying
                 val pageStack = if (sheetOpen) stack.dropLast(1) else stack
                 val topPage = pageStack.lastOrNull()
                 var shownPage by remember { mutableStateOf<Page?>(null) }
                 if (topPage != null) shownPage = topPage
-                // The background must be solid before the page has gone far, or the library shows
-                // through the sliding page as a ghost: it comes in fast when a page opens, and on the
-                // way out it stays until the page has nearly left and only then lets go.
+                // Which way the stack last moved: above zero after something was opened, below zero after
+                // something was closed. It decides how the player sheet comes and goes.
+                val previousStack = remember { arrayOf(stack) }
+                val stackStep = remember(stack) { stack.size.compareTo(previousStack[0].size) }
+                androidx.compose.runtime.SideEffect { previousStack[0] = stack }
+
+                // The background goes first: it fades in over the library (the album's own blurred cover
+                // for an album, artist or genre; the main background otherwise) and the page follows.
+                // Opened from Now Playing it is there at once, under the sheet that is fading away. On the
+                // way out it waits until the page has gone (or the returning sheet covers the change).
                 val backdropOn = topPage != null && topPage != Page.NowPlaying
-                val backdropAlpha by animateFloatAsState(
+                val fromSheet = Page.NowPlaying in stack
+                val backdropAlpha = animateFloatAsState(
                     targetValue = if (backdropOn) 1f else 0f,
-                    animationSpec = if (backdropOn) {
-                        tween(durationMillis = 110, easing = LinearEasing)
-                    } else {
-                        tween(durationMillis = 140, delayMillis = PAGE_MS - 90, easing = LinearEasing)
+                    animationSpec = when {
+                        backdropOn && fromSheet -> snap()
+                        backdropOn -> tween(durationMillis = 120, easing = LinearEasing)
+                        sheetOpen -> snap(delayMillis = MotionTokens.pageOutMs + MotionTokens.sheetFadeMs)
+                        else -> tween(durationMillis = 200, delayMillis = MotionTokens.pageOutMs, easing = LinearEasing)
                     },
                     label = "pageBackdrop",
                 )
-                if (backdropAlpha > 0.001f) {
-                    Box(Modifier.fillMaxSize().graphicsLayer { alpha = backdropAlpha }) {
+                // Read through derivedStateOf and graphicsLayer, so the fade doesn't recompose the app each frame.
+                val backdropShowing by remember { derivedStateOf { backdropAlpha.value > 0.001f } }
+                if (backdropOn || backdropShowing) {
+                    Box(Modifier.fillMaxSize().graphicsLayer { alpha = backdropAlpha.value }) {
                         val key: Any = when (val p = shownPage) {
                             is Page.AlbumDetail, is Page.ArtistDetail, is Page.GenreDetail -> p
                             else -> "main"
@@ -541,41 +573,11 @@ private fun AudioForgeAppContent(container: AppContainer, requestAudioPermission
                     }
                 }
 
-                // True for the one pass in which a page that was opened from Now Playing closes: the
-                // page then leaves over the sheet instead of under it. The lift below is only for when no
-    // other page waits under the sheet: that page would be lifted too and drawn over the player.
-                val previousSize = remember { intArrayOf(0) }
-                val returningToSheet = sheetOpen && stack.size < previousSize[0]
-                androidx.compose.runtime.SideEffect { previousSize[0] = stack.size }
-                // Keep a page that is leaving back to Now Playing lifted on top for the full exit slide,
-                // instead of dropping behind the player after the very first frame.
-                var holdOverSheet by remember { mutableStateOf(false) }
-                LaunchedEffect(returningToSheet, pageStack.size) {
-                    if (returningToSheet) {
-                        holdOverSheet = true
-                        delay(PAGE_MS + 60L)
-                        holdOverSheet = false
-                    } else if (pageStack.isNotEmpty()) {
-                        holdOverSheet = false
-                    }
-                }
-                val pageSlide = MotionTokens.pageOffset()
+                val rightToLeft = LocalLayoutDirection.current == LayoutDirection.Rtl
                 AnimatedContent(
                     targetState = pageStack,
-                    transitionSpec = {
-                        val opening = targetState.size > initialState.size
-                        val closing = targetState.size < initialState.size
-                        when {
-                            opening ->
-                                slideInHorizontally(pageSlide) { it } togetherWith ExitTransition.None
-                            closing ->
-                                (EnterTransition.None togetherWith slideOutHorizontally(pageSlide) { it })
-                                    .apply { targetContentZIndex = -1f }
-                            else -> // one page replaced by another: a quick cross-fade
-                                fadeIn(MotionTokens.quickTween()) togetherWith fadeOut(MotionTokens.quickTween())
-                        }
-                    },
-                    modifier = Modifier.fillMaxSize().zIndex(if ((returningToSheet || holdOverSheet) && pageStack.isEmpty()) 2f else 0f),
+                    transitionSpec = { pageChange(initialState, targetState, rightToLeft) },
+                    modifier = Modifier.fillMaxSize(),
                     label = "pages",
                 ) { pages ->
                     val page = pages.lastOrNull()
@@ -583,42 +585,46 @@ private fun AudioForgeAppContent(container: AppContainer, requestAudioPermission
                     // settings page is hidden (not closed) so only the background is left, and comes back
                     // exactly as it was when the line at the bottom left is tapped.
                     if (page != null && !UiReveal.cleanScreen) {
-                        // A page that has just been opened starts empty and fades its content in as
-                        // soon as the slide has mostly finished, so building a heavy page (a long
-                        // album) never steals frames from the animation.
-                        // Pages opened over (or returning to) Now Playing carry their own backdrop so their
-                        // text never ghosts transparently on top of the player controls mid-transition.
-                        val overSheet = stack.contains(Page.NowPlaying) || returningToSheet || holdOverSheet
-                        Box(Modifier.fillMaxSize()) {
-                            if (overSheet) {
-                                PageBackdrop(page)
-                            }
-                            SeeThroughScreens { PageContent(page, onOpenPage = openPage, onBack = closePage, onCloseAll = { }) }
-                        }
+                        // Built at once: the first frame does the work before anything starts to move, so
+                        // the page doesn't arrive empty and pop in afterwards.
+                        SeeThroughScreens { PageContent(page, onOpenPage = openPage, onBack = closePage, onCloseAll = { }) }
                     } else {
                         Box(Modifier.fillMaxSize()) // nothing open: the library shows through
                     }
                 }
 
-                // The Now Playing sheet. It rises from the bottom over whatever is open (the page or
-                // the library below is not touched, not even faded), and on the way out it leaves
-                // quickly (starting slowly and speeding up, the way a thrown-away sheet falls) while
-                // what is underneath is already there, fully drawn, so nothing has to be built
-                // while it moves. It starts showing the song's blurred cover and the player fades in
-                // on top once the sheet is mostly up.
-                // When a page that was opened from Now Playing closes, the sheet is simply there
-                // again with no second rise; when a page opens over it, it just steps aside.
+                // The Now Playing sheet. Opened, it rises from the bottom over whatever is there (which is
+                // not touched, not even faded); closed, it falls away again onto a screen that is already
+                // fully drawn. When a page is opened from it, it fades away on top of that page, and when
+                // that page closes it fades back: no second rise. Pulled down by its cover, it follows the
+                // finger (see PlayerPull).
+                if (sheetOpen) LaunchedEffect(Unit) { PlayerPull.offset = 0f }
+                val letGoWhilePulled = remember(stack) { Snapshot.withoutReadObservation { PlayerPull.offset > 0f } }
                 androidx.compose.animation.AnimatedVisibility(
                     visible = sheetOpen && !UiReveal.cleanScreen,
                     modifier = Modifier.fillMaxSize().zIndex(1f),
-                    enter = if (returningToSheet) EnterTransition.None else slideInVertically(pageSlide) { it },
-                    exit = if (stack.contains(Page.NowPlaying)) {
-                        ExitTransition.None
+                    enter = if (stackStep > 0) {
+                        slideInVertically(tween(MotionTokens.sheetEnterMs, easing = MotionTokens.softLanding)) { it }
                     } else {
-                        slideOutVertically(MotionTokens.sheetExitOffset()) { it }
+                        // Once the page closing over it has mostly gone, so their words don't mix.
+                        fadeIn(tween(MotionTokens.sheetFadeMs, delayMillis = 60))
+                    },
+                    exit = if (!sheetOpen && stackStep < 0) {
+                        // Let go of while being pulled down, it carries on without a pause.
+                        val fall = if (letGoWhilePulled) {
+                            tween<IntOffset>(MotionTokens.sheetExitMs, easing = LinearOutSlowInEasing)
+                        } else {
+                            MotionTokens.sheetExitOffset()
+                        }
+                        slideOutVertically(fall) { it }
+                    } else {
+                        // Covered by a page: gone quickly, before that page's words are readable.
+                        fadeOut(tween(MotionTokens.sheetCoveredMs, easing = FastOutLinearInEasing))
                     },
                 ) {
-                    Box(Modifier.fillMaxSize()) {
+                    // Gone from the screen, it is no longer pulled anywhere.
+                    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { PlayerPull.offset = 0f } }
+                    Box(Modifier.fillMaxSize().graphicsLayer { translationY = PlayerPull.offset }) {
                         CoverBackdrop(currentSong, Modifier.fillMaxSize())
                         PageContent(Page.NowPlaying, onOpenPage = openPage, onBack = closePage)
                     }
@@ -1050,45 +1056,57 @@ private fun LibraryScreen(onOpenPage: (Page) -> Unit, onRequestAudioPermission: 
                     .weight(1f)
                     .fillMaxWidth()
             ) {
-                when (tab) {
-                    LibraryTab.Songs -> TracksTab(songsState, shownSongs, onRequestAudioPermission)
-                    LibraryTab.Albums -> AlbumsTab(
-                        onOpenAlbum = { onOpenPage(Page.AlbumDetail(it)) },
-                        onRequestAudioPermission = onRequestAudioPermission,
-                    )
-                    LibraryTab.Artists -> GroupsTab(
-                        groups = libraryGroups.artists,
-                        ready = libraryGroups.ready || tracks.isEmpty(),
-                        unknownName = R.string.unknown_artist,
-                        onOpenGroup = { onOpenPage(Page.ArtistDetail(it)) },
-                        tracksOf = { tracksByArtist(tracks, it.name) },
-                        onRequestAudioPermission = onRequestAudioPermission,
-                        roundArtwork = true,
-                        showAlbumCount = true,
-                    )
-                    LibraryTab.Genres -> {
-                        // Detected genres appear song by song while the analysis is still running.
-                        val tagged = rememberTagged(tracks)
-                        val genreList = remember(tagged) { genreGroups(tagged) }
-                        GroupsTab(
-                        groups = genreList,
-                        ready = libraryGroups.ready || tracks.isEmpty(),
-                        unknownName = R.string.unknown_genre,
-                        onOpenGroup = { onOpenPage(Page.GenreDetail(it)) },
-                        tracksOf = { tracksInGenre(tagged, it.name) },
-                        onRequestAudioPermission = onRequestAudioPermission,
-                    )
+                // The old tab fades out before the new one fades in, so two lists are never read at once.
+                AnimatedContent(
+                    targetState = tab,
+                    transitionSpec = {
+                        fadeIn(tween(MotionTokens.pageInMs, delayMillis = 60)) togetherWith fadeOut(tween(60))
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                    label = "libraryTab",
+                ) { shown ->
+                    Box(Modifier.fillMaxSize()) {
+                        when (shown) {
+                        LibraryTab.Songs -> TracksTab(songsState, shownSongs, onRequestAudioPermission)
+                        LibraryTab.Albums -> AlbumsTab(
+                            onOpenAlbum = { onOpenPage(Page.AlbumDetail(it)) },
+                            onRequestAudioPermission = onRequestAudioPermission,
+                        )
+                        LibraryTab.Artists -> GroupsTab(
+                            groups = libraryGroups.artists,
+                            ready = libraryGroups.ready || tracks.isEmpty(),
+                            unknownName = R.string.unknown_artist,
+                            onOpenGroup = { onOpenPage(Page.ArtistDetail(it)) },
+                            tracksOf = { tracksByArtist(tracks, it.name) },
+                            onRequestAudioPermission = onRequestAudioPermission,
+                            roundArtwork = true,
+                            showAlbumCount = true,
+                        )
+                        LibraryTab.Genres -> {
+                            // Detected genres appear song by song while the analysis is still running.
+                            val tagged = rememberTagged(tracks)
+                            val genreList = remember(tagged) { genreGroups(tagged) }
+                            GroupsTab(
+                            groups = genreList,
+                            ready = libraryGroups.ready || tracks.isEmpty(),
+                            unknownName = R.string.unknown_genre,
+                            onOpenGroup = { onOpenPage(Page.GenreDetail(it)) },
+                            tracksOf = { tracksInGenre(tagged, it.name) },
+                            onRequestAudioPermission = onRequestAudioPermission,
+                        )
+                        }
+                        LibraryTab.Folders -> FoldersTab(onRequestAudioPermission)
+                        LibraryTab.Playlists -> PlaylistsTab(onOpenPage)
+                        LibraryTab.Equalizer -> EqualizerTab()
+                        LibraryTab.Effects -> EffectsTab(onOpenPage)
+                        LibraryTab.Settings -> SettingsTab(onOpenPage)
+                        LibraryTab.Wallpapers -> WallpapersTab(onOpenPage)
+                        LibraryTab.Podcasts -> PodcastsTab(onOpenPage)
+                        LibraryTab.Audiobooks -> AudiobooksTab(onOpenPage)
+                        LibraryTab.Radio -> RadioTab()
+                        LibraryTab.Charts -> ChartsTab()
+                        }
                     }
-                    LibraryTab.Folders -> FoldersTab(onRequestAudioPermission)
-                    LibraryTab.Playlists -> PlaylistsTab(onOpenPage)
-                    LibraryTab.Equalizer -> EqualizerTab()
-                    LibraryTab.Effects -> EffectsTab(onOpenPage)
-                    LibraryTab.Settings -> SettingsTab(onOpenPage)
-                    LibraryTab.Wallpapers -> WallpapersTab(onOpenPage)
-                    LibraryTab.Podcasts -> PodcastsTab(onOpenPage)
-                    LibraryTab.Audiobooks -> AudiobooksTab(onOpenPage)
-                    LibraryTab.Radio -> RadioTab()
-                    LibraryTab.Charts -> ChartsTab()
                 }
             }
         }

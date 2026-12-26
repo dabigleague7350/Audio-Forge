@@ -1,5 +1,6 @@
 package com.biasnil.audioforge.ui
 
+import android.graphics.Bitmap
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -45,12 +46,31 @@ fun CoverBackdrop(track: Track?, modifier: Modifier = Modifier) {
     }
 }
 
+/** Blurs already made, by the picture they were made from, so a backdrop that comes back has it at once. */
+private val blurredCovers = java.util.WeakHashMap<Bitmap, ImageBitmap>()
+
+private suspend fun blurOf(cover: Bitmap): ImageBitmap = blurredCovers[cover]
+    ?: withContext(Dispatchers.Default) { SoftBlur.fromCover(cover) }.also { blurredCovers[cover] = it }
+
+/**
+ * Gets the playing song's pictures ready while nothing is moving, so the player opens with its cover and
+ * blurred background already there instead of sliding in blank and filling in afterwards.
+ */
+@Composable
+internal fun PlayerArtPrewarm(track: Track?) {
+    if (track == null || track.isRadio) return
+    rememberCoverArt(track, decodeSize = 400.dp) // the player's big cover
+    val small by rememberCoverArt(track, decodeSize = 96.dp)
+    LaunchedEffect(small) { small?.let { blurOf(it) } }
+}
+
 @Composable
 private fun CoverShader(track: Track, dark: Boolean, page: Color) {
     // Keep the previous blur while a replacement is prepared off the main thread.
     // A track with no artwork explicitly clears it instead of showing the previous song's cover.
     val cover by rememberCoverArt(track, decodeSize = 96.dp)
-    val blurred = remember { mutableStateOf<ImageBitmap?>(null) }
+    // Starts with the blur if it has been made before: the sheet or page arrives with its picture.
+    val blurred = remember { mutableStateOf<ImageBitmap?>(cover?.let { blurredCovers[it] }) }
     LaunchedEffect(track.uri, cover) {
         val picture = cover
         if (picture == null) {
@@ -58,8 +78,7 @@ private fun CoverShader(track: Track, dark: Boolean, page: Color) {
             delay(500L)
             if (cover == null) blurred.value = null
         } else {
-            val next = withContext(Dispatchers.Default) { SoftBlur.fromCover(picture) }
-            blurred.value = next
+            blurred.value = blurOf(picture)
         }
     }
     val saturated = remember { ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(1.05f) }) }

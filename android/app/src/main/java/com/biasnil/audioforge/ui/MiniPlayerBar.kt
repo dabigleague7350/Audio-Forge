@@ -34,6 +34,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -195,65 +197,72 @@ fun MiniPlayerBar(state: PlaybackState, onOpenNowPlaying: () -> Unit, modifier: 
     }
 }
 
-/** A playback-activity cue, not an audio spectrum analyser. It rests when playback is paused. */
+/** A playback-activity cue, not an audio spectrum analyser. It settles down when playback is paused. */
 @Composable
 private fun MiniPlayerVisualizer(isPlaying: Boolean, modifier: Modifier = Modifier) {
     val accent = MaterialTheme.colorScheme.primary
-    if (isPlaying) {
+    // 1 = dancing, 0 = at rest: the bars ease between the two instead of jumping.
+    val life = animateFloatAsState(if (isPlaying) 1f else 0f, MotionTokens.contentTween(), label = "miniPlayerLife")
+    val settling by remember(life) { derivedStateOf { life.value > 0.001f } }
+    // The endless animations only run while the bars are moving.
+    val dance: List<State<Float>>? = if (isPlaying || settling) {
         val transition = rememberInfiniteTransition(label = "miniPlayerVisualizer")
-        val a by transition.animateFloat(
-            initialValue = 0.22f,
-            targetValue = 0.92f,
-            animationSpec = infiniteRepeatable(tween(500, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse),
-            label = "miniPlayerBar1",
+        listOf(
+            transition.animateFloat(
+                initialValue = 0.22f,
+                targetValue = 0.92f,
+                animationSpec = infiniteRepeatable(tween(500, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse),
+                label = "miniPlayerBar1",
+            ),
+            transition.animateFloat(
+                initialValue = 0.46f,
+                targetValue = 0.76f,
+                animationSpec = infiniteRepeatable(tween(620, delayMillis = 80, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse),
+                label = "miniPlayerBar2",
+            ),
+            transition.animateFloat(
+                initialValue = 0.30f,
+                targetValue = 1.00f,
+                animationSpec = infiniteRepeatable(tween(540, delayMillis = 150, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse),
+                label = "miniPlayerBar3",
+            ),
+            transition.animateFloat(
+                initialValue = 0.40f,
+                targetValue = 0.82f,
+                animationSpec = infiniteRepeatable(tween(660, delayMillis = 230, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse),
+                label = "miniPlayerBar4",
+            ),
+            transition.animateFloat(
+                initialValue = 0.24f,
+                targetValue = 0.90f,
+                animationSpec = infiniteRepeatable(tween(560, delayMillis = 310, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse),
+                label = "miniPlayerBar5",
+            ),
         )
-        val b by transition.animateFloat(
-            initialValue = 0.46f,
-            targetValue = 0.76f,
-            animationSpec = infiniteRepeatable(tween(620, delayMillis = 80, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse),
-            label = "miniPlayerBar2",
-        )
-        val c by transition.animateFloat(
-            initialValue = 0.30f,
-            targetValue = 1.00f,
-            animationSpec = infiniteRepeatable(tween(540, delayMillis = 150, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse),
-            label = "miniPlayerBar3",
-        )
-        val d by transition.animateFloat(
-            initialValue = 0.40f,
-            targetValue = 0.82f,
-            animationSpec = infiniteRepeatable(tween(660, delayMillis = 230, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse),
-            label = "miniPlayerBar4",
-        )
-        val e by transition.animateFloat(
-            initialValue = 0.24f,
-            targetValue = 0.90f,
-            animationSpec = infiniteRepeatable(tween(560, delayMillis = 310, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse),
-            label = "miniPlayerBar5",
-        )
-        MiniPlayerVisualizerCanvas(floatArrayOf(a, b, c, d, e), accent, modifier)
     } else {
-        MiniPlayerVisualizerCanvas(floatArrayOf(0.24f, 0.43f, 0.62f, 0.43f, 0.24f), accent.copy(alpha = 0.62f), modifier)
+        null
     }
-}
-
-@Composable
-private fun MiniPlayerVisualizerCanvas(heights: FloatArray, color: Color, modifier: Modifier) {
+    // Everything that moves is read while drawing, so the bars don't recompose anything.
     Canvas(modifier) {
-        val count = heights.size
-        if (count == 0 || size.width <= 0f || size.height <= 0f) return@Canvas
+        if (size.width <= 0f || size.height <= 0f) return@Canvas
+        val alive = life.value
+        val color = accent.copy(alpha = accent.alpha * (0.62f + 0.38f * alive))
+        val count = MiniPlayerRest.size
         val gap = size.width * 0.14f
         val barWidth = (size.width - gap * (count - 1)) / count
         val minHeight = 2.dp.toPx().coerceAtMost(size.height)
-        heights.forEachIndexed { index, fraction ->
-            val barHeight = (size.height * fraction).coerceIn(minHeight, size.height)
-            val top = (size.height - barHeight) / 2f
+        MiniPlayerRest.forEachIndexed { index, rest ->
+            val moving = dance?.get(index)?.value ?: rest
+            val barHeight = (size.height * (rest + (moving - rest) * alive)).coerceIn(minHeight, size.height)
             drawRoundRect(
                 color = color,
-                topLeft = Offset(index * (barWidth + gap), top),
+                topLeft = Offset(index * (barWidth + gap), (size.height - barHeight) / 2f),
                 size = Size(barWidth, barHeight),
                 cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f),
             )
         }
     }
 }
+
+/** The bar heights while nothing plays. */
+private val MiniPlayerRest = floatArrayOf(0.24f, 0.43f, 0.62f, 0.43f, 0.24f)

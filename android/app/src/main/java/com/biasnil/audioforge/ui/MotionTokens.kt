@@ -30,6 +30,13 @@ internal object MotionTokens {
     const val ambientLongMs = 900
     const val directionHoldMs = 900
 
+    // Page changes (the old page leaves, then the new one arrives) and the player sheet.
+    const val pageOutMs = 90
+    const val pageInMs = 220
+    const val sheetEnterMs = 340
+    const val sheetFadeMs = 220
+    const val sheetCoveredMs = 130
+
     // Visualizer and rhythm-result transitions.
     const val waveformMorphMs = 520
     const val skipPulseMs = 320
