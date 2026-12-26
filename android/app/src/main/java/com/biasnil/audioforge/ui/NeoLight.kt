@@ -2,15 +2,11 @@ package com.biasnil.audioforge.ui
 
 import android.graphics.Paint
 import android.os.Build
-import android.os.SystemClock
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -38,13 +34,13 @@ import kotlin.random.Random
 /**
  * Ray tracing, the lighting option (it began life as "Neo light" and was recoded from scratch).
  *
- * A real light source moves through the room (a slow orbit that eases toward your finger whenever you touch
- * the glass) and the scene is lit from it the way a ray tracer would light it, on a phone's budget:
+ * A light source shines into the room and the scene is lit from it the way a ray tracer would light it, on a
+ * phone's budget. The light holds still, so the pass is painted only once:
  *
  *  - **Volumetric rays**: shafts fan out from the light and shimmer through the haze.
  *  - **Specular reflections**: dozens of tiny glass facets, each with its own surface normal, catch the light with
  *    a real Blinn-Phong highlight, so glints flash exactly where the light, the facet and the eye line up and
- *    sweep across the screen as the light moves.
+ *    scatter across the screen.
  *  - **Lens flare**: bloom, an anamorphic streak and prism-coloured ghosts along the optical axis.
  *  - **Bounce light**: the accent colour leaks in from the screen's edges, stronger on the side the light is on.
  *  - **Glass-floor reflection**: the light's mirror image in rippling water at the bottom of the screen.
@@ -58,50 +54,26 @@ import kotlin.random.Random
 @Composable
 fun NeoLightOverlay(light: Boolean, accent: Color, strength: Float, modifier: Modifier = Modifier, quality: Int = 1) {
     if (strength <= 0.01f) return
-    // The light moves slowly, so a 30 fps clock of its own is plenty; it stops when a page covers the library.
-    val moving = LocalBackdropAnimated.current
-    val seconds = remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(moving) {
-        if (!moving) return@LaunchedEffect
-        val started = SystemClock.uptimeMillis()
-        var frame = 0L
-        while (true) {
-            withFrameNanos { }
-            frame++
-            if (frame % 2L == 0L) seconds.floatValue = (SystemClock.uptimeMillis() - started) / 1000f
-        }
-    }
     // The light grows on a curve, and a light window needs a little more of it to show at all.
     val s = strength.coerceIn(0f, 1f)
     val lit = (s * s * 0.62f * (if (light) 1.25f else 1f)).coerceAtMost(0.7f)
     val path = remember { Path() }
-    Canvas(modifier.fillMaxSize()) {
-        // Read here, not in composition, so the clock redraws this canvas without recomposing anything.
-        val time = if (moving) seconds.floatValue else 0f
+    // The light holds still, so it is painted once and that picture is reused. Moving it meant repainting dozens
+    // of screen-sized gradients many times a second, which was a large part of the interface lag.
+    Canvas(modifier.fillMaxSize().cachedLayer()) {
+        val time = 0f
         val w = size.width
         val h = size.height
-        val source = rayLightPosition(w, h, time)
+        val source = rayLightPosition(w, h)
         val gpu = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             RayLightGpu.paint(this, w, h, time, accent, light, lit, quality, source)
         if (!gpu) drawRayTracedLight(w, h, time, source, accent, light, lit, quality, path)
     }
 }
 
-/** Where the light is: a slow orbit across the top of the screen, pulled toward the finger for a moment after a touch. */
-private fun rayLightPosition(w: Float, h: Float, time: Float): Offset {
-    val orbit = Offset(
-        x = w * (0.5f + 0.34f * sin(time * 0.11f) + 0.08f * sin(time * 0.37f + 1.3f)),
-        y = h * (0.15f + 0.06f * sin(time * 0.17f + 0.8f)),
-    )
-    val touchedAt = BackdropTouch.atMs
-    if (touchedAt <= 0L) return orbit
-    val age = SystemClock.uptimeMillis() - touchedAt
-    if (age < 0L || age > 2600L) return orbit
-    val u = 1f - age / 2600f
-    val pull = u * u * (3f - 2f * u) * 0.85f
-    val target = Offset(BackdropTouch.x.coerceIn(0f, w), BackdropTouch.y.coerceIn(0f, h * 0.9f))
-    return Offset(orbit.x + (target.x - orbit.x) * pull, orbit.y + (target.y - orbit.y) * pull)
-}
+/** Where the light is: high up and a little right of centre. */
+private fun rayLightPosition(w: Float, h: Float): Offset =
+    Offset(x = w * (0.5f + 0.08f * sin(1.3f)), y = h * (0.15f + 0.06f * sin(0.8f)))
 
 /** A tiny glass facet: where it is, which way it faces (a unit normal) and how big its flare is. */
 private class Glint(val x: Float, val y: Float, val nx: Float, val ny: Float, val nz: Float, val size: Float, val warm: Boolean)

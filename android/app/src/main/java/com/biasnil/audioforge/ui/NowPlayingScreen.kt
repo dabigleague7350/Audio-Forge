@@ -1,5 +1,8 @@
 package com.biasnil.audioforge.ui
 
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.Layout
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import android.graphics.Bitmap
 import com.biasnil.audioforge.data.Track
@@ -224,7 +227,15 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
             while (true) {
                 delay(900)
                 if (videoUri != null && backdropFrames.live) {
-                    backdropFrames.dominantColour()?.let { value = it }
+                    backdropFrames.dominantColour()?.let { sample ->
+                        // Small colour fluctuations should not keep rebuilding the playback controls.
+                        val shown = value
+                        if (shown == null ||
+                            abs(shown.red - sample.red) + abs(shown.green - sample.green) + abs(shown.blue - sample.blue) > 0.15f
+                        ) {
+                            value = sample
+                        }
+                    }
                 }
             }
         }
@@ -413,12 +424,24 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
             }
         }
 
-        val modeStrip: @Composable (Boolean) -> Unit = { showNav ->
+        // The song's name, sliding the way you skipped. Portrait and landscape show the same block.
+        val deckTitle: @Composable (Modifier) -> Unit = { mod ->
+            AnimatedContent(
+                targetState = track,
+                contentKey = { it.uri },
+                transitionSpec = songChange,
+                modifier = mod.fillMaxWidth().clipToBounds(),
+                label = "deckTitle",
+            ) { shown ->
+                val (title, subtitle) = nowPlayingText(shown, state.liveTitle)
+                TitleBlock(title, subtitle, large = true, modifier = Modifier.fillMaxWidth(), onTitle = editorFor(shown), onArtist = artistFor(shown))
+            }
+        }
+        val modeStrip: @Composable () -> Unit = {
             ModeStrip(
                 state = state,
                 onHold = { onOpenPage(Page.SettingsSectionPage("playback")) },
                 genre = rememberGenre(track),
-                showNav = showNav,
                 loved = stats[track.uri]?.favorite == true,
                 loveEnabled = !track.isRadio,
                 onLove = { container.songData.toggleFavorite(track.uri) },
@@ -428,25 +451,10 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                     playback.seekTo(0L)
                     if (!playback.state.value.isPlaying) playback.togglePlayPause()
                 },
-                onUpNext = { onOpenPage(Page.UpNext) },
-                onBack = onBack,
                 sleepOn = state.sleepTimer != SleepTimer.Off,
                 onAddToPlaylist = { trackActions.addToPlaylist(listOf(track)) },
                 onSleep = { sleepPicker = true },
                 onMore = { trackActions.showMenu(track) },
-                center = if (showNav) { mod ->
-                    // The song's name sits in the option row itself, level with its buttons.
-                    AnimatedContent(
-                        targetState = track,
-                        contentKey = { it.uri },
-                        transitionSpec = songChange,
-                        modifier = mod.clipToBounds(),
-                        label = "title",
-                    ) { shown ->
-                        val (title, subtitle) = nowPlayingText(shown, state.liveTitle)
-                        TitleBlock(title, subtitle, large = true, modifier = Modifier.fillMaxWidth(), onTitle = editorFor(shown), onArtist = artistFor(shown))
-                    }
-                } else null,
             )
         }
         val bottomNav: @Composable () -> Unit = {
@@ -497,26 +505,8 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                     )
                 }
             }
-            // The page takes the cover's main colour. The blurred copy alone mixes every colour in the
-            // artwork into a muddy brown, so a wash of that one colour goes over it and only a hint of
-            // the artwork shows through. A video wallpaper's mirror is drawn above this.
-            val coverWash by animateColorAsState(
-                targetValue = liveColour ?: themeColor ?: Color.Transparent,
-                animationSpec = tween(900),
-                label = "wash",
-            )
-            if (coverWash.alpha > 0.01f) {
-                Box(
-                    Modifier.fillMaxSize().background(
-                        Brush.verticalGradient(
-                            listOf(
-                                lerp(coverWash, Color.Black, 0.4f).copy(alpha = 0.82f * coverWash.alpha),
-                                lerp(coverWash, Color.Black, 0.6f).copy(alpha = 0.86f * coverWash.alpha),
-                            ),
-                        ),
-                    ),
-                )
-            }
+            // The subtle doodle texture follows the current song backdrop too.
+            CartoonDoodles()
             // A station has no cover to blur: give the page the theme's colour instead of a flat black screen.
             if (track.isRadio && cover == null) {
                 val wash = MaterialTheme.colorScheme.primary
@@ -807,22 +797,37 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 }
                 }
                 if (landscape) {
-                    // Picture on the left, the whole player on the right.
+                    // Picture on the left; on the right the portrait player, piece for piece: close, place in the queue,
+                    // Up next, the song's name, shuffle to repeat, the transport on the waveform, extras and dock.
                     stage(Modifier.align(Alignment.CenterStart).statusBarsPadding().fillMaxHeight().fillMaxWidth(0.42f))
-                    val waveLand = (maxHeight - 352.dp).coerceIn(40.dp, 72.dp)
-                    Column(
-                        modifier = Modifier
+                    // Never under 80 dp: that is what keeps the transport buttons on the waveform.
+                    val waveLand = (maxHeight - 336.dp).coerceIn(84.dp, 140.dp)
+                    FitHeight(
+                        Modifier
                             .align(Alignment.CenterEnd)
                             .fillMaxHeight()
                             .fillMaxWidth(0.58f)
                             .systemBarsPadding()
-                            .padding(horizontal = 20.dp, vertical = 6.dp),
-                        verticalArrangement = Arrangement.SpaceEvenly,
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
                     ) {
-                        modeStrip(true)
-                        transport(waveLand) {}
-                        extrasRow()
-                        bottomNav()
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            // The header shares its height with the title, to leave the waveform more room.
+                            Box(Modifier.fillMaxWidth()) {
+                                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(counter ?: "", style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.85f))
+                                    deckTitle(Modifier.padding(horizontal = 40.dp))
+                                }
+                                IconButton(onClick = onBack, modifier = Modifier.align(Alignment.TopStart).size(36.dp)) {
+                                    Icon(AppIcons.ChevronRight, contentDescription = stringResource(R.string.back), tint = Color.White, modifier = Modifier.size(24.dp).rotate(90f))
+                                }
+                                IconButton(onClick = { onOpenPage(Page.UpNext) }, modifier = Modifier.align(Alignment.TopEnd).size(36.dp)) {
+                                    Icon(AppIcons.ListBullet, contentDescription = stringResource(R.string.up_next), tint = Color.White)
+                                }
+                            }
+                            transport(waveLand) { modeStrip() }
+                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { extrasRow() }
+                            bottomNav()
+                        }
                     }
                 } else {
                     // Portrait (Round 8): a slim header, the picture as a rounded card with air round it,
@@ -867,17 +872,8 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 4.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            AnimatedContent(
-                                targetState = track,
-                                contentKey = { it.uri },
-                                transitionSpec = songChange,
-                                modifier = Modifier.fillMaxWidth().clipToBounds(),
-                                label = "deckTitle",
-                            ) { shown ->
-                                val (title, subtitle) = nowPlayingText(shown, state.liveTitle)
-                                TitleBlock(title, subtitle, large = true, modifier = Modifier.fillMaxWidth(), onTitle = editorFor(shown), onArtist = artistFor(shown))
-                            }
-                            transport(deckWave + 56.dp) { modeStrip(false) }
+                            deckTitle(Modifier)
+                            transport(deckWave + 56.dp) { modeStrip() }
                             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { extrasRow() }
                             bottomNav()
                         }
@@ -908,20 +904,35 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
         if (showSourceLinks) {
             AlertDialog(
                 onDismissRequest = { showSourceLinks = false },
-                title = { Text("Find this song") },
+                title = { Text("Find this song on") },
                 text = {
                     SourceLinkButtons(
                         artist = track.artist,
                         title = track.title,
                         album = track.album,
-                        // No 320dp cap any more (the list inside was taller than it); still scrolls in landscape.
-                        modifier = Modifier.verticalScroll(rememberScrollState()),
+                        modifier = Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState()),
                     )
                 },
                 confirmButton = { TextButton(onClick = { showSourceLinks = false }) { Text("Done") } },
             )
         }
 
+    }
+}
+
+/** Lays [content] out at its natural height, and shrinks it evenly if the screen is shorter than that. */
+@Composable
+private fun FitHeight(modifier: Modifier, content: @Composable () -> Unit) {
+    Layout(content, modifier) { measurables, constraints ->
+        val placed = measurables.single().measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+        val shrink = (constraints.maxHeight.toFloat() / placed.height.coerceAtLeast(1)).coerceAtMost(1f)
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            placed.placeWithLayer(0, ((constraints.maxHeight - placed.height * shrink) / 2f).roundToInt()) {
+                scaleX = shrink
+                scaleY = shrink
+                transformOrigin = TransformOrigin(0.5f, 0f)
+            }
+        }
     }
 }
 
@@ -1369,31 +1380,23 @@ private fun Controls(
     }
 }
 
-/**
- * The strip right under the picture: up next and shuffle on one side, repeat and
- * "close the player" on the other. In lyrics mode the top bar already has up next and back.
- */
+/** The row over the waveform: shuffle and love, the genre, replay and repeat. */
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
 private fun ModeStrip(
     state: PlaybackState,
-    showNav: Boolean,
     loved: Boolean,
     loveEnabled: Boolean,
     onLove: () -> Unit,
     onShuffle: () -> Unit,
     onRepeat: () -> Unit,
     onReplay: () -> Unit,
-    onUpNext: () -> Unit,
-    onBack: () -> Unit,
     /** A sleep timer is running (its button takes the accent colour). */
     sleepOn: Boolean,
     onAddToPlaylist: () -> Unit,
     onSleep: () -> Unit,
     /** The song menu, the same one a long press on the picture opens. */
     onMore: () -> Unit,
-    /** The song's name, between shuffle and repeat (gets the weight modifier). */
-    center: (@Composable (Modifier) -> Unit)? = null,
     genre: String = "",
     onHold: () -> Unit = {},
 ) {
@@ -1410,16 +1413,12 @@ private fun ModeStrip(
     }
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = if (center != null) 60.dp else 48.dp),
-            horizontalArrangement = if (center == null) Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally) else Arrangement.Start,
+            Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Without the title every button takes an equal share of the row: evenly spread, and they still fit a
-            // narrow phone.
-            val slot = Modifier.size((if (center == null) 44.dp else 48.dp) * 0.95f)
-            if (showNav) {
-                ModeIcon(AppIcons.ListBullet, stringResource(R.string.up_next), muted, slot, onClick = onUpNext)
-            }
+            // Equal targets: evenly spread, and they still fit a narrow phone.
+            val slot = Modifier.size(44.dp * 0.95f)
             val shuffleLabel = stringResource(
                 when (state.shuffleMode) {
                     ShuffleMode.Off -> R.string.mode_off
@@ -1442,14 +1441,10 @@ private fun ModeStrip(
                 enabled = loveEnabled,
                 onClick = onLove,
             )
-            if (center != null) {
-                center(Modifier.weight(1f).padding(horizontal = 6.dp))
-            } else {
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(genre.ifBlank { "Unknown genre" }, color = muted, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                ModeIcon(AppIcons.Replay, stringResource(R.string.replay_song), muted, slot, onClick = onReplay)
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(genre.ifBlank { "Unknown genre" }, color = muted, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+            ModeIcon(AppIcons.Replay, stringResource(R.string.replay_song), muted, slot, onClick = onReplay)
             val repeatLabel = stringResource(
                 when (state.repeatMode) {
                     RepeatMode.Off -> R.string.mode_off
@@ -1464,11 +1459,6 @@ private fun ModeStrip(
                 slot,
                 onClick = onRepeat,
             )
-            if (showNav) {
-                Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onBack), contentAlignment = Alignment.Center) {
-                    Icon(AppIcons.ChevronRight, contentDescription = stringResource(R.string.back), tint = muted, modifier = Modifier.size(22.dp).rotate(90f))
-                }
-            }
         }
     }
 }
@@ -1647,7 +1637,7 @@ private fun Extras(
                         }
                     }
                 }
-                NowPlayingExtras.LYRICS -> ExtraSlot(slot, onHold = { openSettings("lyrics") }, enabled = lyricsAvailable, onClick = onToggleLyrics) {
+                NowPlayingExtras.LYRICS -> ExtraSlot(slot, onHold = { onOpenPage(Page.FullLyrics) }, enabled = lyricsAvailable, onClick = onToggleLyrics) {
                     Icon(
                         imageVector = AppIcons.Lyrics,
                         modifier = Modifier.size(20.dp),
@@ -1660,7 +1650,7 @@ private fun Extras(
                         },
                     )
                 }
-                NowPlayingExtras.VISUALIZER -> ExtraSlot(slot, onHold = { openSettings("visualizer") }, enabled = !lyricsMode, onClick = onToggleVisualizer) {
+                NowPlayingExtras.VISUALIZER -> ExtraSlot(slot, onHold = { onOpenPage(Page.Visualizers) }, enabled = !lyricsMode, onClick = onToggleVisualizer) {
                     Icon(
                         imageVector = AppIcons.Waveform,
                         modifier = Modifier.size(20.dp),
@@ -1672,7 +1662,7 @@ private fun Extras(
                         },
                     )
                 }
-                NowPlayingExtras.WALLPAPER -> ExtraSlot(slot, onHold = { openSettings("wallpaper") }, onClick = onToggleWallpaper) {
+                NowPlayingExtras.WALLPAPER -> ExtraSlot(slot, onHold = { onOpenPage(Page.Wallpapers) }, onClick = onToggleWallpaper) {
                     Icon(
                         imageVector = AppIcons.Movie,
                         modifier = Modifier.size(20.dp),
@@ -1680,7 +1670,7 @@ private fun Extras(
                         tint = if (wallpaperOn) accent else normal.copy(alpha = 0.55f),
                     )
                 }
-                NowPlayingExtras.ROTATE -> ExtraSlot(slot, onHold = { openSettings("appearance") }, onClick = onToggleLandscape) {
+                NowPlayingExtras.ROTATE -> ExtraSlot(slot, onHold = { onOpenPage(Page.SettingsSectionPage("wallpaper")) }, onClick = onToggleLandscape) {
                     Icon(
                         imageVector = AppIcons.Rotate,
                         modifier = Modifier.size(20.dp),
@@ -1690,7 +1680,7 @@ private fun Extras(
                 }
                 NowPlayingExtras.VOLUME -> {
                     var menu by remember { mutableStateOf(false) }
-                    ExtraSlot(slot, onHold = { openSettings("playback") }, onClick = { menu = true }) {
+                    ExtraSlot(slot, onHold = { onOpenPage(Page.Effects) }, onClick = { menu = true }) {
                         Icon(
                             AppIcons.Speaker,
                             contentDescription = stringResource(R.string.volume),

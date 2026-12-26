@@ -337,3 +337,35 @@ fun songSearchTitle(title: String, artist: String): String {
     }
     return s.ifEmpty { title }
 }
+
+private val SERVICE_ORDER =
+    listOf("Spotify", "Apple Music", "YouTube Music", "Amazon Music", "Deezer", "SoundCloud", "Bandcamp", "TIDAL")
+
+/** The streaming services linked from MusicBrainz releases (a browse reply asked with inc=url-rels). */
+fun parseListedServices(json: String): List<String> {
+    val releases = JSONObject(json).optJSONArray("releases") ?: return emptyList()
+    val found = HashSet<String>()
+    for (i in 0 until releases.length()) {
+        val links = releases.optJSONObject(i)?.optJSONArray("relations") ?: continue
+        for (j in 0 until links.length()) {
+            val link = links.optJSONObject(j)?.optJSONObject("url")?.optString("resource").orEmpty()
+            serviceOfLink(link)?.let { found.add(it) }
+        }
+    }
+    return SERVICE_ORDER.filter { it in found }
+}
+
+private fun serviceOfLink(link: String): String? {
+    val host = link.substringAfter("://").substringBefore('/').lowercase()
+    return when {
+        host == "open.spotify.com" -> "Spotify"
+        host == "music.apple.com" -> "Apple Music"
+        host == "music.youtube.com" -> "YouTube Music"
+        host.startsWith("music.amazon.") -> "Amazon Music"
+        host == "deezer.com" || host.endsWith(".deezer.com") -> "Deezer"
+        host == "soundcloud.com" -> "SoundCloud"
+        host.endsWith(".bandcamp.com") -> "Bandcamp"
+        host == "tidal.com" || host.endsWith(".tidal.com") -> "TIDAL"
+        else -> null
+    }
+}

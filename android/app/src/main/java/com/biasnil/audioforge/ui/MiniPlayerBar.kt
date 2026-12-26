@@ -8,6 +8,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -33,6 +34,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -54,7 +59,7 @@ import com.biasnil.audioforge.playback.PlaybackState
 fun MiniPlayerBar(state: PlaybackState, onOpenNowPlaying: () -> Unit, modifier: Modifier = Modifier) {
     val track = state.current ?: return
     val playback = LocalAppContainer.current.playback
-    val position by rememberPlaybackPositionMs()
+    val positionState = rememberPlaybackPositionMs()
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
@@ -167,23 +172,22 @@ fun MiniPlayerBar(state: PlaybackState, onOpenNowPlaying: () -> Unit, modifier: 
                 }
             }
             // Thin progress line, inset from the rounded corners with round ends.
-            val fraction = if (state.durationMs > 0) (position.toFloat() / state.durationMs).coerceIn(0f, 1f) else 0f
-            Box(
+            val lineColour = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+            val fillColour = MaterialTheme.colorScheme.primary
+            Canvas(
                 Modifier
                     .align(Alignment.BottomStart)
                     .padding(start = 30.dp, end = 30.dp, bottom = 6.dp)
                     .fillMaxWidth()
-                    .height(3.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)),
+                    .height(3.dp),
             ) {
-                Box(
-                    Modifier
-                        .fillMaxWidth(fraction)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(50))
-                        .background(MaterialTheme.colorScheme.primary),
-                )
+                // The position is read here, while drawing, so its updates only repaint this line.
+                val fraction = if (state.durationMs > 0) (positionState.value.toFloat() / state.durationMs).coerceIn(0f, 1f) else 0f
+                val round = CornerRadius(size.height / 2f)
+                drawRoundRect(lineColour, cornerRadius = round)
+                val filled = size.width * fraction
+                val left = if (layoutDirection == LayoutDirection.Rtl) size.width - filled else 0f
+                drawRoundRect(fillColour, topLeft = Offset(left, 0f), size = Size(filled, size.height), cornerRadius = round)
             }
         }
     }

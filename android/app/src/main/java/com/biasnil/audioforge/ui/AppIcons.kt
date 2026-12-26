@@ -388,14 +388,14 @@ private fun icon(name: String, pathData: String): ImageVector {
     )
     return try {
         // Cartoon sticker glyphs: a bold rounded outline around a softer fill. Icon() tints both with one
-        // colour, so the two tones are that colour at full and half strength.
+        // colour, so the two tones are that colour at full and nine-tenths strength.
         builder
             .addGroup(scaleX = 0.94f, scaleY = 0.94f, pivotX = 12f, pivotY = 12f)
             .addPath(
                 pathData = addPathNodes(pathData),
                 pathFillType = PathFillType.EvenOdd,
                 fill = SolidColor(Color.Black),
-                fillAlpha = 0.5f,
+                fillAlpha = 0.9f,
                 stroke = SolidColor(Color.Black),
                 strokeLineWidth = 1.1f,
                 strokeLineCap = StrokeCap.Round,

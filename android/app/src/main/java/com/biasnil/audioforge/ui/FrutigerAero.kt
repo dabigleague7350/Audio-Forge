@@ -1,14 +1,10 @@
 package com.biasnil.audioforge.ui
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.graphics.graphicsLayer
 import com.biasnil.audioforge.R
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -428,23 +424,11 @@ fun FrutigerAeroBackground(
     }
     val ribbonPath = remember { Path() }
     val animated = LocalBackdropAnimated.current
-    val infinite = if (animated) rememberInfiniteTransition(label = "aero") else null
-    val clock = infinite?.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(MotionTokens.ambientLoopMs, easing = LinearEasing)),
-        label = "aeroClock",
-    )
-    val bubbleClock = infinite?.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(MotionTokens.bubbleLoopMs, easing = LinearEasing)),
-        label = "aeroBubbleClock",
-    )
+    val (clock, bubbleClock) = rememberSceneClocks("aero")
 
     val oldBackdrop = ImageBitmap.imageResource(R.drawable.bg_aero)
     Spacer(
-        modifier.fillMaxSize().drawWithCache {
+        modifier.fillMaxSize().cachedLayer().drawWithCache {
             val w = size.width
             val h = size.height
             val dstSize = IntSize(w.toInt(), h.toInt())
@@ -563,8 +547,8 @@ fun FrutigerAeroBackground(
             val thinStroke = Stroke(oneDp)
 
             onDrawBehind {
-                val t = clock?.value ?: 0.37f
-                val tb = bubbleClock?.value ?: 0.2f
+                val t = clock.value
+                val tb = bubbleClock.value
                 clouds.forEach { cloud ->
                     val r = cloud.size.dp.toPx()
                     val x = ((cloud.phase + t) % 1f) * (w + 2f * r) - r
@@ -1181,14 +1165,10 @@ fun glassVeil(light: Boolean, pureBlack: Boolean): Color = when {
 @Composable
 fun BubbleField(modifier: Modifier = Modifier) {
     val moving = LocalBackdropAnimated.current
-    val clock = if (moving) {
-        rememberInfiniteTransition(label = "bubbleField")
-            .animateFloat(0f, 1f, infiniteRepeatable(tween(MotionTokens.bubbleLoopMs, easing = LinearEasing)), label = "bubbleFieldClock")
-    } else {
-        null
-    }
-    Canvas(modifier.fillMaxSize()) {
-        val tb = clock?.value ?: 0f
+    val clock = rememberAmbientClock(MotionTokens.bubbleLoopMs)
+    // A layer of their own, so moving bubbles don't repaint the page they float over.
+    Canvas(modifier.fillMaxSize().graphicsLayer { }) {
+        val tb = clock.value
         drawBubbleField(AERO_BUBBLES, tb, moving)
     }
 }

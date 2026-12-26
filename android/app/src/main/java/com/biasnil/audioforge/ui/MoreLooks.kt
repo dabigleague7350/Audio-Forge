@@ -1,10 +1,5 @@
 package com.biasnil.audioforge.ui
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -45,26 +40,7 @@ import kotlin.random.Random
 private class LookDot(val x: Float, val y: Float, val size: Float, val cycles: Int, val phase: Float)
 
 @Composable
-private fun rememberLookClocks(label: String): Pair<State<Float>, State<Float>> {
-    if (!LocalBackdropAnimated.current) {
-        val still = remember { mutableFloatStateOf(0f) }
-        return still to still
-    }
-    val infinite = rememberInfiniteTransition(label = label)
-    val clock = infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(60_000, easing = LinearEasing)),
-        label = label + "Clock",
-    )
-    val bubbleClock = infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(240_000, easing = LinearEasing)),
-        label = label + "Bubbles",
-    )
-    return clock to bubbleClock
-}
+private fun rememberLookClocks(label: String): Pair<State<Float>, State<Float>> = rememberSceneClocks(label)
 
 private fun wave(t: Float, cycles: Float, phase: Float): Float = sin(2.0 * PI * (t * cycles + phase)).toFloat()
 
@@ -151,7 +127,7 @@ fun AuroraBackground(
     val (clock, bubbleClock) = rememberLookClocks("aurora")
 
     // Layer 1, never redrawn: the sky, the curtains of light, the horizon and its reflection.
-    Canvas(modifier.fillMaxSize()) {
+    Canvas(modifier.fillMaxSize().cachedLayer()) {
         val w = size.width
         val h = size.height
         val horizon = h * 0.80f
@@ -237,8 +213,8 @@ fun AuroraBackground(
 
     // Layer 2: everything that moves.
     Canvas(Modifier.fillMaxSize()) {
-        val t = if (animated) clock.value else 0.3f
-        val tb = if (animated) bubbleClock.value else 0.2f
+        val t = clock.value
+        val tb = bubbleClock.value
         val w = size.width
         val h = size.height
         // The whole sky drifts between green-yellow and magenta-violet over the minute.
@@ -416,7 +392,7 @@ fun MetroBackground(
     val teal = if (light) blueTo(Color(0xFF1FB5C9), tint) else blueTo(Color(0xFF1E7BFF), tint)
     val leafColour = if (light) Color(0xFF17191C) else blueTo(Color(0xFF7FDBFF), tint)
 
-    Canvas(modifier.fillMaxSize()) {
+    Canvas(modifier.fillMaxSize().cachedLayer()) {
         val w = size.width
         val h = size.height
         if (light) {
@@ -468,7 +444,7 @@ fun MetroBackground(
     }
 
     Canvas(Modifier.fillMaxSize()) {
-        val t = if (animated) clock.value else 0.3f
+        val t = clock.value
         val w = size.width
         val h = size.height
         val pulse = wave(t, 3f, 0f)
@@ -603,7 +579,7 @@ fun DarkAeroBackground(
     val animated = LocalBackdropAnimated.current
     val (clock, bubbleClock) = rememberLookClocks("darkAero")
 
-    Canvas(modifier.fillMaxSize()) {
+    Canvas(modifier.fillMaxSize().cachedLayer()) {
         val w = size.width
         val h = size.height
         drawRect(Brush.verticalGradient(if (light) listOf(Color(0xFFF9FBFF), Color(0xFFDCE7F2), Color(0xFFF1E7F8)) else listOf(Color(0xFF040405), Color(0xFF000000), Color(0xFF05070B))))
@@ -630,8 +606,8 @@ fun DarkAeroBackground(
     }
 
     Canvas(Modifier.fillMaxSize()) {
-        val t = if (animated) clock.value else 0.3f
-        val tb = if (animated) bubbleClock.value else 0.2f
+        val t = clock.value
+        val tb = bubbleClock.value
         val w = size.width
         val h = size.height
         // Slow searchlight beams sweeping down from above.
@@ -721,7 +697,7 @@ fun TechnozenBackground(
     val lime = if (light) Color(0xFFB6F23A) else Color(0xFF58C23A)
     val green = Color(0xFF2FD050)
 
-    Canvas(modifier.fillMaxSize()) {
+    Canvas(modifier.fillMaxSize().cachedLayer()) {
         val w = size.width
         val h = size.height
         drawRect(
@@ -772,8 +748,8 @@ fun TechnozenBackground(
     }
 
     Canvas(Modifier.fillMaxSize()) {
-        val t = if (animated) clock.value else 0.3f
-        val tb = if (animated) bubbleClock.value else 0.2f
+        val t = clock.value
+        val tb = bubbleClock.value
         val w = size.width
         val h = size.height
         // Bubbles rising in the round window.

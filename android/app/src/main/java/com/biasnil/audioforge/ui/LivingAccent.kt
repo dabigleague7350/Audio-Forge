@@ -1,10 +1,6 @@
 package com.biasnil.audioforge.ui
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -74,13 +70,7 @@ fun LivingAccent(kind: Int = ThemeObjectKind.NONE) {
     val followsCover = settings.colourStyle == ColourStyle.AudioForge && settings.coverColours && track != null && track?.isRadio == false
     val targetColour = if (followsCover) fromCover ?: MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primary
     val colour by animateColorAsState(targetColour, tween(900), label = "livingAccent")
-    val moving = LocalBackdropAnimated.current
-    val clock = if (moving) {
-        rememberInfiniteTransition(label = "livingAccentDrift")
-            .animateFloat(0f, 1f, infiniteRepeatable(tween(40_000, easing = LinearEasing)), label = "drift")
-    } else {
-        null
-    }
+    val clock = rememberAmbientClock(40_000)
     val shades = remember(colour) {
         listOf(colour, colour.hueShifted(35f), colour.hueShifted(-35f), lerp(colour, Color.White, 0.55f))
     }
@@ -109,7 +99,7 @@ fun LivingAccent(kind: Int = ThemeObjectKind.NONE) {
             }
 
             onDrawBehind {
-                val t = clock?.value ?: 0f
+                val t = clock.value
                 for (k in 0..2) {
                     val a = 2.0 * PI * (t + k / 3f)
                     val cx = w * (0.15f + 0.35f * k + 0.12f * sin(a).toFloat())

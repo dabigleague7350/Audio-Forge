@@ -260,8 +260,8 @@ object ShowcaseSearchRepository {
         }
     }
 
-    /** YouTube's JSON search, the one its website calls: no key and no page to scrape. */
-    private suspend fun searchYoutube(clean: String, limit: Int): List<ShowcaseVideo> = withContext(Dispatchers.IO) {
+    /** YouTube's JSON search, the one its website calls: no key and no page to scrape. Also used by the song search. */
+    suspend fun searchYoutube(clean: String, limit: Int): List<ShowcaseVideo> = withContext(Dispatchers.IO) {
         val connection = (URL("https://www.youtube.com/youtubei/v1/search?prettyPrint=false").openConnection() as HttpURLConnection).apply {
             connectTimeout = 9_000
             readTimeout = 12_000

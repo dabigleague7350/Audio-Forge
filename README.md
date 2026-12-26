@@ -1,55 +1,68 @@
-# Track Fusion — Animation Overhaul
+# Track Fusion
 
-This package is a guarded source patch for the `dabigleague7350/Track-Fusion` repository.
+Track Fusion is an Android music-player fork of [Audio-Forge](https://github.com/biasnil/Audio-Forge). This repository contains the Android app source, GitHub-specific downloader integration, custom themes, and rhythm mini-games.
 
-## Apply
+## Features
 
-1. Extract this ZIP into the repository root (the folder containing `android/`).
-2. Preview the patch without changing files:
+- Local music library with songs, albums, artists, genres, folders, playlists, and search.
+- Playback queue, Now Playing, synced/plain lyrics, waveform seeking, and playback controls.
+- Equalizer, effects, visualizers, and on-device music analysis.
+- Appearance choices including Classic, Aero, Aqua, Eco, Aurora, Metro, Dark Aero, Technozen, Cosmos, Synthwave, custom accents, and light/dark variants.
+- Cover-based backgrounds, animated scenery, a light doodle texture, visualizer media, and video wallpapers.
+- Beat Bubbles, Beat Tiles, Bubbles Orbit, and Bubbles Slice.
+- Radio, podcasts, audiobooks, and chart pages.
+- In-app discovery for music catalogue matches, YouTube video results, and Bandcamp track results from the Now Playing source-search tool.
+- Direct tool pages for Wallpapers, Effects, and Visualizers from the Now Playing long-press shortcuts.
 
-   ```bash
-   python3 apply_animation_overhaul.py --check
-   ```
+Availability of download and update features depends on the selected build flavour.
 
-3. Apply it:
+## Requirements
 
-   ```bash
-   python3 apply_animation_overhaul.py
-   ```
+- Android 10 or newer (minimum SDK 29).
+- JDK 17.
+- Android SDK / Build Tools compatible with compile and target SDK 36.
+- Kotlin and Jetpack Compose (versions managed by the Gradle version catalog).
 
-The script checks every required source anchor before writing anything. If the checked-out source does not match the expected baseline, it aborts without partially modifying the project. Existing files are backed up under `.animation-overhaul-backup/`.
+Material You dynamic colours and other Android 12+ features fall back to the app palette on older Android versions.
 
-## Included work
-
-- Adds `MotionTokens.kt` as a shared motion language for common UI animation tiers, easing curves, springs and long-running ambient loops.
-- Centralizes app page and Now Playing sheet transitions without removing the existing heavy-page preparation delay.
-- Improves Now Playing track transitions, swipe motion, continuously animated cover scale/corner radius, transport press feedback and play/pause feedback.
-- Fixes stale-cover behavior in the blurred backdrop when the next track has no artwork, with a short grace period for artwork loading.
-- Adds a restrained press response, animated track-content swap and play/pause glyph transition to the mini-player while preserving its transport controls, progress line and swipe interaction.
-- Applies shared motion specs to Home shortcuts, mascot movement, waveform morph/seek feedback and rhythm-game result reveals.
-- Centralizes the long linear timing constants used by Aero/Eco scenery loops.
-
-## Deliberate boundaries
-
-The patch does not retime the core rhythm-game simulation clocks, audio playback clocks, or frame-driven Canvas drawing loops. Those are tied to gameplay or media timing; changing them as if they were decorative transitions could break synchronization. It also does not replace any existing theme artwork, gameplay logic, navigation behavior, or mini-player controls.
-
-## Validation
-
-This package has been source-reviewed, but it has **not** been run through Gradle in this session. After applying it, run from `android/`:
+## Build locally
 
 ```bash
-./gradlew :app:assembleGithubDebug
+git clone https://github.com/dabigleague7350/Track-Fusion.git
+cd Track-Fusion/android
+chmod +x gradlew
+./gradlew assembleGithubDebug
+./gradlew assembleGithubRelease
 ```
 
-Then review the Android build output and test:
-- rapid next/previous track changes,
-- cover swipes in both directions,
-- track changes where artwork is missing,
-- opening and closing Now Playing and nested pages,
-- mini-player press, track swap, playback controls and swipe-up,
-- waveform seeking,
-- mascot motion with music playing/paused,
-- Bubbles Beat and Tiles Beat result-card reveals,
-- Aero/Eco background motion while navigating away and back.
+APK outputs are written under `android/app/build/outputs/apk/`.
 
-Do not merge until the build and device checks pass.
+The GitHub flavour includes the GitHub-specific link downloader. The Play flavour uses its Play-compatible implementation. To build a Play App Bundle:
+
+```bash
+./gradlew bundlePlayRelease
+```
+
+When no `android/keystore.properties` file is supplied, the GitHub workflow uses the debug signing key for its release APK. That is suitable for direct testing/installing, not a Play Store upload.
+
+## Build with GitHub Actions
+
+1. Open the repository's **Actions** tab.
+2. Select **Build APK**.
+3. Choose `release` (default) or `debug`.
+4. Select **Run workflow**.
+5. Download the `TrackFusion-android10-<variant>` artifact when the run succeeds.
+
+The workflow is manually dispatched and builds the GitHub flavour. A trusted `patch.zip` placed in the repository root is extracted before the build. For the consolidated merge archive, rename `TrackFusion-Ultimate-Patch.zip` to `patch.zip` before adding it to the repository root. Only apply patch archives whose source you trust.
+
+## Repository layout
+
+- `.github/workflows/build-apk.yml` — GitHub Actions APK workflow.
+- `android/app/src/main/` — shared Android source and resources.
+- `android/app/src/github/` — GitHub-flavour source.
+- `android/app/src/play/` — Play-flavour source.
+- `android/gradle/` and `android/gradlew` — Gradle wrapper/configuration.
+
+## Licence
+
+GNU General Public License v3.0. See [LICENSE](LICENSE).

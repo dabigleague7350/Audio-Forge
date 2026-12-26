@@ -1,10 +1,5 @@
 package com.biasnil.audioforge.ui
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -43,17 +38,7 @@ private fun shifted(accent: Color, degrees: Float): Color {
  */
 @Composable
 fun ColourBackdrop(accent: Color, light: Boolean, modifier: Modifier = Modifier) {
-    val animated = LocalBackdropAnimated.current
-    val clock = if (animated) {
-        rememberInfiniteTransition(label = "colourBackdrop").animateFloat(
-            0f,
-            1f,
-            infiniteRepeatable(tween(60_000, easing = LinearEasing)),
-            label = "colourBackdropClock",
-        )
-    } else {
-        null
-    }
+    val clock = rememberAmbientClock(MotionTokens.ambientLoopMs)
     val palette = remember(accent, light) {
         val glow = if (light) 0.30f else 0.34f
         arrayOf(
@@ -77,7 +62,7 @@ fun ColourBackdrop(accent: Color, light: Boolean, modifier: Modifier = Modifier)
             val topLightBrush = Brush.verticalGradient(listOf(palette[4], Color.Transparent), endY = h * 0.25f)
 
             onDrawBehind {
-                val t = clock?.value ?: 0f
+                val t = clock.value
                 drawRect(baseBrush)
                 val a = 2.0 * PI * t
                 val x1 = w * (0.25f + 0.12f * cos(a).toFloat())

@@ -1,18 +1,23 @@
 package com.biasnil.audioforge.ui
 
 import android.os.SystemClock
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Path
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import kotlin.math.PI
 import kotlin.math.floor
@@ -40,27 +45,74 @@ object SceneLife {
 /** One thing in a scene: where (fractions of the screen), how big, how many times it loops per minute and its phase. */
 internal class Mote(val x: Float, val y: Float, val size: Float, val cycles: Int, val phase: Float)
 
+/** One step of the scenery clock: about 30 a second is smooth for motion this slow. */
+private const val AMBIENT_STEP_MS = 33L
+
+/**
+ * Calls [onStep] at a restrained ambient rate, and only while the owning screen is visible and
+ * the app is in the foreground. This stops hidden theme canvases from competing with active UI.
+ */
+@Composable
+internal fun DriftLoop(onStep: (elapsedMs: Long) -> Unit) {
+    val running = LocalBackdropAnimated.current
+    val owner = LocalLifecycleOwner.current
+    val latestStep by rememberUpdatedState(onStep)
+    LaunchedEffect(running, owner) {
+        if (!running) return@LaunchedEffect
+        owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            // Start a fresh elapsed-time window each time this screen becomes active. That way a
+            // covered/backgrounded scene resumes from its last phase instead of jumping with uptime.
+            var lastStepAt = SystemClock.uptimeMillis()
+            while (true) {
+                delay(AMBIENT_STEP_MS)
+                val now = SystemClock.uptimeMillis()
+                val elapsed = (now - lastStepAt).coerceAtLeast(0L)
+                lastStepAt = now
+                latestStep(elapsed)
+            }
+        }
+    }
+}
+
+private fun ambientPhase(periodMs: Int): Float {
+    val safePeriod = periodMs.coerceAtLeast(1)
+    return (SystemClock.uptimeMillis() % safePeriod).toFloat() / safePeriod
+}
+
+/** Advance a clock only by time spent actively animating; hidden time is intentionally excluded. */
+private fun advanceAmbientPhase(phase: Float, elapsedMs: Long, periodMs: Int): Float {
+    val safePeriod = periodMs.coerceAtLeast(1)
+    val advanced = phase + elapsedMs.coerceAtLeast(0L).toFloat() / safePeriod
+    return advanced - floor(advanced)
+}
+
+/** A 0..1 clock that loops every [periodMs], retaining its phase while the backdrop is paused. */
+@Composable
+internal fun rememberAmbientClock(periodMs: Int): State<Float> {
+    val safePeriod = periodMs.coerceAtLeast(1)
+    val clock = remember(safePeriod) { mutableFloatStateOf(ambientPhase(safePeriod)) }
+    DriftLoop { elapsed ->
+        clock.floatValue = advanceAmbientPhase(clock.floatValue, elapsed, safePeriod)
+    }
+    return clock
+}
+
+/** One shared loop updates both scene and bubble clocks, rather than creating two frame jobs. */
 @Composable
 internal fun rememberSceneClocks(label: String): Pair<State<Float>, State<Float>> {
-    if (!LocalBackdropAnimated.current) {
-        val still = remember { mutableFloatStateOf(0f) }
-        return still to still
+    val scenePeriod = MotionTokens.ambientLoopMs
+    val bubblePeriod = MotionTokens.bubbleLoopMs
+    val scene = remember(label) { mutableFloatStateOf(ambientPhase(scenePeriod)) }
+    val bubbles = remember(label) { mutableFloatStateOf(ambientPhase(bubblePeriod)) }
+    DriftLoop { elapsed ->
+        scene.floatValue = advanceAmbientPhase(scene.floatValue, elapsed, scenePeriod)
+        bubbles.floatValue = advanceAmbientPhase(bubbles.floatValue, elapsed, bubblePeriod)
     }
-    val infinite = rememberInfiniteTransition(label = label)
-    val clock = infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(60_000, easing = LinearEasing)),
-        label = label + "Clock",
-    )
-    val bubbleClock = infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(240_000, easing = LinearEasing)),
-        label = label + "Bubbles",
-    )
-    return clock to bubbleClock
+    return scene to bubbles
 }
+
+/** Paints a layer into its own GPU picture, which is reused on every frame where nothing in it changed. */
+internal fun Modifier.cachedLayer(): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
 
 /** A sine wave of [cycles] whole turns per clock loop. */
 internal fun wv(t: Float, cycles: Float, phase: Float): Float = sin(2.0 * PI * (t * cycles + phase)).toFloat()

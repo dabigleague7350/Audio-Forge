@@ -113,6 +113,8 @@ internal object BackdropPolicy {
     var coverPage by androidx.compose.runtime.mutableStateOf(false)
     var nowPlayingPage by androidx.compose.runtime.mutableStateOf(false)
     var minigamePage by androidx.compose.runtime.mutableStateOf(false)
+    /** Pause expensive scenery while the Appearance controls are on screen. */
+    var settingsPage by androidx.compose.runtime.mutableStateOf(false)
 }
 
 /** True while Tiles Beat or Bubbles Orbit is being played (set by the game pages). The host then draws no
@@ -699,10 +701,13 @@ private fun PageBackdrop(page: Page?) {
         else -> null
     }
     if (group != null) {
-        CoverBackdrop(
-            track = group.firstOrNull { it.folderCoverUri != null } ?: group.firstOrNull(),
-            modifier = Modifier.fillMaxSize(),
-        )
+        Box(Modifier.fillMaxSize()) {
+            CoverBackdrop(
+                track = group.firstOrNull { it.folderCoverUri != null } ?: group.firstOrNull(),
+                modifier = Modifier.fillMaxSize(),
+            )
+            CartoonDoodles()
+        }
     } else {
         AppBackdrop(Modifier.fillMaxSize())
     }
@@ -714,8 +719,19 @@ private fun PageBackdrop(page: Page?) {
  */
 @Composable
 private fun AppBackdrop(modifier: Modifier = Modifier) {
-    CompositionLocalProvider(LocalBackdropAnimated provides !BackdropPolicy.nowPlayingPage) {
-        AppBackdropBody(modifier)
+    // Keep the caller's pause state: the library beneath a page is covered, so its scenery must not
+    // continue animating just because this background composable was entered again.
+    val inheritedMotionAllowed = LocalBackdropAnimated.current
+    CompositionLocalProvider(
+        LocalBackdropAnimated provides (
+            inheritedMotionAllowed &&
+                !BackdropPolicy.nowPlayingPage &&
+                !BackdropPolicy.settingsPage
+        )
+    ) {
+        // The scenery has a GPU layer of its own: scrolling and page animations reuse its picture instead of
+        // painting the whole background again on every frame.
+        AppBackdropBody(modifier.cachedLayer())
     }
 }
 
@@ -749,20 +765,28 @@ private fun AppBackdropBody(modifier: Modifier = Modifier) {
         // Decorative scenery uses the same selected accent, not a hard-coded blue, whenever the look has its own colour.
         val tint: androidx.compose.ui.graphics.Color? = if (settings.skyTint || ownColour) accent else null
         when {
-            // Special themes: the original scenes (MoreLooks.kt, Backdrops.kt, FrutigerAero.kt).
-            settings.extraLook == 1 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> AuroraBackground(light = light, veil = veil, tint = tint)
-            settings.extraLook == 2 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> MetroBackground(light = light, veil = veil, tint = tint)
-            settings.extraLook == 3 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> DarkAeroBackground(light = light, veil = veil, tint = tint)
-            settings.extraLook == 4 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> TechnozenBackground(light = light, veil = veil, tint = tint)
-            settings.extraLook == 6 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> CosmosBackground(light = light, veil = veil, tint = tint)
-            settings.extraLook == 7 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook -> SynthwaveBackground(light = light, veil = veil, tint = tint)
-            settings.ecoLook -> EcoBackground(light = light, veil = veil, tint = tint)
-            settings.aquaLook -> AquaBackground(light = light, veil = veil, tint = tint)
-            settings.frutigerAero -> FrutigerAeroBackground(light = light, veil = veil, tint = tint)
+            // Use the detailed hybrid scenes where they exist; colour blending preserves their depth and detail.
+            settings.extraLook == 1 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook ->
+                ColourSynced(tint, light) { AuroraScene(light = light, veil = veil, tint = tint) }
+            settings.extraLook == 2 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook ->
+                ColourSynced(tint, light) { MetroScene(light = light, veil = veil, tint = tint) }
+            settings.extraLook == 3 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook ->
+                ColourSynced(tint, light) { DarkAeroScene(light = light, veil = veil, tint = tint) }
+            settings.extraLook == 4 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook ->
+                ColourSynced(tint, light) { TechnozenScene(light = light, veil = veil, tint = tint) }
+            settings.extraLook == 6 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook ->
+                CosmosBackground(light = light, veil = veil, tint = tint)
+            settings.extraLook == 7 && settings.frutigerAero && !settings.ecoLook && !settings.aquaLook ->
+                SynthwaveBackground(light = light, veil = veil, tint = tint)
+            settings.ecoLook -> EcoMeadowBackground(light = light, veil = veil, tint = tint)
+            settings.aquaLook -> AquaDeepBackground(light = light, veil = veil, tint = tint)
+            settings.frutigerAero -> AeroGlassBackground(light = light, veil = veil, tint = tint)
             settings.colourfulBackground -> CoverBackdrop(playback.current, Modifier.fillMaxSize())
             ownColour -> ColourBackdrop(accent, light)
             else -> ClassicVinylBackground(light = light, tint = null)
         }
+        // A small, static hand-drawn pattern sits above the scenery and below its particles.
+        CartoonDoodles()
         // Round 9: every look has its own bubbles. The three glass looks (Aero, Aqua, Eco) and Dark Aero
         // paint the field inside their own scenery; the rest get it here, and every look gets its skin.
         // 0 Aero, 1 Aurora, 2 Metro, 3 Dark Aero, 4 Technozen, 5 Eco, 6 Aqua, 7 Classic -- the same order
@@ -777,21 +801,19 @@ private fun AppBackdropBody(modifier: Modifier = Modifier) {
             else -> 0
         }
         androidx.compose.runtime.SideEffect { AeroBubbles.skin = lookId }
-        // Aero, Aqua, Eco, Aurora, Technozen and night-time Dark Aero float their own field inside their scenery.
-        // Everything else (Metro, daytime Dark Aero, Cosmos, Synthwave, Classic) gets the shared one here.
-        val sceneHasBubbles = settings.ecoLook || settings.aquaLook ||
-            (settings.frutigerAero && (settings.extraLook == 0 || settings.extraLook == 1 || settings.extraLook == 4 ||
-                (settings.extraLook == 3 && !light)))
+        // Only the detailed Aurora and Dark Aero scenes draw their own bubble field.
+        // The other special scenes share the lightweight seven-bubble layer here.
+        val sceneHasBubbles = settings.frutigerAero &&
+            (settings.extraLook == 1 || settings.extraLook == 3) &&
+            !settings.ecoLook && !settings.aquaLook
         if (!sceneHasBubbles && !BackdropPolicy.albumPage && !BackdropPolicy.nowPlayingPage && !BackdropPolicy.minigamePage) {
             BubbleField(Modifier.fillMaxSize())
         }
         LivingAccent(
             when {
                 !settings.frutigerAero -> ThemeObjectKind.NONE
-                settings.extraLook == 1 && !settings.ecoLook && !settings.aquaLook -> ThemeObjectKind.AURORA
-                settings.extraLook == 2 && !settings.ecoLook && !settings.aquaLook -> ThemeObjectKind.METRO
-                settings.extraLook == 3 && !settings.ecoLook && !settings.aquaLook -> ThemeObjectKind.DARK_AERO
-                settings.extraLook == 4 && !settings.ecoLook && !settings.aquaLook -> ThemeObjectKind.TECHNOZEN
+                // Aurora, Metro, Dark Aero and Technozen already carry their own living scenery.
+                settings.extraLook in 1..4 && !settings.ecoLook && !settings.aquaLook -> ThemeObjectKind.NONE
                 settings.extraLook == 6 && !settings.ecoLook && !settings.aquaLook -> ThemeObjectKind.AURORA
                 settings.extraLook == 7 && !settings.ecoLook && !settings.aquaLook -> ThemeObjectKind.DARK_AERO
                 settings.ecoLook -> ThemeObjectKind.ECO
@@ -802,7 +824,7 @@ private fun AppBackdropBody(modifier: Modifier = Modifier) {
         // Round 8: no cover art behind a minigame or in Clear mode any more. The game keeps the look's own
         // background, so the bubbles sit on the theme and nothing loud is going on behind them.
         //
-        // Ray tracing: a lit-scene pass over whatever look is on -- a moving light, volumetric rays, specular
+        // Ray tracing: a lit-scene pass over whatever look is on -- a still light, volumetric rays, specular
         // reflections, a lens flare and bounce light. It never repaints the screen; it only adds light on top of it.
         NeoLightOverlay(
             light = light,
@@ -842,6 +864,9 @@ private fun PageContent(page: Page, onOpenPage: (Page) -> Unit, onBack: () -> Un
         Page.Search -> SearchPage(onBack = onBack, onOpenPage = onOpenPage)
         Page.FullLyrics -> FullLyricsPage(onBack = onBack)
         Page.Equalizer -> EqualizerPage(onBack = onBack)
+        Page.Wallpapers -> WallpapersPage(onBack = onBack, onOpenPage = onOpenPage)
+        Page.Effects -> EffectsPage(onBack = onBack, onOpenPage = onOpenPage)
+        Page.Visualizers -> VisualizersPage(onBack = onBack, onOpenPage = onOpenPage)
         is Page.SmartPlaylistDetail -> SmartPlaylistPage(page.id, onBack = onBack, onOpenPage = onOpenPage)
         is Page.SmartPlaylistEdit -> SmartPlaylistEditorPage(page.id, onBack = onBack, onOpenPage = onOpenPage)
         Page.Duplicates -> DuplicatesPage(onBack = onBack)
@@ -918,6 +943,9 @@ private fun LibraryScreen(onOpenPage: (Page) -> Unit, onRequestAudioPermission: 
 
     // Songs first, like the iOS app.
     var selectedKey by rememberSaveable { mutableStateOf(HOME_TAB_KEY) }
+    androidx.compose.runtime.SideEffect {
+        BackdropPolicy.settingsPage = selectedKey == LibraryTab.Settings.name
+    }
     /** The tab opened from the More list, if any. */
     var moreTabName by rememberSaveable { mutableStateOf<String?>(null) }
     val selectedKeys = listOf(HOME_TAB_KEY) + barTabs.map { it.name } + if (moreTabs.isNotEmpty()) listOf(MORE_KEY) else emptyList()

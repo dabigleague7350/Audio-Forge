@@ -1,10 +1,5 @@
 package com.biasnil.audioforge.ui
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -96,23 +91,11 @@ fun AquaBackground(
     val shaft = remember { Path() }
     val shape = remember { Path() }
     val animated = LocalBackdropAnimated.current
-    val infinite = if (animated) rememberInfiniteTransition(label = "aqua") else null
-    val clock = infinite?.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(MotionTokens.ambientLoopMs, easing = LinearEasing)),
-        label = "aquaClock",
-    )
-    val bubbleClock = infinite?.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(MotionTokens.bubbleLoopMs, easing = LinearEasing)),
-        label = "aquaBubbles",
-    )
+    val (clock, bubbleClock) = rememberSceneClocks("aqua")
 
     // Blend the original, textured Aqua artwork with the newer live rays, marine life and tint.
     val oldBackdrop = ImageBitmap.imageResource(R.drawable.bg_aqua)
-    Canvas(modifier.fillMaxSize()) {
+    Canvas(modifier.fillMaxSize().cachedLayer()) {
         val w = size.width
         val h = size.height
         drawImage(oldBackdrop, dstSize = androidx.compose.ui.unit.IntSize(w.toInt(), h.toInt()))
@@ -187,8 +170,8 @@ fun AquaBackground(
                 endY = h * 0.92f,
             )
             onDrawBehind {
-                val t = clock?.value ?: 0.3f
-                val tb = bubbleClock?.value ?: 0.2f
+                val t = clock.value
+                val tb = bubbleClock.value
                 // Shafts of sunlight from the surface, swaying very slowly.
                 for (k in 0 until 6) {
                     val x0 = w * (0.04f + k * 0.18f) + sin(2.0 * PI * (t + k * 0.17f)).toFloat() * w * 0.03f
@@ -472,24 +455,12 @@ fun EcoBackground(
     val shape = remember { Path() }
     val rayPath = remember { Path() }
     val animated = LocalBackdropAnimated.current
-    val infinite = if (animated) rememberInfiniteTransition(label = "eco") else null
-    val clock = infinite?.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(MotionTokens.ambientLoopMs, easing = LinearEasing)),
-        label = "ecoClock",
-    )
-    val bubbleClock = infinite?.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(MotionTokens.bubbleLoopMs, easing = LinearEasing)),
-        label = "ecoBubbles",
-    )
+    val (clock, bubbleClock) = rememberSceneClocks("eco")
 
     // The original valley artwork supplies the painterly background; the live hills and theme
     // tint are layered on top to retain the newer look's animation and colour-follow behavior.
     val oldBackdrop = ImageBitmap.imageResource(R.drawable.bg_eco)
-    Canvas(modifier.fillMaxSize()) {
+    Canvas(modifier.fillMaxSize().cachedLayer()) {
         val w = size.width
         val h = size.height
         drawImage(oldBackdrop, dstSize = androidx.compose.ui.unit.IntSize(w.toInt(), h.toInt()))
@@ -543,8 +514,8 @@ fun EcoBackground(
                 radius = 1f,
             )
             onDrawBehind {
-                val t = clock?.value ?: 0.3f
-                val tb = bubbleClock?.value ?: 0.2f
+                val t = clock.value
+                val tb = bubbleClock.value
         val sun = Offset(w * 0.78f, h * 0.17f)
         // The sun's rays, turning very slowly.
         rotate(degrees = t * 60f, pivot = sun) {

@@ -1,10 +1,5 @@
 package com.biasnil.audioforge.ui
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -31,12 +26,8 @@ import kotlin.random.Random
  * cover's colour ([tint]) leans the whole picture towards it.
  */
 @Composable
-private fun rememberDayClock(label: String): androidx.compose.runtime.State<Float> {
-    if (!LocalBackdropAnimated.current) {
-        return androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-    }
-    val infinite = rememberInfiniteTransition(label = label)
-    return infinite.animateFloat(0f, 1f, infiniteRepeatable(tween(60_000, easing = LinearEasing)), label = label + "Clock")
+private fun rememberDayClock(): androidx.compose.runtime.State<Float> {
+    return rememberAmbientClock(MotionTokens.ambientLoopMs)
 }
 
 private fun wv(t: Float, cycles: Int, phase: Float): Float = sin(2.0 * PI * (t * cycles + phase)).toFloat()
@@ -44,11 +35,10 @@ private fun wv(t: Float, cycles: Int, phase: Float): Float = sin(2.0 * PI * (t *
 /** Aurora by day: a bright sky of cyan, mint, violet and pink, silky bundles of lines and glass bubbles. */
 @Composable
 fun AuroraDayBackground(modifier: Modifier = Modifier, veil: Color = Color.White.copy(alpha = 0.08f), tint: Color? = null) {
-    val animated = LocalBackdropAnimated.current
-    val clock = rememberDayClock("auroraDay")
+    val clock = rememberDayClock()
     val path = androidx.compose.runtime.remember { Path() }
     Canvas(modifier.fillMaxSize()) {
-        val t = if (animated) clock.value else 0f
+        val t = clock.value
         val w = size.width
         val h = size.height
         fun mix(c: Color): Color = if (tint != null) lerp(c, tint, 0.22f) else c
@@ -88,11 +78,10 @@ fun AuroraDayBackground(modifier: Modifier = Modifier, veil: Color = Color.White
 /** Dark Aero by day: a white studio with grey silk, glossy silver cubes and two blue and violet glass drops. */
 @Composable
 fun PearlAeroBackground(modifier: Modifier = Modifier, veil: Color = Color.White.copy(alpha = 0.06f), tint: Color? = null) {
-    val animated = LocalBackdropAnimated.current
-    val clock = rememberDayClock("pearlAero")
+    val clock = rememberDayClock()
     val path = androidx.compose.runtime.remember { Path() }
     Canvas(modifier.fillMaxSize()) {
-        val t = if (animated) clock.value else 0f
+        val t = clock.value
         val w = size.width
         val h = size.height
         fun mix(c: Color): Color = if (tint != null) lerp(c, tint, 0.20f) else c

@@ -99,6 +99,22 @@ class MetadataRepository(
         return emptyList()
     }
 
+    /**
+     * Which streaming services MusicBrainz has links to for this song (Spotify, Amazon Music,
+     * SoundCloud and so on). Empty when it doesn't know, or when the artist is unknown.
+     */
+    suspend fun listedOn(title: String, artist: String): List<String> = withContext(Dispatchers.IO) {
+        if (!useMusicBrainz || artist.isBlank()) return@withContext emptyList<String>()
+        val name = cleanSongTitle(title)
+        // MusicBrainz allows one request a second, and the catalogue search has only just asked.
+        delay(1_100)
+        val recordings = parseMusicBrainzResults(fetch(musicBrainzSongSearchUrl(name, artist)))
+        val id = bestSongMatch(recordings, name, artist)?.resourceUrl?.substringAfterLast('/')
+            ?: return@withContext emptyList<String>()
+        delay(1_100)
+        parseListedServices(fetch("https://musicbrainz.org/ws/2/release?recording=$id&inc=url-rels&limit=100&fmt=json"))
+    }
+
     /** "01 - Marble Zone (Mega Drive Version) [Remastered]" -> "Marble Zone". */
     private fun cleanSongTitle(raw: String): String = raw
         .replace(Regex("^\\s*\\d{1,3}\\s*[-.)_:]*\\s+"), "")

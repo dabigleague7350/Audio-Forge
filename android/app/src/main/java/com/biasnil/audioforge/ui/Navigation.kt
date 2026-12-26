@@ -18,6 +18,10 @@ sealed interface Page {
     data object FullLyrics : Page
     /** The equalizer, opened from Now Playing. */
     data object Equalizer : Page
+    /** The Wallpapers, Effects and Visualizer tools as pages, opened by holding their Now Playing buttons. */
+    data object Wallpapers : Page
+    data object Effects : Page
+    data object Visualizers : Page
     data class AlbumDetail(val name: String) : Page
     data class ArtistDetail(val name: String) : Page
     data class GenreDetail(val name: String) : Page
@@ -80,6 +84,9 @@ sealed interface Page {
         Search -> "search"
         FullLyrics -> "lyrics"
         Equalizer -> "eq"
+        Wallpapers -> "wallpapers"
+        Effects -> "effects"
+        Visualizers -> "visualizers"
         is AlbumDetail -> "album:$name"
         is ArtistDetail -> "artist:$name"
         is GenreDetail -> "genre:$name"
@@ -122,6 +129,9 @@ sealed interface Page {
             value == "upnext" -> UpNext
             value == "search" -> Search
             value == "eq" -> Equalizer
+            value == "wallpapers" -> Wallpapers
+            value == "effects" -> Effects
+            value == "visualizers" -> Visualizers
             value == "lyrics" -> FullLyrics
             value.startsWith("album:") -> AlbumDetail(value.removePrefix("album:"))
             value.startsWith("artist:") -> ArtistDetail(value.removePrefix("artist:"))
