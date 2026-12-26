@@ -53,7 +53,7 @@ When no `android/keystore.properties` file is supplied, the GitHub workflow uses
 4. Select **Run workflow**.
 5. Download the `TrackFusion-android10-<variant>` artifact when the run succeeds.
 
-The workflow is manually dispatched and builds the GitHub flavour. A trusted `patch.zip` placed in the repository root is extracted before the build. For the consolidated merge archive, rename `TrackFusion-Ultimate-Patch.zip` to `patch.zip` before adding it to the repository root. Only apply patch archives whose source you trust.
+The workflow is manually dispatched and builds the GitHub flavour. A trusted `patch.zip` placed in the repository root is extracted before the build. For the corrected consolidated archive, rename `TrackFusion-Ultimate-Patch-FIXED.zip` to `patch.zip` before adding it to the repository root. This version also fixes the failed build's `NowPlayingScreen.kt` callback-scope error. The Actions build must still be rerun to verify compilation. Only apply patch archives whose source you trust.
 
 ## Repository layout
 

@@ -403,6 +403,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Extras(
                 keys = extraKeys,
+                onOpenPage = onOpenPage,
                 state = state,
                 live = track.isRadio,
                 lyricsAvailable = lyricsAvailable,
@@ -1578,6 +1579,7 @@ private fun ExtraSlot(
 @Composable
 private fun Extras(
     keys: List<String>,
+    onOpenPage: (Page) -> Unit,
     state: PlaybackState,
     /** Radio: no speed or A-B repeat (a live stream). */
     live: Boolean,

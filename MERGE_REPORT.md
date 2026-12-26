@@ -1,6 +1,6 @@
 # Ultimate patch merge report
 
-This report records how the five supplied patch archives were reconciled against the Track Fusion `main` branch tree inspected for this merge (head commit `92a026c7a166a89675b15542242f7f89c25fe242`, dated 2026-12-25).
+This report records how the five supplied patch archives were reconciled against Track Fusion `main`. The original merge inspection recorded head `92a026c7a166a89675b15542242f7f89c25fe242` (2026-12-25). The uploaded GitHub Actions log later shows the patch workflow checked out `2e9563f56b7dd2e3b497dd25667ad9b33f1a2b34`, applied this archive, and pushed resulting commit `5276e320e533f5254584c6f867d855777053cb7f`. This corrected archive is intended to be applied on top of that resulting `main` commit.
 
 ## Merge result
 
@@ -75,6 +75,20 @@ The resulting source-search tool queries catalogue metadata, YouTube results, an
 - Tool long presses open the actual Full Lyrics, Wallpapers, Effects, and Visualizers pages instead of jumping to their settings categories.
 - The root-level files in `Rushed patch.zip.zip` were repackaged into their correct Android source paths; they must not be extracted as flat files into the repository root.
 
+## Post-merge GitHub Actions failure and correction
+
+The uploaded Actions log is workflow run `51912728310` (run #208). The workflow successfully unpacked the archive and pushed commit `5276e320e533f5254584c6f867d855777053cb7f`, then failed at `:app:compileGithubReleaseKotlin`.
+
+The compiler reported five unresolved `onOpenPage` references in `NowPlayingScreen.kt` (the original lines 1640, 1653, 1665, 1673, and 1683). These are **five occurrences of one underlying error**, not five independent problems: `Extras` is a file-level composable, while `onOpenPage` existed only as a parameter of its caller, `NowPlayingScreen`. The helper therefore had no reference to that callback.
+
+Correction in this archive:
+
+- Add `onOpenPage: (Page) -> Unit` to the `Extras` composable parameters.
+- Pass the parent `NowPlayingScreen` callback to the helper at its only call site.
+- Keep the five long-press destinations unchanged: Full Lyrics, Visualizers, Wallpapers, Wallpaper settings, and Effects.
+
+The uploaded build log contains no other Kotlin compiler diagnostics. The LiteRT duplicate-namespace message, native-library strip notice, `setup-java` deprecation, and Android SDK license pipe message are warnings / non-fatal output; none caused this failure.
+
 ## Validation limits
 
-All five input ZIPs passed archive integrity checks. The final archive path layout and patch-specific source anchors were checked. The ambient clock pause/resume behavior was also corrected so hidden time is excluded from clock advancement. This merge was not run through a complete Gradle Android build or on a device in this session; the first GitHub Actions build and the device checks listed in the README remain necessary before merging the resulting commit.
+All five input ZIPs passed archive integrity checks. The corrected archive path layout, manifest hashes, and patch-specific source anchors were rechecked. Kotlin parser validation of the edited `NowPlayingScreen.kt` found no syntax diagnostics and no remaining unresolved `onOpenPage` diagnostic. That isolated parser check cannot type-check Android / Compose APIs because this environment does not include the Android SDK or project dependency classpath. A complete `assembleGithubRelease` run is still required to confirm the corrected patch compiles, followed by device checks for navigation and animation behavior.

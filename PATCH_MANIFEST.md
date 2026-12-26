@@ -2,8 +2,8 @@
 
 | Path | Bytes | SHA-256 |
 |---|---:|---|
-| `MERGE_REPORT.md` | 8451 | `771ecc07dc9c4f2cce6e624e11f2af6ccac6c2e8ada9d162fba2d6a04e1c52a9` |
-| `README.md` | 3191 | `292472819653c68e7fc57d1c4726ac1c6762f9d1fc283fde047d7e4854bf7cd3` |
+| `MERGE_REPORT.md` | 10149 | `b6f505dd12e7b26bd227aef20a17edbd9f4ed0dd60d0503960fdd1a895563365` |
+| `README.md` | 3349 | `23f7c1003846af7742ec41cdd43aa5b9fbe4c68942bc6e56e3258bdff2905ce7` |
 | `android/app/src/main/java/com/biasnil/audioforge/data/BandcampSearch.kt` | 2364 | `847637632b99d8ab30d1ebdb237f02e10ffac7e5e6b124cd4a2abd888897d6bf` |
 | `android/app/src/main/java/com/biasnil/audioforge/data/MetadataLookup.kt` | 18134 | `57b4bf899268378c112e52eb42a6052926799644cf03051e330495c7c6864dc5` |
 | `android/app/src/main/java/com/biasnil/audioforge/data/MetadataRepository.kt` | 15414 | `27f85b9f6c17c85dfd9661861365f0ef70ada66135ae03405610861c74b90ffd` |
@@ -20,7 +20,7 @@
 | `android/app/src/main/java/com/biasnil/audioforge/ui/MoreLooks.kt` | 45727 | `5c7d87a9dbca81831755f1a1703db4706afe3813dab839e8c377ac2f9da744ed` |
 | `android/app/src/main/java/com/biasnil/audioforge/ui/Navigation.kt` | 9681 | `79013b800f031b54c8e557130e11f824d7a96743bef8f5a72cf2d29645c8ccc0` |
 | `android/app/src/main/java/com/biasnil/audioforge/ui/NeoLight.kt` | 19179 | `e9ba8f2d99e470a7b64b04f8de5d22becc2d6325a0de1d53943fd8c906272b74` |
-| `android/app/src/main/java/com/biasnil/audioforge/ui/NowPlayingScreen.kt` | 91516 | `d0d58be7f2e57209d788f38ff0996f83a8b685b1f21a1405ecde5562d1241b03` |
+| `android/app/src/main/java/com/biasnil/audioforge/ui/NowPlayingScreen.kt` | 91589 | `5d34bf099b62a5f01075ad95b5d965f3727dfc697a626f6ee0160c5d8012c5ca` |
 | `android/app/src/main/java/com/biasnil/audioforge/ui/SceneCommon.kt` | 9075 | `77d147c69a472317c66ea466df6759b3c2667e480d5630c492c2899b7893ae4f` |
 | `android/app/src/main/java/com/biasnil/audioforge/ui/SourceLinks.kt` | 12315 | `88d058212313d5326a29b15b68081aee7196923cfe0a4cf5f88d99d4c731c88b` |
 | `android/app/src/main/java/com/biasnil/audioforge/ui/ToolPages.kt` | 1654 | `044932ace694f29edeee99e4952678a215558643ce64e30196827c8260fe22a6` |
